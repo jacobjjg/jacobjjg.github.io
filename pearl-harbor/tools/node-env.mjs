@@ -61,8 +61,8 @@ function loadHeightRaster(names, rect) {
 
 export async function createNodeApp({ requireTerrain = false } = {}) {
   const height = new HeightField();
-  const island = loadHeightRaster(['island_height41.png', 'island_height.png'], geo.RECT_ISLAND);
-  const harbor = loadHeightRaster(['harbor_height41.png', 'harbor_height.png'], geo.RECT_HARBOR);
+  const island = loadHeightRaster(['island_height.png', 'island_height41.png'], geo.RECT_ISLAND);
+  const harbor = loadHeightRaster(['harbor_height.png', 'harbor_height41.png'], geo.RECT_HARBOR);
   if (island && harbor) { height.rasters.island = island; height.rasters.harbor = harbor; height.synthetic = false; }
   else if (requireTerrain) throw new Error('terrain rasters missing in assets/geo');
   const data = {};

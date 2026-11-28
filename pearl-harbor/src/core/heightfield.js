@@ -93,8 +93,8 @@ export class HeightField {
       return synthetic(rect, fw, fh);
     };
     const [island, harbor] = await Promise.all([
-      tryLoad(['island_height41.png', 'island_height.png'], RECT_ISLAND, lowMemory ? 320 : 640, lowMemory ? 256 : 512),
-      tryLoad(['harbor_height41.png', 'harbor_height.png'], RECT_HARBOR, 512, 512),
+      tryLoad(['island_height.png', 'island_height41.png'], RECT_ISLAND, lowMemory ? 320 : 640, lowMemory ? 256 : 512),
+      tryLoad(['harbor_height.png', 'harbor_height41.png'], RECT_HARBOR, 512, 512),
     ]);
     this.rasters.island = island;
     this.rasters.harbor = harbor;
