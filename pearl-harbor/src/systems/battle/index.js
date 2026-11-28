@@ -1,0 +1,122 @@
+// Battle system (id "battle"): builds the battle plan once, registers its entities and publishes it as app.plan.
+//
+//   app.plan            BattlePlan (ARCHITECTURE section 7), frozen
+//   event 'plan-ready'  emitted on app.events with the plan when it is available
+//   app.getSystem('battle').kit        the FlightKit used to build it (formations, ordnance, perf ...)
+//   app.getSystem('battle').validate() run validate.js on the live plan (console helper; returns the report object)
+//
+// The choreography lives in builder modules next to this file, each exporting  async build(app, plan, kit):
+//   fleetops.js (carrier decks, scouts, the Ward action)   wave1.js   wave2.js   usair.js   ground.js
+// Whichever exist are run in that order.  With none present, or with ?battle=demo, demo.js supplies a compact
+// demonstration plan.  ?battle=wave1,usair restricts the build to the named modules; ?battle=none gives an empty plan.
+//
+// Renderer-free: buildPlan(app) also runs in node (tools/plan-check.mjs).
+import { BattlePlan } from './plan.js';
+import { createKit } from './flightkit.js';
+
+export const BUILDERS = ['fleetops', 'wave1', 'wave2', 'usair', 'ground'];
+const isNode = typeof window === 'undefined';
+
+async function exists(url) {
+  if (isNode) {
+    const fs = await import('node:fs'), { fileURLToPath } = await import('node:url');
+    return fs.existsSync(fileURLToPath(url));
+  }
+  try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); return r.ok; } catch (e) { return false; }
+}
+
+/** Fold what the ships system publishes (fires, AA sites, hits) into the plan.  Every field is optional. */
+function mergeShips(app, plan) {
+  const ships = app.getSystem ? app.getSystem('ships') : null;
+  if (!ships) return { fires: 0, aa: 0, hits: 0 };
+  const n = { fires: 0, aa: 0, hits: 0 };
+  const has = (id) => plan._ids.has(id);
+  for (const f of ships.fires || []) { if (f.id && has(f.id)) continue; if (plan.addFire(f)) n.fires++; }
+  for (const a of ships.aaSites || ships.aa || []) { if (a.id && has(a.id)) continue; if (plan.addAASite(a)) n.aa++; }
+  // hits: the ships' own damage timeline.  A hit already delivered by ordnance in the plan (same ship, same kind
+  // of weapon, within 25 s and 45 m) is not added twice; the rest become Impacts without ordnance so that every
+  // documented explosion is seen even before the air choreography covers it.
+  const KIND = { torpedo: 'torpedo_hit', torpedo_hit: 'torpedo_hit', bomb: 'bomb_hit', bomb_hit: 'bomb_hit', magazine: 'magazine_explosion', magazine_explosion: 'magazine_explosion', near_miss: 'bomb_water', bomb_water: 'bomb_water', aircraft_crash: 'aircraft_crash', crash: 'aircraft_crash' };
+  for (const h of ships.hits || []) {
+    try {
+      const kind = KIND[h.kind] || h.kind, targetId = h.targetId || h.shipId || h.ship || null, t = h.t;
+      const e = targetId ? app.registry.get(targetId) : null;
+      let pos = h.pos || null;
+      if (!pos && e && h.local && e.localToWorld) pos = e.localToWorld(typeof t === 'number' ? t : 0, h.local).toArray();
+      if (!pos && e) pos = e.getPosition(typeof t === 'number' ? t : 0).toArray();
+      if (!pos) continue;
+      const dup = plan.impacts.find((i) => i.targetId === targetId && i.kind === kind && Math.abs(i.t - t) < 25 && Math.hypot(i.pos[0] - pos[0], i.pos[2] - pos[2]) < 45);
+      if (dup) continue;
+      if (plan.addImpact({ id: h.id && !has(h.id) ? h.id : undefined, t, kind, pos, local: h.local, targetId, surface: h.surface || (kind === 'bomb_water' ? 'water' : 'ship'), size: h.size, note: h.note || 'from the ships system', by: h.by })) n.hits++;
+    } catch (err) { plan.problems.push({ severity: 'warning', code: 'ships_hit', id: h && h.id, t: null, msg: `could not merge a ships hit: ${err.message}` }); }
+  }
+  return n;
+}
+
+/**
+ * Build the whole plan.
+ * @param {object} app     the App (browser) or createNodeApp() (node)
+ * @param {object} [o]     mode: 'demo' | 'none' | 'wave1,usair' ... (default: URL parameter ?battle=, else every builder present);
+ *                         strict: throw on invalid records instead of logging them
+ * @returns {Promise<BattlePlan>} frozen, entities registered, app.plan set, 'plan-ready' emitted
+ */
+export async function buildPlan(app, o = {}) {
+  const plan = new BattlePlan({ strict: !!o.strict });
+  const kit = createKit(app, plan);
+  const mode = o.mode != null ? o.mode : (app.params && app.params.str ? app.params.str('battle') : null);
+  const only = mode && mode !== 'demo' && mode !== 'none' ? String(mode).split(',').map((s) => s.trim()) : null;
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+  if (mode !== 'demo' && mode !== 'none') {
+    for (const name of BUILDERS) {
+      if (only && !only.includes(name)) continue;
+      const url = new URL(`./${name}.js`, import.meta.url).href;
+      if (!(await exists(url))) continue;
+      try {
+        const m = await import(url);
+        if (typeof m.build !== 'function') throw new Error(`${name}.js must export async function build(app, plan, kit)`);
+        await m.build(app, plan, kit);
+        plan.sources.push(name);
+      } catch (e) {
+        plan.problems.push({ severity: 'error', code: 'builder', id: name, t: null, msg: `${name}.js failed: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}` });
+        console.error(`[battle] builder ${name} failed`, e);
+        if (o.strict) throw e;
+      }
+    }
+  }
+  if (mode === 'demo' || (mode !== 'none' && !plan.sources.length)) {
+    const m = await import(new URL('./demo.js', import.meta.url).href);
+    await m.build(app, plan, kit);
+    plan.sources.push('demo');
+  }
+  plan.merged = mergeShips(app, plan);
+  plan.freeze();
+  plan.registerEntities(app.registry);
+  plan.buildMs = typeof performance !== 'undefined' ? performance.now() - t0 : 0;
+  app.plan = plan;
+  if (app.events) app.events.emit('plan-ready', plan);
+  return { plan, kit };
+}
+
+export default {
+  id: 'battle',
+  plan: null,
+  kit: null,
+  async init(app) {
+    const { plan, kit } = await buildPlan(app);
+    this.plan = plan; this.kit = kit;
+    const errs = plan.problems.filter((p) => p.severity === 'error');
+    if (app.dev) console.info(`[battle] plan from ${plan.sources.join(', ')}: ${plan.flights.length} flights, ${plan.parked.length} parked, ${plan.ordnance.length} ordnance, ${plan.impacts.length} impacts, ${plan.fires.length} fires in ${plan.buildMs.toFixed(0)} ms${errs.length ? ` - ${errs.length} build error(s)` : ''}`);
+    for (const e of errs.slice(0, 10)) console.warn(`[battle] ${e.id || ''} ${e.msg}`);
+  },
+  update(app) {
+    // keep the per-frame caches warm: every consumer asking for the same sim time shares one scan
+    if (this.plan) { this.plan.activeFlights(app.time.sim); this.plan.firesActive(app.time.sim); }
+  },
+  /** Console helper: audit the live plan.  Returns { problems, counts, tables, ok }; prints the report. */
+  async validate(o = {}) {
+    const v = await import('./validate.js');
+    const r = v.validatePlan(this.plan, this._app || window.__ph.app, o);
+    console.log(v.formatReport(r, o));
+    return r;
+  },
+};

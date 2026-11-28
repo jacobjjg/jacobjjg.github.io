@@ -35,10 +35,10 @@ export const TIMELINE = { start: '03:30', end: '10:30' };
  */
 export const MOMENTS = [
   { t: '06:00', label: 'First wave launches', short: 'Launch', rank: 2 },
-  { t: '07:02', label: 'Opana radar contact', short: 'Radar', rank: 3 },
-  { t: '07:55', label: 'The attack begins', short: 'Attack', rank: 1 },
+  { t: '07:02', label: 'Radar contact', short: 'Radar', rank: 3 },
+  { t: '07:55', label: 'Attack begins', short: 'Attack', rank: 1 },
   { t: '08:10', label: 'Arizona explodes', short: 'Arizona', rank: 2, plan: (i) => i.kind === 'magazine_explosion' && i.targetId === 'arizona' },
-  { t: '08:54', label: 'Second wave arrives', short: '2nd wave', rank: 3 },
+  { t: '08:54', label: 'Second wave', short: '2nd wave', rank: 3 },
   { t: '09:30', label: 'Shaw explodes', short: 'Shaw', rank: 4, plan: (i) => i.kind === 'magazine_explosion' && i.targetId === 'shaw' },
 ];
 
@@ -128,7 +128,7 @@ export const IMPACT_TEXT = {
 /** Info-card labels for well-known entity.info keys (anything else is prettified from the key itself). */
 export const INFO_LABELS = {
   co: 'Commanding officer', captain: 'Commanding officer', commander: 'Commander', hull: 'Hull number', class: 'Class',
-  commissioned: 'Commissioned', launched: 'Launched', displacement: 'Displacement', length: 'Length', beam: 'Beam', crew: 'Complement',
+  commissioned: 'Commissioned', launched: 'Launched', displacement: 'Displacement', length: 'Length', beam: 'Beam', crew: 'Crew',
   complement: 'Complement', armament: 'Armament', berth: 'Berth', mooring: 'Mooring', fate: 'Fate', casualties: 'Casualties', killed: 'Killed',
   wounded: 'Wounded', damage: 'Damage', notes: 'Notes', note: 'Note', unit: 'Unit', carrier: 'Carrier', pilot: 'Pilot', crewNames: 'Crew',
   tail: 'Tail code', target: 'Target', basis: 'Basis', confidence: 'Confidence', source: 'Source', sources: 'Sources', aircraft: 'Aircraft',

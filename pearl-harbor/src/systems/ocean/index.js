@@ -1,0 +1,332 @@
+// Ocean system: the sea surface everywhere - open Pacific swell at the launch point, the reef-fringed
+// coast of Oahu, the calm oily water of Pearl Harbor.  See README.md for the public API.
+//
+// One draw call: a camera-following geometry clipmap (clipmap.js) displaced by a deterministic Gerstner
+// field (waves.js) whose amplitude follows a baked shelter map (seastate.js), shaded with analytic
+// Gerstner normals + four cascades of a looping FFT detail texture (detail.js), Cox-Munk sun glitter,
+// depth-dependent body colour / transparency, foam and an oil-patch hook (shaders.js).
+import * as THREE from 'three';
+import { RECT_ISLAND, RECT_HARBOR, DEG, vecToHeading } from '../../core/geo.js';
+import { SEA, WAVES, N_SWELL, CASCADES, DETAIL, OPTICS, LOD, MAX_OIL, G } from './config.js';
+import { WaveField, seaVector } from './waves.js';
+import { SeaState, RECT_REGION } from './seastate.js';
+import { buildDetailTexture, buildFoamTexture } from './detail.js';
+import { buildClipmapGeometry, ClipmapLod } from './clipmap.js';
+import { GLSL_OCEAN_DISPLACE, GLSL_OCEAN_SKY_FALLBACK, oceanVertex, oceanFragment } from './shaders.js';
+
+const TAU = Math.PI * 2;
+const rectVec = (r) => new THREE.Vector4(r.x0, r.z0, 1 / (r.x1 - r.x0), 1 / (r.z1 - r.z0));
+const frac = (x) => x - Math.floor(x);
+
+const _S = [0, 0, 0, 0], _st = [0, 0, 0], _ev = [0, 0, 0, 0, 0, 0];
+
+const ocean = {
+  id: 'ocean',
+  GLSL_OCEAN_DISPLACE,
+  GLSL_OCEAN_SKY_FALLBACK,
+  /** Tunables that may be changed at run time (they feed uniforms every frame). */
+  params: {
+    skyGain: 1.0,          // multiplier on the reflected sky
+    glitterGain: 1.0,      // multiplier on the sun / moon glitter
+    glitterClamp: 48.0,    // HDR ceiling of the glitter (keeps fireflies under control; bloom takes it from there)
+    bedTint: OPTICS.bedTint,
+    debugView: 0,          // 1 exposure map, 2 depth/foam/oil, 3 normals, 4 roughness/Hs
+  },
+  mesh: null,
+  _oil: [],
+
+  // ----------------------------------------------------------------------------------------------
+  async init(app) {
+    this._app = app;
+    const q = app.quality;
+    const detail = q.oceanDetail || 1;
+    const H = Math.max(16, Math.min(80, Math.round(LOD.baseHalf * detail / 4) * 4));
+    this.half = H;
+    this.levels = LOD.levels;
+
+    // ---- wave field + shelter maps ---------------------------------------------------------------
+    this.waves = new WaveField();
+    this.seaState = new SeaState(app.height);
+    this.synthetic = app.height.synthetic;
+    this._windToward = null;
+    this._applyWind(app, true);
+
+    // ---- textures -----------------------------------------------------------------------------------
+    // the detail normals live at grazing angles: strong anisotropic filtering is what keeps the sea crisp toward the horizon
+    const aniso = Math.max(1, Math.min(Math.max(8, 2 * (q.anisotropy || 4)), 16, app.renderer.capabilities.getMaxAnisotropy()));
+    this.detail = buildDetailTexture(q.tier === 'low' ? 64 : 128, aniso);
+    this.foamTex = buildFoamTexture(q.tier === 'low' ? 128 : 256, aniso);
+    // a cascade holds wavelengths of size/kLowFull .. size/kHighEnd: resolved while the pixel footprint is below ~1/2.5 of them
+    const lodHi = Math.log2(this.detail.size / (2.5 * DETAIL.kLowFull)) + 0.7;
+    const lodLo = Math.max(0, Math.log2(this.detail.size / (2.5 * this.detail.kHigh))) * 0.5;
+    this._detailLod = [lodLo, 1 / Math.max(0.5, lodHi - lodLo)];
+
+    // ---- geometry -----------------------------------------------------------------------------------
+    this.lod = new ClipmapLod(H, this.levels);
+    const geometry = buildClipmapGeometry(H, this.levels, LOD.skirtRings);
+    this.triangles = geometry.index.count / 3;
+
+    // ---- uniforms -----------------------------------------------------------------------------------
+    const W = this.waves;
+    const hs2 = [0, 0, 0, 0];
+    for (let i = 0; i < W.n; i++) for (let c = 0; c < 4; c++) hs2[c] += 16 * 0.5 * W.amp[i] * W.amp[i] * W.mix[i][c] * W.mix[i][c];
+    const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+    /** uniforms other systems need for GLSL_OCEAN_DISPLACE */
+    this.shared = {
+      uOcWaveA: { value: W.uWaveA },
+      uOcWaveB: { value: W.uWaveB },
+      uOcWaveM: { value: W.uWaveM },
+      uOcWaveN: { value: W.uWaveN },
+      uOcWaveP: { value: W.uWaveP },
+      uOcGroupPos: { value: W.uGroupPos },
+      uOcGroupScale: { value: W.uGroupScale },
+      uOcAnchor: { value: new THREE.Vector2() },
+      uOcRender: { value: new THREE.Vector3() },
+      uOcLod: { value: this.lod.uLod },
+      uOcFocus: { value: this.lod.focusLocal },
+      uOcRegion: { value: new THREE.Vector4(-SEA.northZ0, 1 / (SEA.northZ0 - SEA.northZ1), SEA.swellOahu, SEA.windNorth) },
+      uOcRegion2: { value: new THREE.Vector4(SEA.chopNorth, LOD.waveSamplesLo, 1 / (LOD.waveSamplesHi - LOD.waveSamplesLo), 0) },
+      uOcStateReg: { value: this.seaState.texRegional },
+      uOcStateHar: { value: this.seaState.texHarbor },
+      uOcHeightIsl: { value: app.height.texture('island') },
+      uOcHeightHar: { value: app.height.texture('harbor') },
+      uOcRectReg: { value: rectVec(RECT_REGION) },
+      uOcRectHar: { value: rectVec(RECT_HARBOR) },
+      uOcRectIsl: { value: rectVec(RECT_ISLAND) },
+    };
+    this.own = {
+      uOcLevel: { value: this.lod.uLevel },
+      uOcHole: { value: this.lod.uHole },
+      uOcSkirt: { value: this.lod.uSkirt },
+      uOcMorph: { value: new THREE.Vector2(LOD.morph0 * H, H - 1.25) },
+      uOcCamLocal: { value: new THREE.Vector3() },
+      uOcTanFov: { value: new THREE.Vector2(1, 1) },
+      uOcWind: { value: new THREE.Vector4(0, 1, 5, 0) },
+      uOcDetail: { value: this.detail.texture },
+      uOcFoam: { value: this.foamTex },
+      uOcDetailInfo: { value: new THREE.Vector4(this.detail.size, this.detail.frames, Math.max(1, aniso), DETAIL.microMss) },
+      uOcDetailLod: { value: new THREE.Vector4(this._detailLod[0], this._detailLod[1], DETAIL.warp, 0) },
+      uOcCascA: { value: new Float32Array(16) },
+      uOcCascB: { value: new Float32Array(16) },
+      uOcCascW: { value: new Float32Array(16) },
+      uOcWaveL: { value: W.uWaveL },
+      uOcVarTail: { value: W.uVarTail },
+      uOcHs2: { value: new THREE.Vector4(hs2[0], hs2[1], hs2[2], hs2[3]) },
+      uOcFoamUV: { value: new THREE.Vector4() },
+      uOcFoamParams: { value: new THREE.Vector4(SEA.whitecapThreshold, SEA.whitecapSoft, DETAIL.microMssCalm, OPTICS.shoreFade) },
+      uOcFoamParams2: { value: new THREE.Vector4(SEA.whitecapNorth, 0, 0, 0) },
+      uOcOil: { value: new Float32Array(MAX_OIL * 4) },
+      uOcOilBounds: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uOcBodyDeep: { value: v3(OPTICS.bodyDeep) },
+      uOcBodyCoast: { value: v3(OPTICS.bodyCoast) },
+      uOcBodyTurbid: { value: v3(OPTICS.bodyTurbid) },
+      uOcExtClear: { value: v3(OPTICS.extClear) },
+      uOcExtTurbid: { value: v3(OPTICS.extTurbid) },
+      uOcBedAlbedo: { value: v3(OPTICS.bedAlbedo) },
+      uOcFoamAlbedo: { value: v3(OPTICS.foamAlbedo) },
+      uOcOilBody: { value: v3(OPTICS.oilBody) },
+      uOcOptics: { value: new THREE.Vector4(1 / OPTICS.shelfDepth, OPTICS.bedTint, OPTICS.oilF0, OPTICS.waterF0) },
+      uOcTune: { value: new THREE.Vector4(1, 1, 48, 0) },
+    };
+
+    // ---- optional hooks: sky radiance, cloud shadows ----------------------------------------------------
+    const sky = app.getSystem('sky'), clouds = app.getSystem('clouds');
+    const hooks = [];
+    const skyHook = sky && !sky.failed && typeof sky.GLSL_SKY === 'string' && /phSkyRadiance/.test(sky.GLSL_SKY)
+      ? { chunk: sky.GLSL_SKY, uniforms: (sky.getSkyUniforms && sky.getSkyUniforms()) || {} } : null;
+    const cloudHook = clouds && !clouds.failed && typeof clouds.GLSL_CLOUD_SHADOW === 'string' && /phCloudShadow/.test(clouds.GLSL_CLOUD_SHADOW)
+      ? { chunk: clouds.GLSL_CLOUD_SHADOW, uniforms: (clouds.getCloudShadowUniforms && clouds.getCloudShadowUniforms()) || (clouds.getCloudUniforms && clouds.getCloudUniforms()) || {} } : null;
+    if (skyHook && cloudHook) hooks.push([skyHook, cloudHook]);
+    if (skyHook) hooks.push([skyHook, null]);
+    if (cloudHook) hooks.push([null, cloudHook]);
+    hooks.push([null, null]);
+
+    const vertexShader = oceanVertex(this.levels);
+    const makeMaterial = ([s, c]) => new THREE.ShaderMaterial({
+      name: 'ocean',
+      uniforms: app.makeUniforms({ ...(s ? s.uniforms : {}), ...(c ? c.uniforms : {}), ...this.shared, ...this.own }),
+      vertexShader,
+      fragmentShader: oceanFragment({ cascades: CASCADES.length, skyChunk: s ? s.chunk : '', cloudChunk: c ? c.chunk : '' }),
+      fog: true,
+      transparent: true,           // shallow clear water lets the terrain's sea bed show through
+      depthWrite: true,
+      side: THREE.DoubleSide,
+      forceSinglePass: true,
+    });
+
+    const mesh = new THREE.Mesh(geometry, null);
+    mesh.name = 'ocean';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -100;       // first of the transparent queue: later transparents (wakes, spray, smoke) depth-test against it
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    app.world.add(mesh);
+    this.mesh = mesh;
+
+    // try the richest hook combination first; fall back if a foreign chunk does not compile
+    this.hooks = { sky: false, clouds: false };
+    this._prime(app);
+    for (const combo of hooks) {
+      const mat = makeMaterial(combo);
+      mesh.material = mat;
+      let ok = true;
+      if (combo[0] || combo[1]) ok = this._links(app, mesh, mat);
+      if (ok) { this.hooks.sky = !!combo[0]; this.hooks.clouds = !!combo[1]; break; }
+      console.warn(`[ocean] shader with ${combo[0] ? 'sky ' : ''}${combo[1] ? 'cloud-shadow ' : ''}hook failed to link - falling back`);
+      mat.dispose();
+    }
+    this.material = mesh.material;
+  },
+
+  _links(app, mesh, mat) {
+    try {
+      app.renderer.compile(mesh, app.camera, app.scene);
+      const prog = app.renderer.properties.get(mat).currentProgram;
+      const gl = app.renderer.getContext();
+      return !!prog && gl.getProgramParameter(prog.program, gl.LINK_STATUS) === true;
+    } catch (e) { return false; }
+  },
+
+  /** wind (app.env.wind = where the air moves TOWARD) quantised to 5 degrees -> wave directions + shelter maps */
+  _applyWind(app, force) {
+    const w = app.env.wind;
+    let toward = 220;
+    if (w && Math.hypot(w.x, w.z) > 0.2) toward = Math.round(vecToHeading(w.x, w.z) / 5) * 5 % 360;
+    if (!force && toward === this._windToward) return;
+    this._windToward = toward;
+    this.waves.setWindToward(toward);
+    if (this.seaState.bake((toward + 180) % 360) && this.shared) {
+      this.shared.uOcStateReg.value = this.seaState.texRegional;
+      this.shared.uOcStateHar.value = this.seaState.texHarbor;
+    }
+  },
+
+  /** fill every per-frame uniform (also called once at init so the first compile sees sane values) */
+  _prime(app) {
+    const cam = app.camera, lod = this.lod, S = this.shared, O = this.own;
+    const t = app.time.visual;
+    lod.update(cam, app.uniforms.uResolution.value.y || 720);
+    const ax = lod.anchor.x, az = lod.anchor.y;
+    this.mesh.position.set(ax, 0, az);
+    this.waves.updatePhases(ax, az, t);
+    S.uOcAnchor.value.set(ax, az);
+    S.uOcRender.value.set(app.origin.x - ax, app.origin.z - az, t);
+    O.uOcCamLocal.value.set(cam.position.x - ax, cam.position.y, cam.position.z - az);
+    const th = Math.tan(cam.fov * DEG / 2);
+    O.uOcTanFov.value.set(th * cam.aspect, th);
+    const wind = app.env.wind;
+    const wa = this._windToward * DEG;
+    O.uOcWind.value.set(Math.sin(wa), -Math.cos(wa), wind ? Math.hypot(wind.x, wind.z) : 5, 0);
+
+    // detail cascades: uv of the anchor and time slice, both in double precision
+    const A = O.uOcCascA.value, B = O.uOcCascB.value, Wp = O.uOcCascW.value, frames = this.detail.frames;
+    for (let c = 0; c < CASCADES.length; c++) {
+      const cs = CASCADES[c];
+      const a = (this._windToward + cs.rot) * DEG;
+      const ux = Math.sin(a), uz = -Math.cos(a);
+      A[c * 4] = frac((ax * ux + az * uz) / cs.size);
+      A[c * 4 + 1] = frac((-ax * uz + az * ux) / cs.size);
+      A[c * 4 + 2] = 1 / cs.size;
+      A[c * 4 + 3] = cs.sigma;
+      const period = DETAIL.cyclesBase * Math.sqrt(TAU * cs.size / G);
+      const f = frac(t / period) * frames;
+      const f0 = Math.floor(f) % frames;
+      B[c * 4] = ux; B[c * 4 + 1] = uz; B[c * 4 + 2] = f0; B[c * 4 + 3] = f - Math.floor(f);
+      const ws = cs.size * 4.3;      // the warp noise is 4.3 patches wide (incommensurate with the tile)
+      Wp[c * 4] = ax / ws + c * 19.7; Wp[c * 4 + 1] = az / ws + c * 7.3; Wp[c * 4 + 2] = 1 / ws;
+    }
+    O.uOcFoamUV.value.set(frac(ax / 9), frac(az / 9), frac(ax / 31), frac(az / 31));
+
+    // oil patches -> ocean-local
+    const oil = O.uOcOil.value, list = this._oil;
+    let n = 0, cx = 0, cz = 0;
+    for (const p of list) { if (n >= MAX_OIL) break; oil[n * 4] = p.x - ax; oil[n * 4 + 1] = p.z - az; oil[n * 4 + 2] = p.radius; oil[n * 4 + 3] = p.strength; cx += p.x; cz += p.z; n++; }
+    if (n) {
+      cx /= n; cz /= n;
+      let r = 0;
+      for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(list[i].x - cx, list[i].z - cz) + list[i].radius * 1.8);
+      O.uOcOilBounds.value.set(cx - ax, cz - az, r, n);
+    } else O.uOcOilBounds.value.set(0, 0, 0, 0);
+
+    const P = this.params;
+    O.uOcTune.value.set(P.skyGain, P.glitterGain, P.glitterClamp, P.debugView);
+    O.uOcOptics.value.y = P.bedTint;
+  },
+
+  update(app) {
+    if (!this.mesh) return;
+    this._applyWind(app, false);
+    this._prime(app);
+  },
+
+  // ----------------------------------------------------------------------------------------------
+  // public API
+  // ----------------------------------------------------------------------------------------------
+  /** Uniforms (shared by reference, updated every frame) required by GLSL_OCEAN_DISPLACE. Spread into your material's uniforms. */
+  getOceanUniforms() { return this.shared; },
+
+  /** Sea-state vector S = [swell, long wind sea, short wind sea, chop] at global (x, z). */
+  _sea(x, z, out) {
+    this.seaState.sample(x, z, _st);
+    return seaVector(_st[0], _st[1], z, -this._app.height.at(x, z), out);
+  },
+
+  /**
+   * Height (m) of the sea surface above y = 0 at global (x, z) and visual time t (default: now).
+   * The true (unfiltered) wave field: pure function of (x, z, t).
+   */
+  heightAt(x, z, t) {
+    if (t === undefined) t = this._app.time.visual;
+    this._sea(x, z, _S);
+    if (_S[0] + _S[1] + _S[2] + _S[3] < 1e-4) return 0;
+    const W = this.waves;
+    let px = x, pz = z;
+    for (let i = 0; i < 3; i++) { W.eval(px, pz, t, _S, _ev); px = x - _ev[0]; pz = z - _ev[2]; }   // undo the horizontal Gerstner shift
+    return W.eval(px, pz, t, _S, _ev)[1];
+  },
+
+  /** Unit surface normal at global (x, z), visual time t. */
+  normalAt(x, z, t, out = new THREE.Vector3()) {
+    if (t === undefined) t = this._app.time.visual;
+    this._sea(x, z, _S);
+    if (_S[0] + _S[1] + _S[2] + _S[3] < 1e-4) return out.set(0, 1, 0);
+    const W = this.waves;
+    let px = x, pz = z;
+    for (let i = 0; i < 3; i++) { W.eval(px, pz, t, _S, _ev); px = x - _ev[0]; pz = z - _ev[2]; }
+    W.eval(px, pz, t, _S, _ev);
+    return out.set(_ev[3], Math.max(1 - _ev[5], 0.25), _ev[4]).normalize();
+  },
+
+  /** Gerstner displacement [dx, height, dz] of the surface particle whose rest position is (x, 0, z). */
+  displaceAt(x, z, t, out = new THREE.Vector3()) {
+    if (t === undefined) t = this._app.time.visual;
+    this._sea(x, z, _S);
+    this.waves.eval(x, z, t, _S, _ev);
+    return out.set(_ev[0], _ev[1], _ev[2]);
+  },
+
+  /** { wind, swell, enclosure (0..1), hs (significant wave height, m), depth (m) } at global (x, z). */
+  seaStateAt(x, z) {
+    this.seaState.sample(x, z, _st);
+    const depth = -this._app.height.at(x, z);
+    seaVector(_st[0], _st[1], z, depth, _S);
+    return { wind: _st[0], swell: _st[1], enclosure: _st[2], hs: this.waves.significantHeight(_S), depth };
+  },
+
+  /**
+   * Oil on the water (the harbor after 08:10).  list: [{ x, z, radius, strength }] in global metres, max 16.
+   * The caller supplies them every time they change (as a pure function of sim time).
+   */
+  setOilPatches(list) {
+    this._oil = (list || []).slice(0, MAX_OIL).map((p) => ({ x: +p.x, z: +p.z, radius: Math.max(1, +p.radius || 1), strength: Math.max(0, Math.min(1, p.strength == null ? 1 : +p.strength)) }));
+  },
+
+  dispose() {
+    if (this.mesh) { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+    this.detail?.texture.dispose(); this.foamTex?.dispose(); this.seaState?.dispose();
+    this.mesh = null;
+  },
+};
+
+export default ocean;
+export { ocean };

@@ -1,0 +1,506 @@
+# Director
+
+System id `director`, update order 0. It owns documentary playback: a list of **shots**, each mapping
+documentary time to sim time and a **camera rig**, plus the captions, narration, labels, title cards,
+transitions and looks that the HUD, audio, map and post systems render.
+
+| file | what |
+|---|---|
+| `index.js` | the system: script compiler, `evaluate()`, per-frame update, validation, authoring aids, dev overlay, cross-dissolve |
+| `rigs.js` | camera rigs, keyframed parameters, anchors, waypoint paths, safety, handheld, explosion shake |
+| `script_demo.js` | 87 s demo reel covering every rig and feature; the fallback when `script.js` is absent |
+| `script.js` | **the real film** (written by the editor on top of this framework; loaded when present) |
+| `../../../dev/scenes/dir_demo.js` | dev fixture: bodies for the demo entities, plus a sea / terrain / sky when those systems are absent |
+
+Everything is **stateless**: `evaluate(docTime)` is a pure function. Seeking, scrubbing, cutting and
+frame-exact capture all give the same picture as playing through (verified by file hash, see Testing).
+
+---
+
+## 1. Quick start for the film editor
+
+```js
+// src/systems/director/script.js
+export default {
+  chapters: [{ id: 'attack', title: 'The First Wave', kicker: 'PART THREE', sub: '07:55' }],
+  shots: [
+    {
+      id: 'wv_torpedo_run', chapter: 'attack', dur: 9,              // 9 seconds of film
+      sim: ['07:56:55', '07:57:04'],                                 // 9 s of history -> real time
+      rig: { type: 'chase', entity: 'w1_akagi_torp_03', back: 26, up: 5, lookAhead: 40, fov: 44 },
+      caption: { place: 'Southeast Loch', time: 'auto' },
+      narration: [{ id: 'n_031', at: 1.0, text: 'They came in at fifty feet.' }],
+      labels: ['west_virginia'],
+    },
+  ],
+};
+```
+
+```
+node tools/shot.mjs --sys director,sky,ocean,terrain,ships,battle,aircraft --doc 4.5 --out shot.png   # a frame of the film
+index.html?dev=1&shot=wv_torpedo_run&play=1                                                   # watch one shot
+window.__ph.director.describe()        // table of every shot
+window.__ph.director.validate()        // [{ level, shot, msg }]  - run it after every edit
+```
+
+Rules of thumb: one idea per shot, 4 - 12 s; set `sim` so the event you want is inside the span (or
+anchor it to the event, section 3); pick the rig by what a real crew would have done (section 5);
+run `validate()` - it catches unknown entities, typos in field names, time running backwards,
+overlapping narration, missing chapters, rigs that produce NaN.
+
+---
+
+## 2. Script format
+
+A plain ES module default-exporting data:
+
+```js
+export default {
+  meta:     { title, version },                      // free-form
+  cast:     { role: 'id' | ['id', 'fallback'] | { find: {...}, at, near, or: [...] } },   // section 7
+  defaults: { letterbox: 0.6, shake: 1, ... },       // default value of any shot field
+  chapters: [{ id, title, kicker, sub }],
+  shots:    [ shot, shot, ... ],                     // played in order; start time = sum of earlier `dur`s
+  setup(app, director) {},                           // optional hook run when the app is ready (demo only)
+};
+```
+
+### Shot fields
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `id` | string | required | unique; `?shot=id`, `seekShot(id)`, the `cut` event |
+| `chapter` | chapter id | required | shots of a chapter must be contiguous, chapters in order |
+| `dur` | seconds | required | length of the shot in documentary time |
+| `sim` | see section 3 | continue in real time | the span of history the shot covers |
+| `rig` | see section 5 | required unless `map` | the camera |
+| `transitionIn` | `'cut'` \| `{ fade: s, out: s }` \| `{ dissolve: s }` | `'cut'` | section 4 |
+| `transitionOut` | `{ fade: s }` | none | fade to black at the end of this shot (last shot of the film, ends of acts) |
+| `caption` | `{ place, time, sub, at, dur }` \| `'place'` \| `null` | `null` | lower third. `time`: `'auto'` = `HH:MM` of the sim clock, `'auto:s'` = `HH:MM:SS`, any other string verbatim, omitted = no time. `at` / `dur` window inside the shot (default: whole shot) |
+| `title` | `{ kicker, text, sub, at, dur }` \| `'chapter'` \| `{ chapter: true, at, dur }` \| `null` | `null` | title card. `'chapter'` shows the chapter's kicker / title / sub. `dur` default 5 s |
+| `narration` | `[{ id, at, text, dur }]` | `[]` | `at` = seconds into the shot. `dur` optional (estimated from the word count at 2.5 words/s + 0.6 s). A line may run past the cut; two lines may not overlap. Extra fields (`voice`, `file`, ...) are passed through |
+| `labels` | `[entityIds]` \| `{ auto: n, ids: [...], kinds, side, maxDist }` | `[]` | labels the HUD shows. `auto: n` adds the n most prominent entities in frame (re-ranked every 0.5 s, deterministic) |
+| `music` | any cue | sticky | **sticky**: omitted = keep the previous shot's cue, `null` = silence. State carries `{ cue, start }` (when the cue began) |
+| `look` | `'colour'` \| `'newsreel'` | `'colour'` | grade applied by post |
+| `letterbox` | 0..1 (keyframable) | 0 | 0 = full frame, 1 = 2.39:1 bars |
+| `clock` | bool | `true` | show the sim clock |
+| `tokyoClock` | bool | `false` | show Tokyo time as well |
+| `mapInset` | bool | `false` | show the minimap inset |
+| `map` | object \| `null` | `null` | strategic-map shot: handed to the map system as `state.map` with `u` (0..1), `t`, `dur`, `shot` added. No `rig` needed (the camera parks 600 km above Oahu, north up); give a rig to control the 3D view behind |
+| `shake` | 0..1 | 1 | scale of explosion shake for this shot |
+| `black` | bool \| 0..1 (keyframable) | 0 | extra black level: `true` = a card over black |
+| `data` | anything | `null` | passed through as `state.data` (per-shot parameters for other systems) |
+| `notes` | string | | for humans |
+
+Unknown fields are reported by `validate()` (typo protection).
+
+### Keyframed values
+
+Wherever a number is expected in a rig (and for `letterbox`, `black`) you may give:
+
+```js
+30                                   // constant
+[800, 300]                           // from -> to across the shot, linear (constant speed: cut in motion)
+[800, 300, 'inOutSine']              // from -> to, eased
+[[0, 800], [0.6, 300], [1, 250]]     // keyframes [u, value, easeIntoThisKey?], u = 0..1 through the shot
+{ keys: [[0, 800], [4.5, 300]], unit: 's', interp: 'linear' }   // keys in seconds; interp 'linear' | 'spline' | 'step'
+{ from: 800, to: 300, ease: 'outCubic' }
+{ start: 205, rate: 6 }              // start + rate x seconds (azimuth in deg/s ...)
+(u, sec, ctx) => value               // escape hatch
+```
+
+Three or more keys without explicit easings are joined by a smooth monotone spline (no overshoot, no
+stop-and-go at the keys); keys with an easing name use eased segments. Values hold before the first
+and after the last key. Vectors use arrays as values: `[x, y, z]` constant, `[[0, [x, y, z]], [1, [x, y, z]]]` keyed.
+Easings: `linear inQuad outQuad inOutQuad inCubic outCubic inOutCubic inSine outSine inOutSine outExpo inOutQuint`
+and the aliases `in out inOut smooth`.
+
+---
+
+## 3. Time: `sim`
+
+Sim time is seconds after 1941-12-07 00:00 Hawaii time. A time may be a number, `'07:55'`, `'07:55:30.5'`,
+`'1941-11-26 06:00'`, or an **event reference** `{ impact: 'id' | { target, kind, n, after, before }, offset: seconds }`
+resolved against `app.plan.impacts` (so a shot stays glued to an explosion when the battle plan is retimed).
+
+| `sim` | effect |
+|---|---|
+| `['07:55:00', '07:55:08']` with `dur: 8` | real time |
+| `['07:40', '07:52']` with `dur: 7` | time-lapse (x103) |
+| `['08:06:19', '08:06:21']` with `dur: 8` | slow motion (x0.25) |
+| `'08:06:20'` or `{ at: '08:06:20' }` | freeze: the world stands still, the camera may move (bullet time) |
+| `{ from: '07:55' }` / `{ at: '07:55', scale: 1 }` | run from a time at `scale` sim-seconds per second (default 1) |
+| `{ from, to, ease: 'inQuad' }` or `[t0, t1, 'inQuad']` | eased span (time accelerates / decelerates) |
+| omitted, `'continue'`, `{ continue: true, scale: 0.5 }` | carry on from where the previous shot ended (multi-camera coverage of one action) |
+| `{ keys: [[0, '08:06:17'], [0.4, '08:06:19.8'], [0.8, '08:06:20.4'], [1, '08:06:24']] }` | speed ramp (`unit: 's'` for keys in seconds) |
+| `{ impact: { target: 'arizona', kind: 'magazine_explosion' }, offset: -4, scale: 1 }` | start 4 s before an event |
+| `[{ impact: 'imp_0421', offset: -2 }, { impact: 'imp_0421', offset: 1 }]` | span around an event |
+
+Time must not run backwards inside a shot (error). Stepping back between shots is allowed (reported as `info`).
+
+The director sets, every documentary frame: `app.time.sim`, `app.time.scale` (the shot's scale x playback
+rate; 0 while paused or after the end) and `app.time.visual` = the integral of `clamp(|scale|, 0, 2)` over
+documentary time, tabulated per shot (so waves and flags move calmly in time-lapse and stop in a freeze,
+and the value is identical however the frame was reached).
+
+---
+
+## 4. Transitions
+
+| `transitionIn` | behaviour |
+|---|---|
+| `'cut'` | hard cut |
+| `{ fade: 2 }` | previous shot fades to black over its last 2 s, this shot fades up over its first 2 s. `{ fade: 2, out: 0 }` = cut to black, then fade up. On the first shot: fade up from black |
+| `{ dissolve: 1.4 }` | **Same sim time on both sides** (the previous shot ends at the instant this one starts): a true cross-dissolve - the outgoing camera keeps running (its rig is evaluated past its end) and is blended over the first 1.4 s of this shot. **Different sim times**: there is only one world, so it becomes a dip through black (0.7 s out, 0.7 s in). `describe()` prints `(cross)` or `(dip)` |
+
+`transitionOut: { fade: s }` fades the end of a shot to black. `state.fade` (0..1 black) is eased with a
+smoothstep; post (or the HUD fallback) applies it. `black: true` holds a shot black (title cards over black).
+
+Every shot change emits `cut` and marks the frame as a discontinuity (`app.time.jumped = true`), so
+history-keeping systems (trails, temporal filters, exposure adaptation) reset even when sim time is continuous.
+
+**Cross-dissolve implementation**: while it runs, the scene is rendered a second time from the outgoing
+camera into a half-float target and laid over the frame as a camera-attached quad (`Object3D` named
+`director-dissolve`, `renderOrder 1e9`, no depth test) with falling opacity, so it passes through the same
+tone mapping / post chain as everything else. It is installed lazily by wrapping `app.renderFn`. If it throws
+once it switches itself off and dissolves dip through black. `director.options.trueDissolve = false` disables it.
+
+---
+
+## 5. Camera rigs
+
+`rig: { type, ...parameters }`. Angles in degrees, distances in metres. World frame: +X east, +Y up,
++Z south; compass bearings clockwise from north. Model frame of an entity: nose / bow -Z, starboard +X, up +Y.
+
+### Parameters every rig accepts
+
+| field | meaning |
+|---|---|
+| `fov` | vertical field of view in degrees (default 35), keyframable = zoom |
+| `lens` | focal length in mm on a 36 x 24 mm gate instead of `fov` (`lens: [[0, 135], [1, 50]]` zooms out) |
+| `fill` | tracking zoom: fraction of the frame height the subject's bounding diameter should occupy (uses the entity's `radius`, or `fillRadius`) |
+| `roll` | horizon roll, + = clockwise (right side down) |
+| `compose` | `[x, y]` where the target sits in the frame, -1..1 (x right, y up): `[-0.33, 0]` = left third |
+| `handheld` | `0.6` or `{ amp, freq, breathe, seed }`: procedural operator sway (rotation + a few cm of drift + breathing), a function of shot time |
+| `ease` | easing applied to the whole move (re-times every keyframed parameter of the rig) |
+| `safety` | `false`, or `{ clearance: m, solid: bool, solidScale, margin }` (below) |
+| `shake` | multiplier on the shot's explosion shake for this rig |
+
+### Anchors - "where"
+
+Any field that names a place or subject (`target`, `pos`, `lookAt`, `base`, ...) takes an anchor:
+
+```js
+'arizona'                               // an entity id (registry entity, flight id or ordnance id of app.plan)
+'@lead_kate'                            // a cast role (section 7)
+[1037, 12, 11]                          // world metres
+{ lat: 21.3649, lon: -157.9500, alt: 12 }      // geographic; `agl: 1.7` instead of alt = metres above terrain / sea
+{ entity: 'arizona', offset: [0, 28, -40] }    // model-frame offset (x starboard, y up, z astern); ships honour list / trim / sinking
+{ entity: 'arizona', at: 'bridge' }            // a named ship anchor (bow, stern, bridge)
+{ entity: 'w1_akagi_torp_03', lead: 1.5 }      // where it will be in 1.5 s (negative = where it was)
+{ blend: ['w1_akagi_torp_03', 'oklahoma'], k: [[0.2, 0], [0.9, 1]] }   // slides from A (k = 0) to B (k = 1)
+{ centroid: ['maryland', 'oklahoma', 'tennessee', 'west_virginia'] }   // the middle of a group
+{ impact: { target: 'arizona', kind: 'magazine_explosion' } }          // where an impact of the plan happens
+{ path: [[x, y, z], [x, y, z]], frame: 'nevada' }                      // a point travelling along waypoints over the shot
+[[0, [x, y, z]], [1, [x, y, z]]]                                       // keyframed world point
+```
+
+Object forms also take `world: [x, y, z]` (a keyframable world-axes offset) and `ground: metres` (keep at
+least that far above terrain / sea).
+
+### `orbit` - around an entity or point
+`target`, `az` (compass bearing from the target to the camera), `el` (elevation), `dist`, optional
+`azRate` (deg/s added to `az`), `height` (camera height above the target instead of `el`; `dist` is then
+horizontal), `relative: true` (`az` measured from the subject's heading: 0 = dead ahead, 90 = starboard beam),
+`lookAt` (aim somewhere other than the pivot).
+```js
+{ type: 'orbit', target: 'arizona', az: { start: 140, rate: 5 }, el: [8, 16], dist: [520, 380], fov: 30 }
+```
+
+### `chase` - flying / sailing with an entity
+`entity`, `back`, `up`, `side` (+ starboard), `lookAhead` (aim that many metres ahead of the subject),
+`lookUp`, `lag` (s, default 0.6: the camera swings round late in turns - computed from the subject's past
+positions), `slack` (s, default 0.35: falls behind under acceleration, swings wide in turns), `bank` (0..1,
+how much the horizon follows the subject's bank, default 0.25), `frame: 'body'` (offsets in the full attitude
+frame instead of the level velocity frame). Works on aircraft, ships, bombs and torpedoes.
+```js
+{ type: 'chase', entity: 'w1_akagi_torp_03', back: 27, up: [6, 3.5], side: [7, -5], lookAhead: 40, lag: 0.7, bank: 0.35, fov: 44 }
+```
+
+### `mount` - bolted to an entity (cockpit, bomb bay, deck)
+`entity`, `pos` (model frame), then either `look` (model-frame direction, default forward) with `yaw`
+(+ = pan right) and `pitch` (+ = up), or `lookAt` (an anchor: the mount tracks something else). `level` 0..1
+= horizon stabilisation (0 rigid with the airframe / hull, 1 level). No safety push-out (it is meant to be inside).
+```js
+{ type: 'mount', entity: 'w1_akagi_torp_03', pos: [0, 1.1, -2.5], look: [0, -0.1, -1], yaw: [[0, -28], [0.6, 6], [1, 14]], fov: 58, handheld: 0.5 }
+{ type: 'mount', entity: 'nevada', pos: [3.5, 22, -30], lookAt: 'w2_d3a_12', level: 1, fov: [34, 20] }
+```
+
+### `flyby` - a fixed point the subject passes, camera locked on
+`target`, and either `pos` (anchor) or automatic placement `place: { side, ahead, up, ground, at }`: the
+camera is put `side` metres to starboard (+) / port (-) of the subject's track and `ahead` metres along it,
+relative to where the subject is at fraction `at` of the shot (default 0.5); `ground: 2` stands it 2 m above
+the terrain / water there, otherwise `up` metres above the subject's height. `lag` (default 0.12 s).
+```js
+{ type: 'flyby', target: 'w1_akagi_torp_03', place: { side: -42, ahead: 12, ground: 2.2 }, fill: [0.3, 0.42] }
+```
+
+### `tripod` - a fixed camera with a human operator
+`pos`, `target`, `lag` (s, default 0.45), `maxRate` (deg/s pan / tilt limit, default 40), `height` (metres
+above ground at `pos`). The operator trails a fast subject and catches up; with a low `maxRate` the subject
+outruns the frame, as in period footage. Stateless: the follow is re-integrated from the start of the shot on
+a fixed 15 Hz grid on every call (pre-rolled so the operator is already tracking at the cut).
+```js
+{ type: 'tripod', pos: { lat: 21.36211, lon: -157.954697, agl: 1.7 }, target: 'w1_akagi_torp_03', lag: 0.5, maxRate: 14, lens: [135, 50], handheld: 0.9 }
+```
+
+### `fixed` - locked-off
+`pos`, `target` (both anchors, so either may be keyed, blended, or an entity). No operator.
+```js
+{ type: 'fixed', pos: { lat: 21.3596, lon: -157.9441, agl: 40 }, target: { blend: ['@plane', '@ship'], k: [[0.2, 0], [0.85, 1, 'inOutSine']] }, fov: [9, 15] }
+```
+
+### `dolly` (alias `track`) - along a path
+`path`: waypoints `[x, y, z]` | `{ lat, lon, alt | agl }` | `{ p: <either>, u: 0..1 | s: seconds, v: [vx, vy, vz] }`
+joined by a `TimedPath` (untimed waypoints are spread evenly). `frame: 'entity'` makes the waypoints offsets
+in that entity's frame so the whole path travels with it (`frameMode: 'heading'` default - level horizon;
+`'full'` - also pitch / roll / list; `'position'` - world axes). `lookAt`: an anchor, or omit / `'ahead'` to
+look along the path (`lookAhead` seconds, default 1.5).
+```js
+{ type: 'dolly', frame: 'nevada', path: [[-72, 3, -118], [-46, 6, -12], [-64, 19, 88]], lookAt: { entity: 'nevada', at: 'bridge' }, compose: [[0, [0.25, 0]], [1, [-0.2, 0.1]]], ease: 'inOutSine' }
+```
+
+### `crane` - a jib arm
+`base` (pivot foot), `pivot` (height of the pivot, default 2), `arm` (length), `swing` (bearing of the arm),
+`boom` (elevation of the arm); or `reach` / `height` directly. `relative: true` measures `swing` from the base
+entity's heading. `lookAt` (or `target`); without one it looks out along the arm with `pan` / `tilt`.
+```js
+{ type: 'crane', base: { entity: 'arizona', offset: [-70, 0, 30] }, relative: true, arm: 46, swing: [230, 262], boom: [[0, -1], [1, 52, 'inOutSine']], lookAt: { entity: 'arizona', offset: [0, 14, -20] } }
+```
+
+### `topdown` (aliases `overhead`, `map`) - vertical view
+`target`, `height` or `span` (metres of ground across the frame width), `heading` (the bearing at the top of
+the screen; `northUp: true` = 0), `tilt` (degrees away from vertical), `relative: true` (heading follows the
+subject: track-up).
+```js
+{ type: 'topdown', target: { lat: 21.47, lon: -157.99 }, span: [98000, 64000], northUp: true, fov: 30 }
+{ type: 'topdown', target: 'nevada', height: [240, 430], tilt: 52, heading: 215 }
+```
+
+### Safety (automatic)
+
+After the rig places the camera and before it is aimed:
+1. it is pushed out of the bounding volume of the subject and of the entity it is framed on - ships (when they
+   carry `length` / `beam`): a tapered hull box up to deck level (`freeboard`), so deck-level and alongside
+   shots are legal; aircraft: a sphere of `radius`; plus `margin` (1.5 m);
+2. it is kept `clearance` (1 m) above `max(app.height.at, sea level)` with a soft floor (no kink in the path).
+
+`mount` rigs skip both. `safety: false` switches it off; `safety: { clearance: 0.3, solid: false }` tunes it.
+
+### Explosion shake (automatic)
+
+A pure function of sim time and camera position: every impact of `app.plan.impacts` in the last 5 s adds
+`sqrt(size) / (1 + (distance / 220 m)^2)` degrees of rattle (11 Hz noise + an initial kick), hitting at once
+(no sound-speed delay) and decaying in `0.28 x size^0.3 + 0.12` s. Scaled by `shot.shake` x `rig.shake`;
+faded out for time scales above 1 (none from x2). A 250 kg bomb at 200 m is about half a degree; the Arizona
+magazine at 800 m about the same, for a second.
+
+---
+
+## 6. What the director exposes
+
+```js
+const d = app.getSystem('director');      // also window.__ph.director
+d.duration                 // seconds
+d.chapters                 // [{ id, title, kicker, sub, start, end, index }]
+d.shots                    // compiled shots [{ id, index, chapter, start, end, dur, sim: { t0, t1, at(u), scaleAt(u), mode, mean }, rigType, ... }]
+d.narration                // every line, sorted: [{ id, text, start, end, shot, estimated, ...extra }] (documentary seconds)
+d.state                    // below; a neutral { mode: 'explore', ... } object in explore mode
+d.evaluate(docSeconds)     // PURE -> { shot, index, u, tau, sim, scale, visual, pose: { position, quaternion, target, fov, roll, shake }, state, ended }
+d.loadScript(obj, { name })   // replace the script at run time -> problems
+d.validate()               // -> [{ level: 'error' | 'warn' | 'info', shot, msg }]
+d.describe()               // prints and returns the shot table
+d.previewRig(rigSpec, simTime, seconds, { fps, scale, shake })   // -> [{ sec, u, sim, position, target, quaternion, fov, roll }]
+d.seekShot(id | index, offset)   d.seekChapter(id | index)   d.nextShot()   d.prevShot()   d.nextChapter()   d.prevChapter()
+d.shot(id)   d.shotAt(docTime)   d.chapterAt(docTime)   d.narrationAt(docTime)   d.docTimeOfSim(sim, shotId?)
+d.findImpacts(query)   d.castList()   d.resolveId('@role')
+d.refresh()                // re-run setup / recompile / re-validate after entities or app.plan arrive late
+d.reload()                 // re-import the script module (authoring: edit, reload, keep your place)
+d.options.trueDissolve     // false = every dissolve dips through black
+d.pendingStart             // { shot } | { t } from ?shot= / ?docu= until applied
+```
+
+### `state` (documentary mode, rebuilt every frame)
+
+```js
+{ mode: 'doc',
+  shot: 'wv_torpedo_run', shotIndex: 41, chapter: 'attack', chapterIndex: 2,
+  t: 312.4 /* doc s */, u: 0.38 /* 0..1 in the shot */, duration, sim, scale,
+  caption:   { id, place, time, date, sub, tokyo } | null,      // same object until its text changes
+  narration: { id, text, start, end, shot, estimated } | null,  // start / end in documentary seconds
+  labels:    ['west_virginia', ...],                            // entity ids, cast roles resolved
+  title:     { id, kicker, text, sub, start, end } | null,
+  letterbox: 0..1, fade: 0..1 /* black */, look: 'colour' | 'newsreel',
+  mapInset: bool, clockVisible: bool, tokyoClock: bool,
+  music:     { cue, start } | null,
+  map:       { ...the shot's map object, u, t, dur, shot } | null,
+  dissolve:  { from, to, mix: 0..1, pose } | null,              // while a cross-dissolve runs
+  focus:     metres from the camera to what it is aimed at (for depth of field),
+  data:      the shot's `data`,
+  ended:     bool }
+```
+
+Events on `app.events`:
+`cut` `{ shot, from, index, chapter, t, sim, transition }` on every shot change (also the first frame and after seeks),
+`chapter` `{ chapter, index, t }`, `ended` `{ t }` once when the film reaches its end (re-armed by seeking back),
+`director-script` `{ name, duration, chapters }` when a script is loaded.
+
+At the end the director clamps `app.time.doc` to `duration`, holds the last frame (scale 0), sets
+`state.ended`. It does not loop and does not pause the app. In explore mode it does nothing.
+
+### URL parameters and dev aids
+
+| | |
+|---|---|
+| `?shot=<id>` | start at a shot |
+| `?docu=<seconds>` | start at a documentary time (core's `?doc=` does the same at boot) |
+| `?script=demo` \| `?script=<path under pearl-harbor/>` | force the demo reel / another script module |
+| `?diroverlay=0` | hide the dev info panel |
+| `?dirpreview=1` \| `0` | force / hide the dev preview of caption, narration, title, labels, letterbox and fade (on by default only while no HUD system is loaded) |
+
+In dev mode (`app.dev`): an info panel (shot, u, sim clock, scale, rig, camera, target, fade, letterbox, shake),
+keys `PageUp` / `PageDown` previous / next shot (with `Shift`: chapter), `` ` `` documentary <-> explore, and the script is
+validated on the first documentary frame with every problem written to the console (`console.error` for errors).
+In production `?shot=` / `?docu=` take effect when the film is started.
+
+---
+
+## 7. Cast
+
+`cast` gives roles to entities so shots do not hard-code ids. Refer to a role as `'@role'` anywhere an
+entity id is accepted (rigs, anchors, labels).
+
+```js
+cast: {
+  lead_kate: 'w1_akagi_torp_03',                          // one id
+  ship: ['helm', 'demo_ship'],                            // the first that exists
+  striker: { find: { kind: 'aircraft', side: 'jp', type: 'b5n' }, at: '07:57', near: 'west_virginia', or: ['w1_akagi_torp_01'] },
+}                                                         // nearest matching entity active at that time
+```
+`find` matches fields on the entity or its `info` (strings or RegExp). `d.castList()` shows what each role
+resolved to; `validate()` warns when a role has no living candidate.
+
+---
+
+## 8. Demo reel (`script_demo.js`)
+
+```
+script_demo.js: 13 shots, 2 chapters, 1:27.0 (87.0 s), 13 narration lines
+
+ #   start  dur  shot           chapter   sim span (HST)       scale  mode         rig      in                    caption
+--  ------  ---  -------------  --------  -------------------  -----  -----------  -------  --------------------  -----------------
+ 1  0:00.0  7.0  open_oahu      approach  07:40:00 > 07:52:00   x103  time-lapse   topdown  fade 2
+ 2  0:07.0  4.0  map_pacific    approach  07:52:00                 0  freeze       map      cut                   North Pacific
+ 3  0:11.0  8.0  kate_chase     approach  07:56:06 > 07:56:14  x1.00  real time    chase    cut                   Over Hickam Field
+ 4  0:19.0  6.0  kate_cockpit   approach  07:56:14 > 07:56:20  x1.00  real time    mount    cut
+ 5  0:25.0  6.0  kate_flyby     approach  07:56:54 > 07:56:57  x0.50  slow motion  flyby    cut                   Southeast Loch
+ 6  0:31.0  8.0  row_crane      harbor    07:56:20 > 07:56:28  x1.00  real time    crane    fade 1.6              Battleship Row
+ 7  0:39.0  8.0  ship_orbit     harbor    07:56:28 > 07:56:36  x1.00  real time    orbit    cut                   Main channel
+ 8  0:47.0  7.0  ship_dolly     harbor    07:56:36 > 07:56:43  x1.00  real time    dolly    cut
+ 9  0:54.0  6.0  deck_mount     harbor    07:56:57 > 07:57:03  x1.00  real time    mount    cut                   Bridge wing
+10  1:00.0  7.0  shore_tripod   harbor    07:57:04 > 07:57:11  x1.00  real time    tripod   cut                   Ford Island
+11  1:07.0  6.0  freeze_orbit   harbor    07:57:09                 0  freeze       orbit    cut                   Time stopped
+12  1:13.0  7.0  blend_pan      harbor    07:57:09 > 07:57:16  x1.00  real time    fixed    dissolve 1.4 (cross)
+13  1:20.0  7.0  channel_lapse  harbor    07:52:00 > 08:04:00   x103  time-lapse   topdown  dissolve 1 (dip)      Pearl Harbor
+```
+
+Also in it: a custom title card and a chapter title card, captions with `auto` / `auto:s` clocks, 13 narration
+lines, explicit and automatic labels, sticky music then silence, the newsreel look, letterbox changes, a map
+shot, lens zoom, tracking zoom (`fill`), `compose`, handheld, horizon roll, a target blend, rig easing,
+explosion shake (the dev fixture's demo bomb at 07:57:07 during `shore_tripod`), `transitionOut`.
+
+It runs on real entities when they exist (`cast`: `w1_akagi_torp_03`, `helm`, `west_virginia`) and otherwise
+registers three stand-ins - `demo_plane`, `demo_ship`, `demo_battleship` (pure math, no meshes). The dev
+fixture gives them bodies:
+
+```
+node tools/shot.mjs --sys director --scene dev/scenes/dir_demo.js --query script=demo --doc 65.5 --out tripod.png
+index.html?dev=1&sys=director&scene=dev/scenes/dir_demo.js&script=demo&docu=0&play=1
+```
+
+---
+
+## 9. Testing
+
+- Headless frames: `node tools/shot.mjs ... --doc SEC` (the dev panel in the corner proves shot / u / sim).
+- **Determinism**: 20 documentary times rendered in two different orders in two browser sessions gave
+  byte-identical PNGs (sha256), including a frame inside the cross-dissolve, inside a fade, and 0.1 s after an
+  impact (shake). In node, `evaluate()` over 36 times forward / reverse / shuffled is identical.
+- **Continuity**: every demo shot evaluated at 60 fps - no positional or angular jumps except the intended
+  jolt of the explosion shake.
+- **Tripod**: measured peak pan rate 20.9 deg/s with `maxRate: 20`, 8.9 with `maxRate: 8` (25.6 deg/s unlimited at that camera position).
+- **Validation**: a deliberately broken script produced 39 problems (29 errors), did not throw, and still
+  evaluated to finite poses everywhere.
+- Integration: with the real `ocean` and `hud` systems the HUD rendered the title card, caption, narration,
+  labels, clock, chapter ticks and letterbox from `state` unchanged.
+
+The engine has no DOM dependencies outside the dev overlay and the dissolve, so it can be unit-tested in
+node with an import hook that maps `three` to `vendor/three/build/three.module.js`.
+
+---
+
+## 10. Tunables
+
+`RIG_DEFAULTS` (top of `rigs.js`): default lens, film gate, clearance and softness, solid margin, chase
+lag / slack / bank / sample count, tripod lag / rate limit / integration grid, handheld amplitudes and
+frequency, explosion-shake window / reference distance / amplitude / frequency / decay.
+`DIRECTOR_DEFAULTS` (top of `index.js`): default shot fields, narration length estimate (2.5 words/s + 0.6 s,
+min 1.6 s), title duration, auto-label step, visual-clock table rate, the map-shot camera, the fallback rig.
+
+## 11. Performance
+
+The director draws nothing. Measured in headless software GL (JS cost is hardware-independent enough):
+
+| | draw calls | triangles | `stats.system.director` |
+|---|---|---|---|
+| ordinary shot (low and high tier) | 0 | 0 | 0.1 - 0.3 ms |
+| tripod shot (operator re-integration, up to 24 + 15/s steps) | 0 | 0 | 0.2 - 1.2 ms |
+| `labels: { auto }` shot | 0 | 0 | one pass over the registry every 0.5 s |
+| cross-dissolve (only while it runs) | +1 quad, and the scene is rendered twice | x2 | 0.2 - 0.3 ms |
+
+Script compile: a few ms for hundreds of shots. No per-frame allocation in the pose path (scratch pools);
+the state object is reused.
+
+## 12. Known limitations
+
+- **Cross-dissolve**: other systems updated for the incoming camera only, so camera-following geometry (sky
+  dome, ocean grid, LODs, shadow fit) is slightly wrong in the outgoing image, and it needs both cameras in
+  the same floating-origin cell (always true within 90 km of Ford Island). The overlay quad is in the scene:
+  a post pass that renders with an override material should hide `director-dissolve` or set
+  `options.trueDissolve = false`. Not tested against the post system (absent at the time of writing).
+- **Tripod** operator memory starts a few lag-times before the shot; with a rate limit the cost grows with
+  shot length (capped at 480 steps). Lag and rate are in sim seconds: invisible in time-lapse.
+- **Chase lag** samples 8 past positions per frame (plus velocities by finite difference for entities without
+  `getVelocity`).
+- **Safety** knows terrain, sea level and the subject's bounding volume only - not buildings, masts or other
+  ships. Ship hull boxes need `length` / `beam` on the entity, otherwise ships are not treated as solids.
+- **Narration** lengths are estimates unless `dur` is given; the audio system should supply real durations
+  to the editor, who then sets `dur`.
+- `?shot=` / `?docu=` in production rely on the HUD starting the film with `app.seekDoc`.
+- Probing for `script.js` makes one `HEAD` request; while the film does not exist the browser logs a 404
+  (use `?script=demo` in tests to avoid it).
+- A map shot without a rig parks the 3D camera 600 km above Oahu; the map system is expected to cover the frame.
+
+## 13. Reconstruction notes
+
+- The demo entities (`demo_plane`, `demo_ship`, `demo_battleship`) are test stand-ins, **not history**. The
+  plane's track follows the general line of the Akagi torpedo group (down the west side, over Hickam, north-west
+  along Southeast Loch at about 160 kt and 20 m, release about 900 m from Battleship Row); every waypoint and
+  time is invented (`info.basis: 'interpolated'`). The destroyer's track down the main channel is checked against
+  the baked harbor raster for water but corresponds to no ship's log (Helm, the one ship under way at 07:55, was
+  in West Loch). The battleship stand-in sits at about West Virginia's berth.
+- Demo narration states only two historical facts: six carriers crossed the North Pacific, and seven battleships
+  lay along the south-east shore of Ford Island.
+- Camera behaviour is cinematography, not record: operator lag (0.45 s), pan limits, handheld amplitudes and the
+  explosion-shake law are chosen to look like period hand-cranked / tripod footage, with no measured basis.
+- Shake arrives with the flash, not with the sound (deliberate: the brief asks for an immediate hit).

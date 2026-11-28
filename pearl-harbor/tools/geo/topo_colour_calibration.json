@@ -17,7 +17,7 @@
   ],
   "n_sea": 1228146,
   "t_thr": 0.46,
-  "t_low": 0.23728813559322035
+  "water_dem_assisted_px": 40384
  },
  "Waianae": {
   "paper": [
@@ -37,7 +37,7 @@
   ],
   "n_sea": 1707507,
   "t_thr": 0.38,
-  "t_low": 0.12
+  "water_dem_assisted_px": 108986
  },
  "Waimea": {
   "paper": [
@@ -57,7 +57,7 @@
   ],
   "n_sea": 2253497,
   "t_thr": 0.46,
-  "t_low": 0.12
+  "water_dem_assisted_px": 11263
  },
  "Haleiwa": {
   "paper": [
@@ -77,7 +77,7 @@
   ],
   "n_sea": 256755,
   "t_thr": 0.54,
-  "t_low": 0.2986440677966102
+  "water_dem_assisted_px": 146650
  },
  "Schofield Barracks": {
   "paper": [
@@ -97,7 +97,7 @@
   ],
   "n_sea": 2185,
   "t_thr": 0.54,
-  "t_low": 0.2179661016949153
+  "water_dem_assisted_px": 1119
  },
  "Ewa": {
   "paper": [
@@ -117,7 +117,7 @@
   ],
   "n_sea": 1343801,
   "t_thr": 0.4,
-  "t_low": 0.23728813559322035
+  "water_dem_assisted_px": 3663703
  },
  "Kahuku": {
   "paper": [
@@ -137,7 +137,7 @@
   ],
   "n_sea": 1333896,
   "t_thr": 0.32,
-  "t_low": 0.32
+  "water_dem_assisted_px": 47399
  },
  "Hauula": {
   "paper": [
@@ -157,7 +157,7 @@
   ],
   "n_sea": 26993,
   "t_thr": 0.46,
-  "t_low": 0.12
+  "water_dem_assisted_px": 3061
  },
  "Waipahu": {
   "paper": [
@@ -177,7 +177,7 @@
   ],
   "n_sea": 46771,
   "t_thr": 0.68,
-  "t_low": 0.3166101694915255
+  "water_dem_assisted_px": 1638
  },
  "Puuloa": {
   "paper": [
@@ -197,7 +197,7 @@
   ],
   "n_sea": 1383135,
   "t_thr": 0.48,
-  "t_low": 0.13864406779661018
+  "water_dem_assisted_px": 534039
  },
  "Kahana": {
   "paper": [
@@ -217,7 +217,7 @@
   ],
   "n_sea": 1938602,
   "t_thr": 0.52,
-  "t_low": 0.25728813559322034
+  "water_dem_assisted_px": 6128
  },
  "Kaneohe": {
   "paper": [
@@ -237,7 +237,7 @@
   ],
   "n_sea": 625044,
   "t_thr": 0.6,
-  "t_low": 0.5932203389830509
+  "water_dem_assisted_px": 15589
  },
  "Honolulu": {
   "paper": [
@@ -257,7 +257,7 @@
   ],
   "n_sea": 624877,
   "t_thr": 0.3,
-  "t_low": 0.23593220338983056
+  "water_dem_assisted_px": 304004
  },
  "Mokapu": {
   "paper": [
@@ -277,7 +277,7 @@
   ],
   "n_sea": 1975507,
   "t_thr": 0.4,
-  "t_low": 0.17796610169491528
+  "water_dem_assisted_px": 270683
  },
  "Koko Head": {
   "paper": [
@@ -297,6 +297,6 @@
   ],
   "n_sea": 1042166,
   "t_thr": 0.32,
-  "t_low": 0.32
+  "water_dem_assisted_px": 503142
  }
 }

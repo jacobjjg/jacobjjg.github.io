@@ -167,7 +167,39 @@ def clean(r):
                 cond=round(a['cond'], 2), blocks=r['blocks'])
 
 
+def finalize(report):
+    """Decide the residual correction from the raw per-sheet measurements.
+
+    Findings (see registration_raw.json): with the plain 3-parameter shift every sheet already
+    sits within ~10 m of the DEM.  The coast estimates of sheets with hard shorelines (harbour
+    quays, sea walls, rocky points) agree on a small common offset of a few metres; the larger
+    values (Waianae, Ewa) are sandy coasts whose beach line has retreated since 1953 while the
+    rocky points on the same sheets still fit (checked visually).  The contour estimate is
+    biased towards zero by its short search radius and is used as a sanity check only.
+    => one global translation (median of the coast estimates), no per-sheet terms, so sheets
+       stay mutually consistent along their common neat lines.
+    """
+    v = np.array([[r['coast']['dx'], r['coast']['dz']] for r in report.values()
+                  if r.get('coast') and r['coast']['cond'] < 5 and r['coast']['n'] > 3000])
+    g = np.median(v, 0)
+    out = dict(
+        note='Residual translation of the 1952-54 map content relative to the modern 3DEP DEM after the '
+             'NGA Oahu 3-parameter Old Hawaiian->WGS84 shift (58,-283,-182 m): content = truth + '
+             '(dx east, dz south) metres. A single global value is applied; per-sheet coast/contour '
+             'measurements are kept for reference.',
+        global_shift=[round(float(g[0]), 1), round(float(g[1]), 1)],
+        sheets={},
+        measurements=report)
+    with open(REG_JSON, 'w') as f:
+        json.dump(out, f, indent=1)
+    print('global residual shift (dx, dz) m:', out['global_shift'], ' from', len(v), 'sheets; scatter (MAD)',
+          np.round(np.median(np.abs(v - g), 0), 1))
+
+
 def main():
+    if '--finalize' in sys.argv:
+        finalize(json.load(open(os.path.join(TMP, 'registration_raw.json'))))
+        return
     verify = '--verify' in sys.argv
     reg = load_registration() if verify else dict(global_shift=[0.0, 0.0], sheets={})
     report = {}
@@ -185,6 +217,7 @@ def main():
     with open(os.path.join(TMP, 'registration_raw.json'), 'w') as f:
         json.dump(report, f, indent=1)
     print('raw measurements ->', os.path.join(TMP, 'registration_raw.json'))
+    finalize(report)
 
 
 if __name__ == '__main__':

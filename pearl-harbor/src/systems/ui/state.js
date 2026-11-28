@@ -91,15 +91,16 @@ export class Projector {
     this.right = new THREE.Vector3(); this.up = new THREE.Vector3(); this.fwd = new THREE.Vector3();
     this.w = 1; this.h = 1; this.fx = 1; this.fy = 1; this.tanY = 1; this.tanX = 1;
   }
-  update(app) {
+  /** w, h: viewport size in CSS px (pass them to avoid a layout read; defaults to the canvas client size). */
+  update(app, w, h) {
     const c = app.camera;
     this.cam.copy(c.position);
     _q.copy(c.quaternion);
     this.right.set(1, 0, 0).applyQuaternion(_q);
     this.up.set(0, 1, 0).applyQuaternion(_q);
     this.fwd.set(0, 0, -1).applyQuaternion(_q);
-    this.w = app.canvas.clientWidth || window.innerWidth;
-    this.h = app.canvas.clientHeight || window.innerHeight;
+    this.w = w || app.canvas.clientWidth || window.innerWidth;
+    this.h = h || app.canvas.clientHeight || window.innerHeight;
     this.tanY = Math.tan((c.fov * Math.PI / 180) / 2) / (c.zoom || 1);
     this.tanX = this.tanY * (this.w / this.h);
     this.fy = (this.h / 2) / this.tanY;   // pixels per metre at 1 m depth

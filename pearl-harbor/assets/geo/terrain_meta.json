@@ -1,0 +1,419 @@
+{
+ "world_frame": {
+  "lat0": 21.365,
+  "lon0": -157.96,
+  "metres_per_deg_lon": 103715.5,
+  "metres_per_deg_lat": 110721.79,
+  "x": "east = (lon - lon0) * metres_per_deg_lon",
+  "z": "south = -(lat - lat0) * metres_per_deg_lat",
+  "y": "up",
+  "raster_convention": "pixel (i,j) centre at x = X0 + (i+0.5)*(X1-X0)/W, z = Z0 + (j+0.5)*(Z1-Z0)/H; row 0 = north edge, column 0 = west edge"
+ },
+ "rects": {
+  "island": {
+   "X0": -40960.0,
+   "X1": 40960.0,
+   "Z0": -45568.0,
+   "Z1": 19968.0
+  },
+  "harbor": {
+   "X0": -8192.0,
+   "X1": 8192.0,
+   "Z0": -5120.0,
+   "Z1": 11264.0
+  }
+ },
+ "height_encoding": {
+  "format": "8-bit RGB PNG, no alpha",
+  "value": "v = R*256 + G",
+  "elevation_m": "v*0.05 - 600",
+  "range_m": [
+   -600,
+   2676
+  ],
+  "water_mask": "B = 255 on sea / harbor water, 0 on land",
+  "guarantee": "land >= +0.5 m, water <= -0.5 m"
+ },
+ "class_encoding": {
+  "format": "8-bit single-channel PNG",
+  "classes": {
+   "0": "deep water",
+   "1": "shallow water / reef flat",
+   "2": "beach / bright sand",
+   "3": "dense forest",
+   "4": "grass / shrub / cropland",
+   "5": "bare soil / red dirt",
+   "6": "built-up",
+   "7": "large pavement"
+  },
+  "note": "class 1 also marks inland water bodies (reservoirs, fishponds, land-locked lagoons), which are land in the water mask; inside Pearl Harbor class 1 = modelled depth < 2.5 m; land cover is present-day (2019-2025), not 1941"
+ },
+ "color_encoding": {
+  "space": "sRGB display values",
+  "tone_curve": {
+   "black_point_reflectance_RGB": [
+    0.004000000189989805,
+    0.006000000052154064,
+    0.012000000104308128
+   ],
+   "gain_RGB": [
+    3.049999952316284,
+    3.049999952316284,
+    2.950000047683716
+   ],
+   "shoulder": "x/(1+0.35x)",
+   "gamma": 2.05,
+   "saturation": 1.22,
+   "s_curve": 0.22
+  },
+  "jpeg_quality": 88
+ },
+ "files": {
+  "island_height.png": {
+   "size": [
+    2560,
+    2048
+   ],
+   "rect": "island",
+   "metres_per_px": 32,
+   "source": "USGS 3DEP 1/3 arc-second DEM (land, lidar-derived, hydro-flattened), synthetic near-shore bathymetry, Mapzen/AWS terrain tiles z12 (open-ocean sea floor > 2.5-5 km from land), clamped at -600 m"
+  },
+  "harbor_height.png": {
+   "size": [
+    2048,
+    2048
+   ],
+   "rect": "harbor",
+   "metres_per_px": 8,
+   "source": "as island_height.png; Pearl Harbor depths from a 1941 dredged-depth control-point model"
+  },
+  "island_color.jpg": {
+   "size": [
+    4096,
+    3277
+   ],
+   "rect": "island",
+   "metres_per_px": [
+    20.0,
+    19.99877937137626
+   ],
+   "source": "Sentinel-2 L2A cloud-free composite (B04,B03,B02), 18 dates"
+  },
+  "harbor_color.jpg": {
+   "size": [
+    2048,
+    2048
+   ],
+   "rect": "harbor",
+   "metres_per_px": 8,
+   "source": "Sentinel-2 L2A cloud-free composite (10 m, cubic to 8 m)"
+  },
+  "island_class.png": {
+   "size": [
+    2560,
+    2048
+   ],
+   "rect": "island",
+   "metres_per_px": 32,
+   "source": "spectral rules on the Sentinel-2 composite + 3DEP slope; 4x4 majority of the 8 m map"
+  },
+  "harbor_class.png": {
+   "size": [
+    2048,
+    2048
+   ],
+   "rect": "harbor",
+   "metres_per_px": 8,
+   "source": "spectral rules on the Sentinel-2 composite + 3DEP slope"
+  }
+ },
+ "sources": {
+  "dem": {
+   "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
+   "tiles": [
+    "USGS_13_n22w158.tif",
+    "USGS_13_n22w159.tif"
+   ],
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/",
+   "datum": "NAD83 horizontal; local mean-sea-level based orthometric heights (metres)",
+   "licence": "US public domain"
+  },
+  "sentinel2": {
+   "name": "Copernicus Sentinel-2 L2A (Element84 / AWS open-data COGs, sentinel-s2-l2a-cogs)",
+   "mgrs_tiles": [
+    "4QFJ",
+    "4QEJ",
+    "4QFK",
+    "4QEK"
+   ],
+   "relative_orbit": "R100",
+   "dates": [
+    "2023-01-08",
+    "2020-09-30",
+    "2020-01-24",
+    "2023-01-13",
+    "2023-09-05",
+    "2019-04-04",
+    "2023-12-09",
+    "2022-02-17",
+    "2025-02-01",
+    "2021-04-18",
+    "2024-02-17",
+    "2019-02-18",
+    "2024-01-13",
+    "2021-01-13",
+    "2019-03-15",
+    "2023-03-09",
+    "2025-08-05",
+    "2024-01-18"
+   ],
+   "land_cloud_fraction": {
+    "2023-01-08": 0.003,
+    "2020-09-30": 0.009,
+    "2020-01-24": 0.05,
+    "2023-01-13": 0.116,
+    "2023-09-05": 0.118,
+    "2019-04-04": 0.121,
+    "2023-12-09": 0.127,
+    "2022-02-17": 0.145,
+    "2025-02-01": 0.156,
+    "2021-04-18": 0.161,
+    "2024-02-17": 0.175,
+    "2019-02-18": 0.372,
+    "2024-01-13": 0.247,
+    "2021-01-13": 0.269,
+    "2019-03-15": 0.255,
+    "2023-03-09": 0.417,
+    "2025-08-05": 0.188,
+    "2024-01-18": 0.278
+   },
+   "method": "SCL cloud/shadow mask (dilated), per-pixel mean of the 20th-60th percentile observations ranked by blue reflectance",
+   "licence": "Copernicus Sentinel data, free, full and open (attribution required)"
+  },
+  "bathymetry": {
+   "name": "Mapzen / AWS Terrain Tiles (terrarium, zoom 12)",
+   "url": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/",
+   "note": "used only > 2.5-5 km offshore; composite of GEBCO/ETOPO1/SRTM/3DEP per Mapzen attribution"
+  }
+ },
+ "attribution": [
+  "Contains modified Copernicus Sentinel data 2019/2020/2021/2022/2023/2024/2025 (processed by ESA Sen2Cor; Element84/AWS Open Data)",
+  "USGS 3D Elevation Program (3DEP)",
+  "Mapzen / AWS Terrain Tiles (GEBCO, ETOPO1, SRTM, USGS 3DEP and others)"
+ ],
+ "corrections_1941": {
+  "reef_runway": "Honolulu airport Reef Runway (1973-77 fill), its west connector taxiway and the enclosed lagoon turned back into reef flat (mask, depth -1..-4 m, class 1, colour in-painted with mirrored reef texture)",
+  "dry_docks": "Navy Yard Dry Docks 1 and 2 kept as flooded basins (water, -10 m); Dry Docks 3 (1942) and 4 (1943) filled to yard level",
+  "dry_dock_basins_west_to_east": [
+   {
+    "lat": 21.35106,
+    "lon": -157.96014,
+    "cells": 339
+   },
+   {
+    "lat": 21.35105,
+    "lon": -157.95876,
+    "cells": 315
+   }
+  ],
+  "harbor_water": "modern ships, the Ford Island bridge and the Arizona Memorial are in-painted with water colour; lidar DEM carries no bridge"
+ },
+ "harbor_depth_model": {
+  "units": "m below sea level",
+  "control_points": [
+   {
+    "lon": -157.961,
+    "lat": 21.305,
+    "max_depth": 14.0,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.9625,
+    "lat": 21.32,
+    "max_depth": 14.0,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.965,
+    "lat": 21.33,
+    "max_depth": 14.0,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.967,
+    "lat": 21.34,
+    "max_depth": 13.5,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.969,
+    "lat": 21.35,
+    "max_depth": 13.5,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.972,
+    "lat": 21.358,
+    "max_depth": 13.0,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.97,
+    "lat": 21.368,
+    "max_depth": 12.5,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.962,
+    "lat": 21.3745,
+    "max_depth": 12.0,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.95,
+    "lat": 21.37,
+    "max_depth": 12.5,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.949,
+    "lat": 21.364,
+    "max_depth": 13.0,
+    "ramp_m": 50
+   },
+   {
+    "lon": -157.954,
+    "lat": 21.359,
+    "max_depth": 13.0,
+    "ramp_m": 50
+   },
+   {
+    "lon": -157.96,
+    "lat": 21.3555,
+    "max_depth": 13.5,
+    "ramp_m": 50
+   },
+   {
+    "lon": -157.946,
+    "lat": 21.357,
+    "max_depth": 12.5,
+    "ramp_m": 50
+   },
+   {
+    "lon": -157.942,
+    "lat": 21.3545,
+    "max_depth": 11.5,
+    "ramp_m": 50
+   },
+   {
+    "lon": -157.944,
+    "lat": 21.36,
+    "max_depth": 11.0,
+    "ramp_m": 50
+   },
+   {
+    "lon": -157.945,
+    "lat": 21.376,
+    "max_depth": 11.0,
+    "ramp_m": 80
+   },
+   {
+    "lon": -157.955,
+    "lat": 21.383,
+    "max_depth": 9.0,
+    "ramp_m": 120
+   },
+   {
+    "lon": -157.94,
+    "lat": 21.38,
+    "max_depth": 6.0,
+    "ramp_m": 150
+   },
+   {
+    "lon": -157.937,
+    "lat": 21.372,
+    "max_depth": 7.0,
+    "ramp_m": 120
+   },
+   {
+    "lon": -157.96,
+    "lat": 21.387,
+    "max_depth": 4.0,
+    "ramp_m": 200
+   },
+   {
+    "lon": -157.979,
+    "lat": 21.364,
+    "max_depth": 11.0,
+    "ramp_m": 80
+   },
+   {
+    "lon": -157.985,
+    "lat": 21.372,
+    "max_depth": 9.5,
+    "ramp_m": 100
+   },
+   {
+    "lon": -157.99,
+    "lat": 21.38,
+    "max_depth": 7.0,
+    "ramp_m": 150
+   },
+   {
+    "lon": -157.992,
+    "lat": 21.387,
+    "max_depth": 3.0,
+    "ramp_m": 250
+   },
+   {
+    "lon": -157.974,
+    "lat": 21.348,
+    "max_depth": 12.0,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.982,
+    "lat": 21.347,
+    "max_depth": 10.5,
+    "ramp_m": 60
+   },
+   {
+    "lon": -157.99,
+    "lat": 21.352,
+    "max_depth": 10.0,
+    "ramp_m": 70
+   },
+   {
+    "lon": -157.998,
+    "lat": 21.356,
+    "max_depth": 9.5,
+    "ramp_m": 80
+   },
+   {
+    "lon": -158.007,
+    "lat": 21.36,
+    "max_depth": 8.0,
+    "ramp_m": 120
+   },
+   {
+    "lon": -158.015,
+    "lat": 21.365,
+    "max_depth": 5.0,
+    "ramp_m": 200
+   },
+   {
+    "lon": -158.019,
+    "lat": 21.372,
+    "max_depth": 2.5,
+    "ramp_m": 300
+   },
+   {
+    "lon": -158.005,
+    "lat": 21.37,
+    "max_depth": 3.0,
+    "ramp_m": 250
+   }
+  ],
+  "note": "depth = 0.5 + (max_depth-0.5)*smoothstep(distance_to_shore/ramp); synthetic, not surveyed"
+ }
+}

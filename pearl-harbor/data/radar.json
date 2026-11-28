@@ -1,0 +1,240 @@
+{
+  "meta": {
+    "title": "Aircraft Warning Service, Oahu, 7 December 1941 - runtime dataset of the radar system",
+    "derivedFrom": ["research/warnings.json", "research/warnings.md", "research/kido_butai.json (scoutPlanes)", "research/wave1.json (first-wave route, for cross-checks only)"],
+    "conventions": "Times are Hawaii time of 7 December 1941 as HH:MM[:SS]. Ranges are statute miles as the 1941 operators reported them (1 mi = 1609.344 m). Bearings are degrees true, clockwise from north. Positions are decimal degrees WGS84; the runtime converts them with src/core/geo.js toWorld().",
+    "basisLegend": {
+      "recorded": "a value found in the record (see research/warnings.* for the source and whether it was confirmed)",
+      "model": "computed from recorded values with stated assumptions (e.g. the bearing of a plot whose azimuth was not recorded)",
+      "interpolated": "invented to fill a gap in the record; plausible, not documented",
+      "estimate": "a placement by place-name or description with a stated uncertainty"
+    }
+  },
+
+  "scr270": {
+    "designation": "SCR-270-B mobile long-range aircraft warning set",
+    "frequencyMHz": 106,
+    "wavelengthM": 2.83,
+    "peakPowerKW": 100,
+    "prfHz": 621,
+    "pulseWidthMicroseconds": [10, 25],
+    "maxRangeMi": 150,
+    "rangeAccuracyMi": 4,
+    "beamwidthDeg": 28,
+    "rotationRpm": 1,
+    "groundClutterMi": 20,
+    "groundClutterNote": "Permanent echoes from the surrounding mountains filled roughly the first 20 miles of the trace; the first wave was lost there at 07:39.",
+    "antenna": {
+      "dipolesWide": 4,
+      "dipolesHigh": 9,
+      "arrayWidthM": 6.0,
+      "arrayHeightM": 12.5,
+      "overallHeightM": 16.8,
+      "dipoleLengthM": 1.41,
+      "reflectorSpacingM": 0.7,
+      "basis": "36 dipoles 4 x 9 and the 55 ft (16.8 m) mast are from the research; array size is the research's estimate from the wavelength; the reflector spacing (a quarter wave) and the framing of the array are this system's reconstruction."
+    },
+    "display": { "type": "A-scope", "tubeDiameterIn": 5, "traceMi": 150 },
+    "vehicles": ["K-30 operating van", "K-31 power truck (PE-74 generator)", "K-22 antenna trailer"]
+  },
+
+  "stations": [
+    {
+      "id": "opana", "entityId": "opana_radar", "name": "Opana radar station", "short": "Opana",
+      "lat": 21.6856, "lon": -158.0100, "positionUncertaintyM": 150, "elevationM": 162,
+      "positionBasis": "recorded: National Historic Landmark coordinates of the Opana Radar Site; the parking spot of the mobile set within the hilltop clearing is not recoverable.",
+      "siteOffsetM": { "east": 50, "south": -10, "basis": "interpolated: moved 51 m from the NHL coordinate, inside its +/-150 m, onto the flat crown of the hill inside the 160 m contour (USGS 3DEP; the crown reaches 162 m, the recorded 532 ft), antenna toward the seaward edge, vehicles on the level ground behind it." },
+      "layoutHeadingDeg": 8,
+      "onAir": [
+        { "from": "04:15", "to": "07:42", "basis": "recorded", "note": "Scheduled 04:00-07:00; on the air about 04:15 after a generator delay; kept running for training; shut down about 07:40-07:45." },
+        { "from": "09:00", "to": "24:00", "basis": "interpolated", "note": "Back on the air 'later in the morning' with a full crew; the hour is not recorded. Northbound plots are recorded 10:02-10:39." }
+      ],
+      "status": "operating",
+      "crew": ["Pvt Joseph L. Lockard (oscilloscope operator)", "Pvt George E. Elliott Jr. (plotter, learning the scope)"],
+      "detail": "hero",
+      "confidence": "high"
+    },
+    {
+      "id": "kawailoa", "entityId": "kawailoa_radar", "name": "Kawailoa radar station", "short": "Kawailoa",
+      "lat": 21.6100, "lon": -158.0750, "positionUncertaintyM": 3000, "elevationM": null,
+      "positionBasis": "estimate: placed in the Kawailoa uplands by place-name; no surveyed 1941 position found.",
+      "layoutHeadingDeg": 330,
+      "onAir": [
+        { "from": "04:00", "to": "07:00", "basis": "recorded" },
+        { "from": "08:30", "to": "24:00", "basis": "interpolated", "note": "Stations 'progressively back on the air' after the attack began; hour approximate." }
+      ],
+      "status": "operating",
+      "plotted": "06:45 - target about 130-135 mi north, heading south",
+      "detail": "simple",
+      "confidence": "low"
+    },
+    {
+      "id": "kaaawa", "entityId": "kaaawa_radar", "name": "Kaaawa radar station", "short": "Kaaawa",
+      "lat": 21.5560, "lon": -157.8530, "positionUncertaintyM": 2000, "elevationM": null,
+      "positionBasis": "estimate: placed at Kaaawa on the windward coastal strip by place-name.",
+      "layoutHeadingDeg": 40,
+      "onAir": [
+        { "from": "04:00", "to": "07:00", "basis": "recorded" },
+        { "from": "08:30", "to": "24:00", "basis": "interpolated" }
+      ],
+      "status": "operating",
+      "plotted": "06:45 - target about 130-135 mi north, heading south",
+      "detail": "simple",
+      "confidence": "low"
+    },
+    {
+      "id": "koko_head", "entityId": "koko_head_radar", "name": "Koko Head radar station", "short": "Koko Head",
+      "lat": 21.2620, "lon": -157.7040, "positionUncertaintyM": 1000, "elevationM": null,
+      "positionBasis": "estimate: placed on the Koko Head headland by place-name.",
+      "layoutHeadingDeg": 160,
+      "onAir": [
+        { "from": "04:00", "to": "07:00", "basis": "recorded" },
+        { "from": "08:30", "to": "24:00", "basis": "interpolated" }
+      ],
+      "status": "operating",
+      "plotted": "about 06:13 - sightings south of the island (recalled, not re-verified)",
+      "detail": "simple",
+      "confidence": "low"
+    },
+    {
+      "id": "fort_shafter", "entityId": "fort_shafter_radar", "name": "Fort Shafter radar station (status uncertain)", "short": "Fort Shafter",
+      "lat": 21.3520, "lon": -157.8790, "positionUncertaintyM": 1000, "elevationM": null,
+      "positionBasis": "estimate: on the ridge behind the post, by place-name.",
+      "layoutHeadingDeg": 200,
+      "onAir": [],
+      "onAirIfOperating": [{ "from": "04:00", "to": "07:00", "basis": "recorded-conflict" }],
+      "status": "uncertain",
+      "statusNote": "The National Park Service says this set was not yet operating; Arakaki & Kuborn have it reporting about 06:13. It is rendered present but dark (antenna stationary, never counted as on the air).",
+      "detail": "simple",
+      "confidence": "low"
+    },
+    {
+      "id": "waianae", "entityId": "waianae_radar", "name": "Waianae radar station", "short": "Waianae",
+      "lat": 21.4420, "lon": -158.1830, "positionUncertaintyM": 3000, "elevationM": null,
+      "positionBasis": "estimate: placed at Waianae on the leeward coast by place-name.",
+      "layoutHeadingDeg": 250,
+      "onAir": [
+        { "from": "04:00", "to": "07:00", "basis": "recorded" },
+        { "from": "08:30", "to": "24:00", "basis": "interpolated" }
+      ],
+      "status": "operating",
+      "plotted": "nothing recorded",
+      "detail": "simple",
+      "confidence": "low"
+    }
+  ],
+
+  "infoCenter": {
+    "id": "info_center", "entityId": "info_center",
+    "name": "Aircraft Warning Service Information Center, Fort Shafter",
+    "lat": 21.3470, "lon": -157.8865, "positionUncertaintyM": 400,
+    "positionBasis": "estimate: inside the Fort Shafter cantonment; the temporary frame building was not located on a plan.",
+    "people": ["1st Lt Kermit A. Tyler (pursuit officer, 04:00-08:00)", "Pvt Joseph P. McDonald (switchboard operator)"],
+    "manned": [{ "from": "04:00", "to": "07:00", "note": "plotters and recorder at the table" }],
+    "confidence": "low"
+  },
+
+  "plots": [
+    { "id": "scout_0645", "track": "scout", "t": "06:45", "rangeMi": 135, "rangeMiAlternates": [130], "bearingDeg": 0, "label": "0645",
+      "rangeBasis": "recorded", "bearingBasis": "model", "confidence": "medium",
+      "note": "'Approximately 135 miles north' (another document: 130). Azimuth recorded only as 'north'. One or two aircraft heading south - put down to the cruiser floatplane scouts. Also seen by Kawailoa and Kaaawa." },
+    { "id": "scout_0648", "track": "scout", "t": "06:48", "rangeMi": 127.5, "bearingDeg": 0, "label": "0648",
+      "rangeBasis": "interpolated", "bearingBasis": "interpolated", "confidence": "low",
+      "note": "Elliott's testimony mentions an overlay mark at 06:48; its range and azimuth were not recovered. Value assumes 150 mph over the ground from the 06:45 mark." },
+    { "id": "scout_0651", "track": "scout", "t": "06:51", "rangeMi": 120, "bearingDeg": 0, "label": "0651",
+      "rangeBasis": "interpolated", "bearingBasis": "interpolated", "confidence": "low",
+      "note": "As 06:48: the mark exists in the record, its values do not." },
+
+    { "id": "w1_0702", "track": "wave1", "t": "07:02", "rangeMi": 132, "rangeMiAlternates": [136, 137], "bearingDeg": 3, "label": "0702", "fit": true,
+      "rangeBasis": "recorded", "bearingBasis": "recorded", "confidence": "high",
+      "note": "FIRST CONTACT. Lockard reported 132 miles; Elliott plotted 137; 136 in Lockard-derived accounts. '3 degrees east of north.' 132 fits the later plots." },
+    { "id": "w1_0706", "track": "wave1", "t": "07:06", "rangeMi": 113, "bearingDeg": null, "label": "0706", "fit": false, "timeDoubtful": true,
+      "rangeBasis": "recorded", "bearingBasis": "model", "confidence": "low",
+      "note": "113 miles four minutes after 132-137 would mean 285-360 mph; at the 180 mph of every other pair of plots 113 miles falls at about 07:08-07:10. Kept as a mark, excluded from the range fit." },
+    { "id": "w1_0715", "track": "wave1", "t": "07:15", "rangeMi": 92, "bearingDeg": null, "label": "0715", "fit": true,
+      "rangeBasis": "recorded", "bearingBasis": "model", "confidence": "medium", "note": "NPS: '92 miles away, travelling at 180 mph'." },
+    { "id": "w1_0725", "track": "wave1", "t": "07:25", "rangeMi": 62, "bearingDeg": null, "label": "0725", "fit": true,
+      "rangeBasis": "recorded", "bearingBasis": "model", "confidence": "medium", "note": "Walter Lord (recalled in the research)." },
+    { "id": "w1_0730", "track": "wave1", "t": "07:30", "rangeMi": 47, "rangeMiAlternates": [45], "bearingDeg": null, "label": "0730", "fit": true,
+      "rangeBasis": "recorded", "bearingBasis": "model", "confidence": "medium", "note": "Walter Lord (recalled in the research); some accounts 45." },
+    { "id": "w1_0739", "track": "wave1", "t": "07:39", "rangeMi": 22, "rangeMiAlternates": [20], "bearingDeg": null, "label": "0739", "fit": true, "last": true,
+      "rangeBasis": "recorded", "bearingBasis": "model", "confidence": "high",
+      "note": "LAST PLOT. Echo lost in the permanent echoes from the surrounding mountains. 22 mi (Lord) or 20 mi (National Archives, Lockard); some sources round the time to 07:40." }
+  ],
+
+  "track": {
+    "id": "wave1",
+    "firstDetection": "07:02",
+    "lost": "07:39",
+    "courseDegTrue": 182.3,
+    "groundSpeedMph": 180,
+    "assumedAltitudeM": 3000,
+    "aircraft": 183,
+    "basis": "model: straight track from the 07:02 fix (132 mi, 003 deg) on course 182.3 deg true, the research's fit to the recorded ranges. Range between recorded plots is a monotone cubic through the plots marked fit:true; bearing follows from the straight track. Only the 07:02 azimuth is recorded.",
+    "extrapolateUntil": "07:45",
+    "azimuthReference": "true north (assumed in the research on geometric grounds; a magnetic reference would put the track near 014 deg true)"
+  },
+
+  "scoutTrack": {
+    "id": "scout",
+    "from": "06:44:30", "to": "06:52:00",
+    "groundSpeedMph": 150,
+    "aircraft": 1,
+    "assumedAltitudeM": 3000,
+    "basis": "interpolated: only the 06:45 range (130-135 mi, 'north') is recorded. Marks at 06:48 and 06:51 are known to exist; their values are filled in at 150 mph. Nothing is recorded after 06:51, so the echo is dropped there.",
+    "note": "research/kido_butai.json dead-reckons Chikuma's floatplane much nearer Oahu at 06:45 (about 73 mi north of Opana); the two estimates do not agree and the radar log is followed here."
+  },
+
+  "antennaBehaviour": {
+    "basis": "interpolated. The record says the array turned at about 1 rpm and could be stopped and inched by hand to hold a target; what it was doing minute by minute is not recorded.",
+    "search": { "centreDeg": 0, "halfWidthDeg": 96, "rateDegPerS": 6, "note": "Sector search across the seaward arc (264 deg through north to 096 deg) at the 1 rpm slewing rate. Continuous 360 deg rotation is equally consistent with the record." },
+    "phaseAnchor": { "t": "07:01:56", "bearingDeg": 3, "direction": "eastward", "note": "The sweep is phased so that the beam crosses 003 deg just before 07:02, when the pip was first seen." },
+    "hold": { "huntDeg": 1.6, "huntPeriodS": 23, "note": "While holding a target the operator inches the array a degree or two either side of the strongest pip." },
+    "afterLossSearchDeg": 7,
+    "shutdown": "07:42"
+  },
+
+  "overlay": {
+    "ringsMi": [25, 50, 75, 100, 125, 150],
+    "ringLabelBearingDeg": 322,
+    "lobeRangeMi": 150
+  },
+
+  "events": [
+    { "id": "aws_watch_begins", "t": "04:00", "place": "info_center", "title": "Radar watch begins",
+      "text": "Five Army mobile radar sets around Oahu begin their daily three-hour watch, 04:00 to 07:00. Lt Kermit Tyler takes the pursuit officer's seat at the Information Center, Fort Shafter.", "confidence": "high" },
+    { "id": "opana_on_air", "t": "04:15", "place": "opana_radar", "title": "Opana on the air",
+      "text": "Opana's SCR-270 comes on the air about fifteen minutes late after trouble with the generator. Privates Lockard and Elliott are the whole crew.", "confidence": "medium" },
+    { "id": "scout_contact", "t": "06:45", "tEnd": "06:51", "place": "opana_radar", "title": "A small echo to the north",
+      "text": "Opana, Kawailoa and Kaaawa each plot a target about 130 to 135 miles north of Oahu, heading south. It goes on the master board at Fort Shafter. Nobody acts on it.", "confidence": "medium" },
+    { "id": "watch_ends", "t": "07:00", "place": "info_center", "title": "The watch ends",
+      "text": "07:00. The radar net closes down and the plotters at Fort Shafter leave for breakfast. At Opana the breakfast truck is late; Elliott wants practice on the oscilloscope, so Lockard leaves the set running.", "confidence": "high" },
+    { "id": "first_contact", "t": "07:02", "place": "opana_radar", "title": "07:02 - the contact",
+      "text": "An echo larger than either man has ever seen: 132 miles out, three degrees east of north. Lockard checks the set for a fault. There is none.", "quote": "What's this?", "who": "Pvt George E. Elliott Jr.", "confidence": "high" },
+    { "id": "elliott_calls", "t": "07:06", "tEnd": "07:10", "place": "opana_radar", "title": "Elliott telephones Fort Shafter",
+      "text": "The tactical line to the plotters rings unanswered. On the administrative line Elliott reaches the switchboard operator, Pvt Joseph McDonald.", "quote": "Large number of planes coming in from the north, three points east.", "who": "Pvt George E. Elliott Jr.", "confidence": "medium", "note": "NPS gives 07:06; other accounts 07:09-07:10." },
+    { "id": "mcdonald_to_tyler", "t": "07:15", "place": "info_center", "title": "The message reaches Lt Tyler",
+      "text": "McDonald writes the message down and carries it to Lt Tyler, alone at the plotting table. Tyler is not concerned. McDonald rings Opana back. The echo is now 92 miles out.", "confidence": "medium" },
+    { "id": "tyler_reply", "t": "07:20", "place": "info_center", "title": "\"Don't worry about it\"",
+      "text": "Lockard insists it is the biggest flight he has ever seen. Tyler, who believes a flight of B-17s is due from California, takes the telephone.", "quote": "Well, don't worry about it.", "who": "1st Lt Kermit A. Tyler", "confidence": "high" },
+    { "id": "plot_0725", "t": "07:25", "place": "opana_radar", "title": "62 miles", "text": "Lockard and Elliott keep plotting for practice. 07:25: 62 miles.", "confidence": "medium" },
+    { "id": "plot_0730", "t": "07:30", "place": "opana_radar", "title": "47 miles", "text": "07:30: 47 miles. In Washington it is 1:00 p.m., the hour Tokyo set for delivering its note.", "confidence": "medium" },
+    { "id": "contact_lost", "t": "07:39", "place": "opana_radar", "title": "Lost in the ground return",
+      "text": "07:39. Twenty-two miles out the echo merges with the permanent echoes of the mountains and is lost. No further report is made.", "confidence": "high" },
+    { "id": "opana_shutdown", "t": "07:42", "tEnd": "07:45", "place": "opana_radar", "title": "Opana shuts down",
+      "text": "The truck arrives. Lockard and Elliott shut the set down and ride to breakfast at Kawailoa. They learn what they tracked when they get there.", "confidence": "medium", "note": "Shut-down time 07:40-07:45 in the sources." },
+    { "id": "tyler_told", "t": "08:05", "place": "info_center", "title": "Fort Shafter learns of the attack",
+      "text": "A telephone call tells Tyler that Oahu is under attack. He recalls the plotters.", "confidence": "medium" },
+    { "id": "northbound_plots", "t": "10:02", "tEnd": "10:39", "place": "info_center", "title": "The way home, plotted and unused",
+      "text": "Between about 10:02 and 10:39 the radar shows aircraft withdrawing to the north. The plots are not exploited; the Navy searches to the south-west. Opana's inbound track does not reach it for two days.", "confidence": "medium" }
+  ],
+
+  "reconstruction": [
+    "Bearings of every first-wave plot after 07:02 are model output (straight track), not records.",
+    "The 06:48 and 06:51 scout marks have invented values; the 06:45 azimuth is assumed 000.",
+    "Antenna motion (sector search, the moments it steadies on a target, hunting while holding) is invented within the documented capabilities of the set.",
+    "Opana site layout (which vehicle stood where, tent, telephone, cables) is invented; only 'two trucks and a trailer' on the hilltop is documented.",
+    "Positions of the five other stations and of the Information Center are the research's place-name estimates, nudged onto dry, level ground at run time.",
+    "Opana's second operating period (from 09:00) and the other stations' return to the air (08:30) are approximate."
+  ]
+}

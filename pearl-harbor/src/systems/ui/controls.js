@@ -27,7 +27,7 @@ const TUNE = {
   minFov: 8, maxFov: 80, fovStep: 4,    // degrees
   rotate: 0.28,                         // deg per px of drag
   wheel: 0.0016,                        // log-distance per wheel pixel
-  dollyDamp: 11, rotDamp: 6.5, panDamp: 7, flyDamp: 7, fovDamp: 9, headingDamp: 3.2,  // 1/s (frame-rate independent)
+  dollyDamp: 11, rotDamp: 8.5, panDamp: 9, flyDamp: 7, fovDamp: 9, headingDamp: 3.2,  // 1/s (frame-rate independent)
   flySpeed: 0.85, flyFast: 4, flyMin: 6, // fly speed = max(flyMin, dist * flySpeed) m/s, x flyFast with shift
   clearance: 2,                         // metres kept above terrain / sea
   flyTo: 1.2,                           // seconds for an eased fly-to
@@ -58,6 +58,7 @@ const S = {
   in: { rotX: 0, rotY: 0, panX: 0, panY: 0, zoom: 0, pinch: 0, source: null },
   keys: new Set(),
   pointers: new Map(),
+  viewH: 720, shift: false,
   drag: null,                    // { mode: 'rotate' | 'pan' | 'touch2', x0, y0, t0, moved, lastDist, lastCx, lastCy }
   handlers: [],
 };
@@ -184,8 +185,8 @@ function focus(idOrPoint, opts = {}) {
   if (!app) return false;
   if (app.time.mode !== 'explore') app.setMode('explore');
   if (S.passive) adopt();
-  pose(_old); _old.target = _old.target.clone();
-  const old = { target: _old.target, az: _old.az, el: _old.el, log: _old.log, fov: _old.fov };
+  pose(_old);
+  const old = { target: _old.target.clone(), az: _old.az, el: _old.el, log: _old.log, fov: _old.fov };
   const keepAz = worldAz();
   let view = null;
   if (typeof idOrPoint === 'string') {
@@ -420,7 +421,7 @@ function update(app) {
   // camera-right and camera-forward on the horizontal plane (camera sits at bearing `a` from the target)
   const rx = -Math.cos(a), rz = -Math.sin(a);           // right
   const fx = -Math.sin(a), fz = Math.cos(a);            // forward (from the camera toward the target)
-  const mpp = (2 * d * Math.tan((S.fov * DEG) / 2)) / Math.max(1, S.proj.h || app.canvas.clientHeight || 720); // metres per pixel at the focus
+  const mpp = (2 * d * Math.tan((S.fov * DEG) / 2)) / Math.max(1, S.viewH); // metres per pixel at the focus
   const move = _v3.set(0, 0, 0);
   if (inp.panX || inp.panY) {
     const s = Math.sin(clamp(S.el, 0, 90) * DEG);
@@ -494,6 +495,7 @@ export default {
     S.offMode = app.events.on('mode', () => { S.passive = true; S.trans = null; S.followId = null; S.keys.clear(); });
   },
   update,
+  resize(app, w, h) { S.viewH = h; },
   focus, follow, setFollowFrame, getState, setState,
   /** true while the camera is animating by itself (fly-to or inertia) */
   get busy() { return !!S.trans; },

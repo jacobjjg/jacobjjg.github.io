@@ -271,37 +271,87 @@ def kaena_tab(sheet):
 
 
 # --------------------------------------------------------------------------- rendering
+LAYER_DIR = os.path.join(TMP, 'layers')
+LAYER_NAMES = ('water', 'wood', 'pink', 'bld', 'urban')
+
+
 class Mosaic:
-    """Samples the 15-sheet mosaic into arbitrary world-frame rasters."""
+    """Samples the 15-sheet mosaic into arbitrary world-frame rasters.
 
-    SEAM_M = 7.0          # half-width (m) of the band around neat lines that is re-filled
+    source = 'raw'    : the scans as downloaded (RGB)
+             'harm'   : tint-harmonised RGB written by topo_classify.py (paper, water tint and
+                        woodland tint mapped to common colours; line work untouched)
+             'layers' : the 5 final class layers (water, wood, pink, bld, urban), uint8 0/255
+    """
 
-    def __init__(self, reg=None, corrected=True):
+    SEAM_M = 13.0         # half-width (m) of the band around neat lines that is re-filled (neat lines sit within 6 m of nominal)
+
+    def __init__(self, reg=None, corrected=True, source='raw'):
         self.reg = reg or load_registration()
         self.sheets = open_sheets(self.reg)
         self.corrected = corrected
+        self.source = source
         self.gshift = tuple(self.reg.get('global_shift', [0.0, 0.0])) if corrected else (0.0, 0.0)
         self._tab = None
+        self._src = {}
 
     def _kaena_tab_map(self):
         if self._tab is None:
             s = self.sheets[0]
             self._tab = kaena_tab(s).astype(np.uint8) * 255
+            if self.source != 'raw':
+                s.free()
         return self._tab
 
-    def render(self, rect, w, h, fill=SEA_RGB, interp=None, return_index=False, fill_seams=True):
-        """RGB uint8 (h,w,3) for the world rect sampled at pixel centres (no anti-aliasing:
-        call with a pixel size close to the scan's 2.03 m and box-reduce afterwards)."""
+    def _source(self, s):
+        """Array-like (H,W,C) for a sheet; memory-mapped for the derived sources."""
+        if self.source == 'raw':
+            return s.img
+        if s.name not in self._src:
+            kind = 'harm' if self.source == 'harm' else 'layers'
+            self._src[s.name] = np.load(os.path.join(LAYER_DIR, f"{s.name.replace(' ', '_')}_{kind}.npy"), mmap_mode='r')
+        return self._src[s.name]
+
+    def _sample(self, s, col, row, interp):
         import cv2
-        interp = cv2.INTER_LINEAR if interp is None else interp
+        src = self._source(s)
+        H, W = src.shape[:2]
+        c0 = int(np.clip(np.floor(col.min()) - 2, 0, W - 1))
+        c1 = int(np.clip(np.ceil(col.max()) + 3, c0 + 1, W))
+        r0 = int(np.clip(np.floor(row.min()) - 2, 0, H - 1))
+        r1 = int(np.clip(np.ceil(row.max()) + 3, r0 + 1, H))
+        sub = np.ascontiguousarray(src[r0:r1, c0:c1])
+        nch = sub.shape[2]
+        if nch <= 4:
+            return cv2.remap(sub, col - c0, row - r0, interp, borderMode=cv2.BORDER_REPLICATE)
+        parts = [cv2.remap(np.ascontiguousarray(sub[..., i:i + 4]), col - c0, row - r0, interp,
+                           borderMode=cv2.BORDER_REPLICATE) for i in range(0, nch, 4)]
+        parts = [p[..., None] if p.ndim == 2 else p for p in parts]
+        return np.concatenate(parts, -1)
+
+    def render(self, rect, w, h, fill=None, interp=None, return_index=False, fill_seams=True):
+        """uint8 (h,w,C) for the world rect sampled at pixel centres (no anti-aliasing: call with
+        a pixel size close to the scan's 2.03 m and box-reduce afterwards)."""
+        import cv2
+        if self.source == 'layers':
+            nch = len(LAYER_NAMES)
+            fill = (255, 0, 0, 0, 0) if fill is None else fill      # outside coverage = open sea
+            interp = cv2.INTER_NEAREST if interp is None else interp
+        else:
+            nch = 3
+            fill = SEA_RGB if fill is None else fill
+            interp = cv2.INTER_LINEAR if interp is None else interp
         xs, zs = rect_px_centres(rect, w, h)
         X = xs[None, :]
         Z = zs[:, None]
-        out = np.empty((h, w, 3), np.uint8)
+        out = np.empty((h, w, nch), np.uint8)
         out[:] = np.array(fill, np.uint8)
         idx = np.full((h, w), -1, np.int8)
         seam = np.zeros((h, w), bool)
         px = (rect['X1'] - rect['X0']) / w
+        sm = self.SEAM_M
+        ex = sm / (0.125 * MX)
+        ey = sm / (0.125 * MZ)
         for k, s in enumerate(self.sheets):
             # quick reject with the quad's world bounding box
             cx, cz = lonlat_to_world(*ohd_to_wgs(np.array([s.lon_w, s.lon_e]), np.array([s.lat_n, s.lat_s])))
@@ -317,10 +367,9 @@ class Mosaic:
             Xs, Zs = X[:, i0:i1], Z[j0:j1]
             fx, fy = s.world_to_quad(Xs, Zs, self.gshift)
             inside = (fx >= 0) & (fx < 1) & (fy >= 0) & (fy < 1)
-            sm = self.SEAM_M
-            ex = sm / (0.125 * MX)
-            ey = sm / (0.125 * MZ)
             near = inside & ((fx < ex) | (fx > 1 - ex) | (fy < ey) | (fy > 1 - ey))
+            if not inside.any() and s.name != 'Kaena':
+                continue
             col, row = s.world_to_px(Xs, Zs, self.corrected)
             col = col.astype(np.float32)
             row = row.astype(np.float32)
@@ -328,32 +377,40 @@ class Mosaic:
                 tab = cv2.remap(self._kaena_tab_map(), col, row, cv2.INTER_NEAREST,
                                 borderMode=cv2.BORDER_CONSTANT, borderValue=0) > 0
                 tab &= (fx < 0)
-                tab_near = tab & (fx > -ex)
+                near = near | (tab & (fx > -ex))
                 inside = inside | tab
-                near = near | tab_near
             if not inside.any():
                 continue
-            samp = cv2.remap(s.img, col, row, interp, borderMode=cv2.BORDER_REPLICATE)
-            o = out[j0:j1, i0:i1]
-            o[inside] = samp[inside]
-            idx[j0:j1, i0:i1][inside] = k
+            # restrict the sampling to the bounding box of the pixels that are actually used
+            jj, ii = np.nonzero(inside)
+            a0, a1, b0, b1 = jj.min(), jj.max() + 1, ii.min(), ii.max() + 1
+            ins = inside[a0:a1, b0:b1]
+            samp = self._sample(s, col[a0:a1, b0:b1], row[a0:a1, b0:b1], interp)
+            if samp.ndim == 2:
+                samp = samp[..., None]
+            o = out[j0 + a0:j0 + a1, i0 + b0:i0 + b1]
+            o[ins] = samp[ins]
+            idx[j0 + a0:j0 + a1, i0 + b0:i0 + b1][ins] = k
             seam[j0:j1, i0:i1] |= near
+            if self.source == 'raw' and len([t for t in self.sheets if t._img is not None]) > 6:
+                s.free()
         if fill_seams and seam.any():
             # replace the printed neat line by the nearest pixel that is clear of it
             from scipy import ndimage as ndi
-            ys, xs_ = np.nonzero(seam)
-            pad = int(np.ceil(4 * self.SEAM_M / px)) + 2
-            # work per connected block to keep the distance transform small
+            pad = int(np.ceil(4 * sm / px)) + 2
             lab, n = ndi.label(cv2.dilate(seam.astype(np.uint8), np.ones((3, 3), np.uint8)))
             for sl in ndi.find_objects(lab):
-                a0, a1 = max(0, sl[0].start - pad), min(h, sl[0].stop + pad)
-                b0, b1 = max(0, sl[1].start - pad), min(w, sl[1].stop + pad)
-                sub_seam = seam[a0:a1, b0:b1]
-                if sub_seam.all():
-                    continue
-                _, (iy, ix) = ndi.distance_transform_edt(sub_seam, return_indices=True)
-                sub = out[a0:a1, b0:b1]
-                sub[sub_seam] = sub[iy[sub_seam], ix[sub_seam]]
+                # long seams: process in chunks to keep the distance transform small
+                for a in range(sl[0].start, sl[0].stop, 2048):
+                    for b in range(sl[1].start, sl[1].stop, 2048):
+                        a0, a1 = max(0, a - pad), min(h, min(a + 2048, sl[0].stop) + pad)
+                        b0, b1 = max(0, b - pad), min(w, min(b + 2048, sl[1].stop) + pad)
+                        sub_seam = seam[a0:a1, b0:b1]
+                        if not sub_seam.any() or sub_seam.all():
+                            continue
+                        _, (iy, ix) = ndi.distance_transform_edt(sub_seam, return_indices=True)
+                        sub = out[a0:a1, b0:b1]
+                        sub[sub_seam] = sub[iy[sub_seam], ix[sub_seam]]
         if return_index:
             return out, idx
         return out
@@ -378,8 +435,8 @@ def draw_graticule(im, rect, step=0.005, label_every=1, color=(0, 90, 200), font
         font = ImageFont.load_default()
     lon_w, lat_n = world_to_lonlat(rect['X0'], rect['Z0'])
     lon_e, lat_s = world_to_lonlat(rect['X1'], rect['Z1'])
-    nd = max(0, int(np.ceil(-np.log10(step) - 1e-9)))
-    if step < 10 ** (-nd) * 0.99:
+    nd = 0
+    while nd < 6 and abs(round(step, nd) - step) > 1e-9:
         nd += 1
     col = tuple(color) + (150,)
     k0, k1 = int(np.ceil(lon_w / step - 1e-9)), int(np.floor(lon_e / step + 1e-9))
