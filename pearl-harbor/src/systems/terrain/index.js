@@ -246,7 +246,9 @@ const terrain = {
     const shared = {
       uShadowTex: { value: this.shadowTex }, uAlbedoGain: { value: 0.78 }, uUse41: { value: ground.zoneTex }, ...ground.uniforms,
       uGndTune: { value: new THREE.Vector4(1, 1, on41 ? 1 : 0, on41 ? 1 : 0) },      // albedo detail, normal detail, 1941 base ground, roads
-      uGndLight: { value: new THREE.Vector4(1.6, 0.75, 0.35, 0) },                    // sky-light scale, sky-light desaturation, specular environment scale
+      // sky-light scale, sky-light desaturation, specular environment scale.  Round 2 (lighting): the sky system now supplies the
+      // cloud light and bounce the old local compensation (1.6, 0.75) stood in for, so the ground takes the same ambient as everything else.
+      uGndLight: { value: new THREE.Vector4(1.0, 0.0, 0.35, 0) },
     };
     this.shared = shared;
     for (const key of ['island', 'harbor']) this.regions[key].material = makeMaterial(app, this.regions[key], shared);

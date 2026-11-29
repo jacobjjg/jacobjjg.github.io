@@ -34,6 +34,10 @@ export const LOOK = {
   skyKneeTwilight: 0.62, skyKneeDay: 1.8,
   // env.exposure by sun elevation (deg): a gentle lift at night / dawn on top of the adaptation above.
   exposureKeys: [[-18, 1.7], [-12, 1.65], [-6, 1.45], [0, 1.25], [6, 1.1], [17.2, 1.0], [45, 0.92], [90, 0.9]],
+  // env.shadowLift by sun elevation (deg): strength S of the post system's shadow lift (post/tone.js).  Day: the shadow side
+  // of things is opened by 1.75x; night and twilight are graded flatter still (the way film is printed for night), so that a
+  // moonlit deck and the water under it hold detail.
+  shadowLiftKeys: [[-18, 2.6], [-9, 2.6], [-4, 2.2], [0, 1.6], [6, 1.25], [17.2, 1.0], [90, 1.0]],
   // Diffuse sky light relative to the pure clear-sky model.  > 1 stands in for what the model leaves out on a
   // trade-wind morning: sunlit cumulus all round the horizon and the bright sea reflecting into the air.
   skyGain: 1.25,
@@ -63,8 +67,17 @@ export const LOOK = {
   // prefiltered radiance cube, and the HemisphereLight is black.  false: no environment map, the
   // HemisphereLight carries the ambient.  Custom shaders always use the hemisphere uniforms (same totals).
   environmentMap: true,
-  // Albedo of the surroundings that light the undersides of things (sea + land mix), with a slight sea tint.
-  ambientGroundAlbedo: [0.105, 0.125, 0.135],
+  // Light of the morning's cloud (round 2).  The clear-sky model knows nothing of the sunlit trade-wind cumulus all round the
+  // horizon, which on a partly cloudy morning sends about as much light down as the blue sky itself and is white, not blue.
+  // cloudLight = that light on a horizontal surface as a fraction of the direct beam's normal irradiance (sun, or moon at
+  // night); cloudLightWhite pulls its colour from the beam's colour toward neutral (cloud lit by a warm low sun AND by blue sky).
+  // With 0.13 the total diffuse light at 07:55 is 0.22 of the sun's normal irradiance with B/R 1.4 (clear-sky model alone:
+  // 0.09 and 2.8), inside the 0.18-0.30 measured for broken cumulus.  env.ambientSkyClear keeps the model's own share.
+  cloudLight: 0.13, cloudLightWhite: 0.5,
+  // Albedo of the surroundings that light the undersides of things: the light bounced up by ground and sea (aprons 0.4,
+  // dry grass and soil 0.15-0.25, harbor water with its sky reflection and glitter about 0.08), slightly warm.  One value
+  // for the whole film (a compromise between an airfield and open water).
+  ambientGroundAlbedo: [0.16, 0.152, 0.136],
   // Global fog (aerial perspective): extinction per metre at sea level by day (visual range 3.912 / density
   // = 60 km) + a little night / dawn haze over the harbor that burns off as the sun climbs to 32 deg.
   fogDensity: 6.5e-5,
@@ -98,10 +111,11 @@ export class SkyState {
     // outputs (plain arrays, linear RGB, three.js light units - see README)
     this.sunColor = [0, 0, 0]; this.moonColor = [0, 0, 0];
     this.ambientSky = [0, 0, 0]; this.ambientGround = [0, 0, 0];
+    this.ambientSkyClear = [0, 0, 0]; this.cloudLight = [0, 0, 0];   // the two parts of ambientSky: clear-sky model, cloud light
     this.skyZenith = [0, 0, 0]; this.skyHorizon = [0, 0, 0];
     this.fogColor = [0, 0, 0]; this.fogSunColor = [0, 0, 0];
     this.fogDensity = 6e-5; this.fogHeightFalloff = LOOK.fogHeightFalloff; this.fogSunPower = 6;
-    this.exposure = 1; this.preExposure = 1; this.K = 1;
+    this.exposure = 1; this.preExposure = 1; this.K = 1; this.shadowLift = 1;
     this.sunLutScale = [0, 0, 0]; this.moonLutScale = [0, 0, 0]; this.floorRadiance = [0, 0, 0];
     this.sunMsGain = 1;
     this.horizonAngle = Math.PI / 2; this.altitudeKm = 0.01;
@@ -220,9 +234,11 @@ export class SkyState {
       m.integrate(0.01, dx, dy, dz, sx, sy, 0, res, Infinity, 32);
       Es += lum(res.M) * ct / NM;
     }
-    const Eh = lum(p.T) * sy + g * lum(p.Esky);
+    // cloud light (horizon-weighted, see envmap.js): a card tilted toward the low sun sees about 0.7 of what a level one gets
+    const Ecloud = LOOK.cloudLight * lum(p.T);
+    const Eh = lum(p.T) * sy + g * lum(p.Esky) + Ecloud;
     const Eground = lum(LOOK.ambientGroundAlbedo) * Eh * (1 - sy) / 2;
-    this.K = Math.PI / (lum(p.T) + g * Es + Eground);
+    this.K = Math.PI / (lum(p.T) + g * Es + 0.7 * Ecloud + Eground);
   }
 
   /**
@@ -278,9 +294,16 @@ export class SkyState {
       this.floorRadiance[c] = n * L.nightFloor[c];
       this.sunColor[c] = s * sun.T[c];
       this.moonColor[c] = n * this.moonE0 * moon.T[c];
-      this.ambientSky[c] = s * sunFade * sun.Esky[c] + n * (moonSky * moon.Esky[c] + Math.PI * L.nightFloor[c]);
+      this.ambientSkyClear[c] = s * sunFade * sun.Esky[c] + n * (moonSky * moon.Esky[c] + Math.PI * L.nightFloor[c]);
       this.skyZenith[c] = s * sunFade * sun.zenith[c] + n * (moonSky * moon.zenith[c] + L.nightFloor[c]);
       this.skyHorizon[c] = s * sunFade * sun.horizon[c] + n * (moonSky * moon.horizon[c] + 1.6 * L.nightFloor[c]);
+    }
+    // cloud light: the direct beams (sun and moon, as they reach the ground here) scattered down by the morning's cumulus
+    const cl = L.cloudLight, cw = L.cloudLightWhite;
+    const beamS = lum(this.sunColor), beamM = lum(this.moonColor);
+    for (let c = 0; c < 3; c++) {
+      this.cloudLight[c] = cl * (lerp(this.sunColor[c], beamS * wb[c], cw) + lerp(this.moonColor[c], beamM * wb[c] * mt[c] / lum(mt), cw));
+      this.ambientSky[c] = this.ambientSkyClear[c] + this.cloudLight[c];
     }
     const sinS = Math.max(sunSin, 0), sinM = Math.max(moonSin, 0);
     let Eh = 0;
@@ -335,6 +358,7 @@ export class SkyState {
 
     // ---- exposure -----------------------------------------------------------------------------------------
     this.exposure = keyed(L.exposureKeys, sunEl);
+    this.shadowLift = keyed(L.shadowLiftKeys, sunEl);
     return this;
   }
 

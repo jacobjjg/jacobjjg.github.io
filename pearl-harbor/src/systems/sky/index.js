@@ -134,6 +134,9 @@ const sky = {
     env.moonColor.setRGB(st.moonColor[0], st.moonColor[1], st.moonColor[2]);
     env.ambientSky.setRGB(st.ambientSky[0], st.ambientSky[1], st.ambientSky[2]);
     env.ambientGround.setRGB(st.ambientGround[0], st.ambientGround[1], st.ambientGround[2]);
+    // the two parts of ambientSky (additive fields): the clear-sky model's own light and the light of the morning's cloud
+    (env.ambientSkyClear || (env.ambientSkyClear = new THREE.Color())).setRGB(st.ambientSkyClear[0], st.ambientSkyClear[1], st.ambientSkyClear[2]);
+    (env.cloudLight || (env.cloudLight = new THREE.Color())).setRGB(st.cloudLight[0], st.cloudLight[1], st.cloudLight[2]);
     env.skyZenith.setRGB(st.skyZenith[0], st.skyZenith[1], st.skyZenith[2]);
     env.skyHorizon.setRGB(st.skyHorizon[0], st.skyHorizon[1], st.skyHorizon[2]);
     env.fogColor.setRGB(st.fogColor[0], st.fogColor[1], st.fogColor[2]);
@@ -142,6 +145,7 @@ const sky = {
     env.fogHeightFalloff = st.fogHeightFalloff;
     env.fogSunPower = st.fogSunPower;
     env.exposure = st.exposure;
+    env.shadowLift = st.shadowLift;            // strength of the post system's shadow lift (post/tone.js)
     env.preExposure = st.preExposure;          // extra, for the curious: natural light = physical x this
     env.horizontalIrradiance = st.horizontalIrradiance;
     // wind: the Oahu trade wind near the island, the fresher easterly of the launch area far to the north
@@ -294,6 +298,7 @@ const sky = {
       const g = st.ambientGround;
       em.uniforms.uEnvGround.value.set(g[0] / Math.PI, g[1] / Math.PI, g[2] / Math.PI, clamp(st.altitudeKm * 1000, 30, 4000));
       em.uniforms.uEnvFog.value = st.fogDensity;
+      em.uniforms.uEnvCloud.value.set(st.cloudLight[0] / 1.44, st.cloudLight[1] / 1.44, st.cloudLight[2] / 1.44);
     };
     const f = this._envFront;
     if (app.time.jumped || !f) {
@@ -331,7 +336,12 @@ const sky = {
   /** Diagnostics for dev tools / tests. */
   debug() {
     const st = this.state, r = (a) => a.map((x) => +x.toPrecision(4));
+    const key = this.keyIsMoon ? st.moonColor : st.sunColor, kl = Math.max(lum3(key), 1e-12);
     return {
+      // diffuse light on a horizontal surface relative to the key light's normal irradiance, and its blue / red ratio
+      ambientRatio: +(lum3(st.ambientSky) / kl).toFixed(3), ambientBR: +(st.ambientSky[2] / Math.max(st.ambientSky[0], 1e-12)).toFixed(2),
+      ambientClearRatio: +(lum3(st.ambientSkyClear) / kl).toFixed(3), ambientClearBR: +(st.ambientSkyClear[2] / Math.max(st.ambientSkyClear[0], 1e-12)).toFixed(2),
+      ambientSkyClear: r(st.ambientSkyClear), cloudLight: r(st.cloudLight), shadowLift: +(this.app.env.shadowLift || 0).toFixed(3),
       sunElevation: +st.sunElevation.toFixed(2), moonElevation: +st.moonElevation.toFixed(2), keyIsMoon: !!this.keyIsMoon,
       preExposure: +st.preExposure.toPrecision(4), exposure: +st.exposure.toFixed(3), K: +st.K.toFixed(3),
       sunColor: r(st.sunColor), moonColor: r(st.moonColor), ambientSky: r(st.ambientSky), ambientGround: r(st.ambientGround),

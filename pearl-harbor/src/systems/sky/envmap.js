@@ -25,12 +25,17 @@ const SRC_FRAG = /* glsl */`
 ${GLSL_SKY}
 uniform vec4 uEnvGround;    // rgb: radiance of the surroundings below the horizon, a: eye height (m) used for its aerial perspective
 uniform float uEnvFog;      // fog extinction (1/m)
+uniform vec3 uEnvCloud;     // cloud light (SkyState.cloudLight / 1.44): radiance of the cumulus the clear-sky model lacks
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
   vec3 col;
-  if (d.y > 0.0) col = phSkyRadiance(d);
-  else {
+  if (d.y > 0.0) {
+    // horizon-weighted (cumulus stand all round the horizon in perspective); 2 pi * integral( (0.35 + 0.65 (1 - y)^2) y dy ) = 1.44,
+    // so a horizontal surface receives exactly SkyState.cloudLight from it
+    float h = 1.0 - d.y;
+    col = phSkyRadiance(d) + uEnvCloud * (0.35 + 0.65 * h * h);
+  } else {
     float dist = uEnvGround.a / max(-d.y, 2e-3);
     col = mix(uEnvGround.rgb, phSkyFog(d), 1.0 - exp(-uEnvFog * dist));
   }
@@ -144,7 +149,7 @@ export class SkyEnvMap {
     this.source = cubeTarget(this.size, 'auto');
     this.targets = [cubeTarget(this.size, 'pmrem'), cubeTarget(this.size, 'pmrem')];
     this.front = 0;                 // index of the target currently visible to the scene
-    this.uniforms = { ...skyUniforms, uEnvGround: { value: new THREE.Vector4(0.02, 0.03, 0.04, 30) }, uEnvFog: { value: 6e-5 } };
+    this.uniforms = { ...skyUniforms, uEnvGround: { value: new THREE.Vector4(0.02, 0.03, 0.04, 30) }, uEnvFog: { value: 6e-5 }, uEnvCloud: { value: new THREE.Vector3(0, 0, 0) } };
     this.srcScene = new THREE.Scene();
     const srcMesh = new THREE.Mesh(fullScreenTriangle(), new THREE.ShaderMaterial({
       name: 'SkyEnvSource', uniforms: this.uniforms, vertexShader: SRC_VERT, fragmentShader: SRC_FRAG,

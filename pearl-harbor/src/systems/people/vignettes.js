@@ -193,7 +193,7 @@ export async function createPopulation(app, o = {}) {
         if (d.sitUntil) tl.hold('sit_ground', tOf(d.sitUntil), face + 180);
         if (from && from.f === a.f) { if (a.f === 1 && C.deck) runOnDeck(C, tl, post); else tl.go('run', post, {}); }
         tl.hold(k === 0 ? 'idle' : 'kneel', Math.max(tl.t + 0.4, fire), face);
-        tl.hold(k === 0 ? (d.gunnerClip || 'gunner') : (k % 2 ? 'kneel' : (n > 3 ? 'loader' : 'crouch')), until, k === 0 ? face : face + ang * 40, k === 0 ? ((d.gunnerClip || 'gunner') === 'gunner' && d.mount !== false ? { prop: 'mg' } : undefined) : { prop: 0 });
+        tl.hold(k === 0 ? (d.gunnerClip || 'gunner') : (k % 2 ? 'kneel' : (n > 3 ? 'loader' : 'point_sky')), until, k === 0 ? face : face + ang * 40, k === 0 ? ((d.gunnerClip || 'gunner') === 'gunner' && d.mount !== false ? { prop: 'mg' } : undefined) : { prop: 0 });
         runSteps(C, tl, d.steps, Vg, d, a);
       }
     },
@@ -286,10 +286,10 @@ export async function createPopulation(app, o = {}) {
       const work = [['hose', 2], ['idle', 2], ['kneel', 1], ['haul', 1]];
       let tOrder = tB + 150;
       for (let i = 0; i < d.n; i++) {
-        const named = d.names && d.names[i], pos = D.sample(C.rnd, { z0: d.z0, z1: d.z1 });
+        const named = d.names && d.names[i], pos = D.sample(C.rnd, { z0: d.z0, z1: d.z1, side });
         const tl = C.man({ t: Vg.t0 + C.rnd() * 20, pos, frame: 1, dress: named && d.nameDress ? d.nameDress : dressOfD(C, mix), name: named || null, steady: true });
         tl.hold(named ? 'direct' : C.pick([['idle', 2], ['hose', 1], ['look_up', 1], ['kneel', 1]]), tB + C.rnd() * 0.35);
-        const w = E.localToWorld(tB, [side * (hb + 5 + C.rnd() * 14), 0, pos[2] + (C.rnd() - 0.5) * 10], V3());
+        const w = E.localToWorld(tB, [side * (hb + 4 + C.rnd() * 11), 0, pos[2] + (C.rnd() - 0.5) * 8], V3());
         if (!C.isWater(w.x, w.z)) { tl.wait('collapse_back', 1.15); tl.wait('lie_dead', 30 + C.rnd() * 40); tl.wait('kneel', 3); tl.hold('idle', Vg.t1); continue; }
         tl.go('fall', [w.x, 0, w.z], { frame: 0, dur: 1.5 + C.rnd() * 0.5, arc: 2.2 + C.rnd() * 1.5, len: 6 });
         tl.oilAt(tl.t, d.oil || 0.8);
@@ -327,7 +327,7 @@ export async function createPopulation(app, o = {}) {
         for (let i = 0; i < per; i++) {
           const [lat, back] = POSTS[i % POSTS.length], P0 = C.w(sl.x + rx * lat - fx * back, sl.z + rz * lat - fz * back), P1 = C.w(P0[0] + fx * 0.4, P0[2] + fz * 0.4);
           const tl = C.man({ t: tS + C.rnd() * 10, pos: near(C, { f: 0, p: [sl.x - fx * 35 + rx * lat * 4, 0, sl.z - fz * 35 + rz * lat * 4] }, 10), frame: 0, dress: dressOfD(C, d.dress) });
-          tl.go('run', P0, { speed: 3.8 + C.rnd() * 1.4 }); tl.face = sl.h;
+          tl.go('run', P0, { speed: 3.8 + C.rnd() * 1.4 }); tl.face = sl.h; tl.p.role = 'push';
           let th = Math.max(tl.t + 1, tS + 30), nh = 0;
           while (th < until - per0 - 4 && nh++ < 36) { tl.hold('push', th, sl.h); tl.go('push', P1, { dur: 1.3 }); tl.go('push', P0, { dur: 1.7, keepFace: true }); th += per0; }
           if (th < until - 60) { tl.hold('push', th, sl.h); tl.hold(C.pick([['kneel', 2], ['idle', 2], ['look_up', 1], ['sit_ground', 1]]), until); } else tl.hold('push', until, sl.h);

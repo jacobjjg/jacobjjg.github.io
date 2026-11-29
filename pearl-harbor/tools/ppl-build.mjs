@@ -64,7 +64,7 @@ const STAGING = {
   oklahoma_capsizes_men_walk_the_hull: {
     frame: { entity: 'oklahoma', spot: 'midships' }, radius: 130, window: ['07:56:30', '10:00:00'],
     stage: [{ gen: 'abandon', n: 150, mode: 'capsize', from: '07:57:00', to: '08:04:30', oil: 0.8, toward: { place: 'ford_island_nas' } }],
-    camera: { dist: 170, az: 215, el: 10, fov: 32, t: '08:06:00' },
+    camera: { dist: 130, az: 215, el: 10, fov: 32, t: '08:03:30' },
     notes: ['150 figures stand for "hundreds". A third jump from the high side early, a sixth slide off the low side, half go over the starboard rail and round the hull with the roll (timed from the ship\'s list curve).'],
   },
   utah_capsizes_tomich_stays_below: {
@@ -125,7 +125,7 @@ const STAGING = {
       { gen: 'men', n: 60, at: { obj: 'wheeler_tent_8' }, r: 45, dress: [['skivvies', 5], ['pyjamas', 1], ['army_khaki', 3]], from: '07:51:15', spread: 70, steps: [{ go: { away: 70 }, r: 30, clip: 'run' }, { hold: [['prone', 3], ['crouch', 3], ['look_up', 1]], until: '08:01:00', jitter: 240 }, { go: { row: 'wheeler_field' }, r: 12, clip: 'run' }, { hold: [['push', 0], ['idle', 2], ['kneel', 1], ['look_up', 1]], until: '08:25:00' }] },
       { gen: 'pushCrews', base: 'wheeler_field', crews: 6, per: 5, from: '07:59:00', spread: 200, until: '08:25:00', dress: [['army_khaki', 3], ['skivvies', 3], ['coveralls', 2]] },
     ],
-    camera: { dist: 90, az: 140, el: 12, fov: 32, t: '08:04:00' },
+    camera: { dist: 30, az: 140, el: 10, fov: 32, t: '08:06:00', focus: { role: 'push' } },
   },
   welch_and_taylor_drive_to_haleiwa: {
     frame: { world: { row: 'haleiwa_field' } }, radius: 90, window: ['08:10:00', '08:32:00'],
@@ -142,7 +142,7 @@ const STAGING = {
       { gen: 'men', n: 1, name: ['Husband E. Kimmel'], at: { obj: 'makalapa_house_1', dx: -9 }, dress: 'officer_whites', steady: true, steps: [{ go: { anchor: true }, clip: 'run' }, { hold: 'idle', until: '08:02:00', face: 262 }, { go: { anchor: true, dx: 14, dz: 22 }, clip: 'walk', speed: 2 }, { end: true }] },
       { gen: 'men', n: 1, name: ['Mrs John B. Earle'], at: { anchor: true, dx: 2.5, dz: 1.5 }, dress: 'civilian_f', steady: true, steps: [{ hold: 'look_up', until: '08:03:00', face: 258 }] },
     ],
-    camera: { dist: 16, az: 80, el: 8, fov: 30, t: '07:58:00', focus: { person: 'Husband E. Kimmel' } },
+    camera: { dist: 14, az: 190, el: 6, fov: 30, t: '07:58:00', focus: { person: 'Husband E. Kimmel' } },
     notes: ['Which Makalapa house was Kimmel\'s is not in the dossier: the lawn is placed 22 m west of the first modelled Makalapa quarters, facing Battleship Row (bearing about 262).'],
   },
   naval_hospital_nurses: {
@@ -303,8 +303,8 @@ const STAGING = {
   },
   vestal_cassin_young_swims_back: {
     frame: { entity: 'vestal', spot: 'midships' }, radius: 90, window: ['08:01:00', '08:40:00'],
-    stage: [{ gen: 'overboard', t: '08:06:07', n: 24, side: 1, back: 0.75, board: 4, names: ['Cassin Young'], nameDress: 'officer_whites', orderUntil: '08:14:00', waverers: 8, oil: 0.85 }],
-    camera: { dist: 75, az: 150, el: 22, fov: 30, t: '08:06:55' },
+    stage: [{ gen: 'overboard', t: '08:06:07', n: 24, side: 1, back: 0.75, board: 4, z0: -18, z1: 26, boardSpread: 14, names: ['Cassin Young'], nameDress: 'officer_whites', orderUntil: '08:14:00', waverers: 8, oil: 0.85 }],
+    camera: { dist: 55, az: 150, el: 30, fov: 30, t: '08:06:40' },
     notes: ['24 figures stand for "about 100 men blown overboard"; they go over the starboard (channel) side, away from Arizona. Three in four swim back and climb aboard amidships (no ladder is modelled: they climb the plating); Young is first back and orders the men at the rail to their stations until 08:14 (interpolated). His earlier turn at the 3-inch gun and the axes on the mooring lines are not drawn.'],
   },
   hickam_mess_hall_bombed: {
@@ -314,7 +314,7 @@ const STAGING = {
       { gen: 'men', n: 10, at: { anchor: true }, r: 30, dress: ARMY, from: '08:02:30', spread: 240, steps: [{ hold: [['lie_wounded', 3], ['sit_ground', 2]], until: '08:45:00' }] },
       { gen: 'stretcher', parties: 4, a: { anchor: true }, b: { obj: 'hickam_station_hospital', dx: 45, dz: 40 }, rb: 16, from: '08:04:00', spread: 300, until: '08:45:00', dress: 'army_khaki', hat: 'none', casualtyDress: ARMY },
     ],
-    camera: { dist: 90, az: 150, el: 13, fov: 32, t: '08:04:30' },
+    camera: { dist: 80, az: 250, el: 14, fov: 32, t: '08:04:30' },
     notes: ['The bomb is taken at 08:01 inside the recorded 08:00-08:05 span; 46 runners stand for "several hundred"; the "doors and mattresses" are drawn as litters carried to the station hospital lawn (straight line, about 220 m).'],
   },
   hickam_hospital_annie_fox: {

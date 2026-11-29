@@ -37,8 +37,9 @@ Levels of detail, chosen per instance on the GPU (no per-instance CPU work per f
   constant). The side views are baked from the model itself, the pair of views follows the lean of the coconut trunk,
   the top view takes over when seen from above. One draw call for every card of every kind.
 - **ground shadow**: a soft ellipse thrown along the sun (length from the sun's height, crown and trunk separately, a
-  contact patch under wide crowns) for everything the real shadow map does not cover; never on water, fades with fog,
-  cloud shadow and mountain shadow. One draw call (transparent, depth-biased like the installation decals).
+  contact patch under wide crowns) for everything the real shadow map does not cover; its four corners are put on the
+  height field (`app.height.texture`), it is never drawn on water and fades with fog, cloud shadow and mountain
+  shadow. One draw call (transparent, depth-biased like the installation decals).
 - Cross-fades are ordered dither with complementary thresholds (model in = card out), so nothing pops or doubles.
   Beyond the far range nothing is drawn: the terrain texture carries the forest; cards drift toward the terrain colour
   under them as they near their far range (where the land class is vegetation and the terrain shows the imagery).
@@ -92,8 +93,8 @@ kind (+0.5 = may tint toward the terrain), width multiplier, near range, far ran
 ## Runtime (index.js)
 
 - Cells are generated lazily around the camera: tier 0 (trees) out to the far range, tier 1 (close detail) out to
-  440 m, with a 150 m prefetch ring; one cell per tier per frame at most (measured 0.1-0.4 ms for a tree cell,
-  0.6-2 ms for a detail cell, node), everything at once on the first frames, after `time.jumped`, after a camera jump
+  440 m, with a 150 m prefetch ring; one cell per frame at most (measured 0.1-0.6 ms for a tree cell,
+  0.6-2.5 ms for a detail cell, node), everything at once on the first frames, after `time.jumped`, after a camera jump
   of more than 160 m and in screenshot mode (`manual=1`). Cells sort their instances by far range, so "what is visible
   from distance d" is a prefix. Cached cells are bounded (`TUNE.maxCells`, least recently needed dropped first).
 - The instance buffers (one interleaved buffer for cards + shadows, one per model group) are re-filled when the camera
@@ -105,7 +106,7 @@ kind (+0.5 = may tint toward the terrain), width multiplier, near range, far ran
 
 | member | description |
 | --- | --- |
-| `stats` | `{ initMs, kitMs, cards, models, modelsByGroup[5], cells, cached, generated, rebuilds, rebuildMs, genMs, triangles, drawCalls }` |
+| `stats` | `{ initMs, kitMs, cards, models, modelsByGroup[5], cells, cached, generated, rebuilds, rebuildMs, genMs, triangles, drawCalls, maxSurveyMs, maxGenMs, maxRebuildMs }` |
 | `field` | the placement field: `generate(cx, cz, tier)`, `blockedAt(x, z, pad)`, `wetAt(x, z)`, `maskAt(x, z)`, `classAt(x, z)`, `siteAt`, `groveAt`, `stats` |
 | `treesNear(x, z, r)` | plants of the generated cells within `r` metres: `[{ x, y, z, h, kind }]` (kind = index into `KINDS` of field.js) |
 | `kit` | `{ groups, leafTex, atlas, KA, KB }` |
@@ -125,8 +126,30 @@ densities in `generate`. kit.js: the builders (`buildPalm`, `buildBroad`, ...), 
 bottom, opacity, contact occlusion per kind).
 
 Quality tiers: `low` = palms and big trees near bases and towns only (no close detail, no scatter in open country),
-ranges x 0.4 / 0.55, no shadow maps (ground shadows for everything); `medium` ranges x 0.75 / 0.8; `high` and `ultra`
-full ranges, `ultra` 1.5 x the card cap.
+far / near ranges x 0.4 / 0.55, no shadow maps (ground shadows for everything), impostor atlas baked without
+supersampling; `medium` ranges x 0.75 / 0.8; `high` and `ultra` full ranges, `ultra` 1.5 x the card cap.
+
+## Performance (measured, headless software GL on a shared 4-core machine, 960 x 540, all systems loaded)
+
+| | low | medium | high |
+| --- | --- | --- | --- |
+| init (field + kit incl. atlas bake and read-back) | 1.2-1.6 s | 2.2 s | 2.0-3.9 s |
+| card instances in view | 120-500 | 870-4,200 | 560-10,500 |
+| full models in view | 0-85 | 0-204 | 0-492 |
+| vegetation draw calls (incl. shadow pass) | 2-5 | 2-12 | 2-12 |
+| vegetation triangles submitted | 1-44 k | 10-113 k | 5-197 k |
+
+Worst cases at `high`: 12 draw calls in a Honolulu street (all five model groups, each also in the shadow pass, plus
+cards and ground shadows); 197 k triangles inside the Manoa forest (10.5 k cards, 492 models); Opana 151 k; Hickam
+parade ground 148 k. Budget: 12 draw calls, 350 k triangles, 22 k cards (`TUNE.cardCap`), 60 k instances alive.
+Triangles are what is submitted: instances outside their range are collapsed in the vertex shader but still counted.
+
+CPU (`update`): 0.0004-0.001 ms per frame with the camera at rest; flying at 100 m/s for 30 s (1,800 frames at 60 Hz)
+0.02-0.26 ms per frame on average. A live frame does at most one of: survey (which cells matter), generate one cell,
+re-fill the instance buffers. On the loaded test machine each of those showed outliers (survey up to 5 ms, one cell
+up to 8 ms, re-fill up to 5 ms; 12 of 1,800 frames above 4 ms at `high`); unloaded, in node, a tree cell takes
+0.13 ms (median) / 0.6 ms (99 %), a detail cell 0.6 ms / 2.5 ms. The hitch budget of 4 ms is therefore met in the
+typical case but not demonstrated on real hardware - measure there before relying on it.
 
 ## Reconstruction notes
 
@@ -163,7 +186,8 @@ Nothing here is surveyed: there is no 1941 tree map of Oahu in the research. Wha
 - Far cards are lit with a rounded pseudo normal, not a baked normal map; under a very low sun a card crown is
   flatter than the model it replaces.
 - Cards do not cast into the shadow map: beyond the model range a tree throws only its soft ground shadow, which does
-  not fall on walls, decks or other trees, and is a flat quad tilted to the ground slope at the trunk.
+  not fall on walls, decks or other trees and is one quad (it cuts through bumps shorter than itself). On the `low`
+  tier (no shadow maps) palms have only these soft shadows; at eye level they are faint.
 - Trunk spacing is enforced inside a cell only; crowns of big trees in neighbouring cells can interpenetrate.
 - Plantings do not know about people, vehicles or parked aircraft placed at run time by other systems beyond the
   static data listed above; `blockedAt` / `treesNear` are there for those systems to query.
@@ -171,4 +195,5 @@ Nothing here is surveyed: there is no 1941 tree map of Oahu in the research. Wha
 - Cane is cards near the camera only (crossed planes: fine from eye level across the field, weak when the camera
   stands inside the crop); pineapple rows, taro, lawns and hedgerows are left to the terrain texture.
 - Shrubs, scrub, banana and cane have no full model: within a few metres they are visibly crossed planes.
-- Checked on the headless software renderer only; GPU frame times are not measured.
+- Checked on the headless software renderer only (`low`, `medium`, `high`); GPU frame times are not measured.
+- Wind sway, the dithered cross-fades and the lazy generation were checked in still frames only, not in motion.

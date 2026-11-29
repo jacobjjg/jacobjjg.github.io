@@ -2381,11 +2381,11 @@
     }
    ],
    "camera": {
-    "dist": 170,
+    "dist": 130,
     "az": 215,
     "el": 10,
     "fov": 32,
-    "t": "08:06:00"
+    "t": "08:03:30"
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -3536,6 +3536,9 @@
      "side": 1,
      "back": 0.75,
      "board": 4,
+     "z0": -18,
+     "z1": 26,
+     "boardSpread": 14,
      "names": [
       "Cassin Young"
      ],
@@ -3546,11 +3549,11 @@
     }
    ],
    "camera": {
-    "dist": 75,
+    "dist": 55,
     "az": 150,
-    "el": 22,
+    "el": 30,
     "fov": 30,
-    "t": "08:06:55"
+    "t": "08:06:40"
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -6400,9 +6403,9 @@
     }
    ],
    "camera": {
-    "dist": 16,
-    "az": 80,
-    "el": 8,
+    "dist": 14,
+    "az": 190,
+    "el": 6,
     "fov": 30,
     "t": "07:58:00",
     "focus": {
@@ -6934,9 +6937,9 @@
     }
    ],
    "camera": {
-    "dist": 90,
-    "az": 150,
-    "el": 13,
+    "dist": 80,
+    "az": 250,
+    "el": 14,
     "fov": 32,
     "t": "08:04:30"
    },
@@ -8111,11 +8114,14 @@
     }
    ],
    "camera": {
-    "dist": 90,
+    "dist": 30,
     "az": 140,
-    "el": 12,
+    "el": 10,
     "fov": 32,
-    "t": "08:04:00"
+    "t": "08:06:00",
+    "focus": {
+     "role": "push"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",

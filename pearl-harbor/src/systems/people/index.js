@@ -73,10 +73,11 @@ export default {
     return G;
   },
   getGroup(id) { return this.pop.byId.get(id) || null; },
-  /** the subject of a vignette (camera.focus: { person: name } | { boat: index }) at sim time t, or null: what its entity reports as its position */
+  /** the subject of a vignette (camera.focus: { person: name } | { boat: index } | { role: 'push' | 'gun' | ... }) at sim time t, or null: what its entity reports as its position */
   _focus(v, G, t, out) {
     const f = v.camera.focus;
     if (f.person) return this.personPosition(f.person, t, out);
+    if (f.role) { if (!G.built) this.pop.ensureBuilt(G); G.prepare(t, null); for (const p of G.people) if (p.role === f.role && evalPerson(p, t, G, this.out2)) return out.set(this.out2.x, this.out2.y + 1.0, this.out2.z); return null; }
     if (f.boat != null) { if (!G.built) this.pop.ensureBuilt(G); const b = G.boats[f.boat]; if (!b) return null; const F = frameFromBoat(this._bf || (this._bf = makeFrame()), b, t); return out.set(F.ox, 1.0, F.oz); }
     return null;
   },
@@ -174,7 +175,7 @@ export default {
           }
         }
       }
-      for (let i = 0; i < G.boats.length; i++) { const F = G.frames[2 + i], b = G.boats[i]; if (t < b.knots[0][0] - 600 || t > b.knots[b.knots.length - 1][0] + 600) continue; if (_v.set(F.ox, 0, F.oz).distanceTo(cp) < maxD * 2) crowd.boat(F.ox, F.oy, F.oz, b.length, -F.heading * DEG); }
+      for (let i = 0; i < G.boats.length; i++) { const F = G.frames[2 + i], b = G.boats[i]; if (t < b.knots[0][0] - 600 || t > b.knots[b.knots.length - 1][0] + 600) continue; if (_v.set(F.ox, 0, F.oz).distanceTo(cp) < maxD * 2) crowd.boat(F.ox, F.oy, F.oz, b.length, F.heading * DEG); }
     }
     crowd.end();
     st.groups = pop.groups.length; st.active = active; st.near = cand.length; st.people = people; st.drawn = drawn; st.hero = crowd.stats.hero; st.mid = crowd.stats.mid; st.far = crowd.stats.far;

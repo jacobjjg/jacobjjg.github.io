@@ -10,6 +10,7 @@
 // See README.md for the public API, the grade parameters and the director contract.
 import * as THREE from 'three';
 import { clamp } from '../../core/math.js';
+import { GLSL_TONE, TONE, toneUniform } from './tone.js';
 
 // ---- tunables (documented in README.md; live-editable through post.tuning) ---------------------------
 export const TUNING = {
@@ -19,6 +20,9 @@ export const TUNING = {
   bloomClamp: 48,         // fireflies / sun disc are clamped to this before blurring
   bloomStrength: 0.55,    // gain of the summed bloom in the composite
   bloomWeights: [0.42, 0.27, 0.17, 0.09, 0.05],   // 1/2 .. 1/32 resolution: tight core, short skirt (no whole-frame haze)
+  // tone: shadow lift before ACES (see tone.js).  shadowLift = null follows app.env.shadowLift (the sky system: about 1 by day,
+  // 2.6 at night); a number overrides it.  shadowLiftGain scales whatever is used (0 = the plain ACES toe of round 1).
+  shadowLift: null, shadowLiftGain: 1.0,
   // grade (applied after ACES, in display-referred sRGB-encoded space)
   lift: 0.014,            // black level: pure black becomes 1.4 % grey
   shoulder: 0.05,         // highlight roll-off: display white ends at 1 - shoulder/2
@@ -113,14 +117,8 @@ float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return f
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y); }
 
-// ACES filmic (Stephen Hill's RRT+ODT fit) - identical to THREE.ACESFilmicToneMapping, input already exposed
-vec3 rrtOdt(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
-vec3 aces(vec3 c) {
-  const mat3 inM = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
-  const mat3 outM = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
-  return clamp(outM * rrtOdt(inM * (c / 0.6)), 0.0, 1.0);
-}
-vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+uniform vec3 uTone;          // shadow lift: strength, pivot, normalisation (tone.js)
+${GLSL_TONE}
 
 void main() {
   float aspect = uOutRes.x / uOutRes.y;
@@ -152,6 +150,7 @@ void main() {
   hdr *= 1.0 + news * uNewsA.y * (h11(film * 3.7 + 0.5) - 0.5 + 0.35 * sin(film * 1.9));
   hdr = hdr * (1.0 + 6.0 * uFlash) + vec3(uFlash * uFlash * 10.0);
 
+  hdr = phShadowLift(hdr, uTone);                        // open the shadows (scene-linear, hue kept, mid grey held)
   vec3 col = toSRGB(aces(hdr));                          // display-referred, sRGB-encoded from here on
 
   // ---- documentary grade ----
@@ -286,7 +285,7 @@ export default {
         tScene: { value: this.sceneRT.texture }, tBloom: { value: null },
         uOutRes: { value: new THREE.Vector2(1, 1) }, uSceneTexel: { value: new THREE.Vector2(1, 1) },
         uExposure: { value: 1 }, uBloom: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uLetterbox: { value: 0 }, uNews: { value: 0 },
-        uSeed: { value: 0 }, uFilm: { value: 0 }, uGrainScale: { value: 1 },
+        uSeed: { value: 0 }, uFilm: { value: 0 }, uGrainScale: { value: 1 }, uTone: { value: new THREE.Vector3(0, TONE.pivot, 1) },
         uGradeA: { value: new THREE.Vector4() }, uGradeB: { value: new THREE.Vector4() }, uNewsA: { value: new THREE.Vector4() }, uNewsB: { value: new THREE.Vector4() },
       }, this.bloomOn ? { USE_BLOOM: 1 } : {});
 
@@ -434,6 +433,9 @@ export default {
 
     // ---- 3. composite to the canvas ----
     u.uExposure.value = exposure;
+    const lift = (T.shadowLift != null ? T.shadowLift : (app.env && app.env.shadowLift != null ? app.env.shadowLift : TONE.defaultLift)) * T.shadowLiftGain;
+    toneUniform(lift, u.uTone.value);
+    st.exposure = exposure; st.shadowLift = lift;
     u.uFade.value = fade; u.uFlash.value = flash; u.uLetterbox.value = letterbox; u.uNews.value = this._news;
     u.uSeed.value = seed % 4093; u.uFilm.value = film % 8191;
     u.uGradeA.value.set(T.lift, T.shoulder, T.contrast, T.saturation);
