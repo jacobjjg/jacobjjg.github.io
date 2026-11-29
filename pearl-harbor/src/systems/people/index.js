@@ -14,7 +14,7 @@ import { CLIPS, clipId } from './crowd_clips.js';
 
 const HERO_D = 46, MID_D = 190, FAR_D = 1500, SHADOW_D = 130, RIPPLE_D = 320;   // metres at a 35 deg lens
 const POSE_CLIP = { sit: 'sit', sit_scope: 'operate', sit_plot: 'operate', phone: 'phone', stand: 'idle', walk: 'walk' };
-const _c = new THREE.Vector3(), _s = new THREE.Sphere(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _an = new THREE.Vector3(), _v = new THREE.Vector3();
+const _c = new THREE.Vector3(), _s = new THREE.Sphere(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _an = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 export default {
   id: 'people',
@@ -27,7 +27,7 @@ export default {
     this.cap = Math.max(200, Math.round(4000 * (app.quality.crowd != null ? app.quality.crowd : 1)));
     this.crowd = createCrowd(app, { cap: this.cap, heroCap: Math.round(this.cap * 0.15), midCap: Math.round(this.cap * 0.45) });
     this.pop = await createPopulation(app);
-    this.out = makeOut(); this.cand = [];
+    this.out = makeOut(); this.out2 = makeOut(); this.cand = [];
     this.stats = { groups: 0, active: 0, built: 0, people: 0, drawn: 0, hero: 0, mid: 0, far: 0, calls: 0, triangles: 0, cap: this.cap, buildMs: 0 };
     this.gen = behaviours; this.clips = CLIPS;
     // one entity per vignette so the director can point cameras at them
@@ -37,6 +37,24 @@ export default {
       app.registry.add({ id: v.entityId, kind: 'group', side: v.research && /akagi|kido|fuchida|iida|sakamaki|niihau/.test(v.id) ? 'jp' : 'us', name: v.title, radius: G ? Math.min(G.radius, 80) : 30,
         getPosition: (t, out = new THREE.Vector3()) => (G ? G.getCenter(Math.max(t0, Math.min(t1, t)), out) : out.copy(fixed)), isActive: (t) => t >= t0 && t <= t1,
         info: { vignette: v.id, staged: !!G, confidence: v.research.confidence, posConfidence: v.research.posConfidence, count: v.research.count, text: (v.research.actions || [])[0] || '', camera: v.camera || null } });
+    }
+    // one entity per NAMED person of the staged vignettes (kind 'person', id person_<name>), so that the director can frame and
+    // label Miller, Fuqua, Finn ... themselves.  A man who appears in two vignettes (Miller, White) is one entity.
+    this.persons = new Map();
+    const slug = (n) => 'person_' + n.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    for (const v of this.pop.vignettes) {
+      if (!v.group) continue;
+      for (const d of v.directives || []) for (const n of [...(d.name || []), ...(d.names || []), ...(d.casualty && d.casualty.name ? [d.casualty.name] : [])]) {
+        if (!n) continue;
+        const id = slug(n); let P = this.persons.get(id);
+        if (!P) {
+          P = { id, name: n.replace(/\s*\(.*?\)/g, ''), groups: [], vignettes: [] }; this.persons.set(id, P);
+          app.registry.add({ id, kind: 'person', side: v.entityId && /akagi|kido|fuchida/.test(v.id) ? 'jp' : 'us', name: P.name, radius: 1.5,
+            getPosition: (t, out = new THREE.Vector3()) => this.personPosition(id, t, out) || out.copy(app.registry.get(v.entityId).getPosition(t, _v)), isActive: (t) => !!this.personPosition(id, t, _v2),
+            info: { vignettes: P.vignettes, text: (v.research.actions || [])[0] || '' } });
+        }
+        if (!P.groups.includes(v.group)) { P.groups.push(v.group); P.vignettes.push(v.id); }
+      }
     }
   },
 
@@ -55,6 +73,27 @@ export default {
     return G;
   },
   getGroup(id) { return this.pop.byId.get(id) || null; },
+  /** [{ id: 'person_doris_miller', name, vignettes: [ids] }] - the named people (each is also a registry entity of kind 'person') */
+  listPeople() { return [...this.persons.values()].map((P) => ({ id: P.id, name: P.name, vignettes: P.vignettes.slice() })); },
+  /** global position of a named person (entity id or name) at sim time t: chest height; null while he is not on stage. Pure function of t. */
+  personPosition(idOrName, t, out = new THREE.Vector3()) {
+    const P = this.persons.get(idOrName) || [...this.persons.values()].find((q) => q.name === idOrName); if (!P) return null;
+    for (const G of P.groups) {
+      if (t < G.t0 || t > G.t1) continue;
+      if (!G.built) this.pop.ensureBuilt(G);
+      G.prepare(t, null);
+      for (const p of G.people) if (p.name && p.name.replace(/\s*\(.*?\)/g, '') === P.name && evalPerson(p, t, G, this.out2)) return out.set(this.out2.x, this.out2.y + (this.out2.up ? 1.1 : 0.4), this.out2.z);
+    }
+    return null;
+  },
+  /** dev: point the camera at a named person at sim time t (default: now) */
+  lookAtPerson(idOrName, o = {}) {
+    if (o.t != null) this.app.seekSim(o.t);
+    const p = this.personPosition(idOrName, this.app.time.sim, new THREE.Vector3()); if (!p) return false;
+    const az = (o.az != null ? o.az : 135) * DEG, el = (o.el != null ? o.el : 10) * DEG, d = o.dist || 12;
+    this.app.setCamera([p.x + Math.sin(az) * Math.cos(el) * d, p.y + Math.sin(el) * d, p.z - Math.cos(az) * Math.cos(el) * d], [p.x, p.y, p.z], o.fov || 30);
+    return true;
+  },
   /** dev: point the camera at a vignette using its camera hint */
   lookAtVignette(id) { const v = this.getVignette(id); if (!v) return false; const c = v.camera || {}; if (c.t) this.app.seekSim(c.t); return this.app.lookAtEntity(v.entityId, { dist: c.dist || 80, az: c.az != null ? c.az : 135, el: c.el != null ? c.el : 12, fov: c.fov || 30 }); },
 
