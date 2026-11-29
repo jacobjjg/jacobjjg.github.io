@@ -10,7 +10,7 @@
 // Explosions, water columns and fires at impact belong to the fx system.  README.md documents the API and the tunables.
 import * as THREE from 'three';
 import * as L from './logic.js';
-import { OrdnanceMesh, Streaks, Puffs, SHAPE, PUFF, STREAK_COLORS, PUFF_TUNING, ORD_COLORS } from './draw.js';
+import { OrdnanceMesh, Streaks, Puffs, SHAPE, PUFF, STREAK_COLORS, STREAK_TUNING, PUFF_TUNING, ORD_COLORS } from './draw.js';
 import { WakeDecals, buildShipWake, buildTorpedoTrack, WAKE_TUNING } from './wakes.js';
 import { hashString } from '../../core/math.js';
 
@@ -49,7 +49,7 @@ function completeOrdnance(o) {
 const system = {
   id: 'weapons',
   tuning: TUNING,
-  GUNS: L.GUNS, AIR_GUN: L.AIR_GUN, FLAK_ERR: L.FLAK_ERR, PUFF_TUNING, WAKE_TUNING, STREAK_COLORS, ORD_COLORS, PUFF, COLOR: L.COLOR, logic: L,
+  GUNS: L.GUNS, AIR_GUN: L.AIR_GUN, FLAK_ERR: L.FLAK_ERR, FLAK_TUNING: L.FLAK_TUNING, STREAK_TUNING, PUFF_TUNING, WAKE_TUNING, STREAK_COLORS, ORD_COLORS, PUFF, COLOR: L.COLOR, logic: L,
   plan: null,
   /** per frame: ordnance drawn, tracers (rounds + flashes in the buffer), puffs in the buffer (flak / other), wake ribbons, wake triangles, cpuMs */
   stats: { ordnance: 0, tracers: 0, puffs: 0, flak: 0, wakes: 0, wakeTris: 0, sites: 0, cpuMs: 0, rebuildMs: 0 },
@@ -172,11 +172,14 @@ const system = {
       this._w = w;
       const tRef = w * L.WIN, ahead = L.WIN + 0.5, items = [];
       const fr2 = TU.flakRange * TU.flakRange;
-      L.flakVisible(this.ctx, this.sites, tRef, ahead, (b) => { const dx = b.x - cam.x, dz = b.z - cam.z; if (dx * dx + dz * dz < fr2) items.push({ x: b.x, y: b.y, z: b.z, t: b.t, kind: PUFF.FLAK, size: b.size, seed: b.seed }); });
+      const bursts = [];
+      L.flakVisible(this.ctx, this.sites, tRef, ahead, (b) => { const dx = b.x - cam.x, dz = b.z - cam.z; if (dx * dx + dz * dz < fr2) bursts.push(b); });
       // too many for the buffer: thin deterministically (a burst is kept or dropped by its own seed)
-      const room = this.puffs.cap - 160;
-      let flak = items.length;
-      if (flak > room) { const keep = room / flak; let n = 0; for (let i = 0; i < items.length; i++) if (items[i].seed < keep) items[n++] = items[i]; items.length = n; flak = n; }
+      const lobes = Math.max(1, L.FLAK_TUNING.lobes | 0), room = Math.floor((this.puffs.cap - 160) / lobes);
+      let flak = bursts.length;
+      if (flak > room) { const keep = room / flak; let n = 0; for (let i = 0; i < bursts.length; i++) if (bursts[i].seed < keep) bursts[n++] = bursts[i]; bursts.length = n; flak = n; }
+      // a burst is a small cluster: the core + lobes share position, birth and seed (the shader spreads them)
+      for (const b of bursts) for (let l = 0; l < lobes; l++) items.push({ x: b.x, y: b.y, z: b.z, t: b.t, kind: PUFF.FLAK, size: b.size, seed: b.seed, lobe: l });
       if (!fast) {
         const sr2 = TU.strikeRange * TU.strikeRange;
         const strafes = plan && plan.strafes ? [plan.strafes, this.extra.strafes] : [this.extra.strafes];
@@ -194,7 +197,7 @@ const system = {
       }
       for (const p of this.extra.puffs) if (p.t > tRef - L.FLAK_LIFE && p.t <= tRef + ahead) items.push(p);
       for (const it of items) it.d = (it.x - cam.x) * (it.x - cam.x) + (it.y - cam.y) * (it.y - cam.y) + (it.z - cam.z) * (it.z - cam.z);
-      items.sort((a, b) => b.d - a.d);
+      items.sort((a, b) => (b.d - a.d) || ((a.lobe || 0) - (b.lobe || 0)));
       if (items.length > this.puffs.cap) items.splice(0, items.length - this.puffs.cap);
       this.puffs.fill(items, tRef, _anchor);
       st.flak = flak;

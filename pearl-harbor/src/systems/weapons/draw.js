@@ -99,7 +99,10 @@ function upload(g, attrs, n) {
 // Tracer streaks and muzzle flashes (additive, HDR, no fog)
 // ---------------------------------------------------------------------------------------------------------------
 /** HDR colours by logic.COLOR index: US .50/.30 red, US 1.1-inch, Japanese, muzzle flash, shell. */
-export const STREAK_COLORS = [[4.6, 0.5, 0.1], [5.0, 1.3, 0.25], [4.0, 1.9, 0.3], [7.0, 4.4, 1.5], [2.4, 2.0, 1.5]];
+export const STREAK_COLORS = [[5.2, 0.55, 0.12], [5.6, 1.5, 0.3], [4.6, 2.3, 0.4], [7.0, 4.4, 1.5], [2.4, 2.0, 1.5]];
+/** Tracer look.  dayGain: brightness in full daylight relative to night (a tracer is a faint spark against a bright sky);
+ *  core: share of white-hot core at the head; cover: how much of the background the streak hides (0 = purely additive light). */
+export const STREAK_TUNING = { dayGain: 0.5, nightGain: 1.6, core: 0.55, cover: 0.12, minPx: 0.75 };
 
 export class Streaks {
   constructor(app, capacity = 2048) {
@@ -109,6 +112,8 @@ export class Streaks {
     this.uniforms = app.makeUniforms({
       uNow: { value: 0 }, uPix: { value: 0.001 }, uShutter: { value: 0.03 },
       uCol: { value: STREAK_COLORS.map((c) => new THREE.Vector3(c[0], c[1], c[2])) },
+      uLook: { value: new THREE.Vector4(STREAK_TUNING.dayGain, STREAK_TUNING.nightGain, STREAK_TUNING.core, STREAK_TUNING.cover) },
+      uMinPx: { value: STREAK_TUNING.minPx },
     });
     const mat = new THREE.ShaderMaterial({
       fog: false, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide, uniforms: this.uniforms,   // premultiplied: the core covers the sky, so a tracer keeps its colour in daylight
@@ -116,8 +121,9 @@ export class Streaks {
         attribute vec4 iA;   // muzzle xyz (relative to the mesh), fire time - base
         attribute vec4 iB;   // velocity (m/s; zero = flash), life (s)
         attribute vec4 iC;   // drag k, colour index, width (m), flash size (m)
-        uniform float uNow, uPix, uShutter;
+        uniform float uNow, uPix, uShutter, uDayFactor, uMinPx;
         uniform vec3 uCol[5];
+        uniform vec4 uLook;
         varying vec2 vUv; varying vec3 vCol; varying float vFlash;
         void main() {
           float age = uNow - iA.w;
@@ -139,13 +145,13 @@ export class Streaks {
             vec3 toCam = cameraPosition - hw;
             float dist = length(toCam);
             vec3 side = normalize(cross(dir, toCam));
-            float wMin = dist * uPix * 0.9;
-            float w = max(iC.z, wMin);
+            float wMin = dist * uPix * uMinPx;
+            float w = max(iC.z * 1.6, wMin);                       // the glowing envelope is wider than the bullet
             vec3 p = hw - dir * len * (0.5 - 0.5 * position.y) + side * position.x * w;
             mvPosition = viewMatrix * vec4(p, 1.0);
             // a tracer burns bright, then dims toward burn-out; widened sub-pixel streaks keep their energy
             float burn = smoothstep(0.0, 0.04, age) * (1.0 - smoothstep(iB.w * 0.75, iB.w, age));
-            vCol = col * burn * min(1.0, iC.z / w * 3.0);
+            vCol = col * burn * min(1.0, iC.z / w * 4.0) * mix(uLook.y, uLook.x, uDayFactor);
             vFlash = 0.0;
           } else {
             mvPosition = modelViewMatrix * vec4(iA.xyz, 1.0);
@@ -158,13 +164,22 @@ export class Streaks {
           ${VERT_END}
         }`,
       fragmentShader: /* glsl */`${FRAG_PARS}
+        uniform vec4 uLook;
         varying vec2 vUv; varying vec3 vCol; varying float vFlash;
         void main() {
           ${FRAG_BEGIN}
-          float a;
+          float a; vec3 c = vCol; float cover = 0.0;
           if (vFlash > 0.5) { float r2 = dot(vUv, vUv); a = exp(-r2 * 6.0) * (1.0 - smoothstep(0.6, 1.0, r2)); }
-          else { float x = 1.0 - abs(vUv.x); a = x * x * smoothstep(-1.0, 0.5, vUv.y) * (1.0 - smoothstep(0.85, 1.0, vUv.y)); }
-          gl_FragColor = vec4(vCol * a, vFlash > 0.5 ? 0.0 : min(1.0, a * 1.6));   // flashes stay additive (alpha 0)
+          else {
+            // a burning tracer on film: a short bright head with a white-hot core, and an exposure trail that fades to nothing behind it
+            float x = 1.0 - abs(vUv.x), y = vUv.y * 0.5 + 0.5;       // y: 0 tail .. 1 head
+            float along = pow(y, 2.2) * (1.0 - smoothstep(0.93, 1.0, y));
+            a = x * x * along;
+            float core = pow(x, 6.0) * pow(y, 5.0) * uLook.z;
+            c = vCol + vec3(max(vCol.r, max(vCol.g, vCol.b))) * core * vec3(1.0, 0.85, 0.6);
+            cover = uLook.w * a;
+          }
+          gl_FragColor = vec4(c * a, cover);                         // additive light (alpha only hides a little of the background)
           ${FRAG_END_NOFOG}
         }`,
     });
@@ -197,8 +212,8 @@ export class Streaks {
 // ---------------------------------------------------------------------------------------------------------------
 export const PUFF = { FLAK: 0, DUST: 1, SPLASH: 2, ENTRY: 3 };
 export const PUFF_TUNING = {
-  flakAlbedo: [0.032, 0.028, 0.025], flakAged: [0.085, 0.08, 0.076], dust: [0.42, 0.36, 0.27], water: [0.82, 0.86, 0.88],
-  flakLife: 55, flakGrow: 1.3, flakDrift: 0.9, flashGain: 26,
+  flakAlbedo: [0.030, 0.027, 0.025], flakAged: [0.105, 0.098, 0.092], dust: [0.42, 0.36, 0.27], water: [0.82, 0.86, 0.88],
+  flakLife: 55, flakGrow: 1.1, flakDrift: 0.9, flashGain: 22,
 };
 
 export class Puffs {
@@ -217,19 +232,29 @@ export class Puffs {
       fog: true, transparent: true, depthWrite: false, uniforms: this.uniforms,
       vertexShader: /* glsl */`${VERT_PARS}
         attribute vec4 iA;   // xyz (relative to the mesh), birth time - base
-        attribute vec4 iB;   // size (m), kind, seed, unused
+        attribute vec4 iB;   // size (m), kind, seed, lobe index (flak: 0 = core, 1.. = lobes of the same burst)
         uniform float uNow; uniform vec3 uWind; uniform vec4 uFlak;
         varying vec2 vUv; varying vec4 vS;   // age, kind, seed, alpha
+        varying float vLobe;
         void main() {
           float age = uNow - iA.w, kind = iB.y, size = iB.x;
-          vUv = position.xy;
+          vUv = position.xy; vLobe = iB.w;
           vec3 c = iA.xyz; vec2 r = vec2(size); float alpha = 1.0, life = 1.0; vec2 pivot = vec2(0.0);
-          if (kind < 0.5) {            // flak burst
-            life = uFlak.x;
+          if (kind < 0.5) {            // flak burst: a core and a few lobes thrown out by the bursting charge, swelling in about 3 s,
+            life = uFlak.x;            // then drifting, shearing and thinning into a grey smudge
             float g = 1.0 - exp(-age / uFlak.y);
-            r = vec2(size * 0.62 * (0.16 + 0.84 * g) * (1.0 + 0.012 * age)) * vec2(1.0 + 0.012 * age, 1.0);
+            float rad = size * 0.5 * (0.14 + 0.86 * g) * (1.0 + 0.010 * age);
+            float lobe = iB.w;
+            if (lobe > 0.5) {
+              vec3 h = fract(sin(vec3(iB.z * 91.7 + lobe * 12.9898, iB.z * 47.3 + lobe * 78.233, iB.z * 13.1 + lobe * 37.719)) * 43758.5453);
+              vec3 dir = normalize(h * 2.0 - 1.0);
+              c += dir * rad * (0.75 + 0.5 * h.x) * (1.0 + 0.02 * age);
+              rad *= 0.55 + 0.3 * h.y;
+              c.xz += uWind.xz * age * 0.12 * (h.z - 0.5);       // lobes shear apart a little as the burst ages
+            }
+            r = vec2(rad) * vec2(1.0 + 0.010 * age, 1.0);
             c += uWind * (age * uFlak.z) + vec3(0.0, 3.0 * (1.0 - exp(-age / 4.0)), 0.0);
-            alpha = smoothstep(0.0, 0.06, age) * mix(0.97, 0.0, pow(smoothstep(5.0, life, age), 0.75));
+            alpha = smoothstep(0.0, 0.06, age) * mix(0.96, 0.0, pow(smoothstep(6.0, life, age), 0.8));
           } else if (kind < 1.5) {     // dust spurt
             life = 2.4; float u = age / life;
             r = vec2(size * (0.22 + 0.78 * sqrt(u))) * vec2(0.95, 1.3);
@@ -254,6 +279,7 @@ export class Puffs {
       fragmentShader: /* glsl */`${FRAG_PARS} ${GLSL_LIGHTING}
         uniform vec3 uFlakA, uFlakB, uDust, uWater; uniform vec4 uFlak;
         varying vec2 vUv; varying vec4 vS;
+        varying float vLobe;
         float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -266,16 +292,23 @@ export class Puffs {
           vec3 nW = normalize(nV * mat3(viewMatrix));
           vec3 col; float a;
           if (kind < 0.5) {
-            float ang = atan(p.y, p.x);
-            float lobes = 0.84 + 0.085 * sin(ang * 3.0 + seed * 40.0) + 0.06 * sin(ang * 5.0 + seed * 91.0);
-            float soft = 0.3 + 0.28 * smoothstep(1.0, 30.0, age);
-            float rr = r / lobes + (n - 0.5) * 0.3;
+            float ang = atan(p.y, p.x), ls = seed * 40.0 + vLobe * 2.4;
+            float lobes = 0.84 + 0.085 * sin(ang * 3.0 + ls) + 0.06 * sin(ang * 5.0 + ls * 2.3);
+            float soft = 0.26 + 0.34 * smoothstep(1.0, 30.0, age);
+            float n3 = vn(p * 9.0 + seed * 53.0 + vLobe * 7.0);
+            float rr = r / lobes + (n - 0.5) * 0.34 + (n3 - 0.5) * 0.10;
             float edge = 1.0 - smoothstep(1.0 - soft * 1.6, 1.0, rr);
-            float thin = smoothstep(10.0, uFlak.x, age);
+            float thin = smoothstep(9.0, uFlak.x, age);
             a = vS.w * edge * mix(1.0, smoothstep(0.15, 0.85, n) * 0.8 + 0.1, thin);
-            col = mix(uFlakA, uFlakB, smoothstep(2.0, 40.0, age)) * phIrradianceWrap(nW, 0.75);
-            col += vec3(1.0, 0.62, 0.25) * uFlak.w * exp(-age / 0.045) * exp(-r * r * 3.0);          // the flash
-            col += vec3(0.9, 0.35, 0.08) * 1.5 * exp(-age / 0.25) * (1.0 - r);                        // hot core for a moment
+            // volume: a lumpy sphere lit by the sun on one side, by the sky on the other, darker in the creases between the lumps
+            vec3 nL = normalize(vec3(p + (vec2(n, n3) - 0.5) * 0.9, sqrt(max(0.03, 1.0 - r * r))));
+            vec3 nWl = normalize(nL * mat3(viewMatrix));
+            float crease = 0.6 + 0.4 * smoothstep(0.25, 0.7, n * 0.6 + n3 * 0.4);
+            vec3 amb = phAmbient(nWl);
+            col = mix(uFlakA, uFlakB, smoothstep(2.0, 40.0, age)) * ((phIrradianceWrap(nWl, 0.3) - amb) * crease + amb * (0.7 + 0.3 * crease));
+            float core = step(vLobe, 0.5);
+            col += vec3(1.0, 0.62, 0.25) * uFlak.w * exp(-age / 0.045) * exp(-r * r * 3.0) * core;   // the flash
+            col += vec3(0.9, 0.35, 0.08) * 1.5 * exp(-age / 0.25) * (1.0 - r) * core;                // hot core for a moment
           } else if (kind < 1.5) {
             a = vS.w * (1.0 - smoothstep(0.1 + 0.35 * n, 0.95, length(p * vec2(1.0, 0.85) + vec2(0.0, 0.15)))) * (0.5 + 0.5 * n);
             col = uDust * phIrradianceWrap(nW, 0.8);
@@ -305,7 +338,7 @@ export class Puffs {
     for (let i = 0; i < n; i++) {
       const it = items[i], o = i * 4;
       A[o] = it.x - anchor.x; A[o + 1] = it.y - anchor.y; A[o + 2] = it.z - anchor.z; A[o + 3] = it.t - base;
-      B[o] = it.size; B[o + 1] = it.kind || 0; B[o + 2] = it.seed || 0; B[o + 3] = 0;
+      B[o] = it.size; B[o + 1] = it.kind || 0; B[o + 2] = it.seed || 0; B[o + 3] = it.lobe || 0;
     }
     this.n = n; this.base = base;
     upload(this.geo, this.attrs, n);

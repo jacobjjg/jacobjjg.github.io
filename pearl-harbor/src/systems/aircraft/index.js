@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { AircraftRenderer, AIRCRAFT_TYPES, resolveType, resolveVariant, buildAircraft } from './renderer.js';
 import { CARRIERS } from './palette.js';
 import { Glints } from './glints.js';
+import { BlobShadows } from './blobs.js';
 import { attitudeQuat, vecToHeading } from '../../core/geo.js';
 import { hash3, hashString } from '../../core/math.js';
 
@@ -24,9 +25,15 @@ export const TUNING = {
   exhaustRange: 700,      // m: exhaust flames
   exhaustDay: 0.6,        // env.dayFactor above which exhaust flames are invisible
   idleProp: 0.28,         // renderer `prop` value of an idling engine (blades still visible through a faint disc)
+  blobAgl: 240,           // m above the ground below which an aircraft gets a projected (blob) shadow
+  blobRange: 7500,        // m from the camera
+  blobWater: 0.5,         // opacity factor of blob shadows on water (a shadow only removes the sun's part of the light)
+  dropTankLead: 40,       // s before a Zero's first attack phase at which its drop tank is gone
 };
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _a = new THREE.Vector3();
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const STRIPES = { hikotaicho: 3, buntaicho: 2, shotaicho: 1 };
 const DEAD_ON_LAND = { crashed: 1, shot_down: 1 };
 
@@ -72,7 +79,7 @@ const system = {
   glints: null,
   plan: null,
   /** per-frame numbers: flights drawn, parked drawn, static (landed / wrecks), glints, cpuMs (whole update), plus renderer stats under .renderer */
-  stats: { flights: 0, parked: 0, static: 0, glints: 0, cpuMs: 0, renderer: null },
+  stats: { flights: 0, parked: 0, static: 0, glints: 0, blobs: 0, cpuMs: 0, renderer: null },
 
   async init(app) {
     this._app = app;
@@ -89,6 +96,9 @@ const system = {
     this.renderer = new AircraftRenderer(app, { capacityPerType: this._caps, maxAircraft: Math.max(1024, total + 64), shadows: 'near' });
     this.glints = new Glints(app, 512);
     app.world.add(this.glints.mesh);
+    if (this.blobs) this.blobs.dispose();
+    this.blobs = new BlobShadows(app, Math.max(768, total + 64));
+    app.world.add(this.blobs.mesh);
     this.stats.renderer = this.renderer.stats;
   },
 
@@ -111,8 +121,15 @@ const system = {
       const type = typeOf(f.type, f.id);
       if (!type) continue;
       const T = AIRCRAFT_TYPES[type];
-      const rec = { f, type, variant: variantFor(f, plan, leaders), seed: hashString(f.id) & 0xffff, guns: null, exh: null };
+      const rec = { f, type, variant: variantFor(f, plan, leaders), seed: hashString(f.id) & 0xffff, guns: null, exh: null, tTank: -Infinity };
       this._recs.set(f, rec);
+      // Zeros launched with the 330 litre drop tank and let it go before combat: it is shown until shortly before the
+      // flight's first attack phase (the plan carries no tank state); a fighter that never attacks keeps it.
+      if (type === 'a6m' && f.side === 'jp' && !(f.info && f.info.tank === false)) {
+        let tA = Infinity;
+        try { for (let tt = f.t0; tt <= f.t1; tt += 15) if (f.state(tt).phase === 'attack') { tA = tt; break; } } catch (e) { tA = -Infinity; }
+        rec.tTank = tA - TUNING.dropTankLead;
+      }
       // what is left on the ground after the sortie
       const fate = f.fate;
       if (fate && (fate.kind === 'landed' || DEAD_ON_LAND[fate.kind])) {
@@ -120,7 +137,7 @@ const system = {
           const p = f.getPosition(f.t1, new THREE.Vector3());
           const onLand = !H || !H.isWater(p.x, p.z);
           if (fate.kind === 'landed' && onLand) {
-            this._static.push({ t: f.t1, type, position: p, quaternion: f.getQuaternion(f.t1, new THREE.Quaternion()), variant: rec.variant, wreck: 0, gear: 1 });
+            this._static.push({ t: f.t1, type, position: p, quaternion: f.getQuaternion(f.t1, new THREE.Quaternion()), variant: rec.variant, wreck: 0, gear: 1, gy: H ? Math.max(0, H.at(p.x, p.z)) : p.y - (T.ground ? T.ground.y : 1.5), water: false });
             counts[type]++;
           } else if (DEAD_ON_LAND[fate.kind] && onLand && T.ground) {
             const gy = H ? H.at(p.x, p.z) : p.y;
@@ -128,7 +145,7 @@ const system = {
               f.getVelocity(f.t1 - 0.5, _v);
               const hdg = _v.x * _v.x + _v.z * _v.z > 1 ? vecToHeading(_v.x, _v.z) : (hashString(f.id) % 360);
               p.y = gy + T.ground.y;
-              this._static.push({ t: f.t1, type, position: p, quaternion: attitudeQuat(hdg, T.ground.pitch, 0, new THREE.Quaternion()), variant: rec.variant, wreck: 2, gear: 1 });
+              this._static.push({ t: f.t1, type, position: p, quaternion: attitudeQuat(hdg, T.ground.pitch, 0, new THREE.Quaternion()), variant: rec.variant, wreck: 2, gear: 1, gy, water: false });
               counts[type]++;
             }
           }
@@ -150,7 +167,7 @@ const system = {
       this._parked.push({
         type, position: new THREE.Vector3(p.pos[0], p.pos[1] + rest.y, p.pos[2]), quaternion: attitudeQuat(p.heading, rest.pitch, 0, new THREE.Quaternion()),
         variant: v, tFate: p.fate ? p.fate.t : Infinity, wreck: p.fate ? (p.fate.kind === 'burned' ? 1 : p.fate.kind === 'destroyed' ? 2 : 0) : 0,
-        beach: !!T.floatplane && !afloat, gear: afloat ? 0 : 1,
+        beach: !!T.floatplane && !afloat, gear: afloat ? 0 : 1, gy: afloat ? 0 : p.pos[1], water: !!afloat,
       });
     }
     // renderer capacity: per type what the plan can ever show at once
@@ -180,6 +197,7 @@ const system = {
     // glints are written relative to their own anchor near the camera (floating-origin rule)
     const gm = this.glints.mesh.position.set(Math.round(cam.x / 1024) * 1024, Math.round(cam.y / 1024) * 1024, Math.round(cam.z / 1024) * 1024);
     this.glints.begin(gm);
+    this._blobFrame(app, gm);
     st.flights = st.parked = st.static = 0;
     const low = this._low || (this._low = new Set());
     low.clear();
@@ -189,6 +207,7 @@ const system = {
       const resY = app.uniforms.uResolution.value.y || 720;
       const pxK = resY / (2 * Math.tan((app.camera.fov * Math.PI) / 360));
       const heroK = (pxK / r.lodPx.hero) * TU.heroRange;       // hero distance = span * heroK
+      this._midK = pxK / r.lodPx.mid;                          // mid-LOD distance = span * _midK (nearer than this an aircraft can cast into the shadow map)
       const o = this._o || (this._o = { type: '', position: _p, quaternion: _q, variant: null, load: null, gear: 0, prop: 1, wreck: 0, flaps: 0, brake: 0, canopy: 0, hook: 0, crew: undefined, beach: false });
       // ---- flights -----------------------------------------------------------------------------------
       const act = plan.activeFlights ? plan.activeFlights(t) : plan.flights;
@@ -232,15 +251,90 @@ const system = {
       for (const rt of r.types.values()) { const c = low.has(rt.id); rt.lods[1].mesh.castShadow = c; rt.lods[2].mesh.castShadow = c; }
     }
     this.glints.end();
-    st.glints = this.glints.n;
+    this.blobs.end();
+    st.glints = this.glints.n; st.blobs = this.blobs.n;
     st.cpuMs = performance.now() - t0;
+  },
+
+  /** Per-frame constants of the blob shadows: sun direction, darkness, where the shadow map already does the job. */
+  _blobFrame(app, anchor) {
+    const S = this._sh || (this._sh = { on: false, lx: 0, ly: 1, lz: 0, dark: 0, range2: 0, map: false, cx: 0, cy: 0, cz: 0, R: 0, texel: 1, rx: 1, rz: 0, ux: 0, uy: 0, uz: 0 });
+    const B = this.blobs, env = app.env, L = env.sunDir, TU = this.tuning;
+    B.mesh.position.copy(anchor);
+    B.begin(anchor);
+    S.on = !!(L && L.y > 0.045 && app.worldVisible !== false);
+    if (!S.on) return;
+    S.lx = L.x; S.ly = L.y; S.lz = L.z; S.range2 = TU.blobRange * TU.blobRange;
+    const eSun = lum(env.sunColor) * L.y, eAmb = lum(env.ambientSky);
+    S.dark = Math.min(0.8, (eSun / Math.max(eSun + eAmb, 1e-4)) * 0.92);
+    // the fitted sun shadow map (sky system): inside it, and where its texels are fine enough, the real shadow is used
+    const sky = app.getSystem && app.getSystem('sky'), sm = sky && sky.shadow;
+    S.map = !!(app.quality.shadows && sm && sm.texel > 0 && sm.radius > 0);
+    if (S.map) {
+      S.cx = sm.center.x; S.cy = sm.center.y; S.cz = sm.center.z; S.R = sm.radius; S.texel = sm.texel;
+      // light-view axes as three.js derives them: right = up x dir, up = dir x right
+      const n = Math.hypot(L.z, L.x) || 1;
+      S.rx = L.z / n; S.rz = -L.x / n;
+      S.ux = L.y * S.rz; S.uy = L.z * S.rx - L.x * S.rz; S.uz = -L.y * S.rx;
+    }
+  },
+
+  /**
+   * Blob shadow of one aircraft: its planform projected along the sun onto the ground / sea.
+   *   gy: ground height under the aircraft;  cast: the aircraft can cast into the shadow map this frame;
+   *   water: over water;  flat: parked (no terrain sampling, the ground is the apron)
+   */
+  _blob(type, P, Q, gy, d2, cast, water, flat) {
+    const S = this._sh, TU = this.tuning, T = AIRCRAFT_TYPES[type], H = this._app.height;
+    const hs = T.span * 0.5, hl = T.length * 0.5;
+    let h = Math.max(0.2, P.y - gy), gs = gy;
+    let sx = P.x - (S.lx / S.ly) * h, sz = P.z - (S.lz / S.ly) * h;
+    let gx = 0, gz = 0;
+    if (!flat && H) {
+      gs = Math.max(0, H.at(sx, sz));
+      h = Math.max(0.2, P.y - gs);
+      sx = P.x - (S.lx / S.ly) * h; sz = P.z - (S.lz / S.ly) * h;
+      if (gs > 0.05) { gx = (H.at(sx + 8, sz) - H.at(sx - 8, sz)) / 16; gz = (H.at(sx, sz + 8) - H.at(sx, sz - 8)) / 16; water = false; }
+      else water = true;
+    }
+    // weight: 1 where the shadow map cannot show this aircraft, 0 where it does
+    let w = 1;
+    if (S.map && cast && !water && d2 < T.span * this._midK * T.span * this._midK) {
+      const dx = sx - S.cx, dy = gs - S.cy, dz = sz - S.cz;
+      const lr = Math.abs(dx * S.rx + dz * S.rz), lu = Math.abs(dx * S.ux + dy * S.uy + dz * S.uz);
+      const inside = 1 - smooth(0.86 * S.R, 0.98 * S.R, Math.max(lr, lu));
+      const fine = 1 - smooth(T.span * 0.035, T.span * 0.075, S.texel);
+      w = 1 - inside * fine;
+    }
+    if (w <= 0.01) return;
+
+    // right and forward axes of the aircraft, sheared along the sun onto the horizontal plane
+    const x = Q.x, y = Q.y, z = Q.z, qw = Q.w;
+    let rx = 1 - 2 * (y * y + z * z), ry = 2 * (x * y + z * qw), rz = 2 * (x * z - y * qw);
+    let fx = -2 * (x * z + y * qw), fy = -2 * (y * z - x * qw), fz = -(1 - 2 * (x * x + y * y));
+    let k = ry / S.ly; rx -= S.lx * k; rz -= S.lz * k;
+    k = fy / S.ly; fx -= S.lx * k; fz -= S.lz * k;
+    let lr = Math.hypot(rx, rz), lf = Math.hypot(fx, fz);
+    if (lr > 3) { rx *= 3 / lr; rz *= 3 / lr; lr = 3; }
+    if (lf > 3) { fx *= 3 / lf; fz *= 3 / lf; lf = 3; }
+    if (lr < 0.05 || lf < 0.05) return;
+    // lifted clear of the terrain mesh (whose distant levels of detail differ from the height raster); parked aircraft
+    // stand on flat aprons and must not be overdrawn by their own shadow, so theirs stays low and fades out earlier
+    const dist = Math.sqrt(d2), lift = flat ? 0.1 + dist * 0.0005 : (water ? 0.3 : 0.14) + dist * 0.0016;
+    if (flat) w *= 1 - smooth(3000, 4500, dist);
+    const soft = 0.1 + (h / S.ly) * 0.0047 + dist * 0.0006;      // sun penumbra + a pixel of softness far away
+    const dark = S.dark * w * (water ? TU.blobWater : 1) * (1 - smooth(0.65 * TU.blobAgl, TU.blobAgl, h));
+    rx *= hs; rz *= hs; fx *= hl; fz *= hl;
+    this.blobs.add(sx, gs + lift, sz, rx, gx * rx + gz * rz, rz, fx, gx * fx + gz * fz, fz, dark, soft, T.span / 13);
   },
 
   _addStatic(s, wreck, d2, o) {
     o.type = s.type; o.position = s.position; o.quaternion = s.quaternion; o.variant = s.variant;
     o.load = null; o.gear = wreck === 1 ? 0 : s.gear; o.prop = 0; o.wreck = wreck; o.flaps = 0; o.brake = 0; o.canopy = 0; o.hook = 0; o.crew = false; o.beach = !!s.beach;
     this.renderer.add(o);
-    if (d2 < this.tuning.shadowRange * this.tuning.shadowRange) this._low.add(s.type);
+    const near = d2 < this.tuning.shadowRange * this.tuning.shadowRange;
+    if (near) this._low.add(s.type);
+    if (this._sh.on && d2 < this._sh.range2) this._blob(s.type, s.position, s.quaternion, s.gy, d2, near, s.water, true);
   },
 
   _addFlight(app, rec, t, d2, o, havePos) {
@@ -254,16 +348,19 @@ const system = {
     const ground = s.phase === 'deck' || s.phase === 'landing' || s.phase === 'takeoff';
     if (!ground && s.phase !== 'crashing' && prop < 0.5) prop = 0.5;      // an aircraft in the air has a turning propeller
     o.type = rec.type; o.position = _p; o.quaternion = _q; o.variant = rec.variant;
-    o.load = s.load || null; o.gear = s.gear || 0; o.prop = prop; o.wreck = 0;
+    o.load = s.load || (t < rec.tTank ? 'tank' : null); o.gear = s.gear || 0; o.prop = prop; o.wreck = 0;
     o.flaps = s.flaps || 0; o.brake = s.brake || 0; o.hook = s.hook || 0;
     o.canopy = s.phase === 'deck' || s.phase === 'takeoff' ? 1 : 0;       // canopies open on deck and for take-off
     o.crew = true; o.beach = false;
     this.renderer.add(o);
     this.stats.flights++;
     // shadows near the ground
-    if (d2 < TU.shadowRange * TU.shadowRange && _p.y < 1600) {
-      const gy = app.height ? Math.max(0, app.height.at(_p.x, _p.z)) : 0;
-      if (_p.y - gy < TU.shadowAgl) this._low.add(rec.type);
+    const SH = this._sh;
+    if ((d2 < TU.shadowRange * TU.shadowRange || (SH.on && d2 < SH.range2)) && _p.y < 1600) {
+      const g0 = app.height ? app.height.at(_p.x, _p.z) : 0, gy = Math.max(0, g0), agl = _p.y - gy;
+      const cast = d2 < TU.shadowRange * TU.shadowRange && agl < TU.shadowAgl;
+      if (cast) this._low.add(rec.type);
+      if (SH.on && d2 < SH.range2 && agl < TU.blobAgl && s.phase !== 'deck') this._blob(rec.type, _p, _q, gy, d2, cast, g0 <= 0, false);
     }
     // muzzle flashes and exhaust flames
     const firing = s.firing && d2 < TU.glintRange * TU.glintRange;
@@ -279,7 +376,7 @@ const system = {
         if (h < 0.45) continue;
         const a = rec.guns[g];
         _a.set(a[0], a[1], a[2] - 0.25).applyQuaternion(_q).add(_p);
-        G.add(_a, 0.45 + 0.5 * h, 9 * h, 6 * h, 2.2 * h, 1);
+        G.add(_a, 0.2 + 0.3 * h, 5 * h, 3.4 * h, 1.3 * h, 1);
       }
     }
     if (exhaust) {
@@ -297,6 +394,7 @@ const system = {
     if (this._onPlan) app.events.off('plan-ready', this._onPlan);
     if (this.renderer) this.renderer.dispose();
     if (this.glints) this.glints.dispose();
+    if (this.blobs) this.blobs.dispose();
     this.renderer = null;
   },
 };

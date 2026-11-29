@@ -370,10 +370,10 @@ varying vec3 vGlow;
 
 // black-body-ish ramp of a hydrocarbon flame, scene-referred (sunlit white is about 1)
 vec3 flameRamp(float h) {
-  vec3 c = vec3(0.5, 0.04, 0.0) * smoothstep(0.0, 0.22, h);
-  c = mix(c, vec3(1.5, 0.36, 0.035), smoothstep(0.14, 0.48, h));
-  c = mix(c, vec3(2.5, 1.15, 0.2), smoothstep(0.40, 0.78, h));
-  c = mix(c, vec3(3.6, 2.5, 1.0), smoothstep(0.72, 1.0, h));
+  vec3 c = vec3(0.42, 0.03, 0.0) * smoothstep(0.0, 0.22, h);
+  c = mix(c, vec3(1.45, 0.25, 0.02), smoothstep(0.14, 0.48, h));
+  c = mix(c, vec3(2.5, 0.78, 0.07), smoothstep(0.40, 0.80, h));
+  c = mix(c, vec3(3.3, 1.75, 0.42), smoothstep(0.76, 1.0, h));
   return c;
 }
 

@@ -34,6 +34,19 @@ export const AIR_GUN = { v0: 760, k: 0.0009, life: 1.25, tracer: 16, width: 0.05
 export const FLAK_ERR = { along: [40, 0.035], lateral: [18, 0.014], vertical: [18, 0.012], lag: [0.25, 1.15], minAlt: 35,
   dud: 0.1 };   // share of heavy rounds that never burst in the air (basis: interpolated; research: unburst 5-inch shells fell on Honolulu)
 
+/**
+ * Heavy AA as it is DRAWN.
+ *   rateScale     share of the plan's heavy-gun rate that becomes a visible burst.  The plan's sites sum to about 40 rounds per
+ *                 second at full activity (every 5-inch and 3-inch barrel at its drill rate); the fleet's whole expenditure that
+ *                 morning was a few thousand heavy rounds, and the photographs of the second wave show "well over a hundred"
+ *                 puffs in the sky at once (research/environment.md section 3) - not two thousand.  basis: interpolated
+ *   minTargetAlt  m above sea level: time-fuzed guns do not engage aircraft below this (machine guns do)
+ *   minBurstAlt   m above the ground / water: no burst is placed lower (+ up to minBurstVar)
+ *   salvoShare    share of the fuze-length error common to every round a gun fires in one 4 s window: bursts come in clusters
+ *   lobes         billboards per burst (1 core + n - 1 lobes; draw.js) - a burst is a small 3D cluster, not one disc
+ */
+export const FLAK_TUNING = { rateScale: 0.12, minTargetAlt: 150, minBurstAlt: 180, minBurstVar: 120, salvoShare: 0.7, lobes: 4 };
+
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _sp = new THREE.Vector3(), _a = new THREE.Vector3();
 const EMPTY = Object.freeze([]);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -77,10 +90,10 @@ export class Targets {
     return s;
   }
   /** Index of the nearest flight of the other side within range (3D), or -1. */
-  nearest(s, x, y, z, range, ownSide) {
+  nearest(s, x, y, z, range, ownSide, minY = -Infinity) {
     let best = -1, bd = range * range;
     for (let i = 0; i < s.n; i++) {
-      if (s.flights[i].side === ownSide) continue;
+      if (s.flights[i].side === ownSide || s.pos[3 * i + 1] < minY) continue;
       const dx = s.pos[3 * i] - x, dy = s.pos[3 * i + 1] - y, dz = s.pos[3 * i + 2] - z, d = dx * dx + dy * dy + dz * dz;
       if (d < bd) { bd = d; best = i; }
     }
@@ -133,10 +146,12 @@ export function flakWindow(ctx, S, w) {
   if (act > 0.004 && gun.heavy) {
     const p = sitePosition(ctx.app, S, tw, _sp);
     const snap = p ? ctx.targets.snapshot(w) : null;
-    const j = p ? ctx.targets.nearest(snap, p.x, p.y, p.z, gun.range, site.side || 'us') : -1;
+    const j = p ? ctx.targets.nearest(snap, p.x, p.y, p.z, gun.range, site.side || 'us', FLAK_TUNING.minTargetAlt) : -1;
     if (j >= 0) {
-      const slots = Math.max(1, Math.ceil(S.rate * WIN)), prob = Math.min(1, (S.rate * WIN) / slots) * act;
+      const FT = FLAK_TUNING, rate = S.rate * FT.rateScale;
+      const slots = Math.max(1, Math.ceil(rate * WIN)), prob = Math.min(1, (rate * WIN) / slots) * act;
       const px = p.x, py = p.y, pz = p.z, E = FLAK_ERR;
+      const salvo = gauss(S.seed, w, 21);                            // fuze setting of this window (shared by its rounds)
       for (let s = 0; s < slots; s++) {
         if (hash3(S.seed, w, s) >= prob) continue;
         const tFire = tw + ((s + hash3(S.seed + 1, w, s)) / slots) * WIN, dt = tFire - tw;
@@ -149,11 +164,11 @@ export function flakWindow(ctx, S, w) {
         const lx = (tx - px) / d, ly = (ty - py) / d, lz = (tz - pz) / d;
         let rx = -lz, rz = lx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
         const k = w * 31 + s;
-        const along = gauss(S.seed, k, 1) * (E.along[0] + E.along[1] * d), lat = gauss(S.seed, k, 2) * (E.lateral[0] + E.lateral[1] * d), vert = gauss(S.seed, k, 3) * (E.vertical[0] + E.vertical[1] * d);
+        const along = (salvo * FT.salvoShare + gauss(S.seed, k, 1) * (1 - FT.salvoShare)) * 1.3 * (E.along[0] + E.along[1] * d), lat = gauss(S.seed, k, 2) * (E.lateral[0] + E.lateral[1] * d), vert = gauss(S.seed, k, 3) * (E.vertical[0] + E.vertical[1] * d);
         const lag = E.lag[0] + E.lag[1] * hash3(S.seed, k, 4);
         const bx = tx - vx * lag + lx * along + rx * lat, bz = tz - vz * lag + lz * along + rz * lat;
         let by = ty - vy * lag + ly * along + vert;
-        const floor = (ctx.app.height ? Math.max(0, ctx.app.height.at(bx, bz)) : 0) + E.minAlt + 60 * hash3(S.seed, k, 5);
+        const floor = (ctx.app.height ? Math.max(0, ctx.app.height.at(bx, bz)) : 0) + Math.max(E.minAlt, FT.minBurstAlt) + FT.minBurstVar * hash3(S.seed, k, 5);
         if (by < floor) by = floor;
         if (list === EMPTY) list = [];
         list.push({ x: bx, y: by, z: bz, t: tFire + tof, tFire, size: gun.puff * (0.8 + 0.4 * hash3(S.seed, k, 6)), seed: hash3(S.seed, k, 8), mx: px, my: py, mz: pz, dud: hash3(S.seed, k, 9) < E.dud });

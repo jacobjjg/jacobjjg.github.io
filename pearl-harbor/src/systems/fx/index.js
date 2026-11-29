@@ -5,7 +5,7 @@ import { buildAtlas, TILE } from './atlas.js';
 import { ParticleField, FxGroup, MODE, EMITTER_DEFAULTS, hashStr, BLOCK } from './particles.js';
 import { DecalField, DECAL } from './decals.js';
 import { FireLights } from './lights.js';
-import { buildFire, EMITTER_PRESETS, COLOR, FIRE_KIND, FIRE_TUNING, FIRE_LIGHT } from './presets.js';
+import { buildFire, EMITTER_PRESETS, COLOR, FIRE_KIND, FIRE_TUNING, FIRE_LIGHT, lin } from './presets.js';
 import { buildImpact, impactLinger, EXPLOSION_TUNING, MAGAZINE_TIMELINE, IMPACT_KINDS } from './explosions.js';
 
 // =====================================================================================================
@@ -18,15 +18,35 @@ const BUDGET = {
   decals: 512,
   lights: 4,
   lodPx: 6,                 // LOD: target minimum sprite radius in pixels (larger = fewer particles)
-  scorchMax: 400,           // persistent crater scorch marks taken from the plan
+  scorchMax: 360,           // persistent crater scorch marks taken from the plan
   maxLinger: 330,           // s: longest impact effect (see EXPLOSION_TUNING.linger)
+};
+
+// =====================================================================================================
+// TUNING: effects derived from plan data that has no record type of its own
+// =====================================================================================================
+/** Fuel oil on the water: one spreading, drifting slick per torpedoed / exploded ship (see README "Reconstruction notes"). */
+const OIL_SLICK = {
+  on: true,
+  release: [0, 720, 1800, 3300],   // s after the first hit: patches let go one after the other form a streak down-wind
+  radius: 46, perHit: 13,          // m: patch radius = radius + perHit * hits (x 1 .. 1.4 for the later patches)
+  growTime: 1500,                  // s to spread to full size
+  drift: 0.14,                     // m/s toward the wind (Row -> California, about 950 m between 08:10 and 10:00)
+  driftTime: 9000,                 // s after which a patch has grounded / stopped
+  color: lin(0x16110d), alpha: 0.6,
+};
+/** The "black dragon" signal flares (flight events of type 'flare'): a pistol shot from the observer's seat. */
+const SIGNAL_FLARE = {
+  muzzle: [18, 62, 0],             // m/s in the aircraft's frame: right, up, forward (added to the aircraft's velocity)
+  drag: 0.85, burn: 6.5,           // 1/s; s of smoke-making flight
+  smokeLife: 50,                   // s the trail hangs in the air
 };
 
 const fx = {
   id: 'fx',
   order: 50,
   // re-exported for other systems / tests
-  MODE, TILE, DECAL, COLOR, FIRE_KIND, FIRE_TUNING, EXPLOSION_TUNING, MAGAZINE_TIMELINE, EMITTER_DEFAULTS, IMPACT_KINDS, BUDGET,
+  MODE, TILE, DECAL, COLOR, FIRE_KIND, FIRE_TUNING, EXPLOSION_TUNING, MAGAZINE_TIMELINE, EMITTER_DEFAULTS, IMPACT_KINDS, BUDGET, OIL_SLICK, SIGNAL_FLARE,
   /** live counters: { particles, blocks, emitters, groups, lights, decals, dropped, cpuMs } */
   stats: { particles: 0, blocks: 0, emitters: 0, groups: 0, lights: 0, decals: 0, dropped: 0, cpuMs: 0 },
   /** set false before a plan is bound to disable the automatic effects derived from plan.parked / plan.flights */
@@ -44,7 +64,7 @@ const fx = {
     });
     this.decals = new DecalField(app, BUDGET.decals);
     this.lights = new FireLights(app, BUDGET.lights);
-    this._plan = null; this._planFires = []; this._planImpacts = new Map(); this._scorch = [];
+    this._plan = null; this._planFires = []; this._planImpacts = new Map(); this._scorch = []; this._slicks = []; this._planExtra = [];
     this._impKey = NaN; this._decalsDirty = true; this._uid = 0; this._retry = 0;
     this._user = new Map();          // id -> group id (imperative API)
   },
@@ -181,7 +201,8 @@ const fx = {
     // drop everything derived from the previous plan
     for (const r of this._planFires) if (r.group) this.field.removeGroup(r.group.id);
     for (const g of this._planImpacts.values()) this.field.removeGroup(g.id);
-    this._planFires = []; this._planImpacts.clear(); this._scorch = []; this._impKey = NaN; this._decalsDirty = true;
+    for (const g of this._planExtra) this.field.removeGroup(g.id);
+    this._planFires = []; this._planImpacts.clear(); this._scorch = []; this._slicks = []; this._planExtra = []; this._impKey = NaN; this._decalsDirty = true;
     this._plan = plan;
     if (!plan) return;
     const fires = (plan.fires || []).slice();
@@ -228,6 +249,36 @@ const fx = {
     }
     sc.sort((a, b) => b.radius - a.radius);
     this._scorch = sc.slice(0, BUDGET.scorchMax);
+    this._slicks = OIL_SLICK.on ? buildSlicks(plan) : [];
+    this._bindFlares(plan);
+  },
+
+  /** Signal flares fired from aircraft: flight events of type 'flare' (Fuchida's two "black dragons" at 07:40). */
+  _bindFlares(plan) {
+    const F = SIGNAL_FLARE, p = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Vector3();
+    for (const fl of plan.flights || []) {
+      if (!fl.events) continue;
+      let k = 0;
+      for (const ev of fl.events) {
+        if (ev.type !== 'flare' || !(ev.t > -Infinity)) continue;
+        try { fl.getPosition(ev.t, p); if (fl.getVelocity) fl.getVelocity(ev.t, v); else v.set(0, 0, 0); fl.getQuaternion(ev.t, q); } catch (e) { continue; }
+        m.set(F.muzzle[0] * (k % 2 ? -1 : 1), F.muzzle[1], -F.muzzle[2]).applyQuaternion(q).add(v);     // the second shot goes out the other side
+        const sp = m.length() || 1;
+        const g = new FxGroup(`plan:flare:${fl.id}:${k++}`, 'emitter');
+        g.pos.set(p.x, p.y + 1.2, p.z);
+        this.field.addEmitter(g, {
+          mode: MODE.STREAMER, t0: ev.t, count: 16 * 4, segs: 4, life: F.smokeLife, trailT: F.burn, delay: 0, headSize: 0.55,
+          radius: 0.05, srcHeight: 0, dir: [m.x / sp, m.y / sp, m.z / sp], cone: 0, coneMin: 0, speed: [sp, sp], gravity: 9.8, drag: F.drag,
+          rise: 4, riseTau: 12, wind: 1, windTau: 2.5, betaH: 0.5, betaX: 0.06, turb: 0.4,
+          size: 0.7, sizeGrow: 5.5, sizeTau: 9, sizeVar: 0.3, colA: COLOR.oilYoung, colB: COLOR.avgasOld, colTau: 30, alpha: 0.92,
+          emis: [2.2, 0.5, 0.05], emisTau: 0.12, fadeIn: 0.03, fadeOut: 0.55, erode: 0.7,
+          tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 1.0, shadow: 0.6, lod: 0,
+        });
+        // the head burns for only half of F.burn in the shortest case (see the streamer shader: 50-100 %); one streamer = one flare
+        this._finish(g);
+        this._planExtra.push(g);
+      }
+    }
   },
 
   _syncPlan(t, jumped) {
@@ -292,7 +343,7 @@ const fx = {
 
     if (this._decalsDirty) {
       this._decalsDirty = false;
-      const items = this._scorch.slice();
+      const items = this._slicks.concat(this._scorch);
       for (const g of groups) for (const d of g.decals) items.push(d);
       this.decals.set(items);
     }
@@ -311,6 +362,32 @@ const fx = {
     this.field = null;
   },
 };
+
+/**
+ * Fuel oil on the water, derived from the plan: every ship that takes a torpedo (or blows up) leaks; the oil spreads and
+ * drifts down-wind in a streak of overlapping patches.  Returns SLICK decals (permanent, time-gated in the shader).
+ */
+function buildSlicks(plan) {
+  const S = OIL_SLICK, by = new Map();
+  for (const imp of plan.impacts || []) {
+    if (imp.surface !== 'ship' || !imp.targetId) continue;
+    if (imp.kind !== 'torpedo_hit' && !(imp.kind === 'magazine_explosion' && imp.size >= 10)) continue;
+    let r = by.get(imp.targetId);
+    if (!r) by.set(imp.targetId, (r = { t: imp.t, n: 0, x: 0, z: 0 }));
+    const w = imp.kind === 'magazine_explosion' ? 4 : 1;
+    r.t = Math.min(r.t, imp.t); r.n += w; r.x += imp.pos[0] * w; r.z += imp.pos[2] * w;
+  }
+  const w = plan.wind || { x: -4.3, z: 2.5 }, wl = Math.hypot(w.x, w.z) || 1;
+  const dx = (w.x / wl) * S.drift, dz = (w.z / wl) * S.drift, out = [];
+  for (const [id, r] of by) {
+    const x = r.x / r.n, z = r.z / r.n, R = S.radius + S.perHit * Math.min(r.n, 9), seed0 = (hashStr(String(id)) % 1000) * 0.37;
+    for (let k = 0; k < S.release.length; k++) {
+      out.push({ type: DECAL.SLICK, pos: [x, 0, z], radius: R * (1 + 0.13 * k), t0: r.t + 20 + S.release[k], life: 0, seed: seed0 + k * 3.1,
+        params: [S.growTime, dx, dz, S.driftTime], color: S.color, alpha: S.alpha });
+    }
+  }
+  return out;
+}
 
 /** Sim time until which a fire can still show something (smoke outlives the flames by one particle lifetime). */
 function buildFireWindow(f) {

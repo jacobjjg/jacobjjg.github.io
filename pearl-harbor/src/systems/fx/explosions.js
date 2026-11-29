@@ -96,8 +96,9 @@ function smokeBall(T, r, o = {}) {
 const lin5 = (a, b, t) => mix3(a, b, t);
 /** Fast debris with smoke trails and burning heads.  n = number of streamers. */
 function streamers(T, n, v0, v1, o = {}) {
+  const segs = o.segs || 2;       // 16-particle blocks per streamer: the arc is drawn by 16 * segs - 1 trail puffs
   return {
-    mode: MODE.STREAMER, t0: T + (o.dt || 0), count: n * 16, life: o.trailLife || 3.2, trailT: o.flight || 3, delay: o.delay || 0.08, headSize: o.head || 0.7,
+    mode: MODE.STREAMER, t0: T + (o.dt || 0), count: n * 16 * segs, segs, life: o.trailLife || 3.2, trailT: o.flight || 3, delay: o.delay || 0.08, headSize: o.head || 0.7,
     radius: o.radius || 1, srcHeight: o.radius || 1, dir: o.dir || UP, cone: o.cone != null ? o.cone : 1.35, coneMin: o.coneMin != null ? o.coneMin : 0.15,
     speed: [v0, v1], speedPow: o.speedPow || 1, gravity: 9.8, drag: o.drag || 0.25,
     rise: o.trailRise || 3, riseTau: 3, wind: 0.8, windTau: 1.5, betaH: 0.3, betaX: 0.1, turb: 0.3,
@@ -156,6 +157,9 @@ function waterColumn(T, H, r, o = {}) {
 }
 const foamRing = (T, pos, R, life, seed, o = {}) => ({ type: DECAL.FOAM, pos: [pos[0], o.y != null ? o.y : 0, pos[2]], radius: R, t0: T + (o.dt || 0), life, seed,
   params: [o.tau || 2.2, o.patch != null ? o.patch : 0.55], color: o.color || COLOR.foam, alpha: o.alpha != null ? o.alpha : 0.85 });
+/** Light of a fireball on the water around it (additive, HDR colour). */
+const glowDecal = (T, pos, R, seed, o = {}) => ({ type: DECAL.GLOW, pos: [pos[0], o.y != null ? o.y : 0, pos[2]], radius: R, t0: T, life: (o.tau || 2) * 7, seed,
+  params: [o.tau || 2, o.rise || 0.12, 0, 0], color: o.color || [2.5, 0.8, 0.12], alpha: o.alpha != null ? o.alpha : 0.5 });
 const scorch = (T, pos, R, seed, alpha = 0.8) => ({ type: DECAL.SCORCH, pos: [pos[0], pos[1], pos[2]], radius: R, t0: T, life: 0, seed, params: [0, 0, 0, 0], color: COLOR.scorch, alpha });
 const shockRing = (T, pos, maxR, seed, o = {}) => ({ type: DECAL.SHOCK, pos: [pos[0], o.y != null ? o.y : 0, pos[2]], radius: maxR, t0: T, life: maxR / (o.speed || EXPLOSION_TUNING.shockSpeed) + 1, seed,
   params: [o.speed || EXPLOSION_TUNING.shockSpeed, o.width || 9, maxR, 0], color: COLOR.foam, alpha: o.alpha != null ? o.alpha : 0.5 });
@@ -284,62 +288,86 @@ function dustCloud(T, k, floorY, col) {
 }
 
 // ---- USS Arizona, forward magazines: the hero event --------------------------------------------------
+// What the film from Solace shows (described from memory; see README "Reconstruction notes"):
+//   0 - 0.3 s   a flash forward of the bridge; flame jets out of the ship's side and up past the foremast
+//   0.3 - 2 s   an orange-red ball of burning powder boils up and out, already streaked with black, about 150 m across
+//   2 - 8 s     it rolls upward on a thick stalk and darkens from red-brown to black; fragments arc out and fall around the ship
+//   8 - 40 s    a dark mushroom several hundred metres high leans away with the trade wind; the forward half of the ship is one fire
+//   minutes     the oil-fire column (plan.fires) takes over
 function magazineArizona(imp, c) {
   const T = imp.t, s = Math.cbrt(Math.max(1, imp.size) / 40);          // 1 for Arizona
   const powderA = COLOR.powderYoung, powderB = COLOR.powderOld;
+  const capA = mix3(COLOR.oilYoung, powderA, 0.45), capB = mix3(COLOR.oilOld, powderB, 0.35);
   const e = [];
-  // 1. the mushrooming red-black cloud: fireball particles that keep glowing through the crevices for seconds
+  // 1. the mushroom cap: burning powder gas that keeps glowing through its crevices for seconds while it climbs
   e.push({
-    mode: MODE.BURST, t0: T, count: 192, life: 50, delay: 0.8, radius: 14 * s, srcHeight: 14 * s, dir: UP, cone: 1.3, speed: [22 * s, 135 * s], speedPow: 1.1, drag: 1.25, gravity: 0,
-    rise: 430 * s, riseTau: 5.2, wInf: 0.5, wind: 1, windTau: 9, betaH: 0.26, betaX: 0.08, flat: 0.75, turb: 0.3,
-    size: 11 * s, sizeGrow: 30 * s, sizeTau: 1.5, sizeK: 0.5, sizeVar: 0.4,
-    colA: mix3(COLOR.oilYoung, powderA, 0.5), colB: mix3(COLOR.oilOld, powderB, 0.5), colTau: 14, alpha: 0.97,
-    emis: [7.5, 1.8, 0.18], emisTau: 2.7, fadeIn: 0.04, fadeOut: 0.45, densRef: 90 * s, erode: 0.4,
+    mode: MODE.BURST, t0: T, count: 192, life: 55, delay: 1.0, radius: 15 * s, srcHeight: 14 * s, dir: UP, cone: 1.25, speed: [18 * s, 118 * s], speedPow: 1.25, drag: 1.3, gravity: 0,
+    rise: 400 * s, riseTau: 6.5, wInf: 0.5, wind: 1, windTau: 9, betaH: 0.26, betaX: 0.08, flat: 0.75, turb: 0.3,
+    size: 8 * s, sizeGrow: 30 * s, sizeTau: 1.8, sizeK: 0.5, sizeVar: 0.4,
+    colA: capA, colB: capB, colTau: 16, alpha: 0.97,
+    emis: [3.4, 0.62, 0.045], emisTau: 3.4, fadeIn: 0.04, fadeOut: 0.45, densRef: 90 * s, erode: 0.4,
     tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2.4, shadow: 0.75, glow: mul3(FIRE_LIGHT, 2.5), glowH: 110 * s, floorY: 0, sortBias: 20,
   });
-  // 2. the stalk that feeds it: violent column for the first half minute
+  // 2. the stalk that feeds it: violent column for the first half minute (same gas, so it blends into the cap instead of punching a black hole in it)
   e.push({
-    mode: MODE.PLUME, t0: T + 0.15, t1: T + 34, keys: [[T + 0.15, 1], [T + 8, 1], [T + 20, 0.75], [T + 34, 0.45]], life: 64, octaves: 4, count: 48,
-    radius: 15 * s, srcHeight: 10 * s, dir: UP, cone: 0.35, speed: [12 * s, 45 * s], drag: 1.0,
-    rise: 380 * s, riseTau: 5.5, wInf: 0.4, wind: 1, windTau: 8, betaH: 0.2, betaX: 0.08, flat: 0.8, turb: 0.35,
-    size: 12 * s, sizeK: 0.6, sizeGrow: 10 * s, sizeTau: 3, sizeVar: 0.3,
-    colA: COLOR.oilYoung, colB: mix3(COLOR.oilOld, powderB, 0.4), colTau: 40, alpha: 0.96,
-    emis: [5, 1.2, 0.12], emisTau: 1.4, fadeIn: 0.25, fadeOut: 0.4, densRef: 70 * s, erode: 0.35,
-    tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2.0, shadow: 0.8, glow: mul3(FIRE_LIGHT, 2.2), glowH: 90 * s, floorY: 0,
+    mode: MODE.PLUME, t0: T + 0.15, t1: T + 34, keys: [[T + 0.15, 1], [T + 8, 1], [T + 20, 0.75], [T + 34, 0.45]], life: 60, octaves: 4, count: 48,
+    radius: 15 * s, srcHeight: 10 * s, dir: UP, cone: 0.35, speed: [12 * s, 42 * s], drag: 1.0,
+    rise: 300 * s, riseTau: 6.5, wInf: 0.4, wind: 1, windTau: 8, betaH: 0.2, betaX: 0.08, flat: 0.8, turb: 0.35,
+    size: 11 * s, sizeK: 0.6, sizeGrow: 10 * s, sizeTau: 3, sizeVar: 0.3,
+    colA: mix3(COLOR.oilYoung, powderA, 0.3), colB: capB, colTau: 30, alpha: 0.96,
+    emis: [3.6, 0.7, 0.05], emisTau: 2.4, fadeIn: 0.25, fadeOut: 0.4, densRef: 70 * s, erode: 0.35,
+    tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2.0, shadow: 0.8, glow: mul3(FIRE_LIGHT, 2.2), glowH: 90 * s, floorY: 0, sortBias: -25,
   });
-  // 3. low blast cloud racing out over the water and the decks
+  // 3. the concussion on the water: spray and mist torn off the surface, racing out low over the harbor and the decks
   e.push({
-    mode: MODE.BURST, t0: T, count: 64, life: 9, delay: 0.25, radius: 16 * s, srcHeight: 6, dir: UP, cone: HALF_PI, coneMin: 1.25, speed: [30 * s, 105 * s], drag: 1.1,
-    rise: 14, riseTau: 6, wind: 0.8, windTau: 4, betaH: 0.3, betaX: 0.1, flat: 0.5,
-    size: 6 * s, sizeGrow: 20 * s, sizeTau: 2, sizeVar: 0.3, colA: mix3(COLOR.structOld, COLOR.waterWhite, 0.35), colB: COLOR.waterGrey, colTau: 3, alpha: 0.5, fadeIn: 0.05, fadeOut: 0.6,
-    densRef: 16 * s, erode: 0.55, tile0: TILE.DUST, tiles: 1, roll: 1, shadow: 0.4, floorY: 0,
+    mode: MODE.BURST, t0: T, count: 96, life: 8, delay: 0.3, radius: 22 * s, srcHeight: 3, dir: UP, cone: HALF_PI, coneMin: 1.36, speed: [35 * s, 150 * s], drag: 1.15,
+    rise: 8, riseTau: 5, wind: 0.8, windTau: 4, betaH: 0.3, betaX: 0.1, flat: 0.4,
+    size: 5 * s, sizeGrow: 15 * s, sizeTau: 2, sizeVar: 0.35, colA: mix3(COLOR.waterWhite, COLOR.structOld, 0.3), colB: COLOR.waterGrey, colTau: 3, alpha: 0.34, fadeIn: 0.05, fadeOut: 0.7,
+    densRef: 12 * s, erode: 0.6, tile0: TILE.DUST, tiles: 1, tilesOld: 0, roll: 1, shadow: 0.35, floorY: 0, sortBias: -40,
   });
-  // 4. incandescent core at the ship during the first seconds
-  e.push(fireball(T, 58 * s, { count: 64, burn: 1.3, life: 5.5, rise: 90 * s, riseTau: 3, drag: 2.2, delay: 0.35, emis: [11, 3.6, 0.5], floorY: 0, betaH: 0.1 }));
-  // 5. debris: hundreds of tons of ship; burning fragments trail smoke out to Ford Island and the neighbours
-  e.push(streamers(T, 56, 40 * s, 150 * s, { flight: 9.5, trailLife: 6.5, head: 2.0 * s, size: 1.1 * s, grow: 4.0 * s, growTau: 2.5, drag: 0.12, cone: 1.25, coneMin: 0.1, radius: 10 * s,
-    colA: mix3(COLOR.oilYoung, COLOR.structYoung, 0.45), colB: COLOR.structOld, emis: [5, 1.5, 0.2], emisTau: 0.6, alpha: 0.7, floorY: 0, delay: 0.2, speedPow: 1.2, sortBias: 30 }));
-  e.push(chunks(T, 96, 30 * s, 140 * s, { size: 0.8 * s, life: 12, drag: 0.1, radius: 10 * s, floorY: 0, cone: 1.2 }));
+  // 4. incandescent core at the ship during the first seconds: yellow-orange in the middle, red where it cools at the rim
+  e.push(fireball(T, 60 * s, { count: 80, burn: 1.05, life: 5.5, rise: 95 * s, riseTau: 2.8, drag: 2.2, delay: 0.3, emis: [5.2, 1.35, 0.12], floorY: 0, betaH: 0.1,
+    colA: capA, colB: capB }));
+  //    ... and the jets of flame that vent sideways out of the hull and up the foremast in the first half second
+  e.push({
+    mode: MODE.BURST, t0: T, count: 48, life: 1.5, delay: 0.12, radius: 9 * s, srcHeight: 8 * s, dir: UP, cone: 1.5, coneMin: 0.2, speed: [50 * s, 170 * s], speedPow: 0.8, drag: 3.2,
+    rise: 22, riseTau: 1.5, wind: 0.3, size: 5 * s, sizeGrow: 13 * s, sizeTau: 0.5, sizeVar: 0.45, stretch: 1.7,
+    heat: 0.98, emis: [0.9, 0.82, 0.7], alpha: 0.9, fadeIn: 0.02, fadeOut: 0.55, additive: 0.75,
+    tile0: TILE.FLAME, tiles: TILE.FLAMES, roll: 0, floorY: 0, sortBias: 45, lod: 0,
+  });
+  // 5. debris: hundreds of tons of ship.  Fragments leave fast and are stopped by the air within a few hundred metres, so each
+  //    one draws a curved arc: a burning head, a glowing stretch behind it, then a thin trail that darkens and drifts
+  e.push(streamers(T, 44, 55 * s, 215 * s, { segs: 3, flight: 7.5, trailLife: 10, head: 1.2 * s, size: 0.5 * s, grow: 3.0 * s, growTau: 3.5, drag: 0.55, cone: 1.22, coneMin: 0.04, radius: 10 * s,
+    colA: mix3(COLOR.oilYoung, COLOR.structYoung, 0.35), colB: mix3(COLOR.oilOld, COLOR.structOld, 0.3), emis: [4.2, 1.0, 0.1], emisTau: 0.45, alpha: 0.78, floorY: 0, delay: 0.25, speedPow: 1.5, sortBias: 30 }));
+  e.push(chunks(T, 128, 30 * s, 170 * s, { size: 0.75 * s, life: 13, drag: 0.22, radius: 10 * s, floorY: 0, cone: 1.2 }));
   // 6. burning powder grains and embers raining down for a quarter of a minute
-  e.push(sparks(T, 128, 25 * s, 120 * s, { life: 13, drag: 0.55, size: 0.45 * s, streak: 0.022, emis: [9, 3.2, 0.5], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
-  e.push(sparks(T, 128, 60 * s, 190 * s, { life: 2.2, drag: 0.8, size: 0.5 * s, streak: 0.03, radius: 10 * s, floorY: 0, cone: 1.4 }));
+  e.push(sparks(T, 128, 25 * s, 130 * s, { life: 13, drag: 0.6, size: 0.4 * s, streak: 0.02, emis: [8, 2.6, 0.35], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
+  e.push(sparks(T, 128, 60 * s, 200 * s, { life: 2.2, drag: 0.9, size: 0.45 * s, streak: 0.028, radius: 10 * s, floorY: 0, cone: 1.4 }));
   // 7. flash
-  e.push(flash(T, 70 * s, 1.5));
+  e.push(flash(T, 70 * s, 1.2));
   // 8. transitional oil smoke until the plan's own Fire entries carry the column (kept modest: the plan is the source of truth)
-  const tr = buildFire({ kind: 'ship', t0: T + 6, t1: T + 300, radius: 26 * s, smoke: 1, plume: 520,
-    intensity: [[T + 6, 0], [T + 26, 0.9], [T + 150, 0.6], [T + 300, 0]] }, { floorY: 0 }).emitters[0];
+  const tr = buildFire({ kind: 'ship', t0: T + 5, t1: T + 300, radius: 26 * s, smoke: 1, plume: 620,
+    intensity: [[T + 5, 0], [T + 22, 1], [T + 150, 0.7], [T + 300, 0]] }, { floorY: 0 }).emitters[0];
   tr.life = 300; tr.octaves = 6;
   e.unshift(tr);
+  //    and the fire that the forward half of the ship has become, from the first second (the plan's fire starts cold)
+  const fb = buildFire({ kind: 'ship', t0: T + 1.5, t1: T + 200, radius: 24 * s, smoke: 1, plume: 300,
+    intensity: [[T + 1.5, 0], [T + 6, 1], [T + 120, 0.8], [T + 200, 0]] }, { floorY: 0 }).emitters;
+  e.push(fb[1], fb[2]);
   const decals = [
-    shockRing(T, imp.pos, 1500 * s, c.seed, { alpha: 0.62, width: 13 }),
-    foamRing(T, imp.pos, 150 * s, 30, c.seed, { tau: 1.2, patch: 0.35, alpha: 0.55 }),
+    shockRing(T, imp.pos, 1500 * s, c.seed, { alpha: 0.34, width: 16 }),
+    foamRing(T, imp.pos, 170 * s, 34, c.seed, { tau: 1.0, patch: 0.3, alpha: 0.5 }),
+    glowDecal(T, imp.pos, 520 * s, c.seed, { tau: 2.6, color: [2.6, 0.62, 0.08], alpha: 0.55 }),
   ];
   return { emitters: e, decals,
-    light: { color: FIRE_LIGHT, radius: 45 * s, height: 30 * s, power: 1.2e5 * s * s, t0: T, t1: T + 30, keys: [[T, 1], [T + 3, 0.7], [T + 12, 0.25], [T + 30, 0]], flicker: 0.2,
+    light: { color: FIRE_LIGHT, radius: 45 * s, height: 40 * s, power: 1.6e5 * s * s, t0: T, t1: T + 30, keys: [[T, 1], [T + 3, 0.7], [T + 12, 0.25], [T + 30, 0]], flicker: 0.2,
       flash: { t0: T, power: 1.2e6 * s * s, tau: 0.22 } } };
 }
 
 // ---- USS Shaw, forward magazine in the floating dry dock: the fan of streamers ---------------------------
+// The photograph (taken from Ford Island about a second or two after the detonation): a ball of yellow-white fire several ship
+// lengths across sitting on the dock, and out of it dozens of fragments on long curved arcs to about 250 m, every one drawing a
+// thin bright trail of smoke; the lower ones skim flat over the water.
 function magazineShaw(imp, c) {
   const T = imp.t, s = Math.cbrt(Math.max(1, imp.size) / 15);          // 1 for Shaw
   const e = [];
@@ -348,28 +376,36 @@ function magazineShaw(imp, c) {
     mode: MODE.PLUME, t0: T + 0.3, t1: T + 45, keys: [[T + 0.3, 1], [T + 6, 0.9], [T + 25, 0.6], [T + 45, 0.3]], life: 80, octaves: 4, count: 48,
     radius: 11 * s, srcHeight: 8 * s, dir: UP, cone: 0.4, speed: [6 * s, 26 * s], drag: 1.0, rise: 190 * s, riseTau: 9, wInf: 0.3, wind: 1, windTau: 5,
     betaH: 0.22, betaX: 0.085, flat: 0.8, turb: 0.4, size: 8 * s, sizeK: 0.6, sizeGrow: 8 * s, sizeTau: 3, sizeVar: 0.3,
-    colA: COLOR.oilYoung, colB: mix3(COLOR.oilOld, COLOR.powderOld, 0.5), colTau: 30, alpha: 0.94, emis: [6, 1.8, 0.22], emisTau: 1.0, fadeIn: 0.25, fadeOut: 0.4, densRef: 50 * s, erode: 0.35,
-    tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2, shadow: 0.75, glow: mul3(FIRE_LIGHT, 2), glowH: 60 * s, floorY: 0,
+    colA: COLOR.oilYoung, colB: mix3(COLOR.oilOld, COLOR.powderOld, 0.5), colTau: 30, alpha: 0.94, emis: [4.5, 1.1, 0.1], emisTau: 1.0, fadeIn: 0.25, fadeOut: 0.4, densRef: 50 * s, erode: 0.35,
+    tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2, shadow: 0.75, glow: mul3(FIRE_LIGHT, 2), glowH: 60 * s, floorY: 0, sortBias: -20,
   });
-  // the fireball: a brilliant yellow-white ball, wider than the ship is long
-  e.push(fireball(T, 62 * s, { count: 96, burn: 1.0, life: 6, rise: 95 * s, riseTau: 4, drag: 1.7, delay: 0.3, emis: [12, 5.4, 0.9], colA: mix3(COLOR.oilYoung, COLOR.powderYoung, 0.6), colB: COLOR.powderOld, floorY: 0, betaH: 0.18 }));
-  // THE fan: burning fragments on even arcs in every direction, each drawing a luminous trail that greys to smoke
-  e.push(streamers(T, 96, 42 * s, 125 * s, { flight: 7.5, trailLife: 5, head: 1.6 * s, size: 0.7 * s, grow: 2.2 * s, growTau: 2.5, drag: 0.2, cone: 1.5, coneMin: 0.05, radius: 8 * s,
-    emis: [9, 3.6, 0.6], emisTau: 0.9, colA: COLOR.structOld, colB: COLOR.structOld, alpha: 0.5, floorY: 0, delay: 0.12, speedPow: 0.7, sortBias: 40 }));
-  e.push(sparks(T, 128, 50 * s, 170 * s, { life: 2.6, drag: 0.6, size: 0.45 * s, streak: 0.03, radius: 8 * s, floorY: 0, cone: 1.5, emis: [15, 8, 2.2] }));
-  e.push(sparks(T, 96, 20 * s, 95 * s, { life: 9, drag: 0.5, size: 0.4 * s, streak: 0.022, emis: [9, 3.4, 0.6], emisTau: 5, radius: 9 * s, floorY: 0, cone: 1.3, delay: 0.4 }));
-  e.push(chunks(T, 64, 25 * s, 110 * s, { size: 0.6 * s, life: 9, drag: 0.12, radius: 8 * s, floorY: 0, cone: 1.3 }));
-  // surface blast cloud
+  // the fireball: a brilliant yellow-white ball, wider than the ship is long, that reddens and lifts off within three seconds
+  e.push(fireball(T, 58 * s, { count: 96, burn: 1.15, life: 6, rise: 90 * s, riseTau: 4, drag: 1.9, delay: 0.22, emis: [9, 3.6, 0.55], colA: mix3(COLOR.oilYoung, COLOR.powderYoung, 0.6), colB: COLOR.powderOld, floorY: 0, betaH: 0.18, cone: 1.5 }));
+  //   its white-hot heart (additive; gone in a second)
   e.push({
-    mode: MODE.BURST, t0: T, count: 48, life: 7, delay: 0.2, radius: 10 * s, srcHeight: 4, dir: UP, cone: HALF_PI, coneMin: 1.25, speed: [20 * s, 70 * s], drag: 1.2,
-    rise: 10, riseTau: 6, wind: 0.8, windTau: 4, size: 5 * s, sizeGrow: 14 * s, sizeTau: 2, sizeVar: 0.3, colA: mix3(COLOR.structOld, COLOR.waterWhite, 0.4), colB: COLOR.waterGrey, alpha: 0.45,
-    fadeIn: 0.05, fadeOut: 0.6, densRef: 12 * s, erode: 0.55, tile0: TILE.DUST, tiles: 1, roll: 1, shadow: 0.4, floorY: 0,
+    mode: MODE.BURST, t0: T, count: 32, life: 1.3, delay: 0.15, radius: 12 * s, srcHeight: 14 * s, dir: UP, cone: 1.5, speed: [8 * s, 55 * s], drag: 2.5,
+    size: 12 * s, sizeGrow: 22 * s, sizeTau: 0.35, sizeVar: 0.35, tile0: TILE.GLOW, tiles: 1, roll: 0,
+    colA: [0, 0, 0], colB: [0, 0, 0], emis: [5.5, 3.6, 1.5], emisTau: 0.55, alpha: 0.8, fadeIn: 0.02, fadeOut: 0.6, additive: 1, shadow: 0, floorY: 0, sortBias: 30, lod: 0,
   });
-  e.push(flash(T, 55 * s, 1.5));
+  // THE fan: burning fragments on arcs in every direction, each drawing a luminous trail that pales to smoke
+  const trail = mix3(COLOR.structOld, COLOR.steam, 0.45);
+  e.push(streamers(T, 72, 45 * s, 205 * s, { segs: 3, flight: 6.0, trailLife: 8, head: 1.4 * s, size: 0.45 * s, grow: 2.6 * s, growTau: 3.5, drag: 0.6, cone: 1.5, coneMin: 0.03, radius: 8 * s,
+    emis: [7.5, 2.8, 0.42], emisTau: 0.55, colA: trail, colB: trail, alpha: 0.72, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));
+  e.push(sparks(T, 128, 50 * s, 180 * s, { life: 2.4, drag: 0.8, size: 0.4 * s, streak: 0.026, radius: 8 * s, floorY: 0, cone: 1.5, emis: [13, 7, 1.8] }));
+  e.push(sparks(T, 96, 20 * s, 95 * s, { life: 9, drag: 0.55, size: 0.36 * s, streak: 0.02, emis: [8, 2.8, 0.45], emisTau: 5, radius: 9 * s, floorY: 0, cone: 1.3, delay: 0.4 }));
+  e.push(chunks(T, 64, 25 * s, 120 * s, { size: 0.55 * s, life: 9, drag: 0.2, radius: 8 * s, floorY: 0, cone: 1.3 }));
+  // surface blast: spray torn off the water around the dock
+  e.push({
+    mode: MODE.BURST, t0: T, count: 64, life: 7, delay: 0.2, radius: 14 * s, srcHeight: 3, dir: UP, cone: HALF_PI, coneMin: 1.33, speed: [22 * s, 95 * s], drag: 1.2,
+    rise: 8, riseTau: 6, wind: 0.8, windTau: 4, size: 4 * s, sizeGrow: 12 * s, sizeTau: 2, sizeVar: 0.3, colA: mix3(COLOR.waterWhite, COLOR.structOld, 0.3), colB: COLOR.waterGrey, alpha: 0.34,
+    fadeIn: 0.05, fadeOut: 0.65, densRef: 10 * s, erode: 0.6, tile0: TILE.DUST, tiles: 1, roll: 1, shadow: 0.35, floorY: 0, sortBias: -30,
+  });
+  e.push(flash(T, 55 * s, 1.3));
   return { emitters: e,
-    decals: [shockRing(T, imp.pos, 800 * s, c.seed, { alpha: 0.5, width: 10 }), foamRing(T, imp.pos, 90 * s, 25, c.seed, { tau: 1.2, patch: 0.3, alpha: 0.5 })],
-    light: { color: FIRE_LIGHT, radius: 40 * s, height: 20 * s, power: 6e4 * s * s, t0: T, t1: T + 20, keys: [[T, 1], [T + 2.5, 0.6], [T + 20, 0]], flicker: 0.2,
-      flash: { t0: T, power: 8e5 * s * s, tau: 0.2 } } };
+    decals: [shockRing(T, imp.pos, 800 * s, c.seed, { alpha: 0.3, width: 12 }), foamRing(T, imp.pos, 95 * s, 28, c.seed, { tau: 1.0, patch: 0.3, alpha: 0.45 }),
+      glowDecal(T, imp.pos, 380 * s, c.seed, { tau: 1.8, color: [3.2, 1.5, 0.35], alpha: 0.55 })],
+    light: { color: FLASH_LIGHT, radius: 40 * s, height: 25 * s, power: 9e4 * s * s, t0: T, t1: T + 20, keys: [[T, 1], [T + 2.5, 0.6], [T + 20, 0]], flicker: 0.2,
+      flash: { t0: T, power: 9e5 * s * s, tau: 0.22 } } };
 }
 
 /** How long (s) after Impact.t anything of this impact can still be visible. */

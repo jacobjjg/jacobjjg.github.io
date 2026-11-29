@@ -35,9 +35,9 @@ function welch(C, F) {
   const k1 = hand(C, 'kill', /us_p40_welch/).sort((a, c) => a.t - c.t);
   const v1 = victimOf(C, k1[0]), v2 = victimOf(C, k1[1]);
   if (v1) C.attackRun(b, v1, Math.max(k1[0].window[0], b.cursor().t + 6), k1[0].t, { kill: true, burst: 5, note: 'Welch shoots a dive bomber off Taylor\'s tail; it crashes in Wahiawa (research 09:22)' });
-  else { C.route(b, [R[5]]); C.mockFight(b, { ...Q.ewa, lat: 21.501, lon: -158.0255, alt: 450, orbit: 800 }, b.cursor().t, T('09:24:00'), [['09:22:00', '09:22:04']], 'Welch: dive bomber shot down over Wahiawa (research 09:22)'); }
+  else { C.route(b, [{ x: R[5].x, z: R[5].z, alt: 480 }]); C.mockFight(b, { ...Q.ewa, lat: 21.501, lon: -158.0255, alt: 450, orbit: 800 }, b.cursor().t, T('09:24:00'), [['09:22:00', '09:22:04']], 'Welch: dive bomber shot down over Wahiawa (research 09:22)'); }
   if (v2) { C.route(b, [C.wp({ lat: 21.42, lon: -158.03, alt: 900 }), C.wp({ lat: 21.335, lon: -158.035, alt: 600 })]); C.attackRun(b, v2, k1[1].window[0], k1[1].t, { kill: true, burst: 5, note: 'Welch: a dive bomber into the sea off Barbers Point (research 09:33)' }); }
-  else { C.route(b, [C.wp(Q.barbers2)]); C.mockFight(b, { ...Q.barbers2, orbit: 900 }, b.cursor().t, T('09:36:00'), [['09:33:00', '09:33:04']], 'Welch: dive bomber claimed off Barbers Point (research 09:33)'); }
+  else { C.route(b, [C.wp({ lat: 21.42, lon: -158.03, alt: 900 }), C.wp({ lat: 21.335, lon: -158.035, alt: 600 }), C.wp(Q.barbers2)]); C.mockFight(b, { ...Q.barbers2, orbit: 900 }, b.cursor().t, T('09:36:00'), [['09:33:00', '09:33:04']], 'Welch: dive bomber claimed off Barbers Point (research 09:33)'); }
   C.route(b, [C.wp({ lat: 21.3, lon: -158.07, alt: 500 })]);
   C.landVia(b, 'wheeler', Q.land2, { inset: 420, side: -60 });
   C.done(b, F, { until: '12:00', landedAt: 'wheeler' });
@@ -101,7 +101,7 @@ function sanders(C, F) {
       U.meetings.push({ by: b.f.id, t0: h.window[0], t1: tHit, pos: null, note: `shot down by ${z.id} (plan.wave2.handoff)` });
     } else {
       const d = C.wp(F.route[F.route.length - 1]);
-      C.route(b, [{ x: d.x - 600, z: d.z - 500, alt: 900, t: T('09:20:40') }]);
+      b.orbit({ center: [d.x - 900, d.z - 700], radius: 800, alt: 1300, until: T('09:20:30') });
       b.gunFire(T('09:20:20'), T('09:20:24'), {});
       C.crashAt(b, { t: T('09:20:45'), style: 'dive', impact: [d.x, d.z], fire: 1, smoke: 0.9, cause: 'shot down by a Soryu fighter over Kaneohe Bay; 2nd Lt Gordon Sterling killed', burn: 0 });
     }
@@ -217,8 +217,8 @@ function bellows(C, F) {
     } else {
       const d = C.wp(Q.down);
       C.takeoff(b, 'bellows', Q.tOff, { duration: 10 });
-      C.route(b, [{ x: d.x - r.hx * 500, z: d.z - r.hz * 500, alt: 60, t: T(Q.down.t) - 12 }]);
-      C.crashAt(b, { t: T(Q.down.t) - 8, style: 'glide', impact: [d.x, d.z], fire: 0.5, smoke: 0.8, cause: 'shot down into the sea off Bellows; 2nd Lt Samuel Bishop, wounded, swam ashore', burn: 0 });
+      C.route(b, [{ x: d.x - r.hx * 500, z: d.z - r.hz * 500, alt: 60 }]);
+      C.crashAt(b, { t: Math.max(b.cursor().t + 1, T(Q.down.t) - 8), style: 'glide', impact: [d.x, d.z], fire: 0.5, smoke: 0.8, cause: 'shot down into the sea off Bellows; 2nd Lt Samuel Bishop, wounded, swam ashore', burn: 0 });
     }
   }
   C.done(b, F, {});

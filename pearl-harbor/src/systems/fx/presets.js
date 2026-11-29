@@ -16,12 +16,14 @@ export { mix3, mul3 };
 // TUNING: colours (sRGB hex, albedo) and light
 // =====================================================================================================
 export const COLOR = {
-  // Bunker-C fuel oil smoke (Battleship Row): soot-black, very slightly brown where the sun hits it.
-  oilYoung: lin(0x141313), oilOld: lin(0x5f574f),
+  // Bunker-C fuel oil smoke (Battleship Row): soot-black, very slightly brown where the sun hits it.  These are ALBEDOS:
+  // the research's #0F0F10 is what the shadowed body of the column photographs as; with an albedo that low the sunlit
+  // billows get no relief at all and the column renders as a flat black cut-out, so the lit value is about 2.5 %.
+  oilYoung: lin(0x2c2927), oilOld: lin(0x6b6259),
   // structural / hangar / paint / wood fires: grey-brown
   structYoung: lin(0x6a6259), structOld: lin(0x8f887f),
   // aviation gasoline: black, a little bluer than fuel oil
-  avgasYoung: lin(0x1f1d1c), avgasOld: lin(0x45423f),
+  avgasYoung: lin(0x2f2d2c), avgasOld: lin(0x5c5855),
   // powder smoke of a magazine deflagration: dirty brown-grey with a red-black core
   powderYoung: lin(0x2a211b), powderOld: lin(0x57493d),
   funnel: lin(0x4a4640), funnelOld: lin(0x6f6b66),
@@ -95,7 +97,7 @@ export function buildFire(f, { trail = false, floorY = -1e6 } = {}) {
     size: sSize, sizeK: 0.85, sizeVar: 0.3,
     colA: col.a, colB: col.b, colTau: 420, alpha: 0.68 + 0.3 * s,
     emis: mul3(FIRE_LIGHT, 0.6), emisTau: 0.35 + 0.012 * r,
-    fadeIn: 0.5 + r / 40, fadeOut: 0.5, densRef: sSize * (5 + 13 * s), erode: 0.8,
+    fadeIn: 0.5 + r / 40, fadeOut: 0.6, densRef: sSize * (kind === 'aircraft' ? 2.5 + 5 * s : 4 + 8 * s), erode: 0.85,
     tile0: TILE.PUFF, tiles: TILE.PUFFS, tilesOld: 2, roll: 0.9, shadow: 0.55 + 0.3 * s,
     glow: mul3(FIRE_LIGHT, 1.0), glowH: 1.2 * flameH + 6, floorY,
   });
@@ -108,7 +110,7 @@ export function buildFire(f, { trail = false, floorY = -1e6 } = {}) {
     rise: flameH * 1.5, riseTau: bLife * 0.8, wind: 0.6, windTau: 1.6, betaH: 0.1, betaX: 0.03, flat: 1, turb: 0.3,
     size: bSize, sizeGrow: 0.6 * bSize, sizeTau: bLife * 0.5, sizeVar: 0.35,
     colA: mul3(col.a, 0.6), colB: col.a, colTau: bLife, alpha: 0.95,
-    emis: mul3([5.6, 1.35, 0.14], T.flameEmissive), emisTau: bLife * 0.3, fadeIn: 0.12, fadeOut: 0.45, erode: 0.3,
+    emis: mul3([4.4, 0.88, 0.07], T.flameEmissive), emisTau: bLife * 0.3, fadeIn: 0.12, fadeOut: 0.45, erode: 0.3,
     tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2.2, shadow: 0.3, sortBias: 0.5 * r + 1, floorY, lod: 0,
   });
   // ---- flame tongues licking out of the body
