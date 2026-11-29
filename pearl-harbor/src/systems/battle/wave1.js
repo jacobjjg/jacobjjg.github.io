@@ -39,6 +39,30 @@ const INTERCEPT = {
   w1_hiryu_fighter_03: { tFree: '08:17:00', hold: HOLD_EWA }, w1_hiryu_fighter_04: { tFree: '08:17:10', hold: HOLD_EWA }, w1_hiryu_fighter_05: { tFree: '08:17:20', hold: HOLD_EWA }, w1_hiryu_fighter_06: { tFree: '08:17:30', hold: HOLD_EWA },
   w1_soryu_fighter_07: { tFree: '08:18:30', hold: HOLD_EWA }, w1_soryu_fighter_08: { tFree: '08:18:40', hold: HOLD_EWA },
 };
+// bt3: the two K-T Flying Service Cubs shot down "by fighters off the harbor entrance" about 07:55 (airfields.json civil_cubs_soldiers,
+// low confidence; carrier not recorded).  No Zero of the plan is within 6 km then (all are over Ewa or Wheeler), so the LAST of Akagi's
+// fighters leaves the formation at 07:53:00 instead of making the first of its Ewa passes: it comes up astern of each Cub on its course and
+// fires the last three seconds before the fatal hit (range about 160 m), then strafes Ewa as soon as it can (four passes as before).
+// The Cubs' times are usair's (07:55:20 / 07:56:05 fatal hits); WHICH fighter, the points (inside the dossier's estimate 21.29 N, 157.99 W)
+// and the Cubs' last courses are interpolated.  usair.js routes the Cubs onto these points (plan.wave1.civilAttacks).
+export const CIVIL_ATTACK = { by: 'w1_akagi_fighter_09', leave: '07:53:00', behind: 160, targets: [
+  { victim: 'civ_cub_1', tHit: '07:55:20', x: -2557, z: 8245, alt: 150, heading: 100 },
+  { victim: 'civ_cub_2', tHit: '07:56:05', x: -1180, z: 8090, alt: 180, heading: 95 },
+] };
+function civilAttack(W, b) {
+  const A = CIVIL_ATTACK, out = [];
+  b.phase('attack');
+  for (const g of A.targets) {
+    const tHit = T(g.tHit), dx = hdgX(g.heading), dz = hdgZ(g.heading), bk = A.behind;
+    b.goto([g.x - dx * (bk + 1100), g.alt + 30, g.z - dz * (bk + 1100)], { alt: g.alt + 30, heading: g.heading, t: tHit - 12, endSpeed: 105 });
+    b.goto([g.x - dx * bk, g.alt + 8, g.z - dz * bk], { alt: g.alt + 8, heading: g.heading, t: tHit, endSpeed: 92 });
+    b.gunFire(tHit - 3, tHit, { target: g.victim });
+    out.push({ by: A.by, victim: g.victim, tHit, pos: [g.x, g.alt, g.z], heading: g.heading, range: bk });
+  }
+  b.phase('cruise');
+  W.civilAttacks = out;
+  return out;
+}
 // Dive bombers that stay over Ewa, strafing and then circling, until about 08:50: the "dive bombers over Ewa" of Welch's and
 // Taylor's first sortie (research clock 08:45-08:55; no first-wave dive bomber fell there - the four claims are not supported by losses).
 const LINGER_EWA = { ids: ['w1_shokaku_dive_22', 'w1_shokaku_dive_23', 'w1_shokaku_dive_24', 'w1_shokaku_dive_25'], center: { lat: 21.3262, lon: -158.0445 }, radius: 1250, alt: 290, until: '08:50:10', strafeUntil: '08:26:00' };
@@ -163,8 +187,9 @@ function attach(W, G, m) {
   const r = m.slot[0], r1 = m.stream ? Math.sign(r) * 24 : r, u0 = m.slot[1], u1 = u0 + (m.stagger != null ? m.stagger : 0);
   const lateral = r1 === r ? r : (t) => r + (r1 - r) * sm(tDep, tDep + 120, t), vertical = u1 === u0 ? u0 : (t) => u0 + (u1 - u0) * sm(tDep, tDep + 120, t);
   m.delay = delay; m.tDep = tDep;
-  m.b.trail(G.guide, delay, { lateral, vertical, until: m.tArr });
+  m.b.trail(G.guide, delay, { lateral, vertical, until: m.id === CIVIL_ATTACK.by ? Math.min(m.tArr, T(CIVIL_ATTACK.leave)) : m.tArr });
   m.b.phase('cruise');
+  if (m.id === CIVIL_ATTACK.by) { m.civil = true; civilAttack(W, m.b); }
 }
 
 // ---- return ------------------------------------------------------------------------------------------------------------------
@@ -395,7 +420,7 @@ export async function build(app, plan, kit) {
   const fu = W.byId.get('w1_akagi_level_01');
   plan.wave1 = {
     signals: D.signals.map((s) => ({ ...s, t: T(s.t), by: fu ? fu.id : null })),
-    launch: launchLog, recovery: recLog, report: W.report, encounters, parkedClaims: W.claims,
+    launch: launchLog, recovery: recLog, report: W.report, encounters, parkedClaims: W.claims, civilAttacks: W.civilAttacks || [],
     groups: W.groups.map((G) => ({ id: G.gid, research: G.def.id, carrier: G.def.carrier, role: G.def.role, count: G.def.count, leaderId: G.members[0].id, memberIds: G.members.map((m) => m.id) })),
     timeline: [
       { t: T(L.tStart), what: 'first wave: brakes off, fighters first', look: 'akagi' },

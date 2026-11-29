@@ -122,6 +122,13 @@ export function buildDive(W, g) {
         if (!kit.isWater(w.x, w.z)) { const flip = [-local[0], 0, local[2]], w2 = kit.entityPoint(E, tHit, flip, new THREE.Vector3()); if (kit.isWater(w2.x, w2.z)) local = flip; }
       }
     }
+    // bt3: a near miss that falls on a dock edge or quay is a ground burst at the surface there (imp_0230 on the coping and
+    // imp_0231 on the wall of Dry Dock No. 1, 3.2-3.4 m up), not a water burst at sea level inside the stone
+    let surf;
+    if (E && local && result !== 'hit' && E.rec && E.rec.mooring && E.rec.mooring.kind === 'drydock') {      // a dry dock's coping / walls (a pier-side near miss stays a water burst)
+      const w = kit.entityPoint(E, tHit, local, new THREE.Vector3());
+      if (!kit.isWater(w.x, w.z)) { const gy = Math.max(0, kit.ground(w.x, w.z)); local = [local[0], local[1] + gy - w.y, local[2]]; surf = 'ground'; }
+    }
     let tp;
     if (E) tp = kit.entityPoint(E, tHit, local, new THREE.Vector3());
     else if (j.pos) tp = new THREE.Vector3(j.pos[0], j.pos[1], j.pos[2]);
@@ -142,10 +149,11 @@ export function buildDive(W, g) {
       releaseAlt: D.defaults.releaseAlt + jit('rl', 45), exit: bearing(tp.x, tp.z, next.x, next.z), exitAlt: 55 + 60 * W.rnd(m.id, 'xa'), result,
       note: `${m.tail}: ${j.doc ? j.doc.note || 'documented' : j.note || (result === 'hit' ? 'hit' : result === 'near_miss' ? 'near miss' : 'miss')} (${j.target})`,
     };
+    if (surf) o.surface = surf;
     if (E) { o.target = E; o.aim = local; } else o.point = [tp.x, tp.y, tp.z];
     b.diveBomb(o);
     const made = b.last, rec = made.impactRec, rel = { t: made.tRelease, p: made.ordnance.p0.slice() };
-    if (j.doc && result === 'near_miss' && rec) { rec.kind = 'bomb_water'; rec.targetId = j.target; }
+    if (j.doc && result === 'near_miss' && rec) { if (!surf) rec.kind = 'bomb_water'; rec.targetId = j.target; }      // bt3: a documented near miss on the dock edge stays a ground burst
     m.tAttack = rel.t; m.job = j;
     W.jobsLog.push({ group: g.id, flight: m.id, target: j.target, result, doc: j.doc ? j.doc.hitId : null, docKind: j.doc ? j.doc.kind : null, tWant: tHit, t: made.tHit, pos: rec ? rec.pos.slice() : null, want: [tp.x, tp.y, tp.z], kind: rec ? rec.kind : null,
       impactId: rec ? rec.id : null, tLeave, tRelease: rel.t, heading: hd, dive: made.dive, moving: !!(E && E.state && E.state(tHit).underway), basis: j.basis, confidence: j.confidence });

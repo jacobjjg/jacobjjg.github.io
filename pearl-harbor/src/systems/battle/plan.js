@@ -177,6 +177,19 @@ export class BattlePlan {
     } catch (e) { return this._fail('addImpact', e); }
   }
   /**
+   * bt3: give an Impact the id of the ship record it delivers (before freeze).  The old automatic id is never reused
+   * (it stays claimed) and is listed in plan.renamedImpacts { oldId: newId }.
+   */
+  renameImpact(oldId, newId) {
+    this._guard();
+    const im = this.impactById.get(oldId);
+    if (!im) return null;
+    this._claim(newId, 'impact');
+    this.impactById.delete(oldId); im.id = newId; this.impactById.set(newId, im);
+    (this.renamedImpacts = this.renamedImpacts || {})[oldId] = newId;
+    return im;
+  }
+  /**
    * @param {object} f  t0, t1, attach (entity id | null), local [x,y,z] (model space, when attached), pos [x,y,z] (global, when not),
    *                    kind, radius (m), intensity [[t, 0..1], ...], smoke (0..1), plume (m), id, note
    */

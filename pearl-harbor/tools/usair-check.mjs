@@ -113,6 +113,9 @@ if (S.helm) ok(plan.impacts.filter((i) => /helm_shot/.test(i.ordnanceId || '')).
 if (S.monaghan) {
   ok(S.monaghan.bowMiss < 30, `Monaghan: bow ${S.monaghan.bowMiss.toFixed(1)} m from the ramming point at ${ck(S.monaghan.tRam)} (ships timeline hit_monaghan_1); depth charges ${S.monaghan.depthCharges.map(ck).join(' ')}; Curtiss ${S.monaghan.rounds.curtiss} rounds, Medusa ${S.monaghan.rounds.medusa}`);
   ok(S.monaghan.subTrack.every(([, x, z]) => H.isWater(x, z)), "the midget's track lies in the water");
+  // bt3: one boat - the drawn entity is the boat that is fired at, rammed on Monaghan's stem, and fires both torpedoes
+  ok(S.monaghan.boat === 'i22_tou' && S.monaghan.bowMiss < 6, `the rammed boat is the drawn i22_tou, ${S.monaghan.bowMiss.toFixed(1)} m from Monaghan's stem at the ram`);
+  ok((S.monaghan.torpedoes || []).length === 2 && S.monaghan.torpedoes.every((q) => q.ended === 'shore' || q.ended === 'aground'), `the midget's two torpedoes miss and run ashore: ${(S.monaghan.torpedoes || []).map((q) => `${q.id} course ${q.course} ends ${ck(q.t1)} (${q.ended}, ${q.run} m)`).join('; ')}`);
 }
 const seaOrd = plan.ordnance.filter((o) => /^(ward|helm|curtiss|medusa|monaghan)_/.test(o.id));
 console.log(`  ${seaOrd.length} ordnance records from ships; ${plan.impacts.filter((i) => /^midget_ford_torpedo/.test(i.id)).map((i) => `${i.id} ${i.surface}`).join(', ')}`);

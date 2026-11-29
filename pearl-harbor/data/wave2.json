@@ -2573,9 +2573,9 @@
       50.8
      ],
      "pos": [
-      -148.2,
+      -140.7,
       5,
-      -548.7
+      -539.3
      ],
      "result": "hit",
      "doc": {
@@ -2596,9 +2596,9 @@
       67.8
      ],
      "pos": [
-      -177.2,
+      -169.7,
       -6.7,
-      -557.2
+      -547.8
      ],
      "result": "near_miss",
      "doc": {
@@ -3167,7 +3167,8 @@
      "result": "near_miss",
      "basis": "interpolated",
      "confidence": "low",
-     "note": "near miss off the port bow (research). The 250 kg hit on California is carried by the ships timeline at 08:45, before the wave arrived: not delivered here",
+     "record": "hit_california_3",
+     "note": "near miss off the port bow: the ships timeline's 08:25 near miss (hit_california_3), re-timed into the second wave (bt3; wave2.md note 7: US reports of second-wave events run 20-30 minutes early)",
      "heading": 248
     },
     {
@@ -3176,9 +3177,16 @@
      "side": 1,
      "off": 35,
      "along": 0.1,
-     "result": "near_miss",
-     "basis": "interpolated",
-     "confidence": "low",
+     "result": "hit",
+     "basis": "research/wave2.md table and note 12 (time and unit); the point is the ships timeline's frame 59",
+     "confidence": "medium",
+     "record": "hit_california_4",
+     "note": "the bomb through the upper deck at frame 59 that set off an anti-aircraft magazine (hit_california_4; ship's time 08:45)",
+     "local": [
+      5.9,
+      7.6,
+      -22.8
+     ],
      "heading": 248
     },
     {
@@ -3201,9 +3209,9 @@
       53.8
      ],
      "pos": [
-      780.6,
+      754.6,
       0,
-      1145
+      1130
      ],
      "result": "near_miss",
      "doc": {
@@ -3238,7 +3246,7 @@
      "pos": [
       104.9,
       -0.3,
-      1621.1
+      1612.1
      ],
      "result": "hit",
      "doc": {
@@ -3261,7 +3269,7 @@
      "pos": [
       165.9,
       7.8,
-      1483.6
+      1474.6
      ],
      "result": "hit",
      "doc": {
@@ -3284,7 +3292,7 @@
      "pos": [
       94,
       -0.3,
-      1615.3
+      1606.3
      ],
      "result": "hit",
      "doc": {
@@ -3319,7 +3327,7 @@
      "pos": [
       139,
       0.2,
-      1479.2
+      1470.2
      ],
      "result": "near_miss",
      "doc": {
@@ -3364,7 +3372,7 @@
      "pos": [
       95.3,
       -0.3,
-      1633.6
+      1624.6
      ],
      "result": "hit",
      "doc": {
@@ -3385,9 +3393,9 @@
       45.2
      ],
      "pos": [
-      780.4,
+      756.7,
       0,
-      998.5
+      993.3
      ],
      "result": "near_miss",
      "doc": {
@@ -3410,7 +3418,7 @@
      "pos": [
       99.8,
       -0.3,
-      1600.6
+      1591.6
      ],
      "result": "hit",
      "doc": {
@@ -3431,9 +3439,9 @@
       0
      ],
      "pos": [
-      732.4,
+      732.1,
       0,
-      1035.2
+      1040.1
      ],
      "result": "near_miss",
      "doc": {
@@ -3454,9 +3462,9 @@
       0
      ],
      "pos": [
-      878.6,
+      852.6,
       0,
-      1082.8
+      1067.8
      ],
      "result": "near_miss",
      "doc": {
@@ -3501,9 +3509,9 @@
       0
      ],
      "pos": [
-      348.6,
+      356.4,
       -1.3,
-      1194.2
+      1198.7
      ],
      "result": "near_miss",
      "doc": {
@@ -3700,9 +3708,9 @@
       -44.5
      ],
      "pos": [
-      912.6,
+      923.4,
       0,
-      1322.5
+      1327.7
      ],
      "result": "near_miss",
      "doc": {

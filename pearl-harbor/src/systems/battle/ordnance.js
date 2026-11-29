@@ -137,6 +137,7 @@ export function solveTorpedoRelease({ impact, tHit, bearing: brg, range = 600, a
  * @param {number} [o.maxRun]     m; default 2,000
  * @param {function} [o.floor]    (x, z) -> sea-bed / ground height (m, negative under water): the run stops where the water is too shallow
  * @param {string} [o.targetId]   @param {'hit'|'miss'|'dud'|'near_miss'} [o.result]   @param {boolean} [o.explode]  misses that detonate on the shore
+ * @param {number} [o.plunge]     deepest point of the initial dive (m; default TORPEDO.plungeDepth - an air drop)
  * @returns {{ ordnance: Ordnance, impact: object|null }}
  */
 export function makeTorpedo(o) {
@@ -149,7 +150,7 @@ export function makeTorpedo(o) {
   const pw = [p0[0] + v0[0] * tFall, 0, p0[2] + v0[2] * tFall];
   const hit = !!o.impact && o.result !== 'miss';
   const depth = clamp(o.depth != null ? o.depth : (o.impact && o.impact[1] < 0 ? -o.impact[1] : T.runDepth), 1.5, 9);
-  const plunge = Math.max(depth, T.plungeDepth);
+  const plunge = Math.max(depth, o.plunge != null ? o.plunge : T.plungeDepth);   // o.plunge: a tube launch from a submarine has no air-drop plunge (bt3)
   const path = new KnotPath(64);
   for (let k = 0, n = Math.max(2, Math.ceil(tFall / 0.25)); k <= n; k++) {
     const tau = (tFall * k) / n;

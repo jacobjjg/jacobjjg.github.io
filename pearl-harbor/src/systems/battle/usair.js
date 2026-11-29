@@ -154,7 +154,7 @@ function makeContext(app, plan, kit, D, U) {
       const x = C.v.x - (C.w.x / sp) * back, z = C.v.z - (C.w.z / sp) * back, alt = Math.max(C.v.y + (o.up != null ? o.up : 25), kit.ground(x, z) + 50, o.minAlt || 0);
       const c = b.cursor();
       if (!o.kill && tA - c.t < Math.hypot(x - c.x, z - c.z) / (b.vCruise() * 1.2)) return false;      // cannot get there in time: the caller falls back
-      if (tA - c.t > 4) b.goto([x, alt, z], { t: tA, heading: vecToHeading(C.w.x, C.w.z) });
+      if (tA - c.t > 4) b.goto([x, alt, z], { t: tA, heading: vecToHeading(C.w.x, C.w.z), ...(o.endSpeed ? { endSpeed: o.endSpeed === true ? sp + 12 : o.endSpeed } : {}) });   // bt3: o.endSpeed - arrive just overtaking
       b.pursue(victim, { until: tFire + (o.after != null ? o.after : 0.3), range: o.range || 170, minAGL: o.minAGL != null ? o.minAGL : 35 });
       const burst = o.burst || 5;
       b.gunFire(tFire - burst, tFire, { target: victim.id });
@@ -351,7 +351,7 @@ function civil(C, F) {
   C.done(b, F, { until: '12:00', landedAt: S.land.rw });
 }
 function cubs(C, F) {
-  const { kit } = C, S = F.script, R = F.route.map((w) => C.wp(w)), r = C.rw('john_rodgers');
+  const { kit, plan } = C, S = F.script, R = F.route.map((w) => C.wp(w)), r = C.rw('john_rodgers');
   for (let i = 0; i < 2; i++) {
     const b = kit.flight(C.meta(F, { id: `civ_cub_${i + 1}`, role: 'civil', name: `Piper J-3 Cub (K-T Flying Service) ${i + 1}`, tail: 31 + i }));
     const st = r.at(40, 0);
@@ -359,9 +359,20 @@ function cubs(C, F) {
     b.park(T(S.tOff[i]) - 60);
     b.runwayTakeoff({ start: st, heading: r.heading, tRelease: T(S.tOff[i]), turn: 90 });
     C.route(b, [{ lat: 21.3, lon: -157.915, alt: 200 }, { lat: 21.262, lon: -157.93, alt: 300 }, { lat: 21.255, lon: -157.985, alt: 250 }].map((w) => C.wp(w)), 30);
-    b.orbit({ center: [R[1].x + 900, R[1].z + 1500 + 500 * i], radius: 700 + 150 * i, alt: 180 + 40 * i, until: T(S.crash[i]) - 70, speed: 30 });
-    C.route(b, [{ x: R[1].x + 600 - 500 * i, z: R[1].z + 300 * i, alt: 150 + 30 * i, t: T(S.crash[i]) - 3 }], 30);
-    b.damage({ t: T(S.crash[i]) - 6, smoke: 0.5, fire: 0.3 });
+    // bt3: the first-wave fighter that shoots them down (wave1.js CIVIL_ATTACK) is on its own course to these points; each Cub flies
+    // the last 25 s straight on the course it is attacked on, the Zero astern of it firing the last 3 s
+    const A = ((plan.wave1 && plan.wave1.civilAttacks) || []).find((a) => a.victim === b.f.id && Math.abs(a.tHit - T(S.crash[i])) < 0.5);
+    if (A) {
+      const dx = Math.sin(A.heading * DEG), dz = -Math.cos(A.heading * DEG), run = 30 * 40, lx = A.pos[0] - dx * run, lz = A.pos[2] - dz * run;
+      b.orbit({ center: [lx - dx * 400, lz - dz * 400], radius: 350 + 40 * i, alt: A.pos[1], until: A.tHit - 62, speed: 30 });
+      C.route(b, [{ x: lx, z: lz, alt: A.pos[1] }, { x: A.pos[0], z: A.pos[2], alt: A.pos[1], t: A.tHit }], 30);
+      b.damage({ t: A.tHit - 2.5, smoke: 0.5, fire: 0.3 });
+      b.f.info.attackedBy = A.by;
+    } else {
+      b.orbit({ center: [R[1].x + 900, R[1].z + 1500 + 500 * i], radius: 700 + 150 * i, alt: 180 + 40 * i, until: T(S.crash[i]) - 70, speed: 30 });
+      C.route(b, [{ x: R[1].x + 600 - 500 * i, z: R[1].z + 300 * i, alt: 150 + 30 * i, t: T(S.crash[i]) - 3 }], 30);
+      b.damage({ t: T(S.crash[i]) - 6, smoke: 0.5, fire: 0.3 });
+    }
     C.crashAt(b, { t: T(S.crash[i]), style: i ? 'dive' : 'spin', impact: 'ballistic', fire: 0.4, cause: 'shot down by fighters off the harbor entrance', burn: 0 });
     C.done(b, F, {});
   }

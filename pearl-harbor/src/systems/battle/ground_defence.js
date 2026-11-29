@@ -98,39 +98,62 @@ export function buildSea(app, plan, kit, D, G) {
     G.sea.helm = { ship: Hm.ship, t0, pos: [tx, 0, tz], rounds: Hm.rounds, basis: Hm.basis };
   }
 
-  // -- Curtiss, Medusa and Monaghan, 08:37 to 08:44: the midget north-west of Ford Island -------------------------------
+  // -- Curtiss, Medusa and Monaghan, 08:37 to 08:44: the midget north-west of Ford Island ------------------------------
+  // bt3: ONE boat.  Everything is aimed at the drawn boat, the ships system's entity `i22_tou` (its track is baked by
+  // tools/shp-build.mjs midgetTrack against Monaghan's and Curtiss's tracks): the rounds fall on / around where it is when they
+  // arrive, both torpedoes leave its bow along its heading at the launch times, the ram is checked against Monaghan's stem, and the
+  // depth charges are Monaghan's own.  Without that entity (a sandbox without ships) the action is skipped.
   const M = S.monaghan;
-  const track = M.subTrack.map(([t, x, z]) => [T(t), x, z]);
-  const subAt = (t) => {
-    if (t <= track[0][0]) return [track[0][1], track[0][2]];
-    for (let i = 1; i < track.length; i++) if (t <= track[i][0]) { const a = track[i - 1], b = track[i], u = (t - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; }
-    return [track[track.length - 1][1], track[track.length - 1][2]];
-  };
-  const tRam = T(M.tRam);
-  reg(app, 'midget_ford', 'Midget submarine rammed by USS Monaghan', M.ramPoint[0], M.ramPoint[1], 'Fired on by Curtiss and Medusa, rammed and depth-charged by Monaghan north-west of Ford Island at 08:43.');
+  const boat = kit.hasEntity(M.boat || 'i22_tou') ? kit.entity(M.boat || 'i22_tou') : null;
+  if (!boat) { G.notes.push(`sea: midget entity "${M.boat || 'i22_tou'}" missing - the Curtiss / Monaghan action is skipped`); return; }
+  const BP = new THREE.Vector3();
+  const subAt = (t) => { boat.getPosition(t, BP); return [BP.x, BP.z]; };
+  const tRam = T(M.tRam), ram = subAt(tRam);
+  reg(app, 'midget_ford', 'Midget submarine rammed by USS Monaghan', ram[0], ram[1], 'Fired on by Curtiss and Medusa, rammed and depth-charged by Monaghan north-west of Ford Island at 08:43.');
+  const SH = kit.ordnance.SHELLS;
   const guns = (g, name) => {
     if (!g || !need(g.ship || M.ship)) return 0;
-    const ship = g.ship || M.ship;
+    const ship = g.ship || M.ship, cal = g.caliber || '5in', S5 = SH[cal] || SH['5in'];
     for (let i = 0; i < g.rounds; i++) {
-      const id = `${ship}_sub_shot_${i + 1}`, t = T(g.t0) + i * g.intervalS + 2 * h01(id, 1), hit = g.hitRound === i + 1;
-      const [sx, sz] = subAt(t + 1), e = hit ? 0 : 12 + 30 * h01(id, 2), a = h01(id, 3) * 2 * Math.PI;
-      const [x, z] = water(sx + Math.cos(a) * e, sz + Math.sin(a) * e, id, 40);
-      kit.shell({ id, by: ship, t, from: g.gun, at: [x, hit ? 0.8 : 0, z], caliber: g.caliber || '5in', result: hit ? 'hit' : 'miss', surface: 'water', targetId: 'midget_ford', note: `${name} firing at the conning tower of the midget submarine${hit ? ': a hit through the conning tower' : ''}` });
+      const id = `${ship}_sub_shot_${i + 1}`, hit = g.hitRound === i + 1;
+      // a listed time is the time the round ARRIVES (a hit at the documented second); otherwise the firing time of the old schedule
+      let t = g.times ? T(g.times[i]) : T(g.t0) + i * g.intervalS + 2 * h01(id, 1);
+      if (g.times) { const gp = kit.entityPoint(ship, t, g.gun, v), [bx, bz] = subAt(t), R = Math.hypot(bx - gp.x, bz - gp.z); t -= (Math.exp(S5.k * R) - 1) / (S5.k * S5.muzzle); }
+      const [sx, sz] = subAt(t + 0.7), e = hit ? 0 : 12 + 30 * h01(id, 2), a = h01(id, 3) * 2 * Math.PI;
+      const [x, z] = hit ? [sx, sz] : water(sx + Math.cos(a) * e, sz + Math.sin(a) * e, id, 40);
+      kit.shell({ id, by: ship, t, from: g.gun, at: [x, hit ? 0.8 : 0, z], caliber: cal, result: hit ? 'hit' : 'miss', surface: 'water', targetId: boat.id, note: `${name} firing at the conning tower of the midget submarine${hit ? ': a hit through the conning tower' : ''}` });
     }
     return g.rounds;
   };
   const nC = guns(M.curtiss, 'USS Curtiss'), nM = guns(M.medusa, 'USS Medusa'), nG = guns(M.monaghanGun, 'USS Monaghan');
+  // the boat's two torpedoes: Type 97 from the bow tubes, along the boat's heading; misses that explode where they run ashore
+  const torps = [];
+  const TP = kit.ordnance.TORPEDO;
   for (const [i, tp] of M.torpedoes.entries()) {
-    // end point on the nearest shore
-    let x = tp.x, z = tp.z, land = !kit.isWater(x, z);
-    for (let r = 20; !land && r <= tp.search; r += 20) for (let a = 0; a < 16 && !land; a++) { const xx = tp.x + Math.cos(a * Math.PI / 8) * r, zz = tp.z + Math.sin(a * Math.PI / 8) * r; if (!kit.isWater(xx, zz)) { x = xx; z = zz; land = true; } }
-    plan.addImpact({ id: `midget_ford_torpedo_${i + 1}`, t: T(tp.t), kind: 'torpedo_hit', pos: [x, land ? kit.ground(x, z) : 0, z], surface: land ? 'ground' : 'water', size: 2, note: `Midget submarine in the north channel: ${tp.what}` });
+    const t0 = T(tp.t), hd = kit.entityHeading(boat, t0), bow = kit.entityPoint(boat, t0, [0, 0, -(boat.length || 23.9) / 2 + 1], v);
+    const sp = TP.runSpeed / TP.entryKeep, dx = Math.sin(hd * DEG), dz = -Math.cos(hd * DEG);
+    const made = kit.ordnance.makeTorpedo({ id: `${boat.id}_torp_${i + 1}`, by: boat.id, t0, p0: [bow.x, 0.1, bow.z], v0: [dx * sp, 0, dz * sp], depth: tp.depth || 2, plunge: tp.depth || 2,
+      maxRun: tp.maxRun || 1600, floor: (x, z) => kit.floor(x, z), targetId: tp.target || null, result: 'miss', explode: true, note: `Midget submarine north-west of Ford Island: ${tp.what}` });
+    plan.addOrdnance(made.ordnance);
+    const o = made.ordnance;
+    if (made.impact) plan.addImpact({ ...made.impact, id: `midget_ford_torpedo_${i + 1}`, by: boat.id, note: `Midget submarine in the north channel: ${tp.what}` });
+    torps.push({ id: o.id, t0, course: +hd.toFixed(1), t1: o.t1, end: o.p1.map((q) => +q.toFixed(1)), ended: o.ended, run: Math.round(o.waterRun), target: tp.target || null });
   }
   const dcs = [];
   if (need(M.ship)) {
     const dc = M.depthCharges;
-    for (let i = 0; i < dc.n; i++) { const t = T(dc.t0) + i * dc.intervalS; dcs.push(t); kit.depthCharge({ id: `monaghan_dc_${i + 1}`, by: M.ship, t, depth: dc.depth, targetId: 'midget_ford', result: 'hit', note: `USS Monaghan: ${dc.note}` }); }
+    for (let i = 0; i < dc.n; i++) { const t = T(dc.t0) + i * dc.intervalS; dcs.push(t); kit.depthCharge({ id: `monaghan_dc_${i + 1}`, by: M.ship, t, depth: dc.depth, targetId: boat.id, result: 'hit', note: `USS Monaghan: ${dc.note}` }); }
     const b = kit.entityPoint(M.ship, tRam, [0, 0, -(kit.entity(M.ship).length || 104) / 2], v);
-    G.sea.monaghan = { ship: M.ship, tRam, pos: [M.ramPoint[0], 0, M.ramPoint[1]], bowAtRam: [b.x, 0, b.z], bowMiss: Math.hypot(b.x - M.ramPoint[0], b.z - M.ramPoint[1]), depthCharges: dcs, subTrack: track, rounds: { curtiss: nC, medusa: nM, monaghan: nG }, basis: M.basis };
+    // surfaced / awash / submerged as the boat is drawn (the ships system's track depth: state(t).depth, .submerged)
+    const phases = [];
+    for (let t = T('08:26'); t <= T('08:45'); t += 1) {
+      const d = boat.state ? boat.state(t).depth : 0, ph = !boat.isActive(t) ? 'sunk' : d < 0.25 ? 'broached' : d < 0.45 ? 'surfaced' : d < 1.2 ? 'conning tower awash' : 'submerged';
+      if (!phases.length || phases[phases.length - 1][1] !== ph) phases.push([t, ph]);
+    }
+    // subTrack: the drawn boat sampled every 10 s while it is drawn (for checks and the map; the boat itself is the ships entity)
+    const subTrack = [];
+    for (let t = T('08:26'); t <= tRam + 60; t += 10) if (boat.isActive(t)) { const [x, z] = subAt(t); subTrack.push([t, +x.toFixed(1), +z.toFixed(1)]); }
+    G.sea.monaghan = { ship: M.ship, boat: boat.id, tRam, pos: [ram[0], 0, ram[1]], bowAtRam: [b.x, 0, b.z], bowMiss: Math.hypot(b.x - ram[0], b.z - ram[1]), depthCharges: dcs, torpedoes: torps, phases,
+      subTrack, rounds: { curtiss: nC, medusa: nM, monaghan: nG }, basis: M.basis };
   }
 }

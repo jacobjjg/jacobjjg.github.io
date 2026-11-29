@@ -80,9 +80,9 @@ const KIND = { bomb: 'bomb_hit', near_miss: 'bomb_water', crash: 'aircraft_crash
 let delivered = 0, moving = 0, expectUndeliverable = 0;
 for (const h of hits) {
   const E = app.registry.get(h.targetId);
-  const cands = plan.impacts.filter((i) => i.by && i.by.startsWith('w2_') && i.targetId === h.targetId && i.kind === KIND[h.kind] && Math.abs(i.t - h.t) <= 30);
+  const cands = plan.impacts.filter((i) => i.by && i.by.startsWith('w2_') && i.targetId === h.targetId && (i.kind === KIND[h.kind] || (h.kind === 'near_miss' && i.kind === 'bomb_ground')) && Math.abs(i.t - h.t) <= 30);   // bt3: a near miss on a dry dock's wall is a ground burst
   let best = null;
-  for (const i of cands) { const w = E.localToWorld(i.t, h.local, new THREE.Vector3()); const d = Math.hypot(i.pos[0] - w.x, i.pos[1] - w.y, i.pos[2] - w.z); if (!best || d < best.d) best = { i, d }; }
+  for (const i of cands) { const w = E.localToWorld(i.t, h.local, new THREE.Vector3()); const d = Math.hypot(i.pos[0] - w.x, i.kind === 'bomb_ground' ? 0 : i.pos[1] - w.y, i.pos[2] - w.z); if (!best || d < best.d) best = { i, d }; }   // bt3: ground bursts sit on the coping, above the record's waterline point
   const und = cfg.dive.undeliverable.find((u) => u.target === h.targetId && u.t === clock(h.t));
   const mv = E.state(h.t).underway;
   if (best && best.d <= 15) { delivered++; if (mv) moving++; const f = plan.flightById.get(best.i.by); console.log(`  ${clock(h.t)} ${pad(h.targetId, 13)} ${pad(h.kind, 9)} ${pad(best.i.by, 20)} ${pad(f.tail, 8)} dt ${lp((best.i.t - h.t).toFixed(1), 5)} s  miss ${best.d.toFixed(1)} m ${mv ? `(under way, ${(E.state(h.t).speed / KT).toFixed(1)} kn)` : ''}`); }

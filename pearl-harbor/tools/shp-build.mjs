@@ -17,6 +17,7 @@ import { createNodeApp, ROOT } from './node-env.mjs';
 import { T } from '../src/core/timeutil.js';
 import { hashString } from '../src/core/math.js';
 import { KnotTrack, quadsOverlap, HULL_SAMPLES } from '../src/systems/ships/fleet.js';
+import { makeDepthCharge } from '../src/systems/battle/ordnance.js';   // bt3: the I-22 boat lies where Monaghan's depth charges burst
 
 const quiet = process.argv.includes('--quiet');
 const app = await createNodeApp({ requireTerrain: true });
@@ -513,6 +514,8 @@ for (const m of KB.submarines.mothers) {
     seaway: { rollDeg: 3, pitchDeg: 1.2, heaveM: 0.3, swellFromDeg: 60 }, state: [], variants: [], hits: [], fires: [], aa: [], crew: null, casualties: null, fate: null, info: { commander: m.commander, midget: m.midget, note: m.note }, basis: m.launch.basis || null, confidence: m.confidence });
 }
 const WP = US.routes.wayPoints, wp = (n) => toWorld(WP[n].lat, WP[n].lon);
+let I22 = null;     // bt3: the I-22 boat's in-harbour geometry (printed)
+const GROUND = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ground.json'), 'utf8'));   // bt3: Monaghan's depth-charge schedule (battle input)
 function midgetTrack(id, m) {
   const K = [], add = (t, lat, lon, depth, note, basis) => { const p = lat != null ? toWorld(lat, lon) : null; K.push({ t: T(t), x: p ? p.x : null, z: p ? p.z : null, depth, note, basis }); };
   const L = m.launch;
@@ -531,9 +534,51 @@ function midgetTrack(id, m) {
     let d = 0; const dist = [0]; for (let i = 1; i < pts.length; i++) { d += pts[i].distanceTo(pts[i - 1]); dist.push(d); }
     const tSea = tGate - (dist[iG] / (4 * 0.514444)), tEnd = T('08:26');
     pts.forEach((p, i) => K.push({ t: Math.round(i <= iG ? tSea + (tGate - tSea) * dist[i] / dist[iG] : tGate + (tEnd - tGate) * (dist[i] - dist[iG]) / (d - dist[iG])), x: p.x, z: p.z, depth: 3, basis: 'interpolated', note: names[i] === 'gate' ? 'passes the open net gate (estimated)' : undefined }));
-    add('08:30', 21.3680, -157.9739, 0.6, 'conning tower sighted astern of Medusa'); add('08:40', 21.3670, -157.9713, 0.3, 'surfaced; fires at Curtiss, is hit by a 5-inch shell'); add('08:43', 21.3673, -157.9709, 0.3, 'rammed by Monaghan'); add('08:44', 21.3668, -157.9726, 1.2, 'depth-charged');
-    K.push({ t: T('08:45'), x: K[K.length - 1].x - 15, z: K[K.length - 1].z, depth: 9, note: 'sunk in about 9 m of water' });
-    corrections.push({ id, kind: 'track', reason: 'kido_butai.json knots for 08:30-08:43 fall on the Pearl City peninsula; replaced by the positions suggested in us_ships.json crossFileNotes; the submerged run up the channel follows the researched channel way-points' });
+    add('08:30', 21.3680, -157.9739, 0.6, 'conning tower sighted astern of Medusa (Zane)');
+    // bt3: ONE track for the boat that is drawn and the boat the battle plan fires at (src/systems/battle/ground_defence.js reads
+    // this entity for Curtiss's, Medusa's and Monaghan's rounds, the two torpedoes - fired along the boat's heading - the ramming
+    // and the depth charges).  Laid against Monaghan's and Curtiss's baked tracks so that the ram falls exactly on Monaghan's stem.
+    // depth: 0.15 broached, 0.3 surfaced (hull top awash), 0.6 conning tower only, > 1.2 submerged (state.submerged), >= 6 not drawn.
+    const mon = recs.find((r) => r.id === 'monaghan'), cur = recs.find((r) => r.id === 'curtiss');
+    const mt = new KnotTrack(mon.track), mo = {}, tRam = T('08:43:05');
+    mt.at(tRam, mo); const hM = mo.heading, [mfx, mfz] = fwd(hM), [mrx, mrz] = right(hM);
+    const SR = { x: mo.x + mfx * mon.length / 2, z: mo.z + mfz * mon.length / 2 };          // Monaghan's stem at the ram
+    const at = (a, b) => ({ x: SR.x + mfx * a + mrx * b, z: SR.z + mfz * a + mrz * b }), brg = (p, q) => (Math.atan2(q.x - p.x, -(q.z - p.z)) / DEG + 360) % 360;
+    const shoreAlong = (p, c, max = 1600) => { const [dx, dz] = fwd(c); for (let d = 10; d < max; d += 5) if (H.at(p.x + dx * d, p.z + dz * d) > -2) return { d, x: p.x + dx * d, z: p.z + dz * d }; return null; };
+    // torpedo 1, 08:40:00: fired at Curtiss from about 300 yd off her starboard quarter, it passes about 35 m astern of her and runs on to
+    // the south shore of the Pearl City peninsula ("missed Curtiss and hit a dock at Pearl City")
+    const [cfx, cfz] = fwd(cur.headingDeg), stern = { x: cur.x - cfx * cur.length / 2, z: cur.z - cfz * cur.length / 2 };
+    const L1 = at(-15, 8), c1 = r1((brg(L1, stern) - Math.atan2(35, Math.hypot(stern.x - L1.x, stern.z - L1.z)) / DEG + 360) % 360);
+    // torpedo 2, 08:42:00: fired at the oncoming Monaghan; it misses to her right and runs on to the north-west shore of Ford Island
+    const P2 = at(-6, 3), m2 = {}; mt.at(T('08:42:00'), m2);
+    const stem2 = { x: m2.x + fwd(m2.heading)[0] * mon.length / 2, z: m2.z + fwd(m2.heading)[1] * mon.length / 2 };
+    let c2 = null;
+    for (let off = 12; off <= 50 && c2 == null; off += 1) { const c = (brg(P2, stem2) + off) % 360, s = shoreAlong(P2, c); if (s && s.x > -800 && s.z > -480 && s.d > 250) c2 = r1(c); }
+    if (c2 == null) c2 = r1((brg(P2, stem2) + 30) % 360);
+    const pre = K[K.length - 1], mid = { x: pre.x + (L1.x - pre.x) * 0.62, z: pre.z + (L1.z - pre.z) * 0.62 };
+    // Monaghan's two depth charges (data/ground.json sea.monaghan.depthCharges, dropped from her stern rack by the battle plan with the
+    // same model, src/systems/battle/ordnance.js makeDepthCharge): the boat, rolled under her, lies along the line of the two bursts
+    const DC = GROUND.sea.monaghan.depthCharges, dcs = [];
+    for (let i = 0; i < DC.n; i++) {
+      const t = T(DC.t0) + i * DC.intervalS, q = {}; mt.at(t, q); const [qx, qz] = fwd(q.heading), a = mon.length / 2 - 1;
+      dcs.push(makeDepthCharge({ id: 'dc' + i, by: 'monaghan', t0: t, p0: [q.x - qx * a, 2.5, q.z - qz * a], v0: [q.vx, 0, q.vz], depth: DC.depth, floor: (x, z) => H.at(x, z) }).ordnance);
+    }
+    const dcp = { x: dcs.reduce((a, o) => a + o.p1[0], 0) / dcs.length, z: dcs.reduce((a, o) => a + o.p1[2], 0) / dcs.length };
+    const dcH = dcs.length > 1 ? brg({ x: dcs[1].p1[0], z: dcs[1].p1[2] }, { x: dcs[0].p1[0], z: dcs[0].p1[2] }) : hM;
+    const hdgPre = brg(pre, L1), u = { x: SR.x + (dcp.x - SR.x) * 0.3 + mrx * 2, z: SR.z + (dcp.z - SR.z) * 0.3 + mrz * 2 };
+    K.push(
+      { t: T('08:36:00'), x: mid.x, z: mid.z, depth: 0.6, hdg: hdgPre, note: 'conning tower awash, closing Curtiss; Curtiss sights it', basis: 'interpolated' },
+      { t: T('08:39:20'), x: L1.x - fwd(hdgPre)[0] * 6, z: L1.z - fwd(hdgPre)[1] * 6, depth: 0.6, hdg: (c1 + (((hdgPre - c1) % 360 + 540) % 360 - 180) / 2 + 360) % 360, note: 'under fire from Curtiss and Medusa (from 08:37)', basis: 'interpolated' },
+      { t: T('08:40:00'), x: L1.x, z: L1.z, depth: 0.15, hdg: c1, note: 'broaches and fires her first torpedo at Curtiss (course ' + c1 + ')', basis: 'us_ships.json crossFileNotes 08:40; position laid against Curtiss and Monaghan' },
+      { t: T('08:40:18'), x: L1.x + fwd(c1)[0] * 2, z: L1.z + fwd(c1)[1] * 2, depth: 0.3, hdg: c1, note: 'hit in the conning tower by a 5-inch shell from Curtiss', basis: 'interpolated' },
+      { t: T('08:42:00'), x: P2.x, z: P2.z, depth: 0.3, hdg: c2, note: 'fires her second torpedo at the oncoming Monaghan (course ' + c2 + ')', basis: 'interpolated' },
+      { t: tRam, x: SR.x, z: SR.z, depth: 0.3, hdg: (hM + 240) % 360, note: 'rammed by Monaghan: a glancing blow of her stem at the conning tower', basis: "Monaghan's stem at 08:43:05 on her baked track" },
+      { t: T('08:43:15'), x: u.x, z: u.z, depth: 1.8, hdg: (dcH + 30) % 360, note: 'rolled under Monaghan\'s forefoot as she rides over it', basis: 'interpolated' },
+      { t: dcs[0].t1 - 1.5, x: dcp.x, z: dcp.z, depth: 4, hdg: dcH, note: 'under Monaghan\'s stern: two depth charges set shallow explode over it', basis: 'the burst points of the plan\'s depth charges' },
+      { t: dcs[dcs.length - 1].t1 + 1.5, x: dcp.x + mfx * 1, z: dcp.z + mfz * 1, depth: 4.6, hdg: dcH, basis: 'interpolated' },
+      { t: T('08:44:30'), x: dcp.x + mfx * 3, z: dcp.z + mfz * 3, depth: 9, hdg: (dcH + 8) % 360, note: 'sunk in about 9 m of water', basis: 'interpolated' });
+    I22 = { ramT: tRam, ram: [r1(SR.x), r1(SR.z)], course1: c1, course2: c2, torpedo1End: shoreAlong(L1, c1), torpedo2End: shoreAlong(P2, c2), depthCharges: dcs.map((o) => [clock(o.t1), r1(o.p1[0]), r1(o.p1[2])]) };
+    corrections.push({ id, kind: 'track', reason: 'kido_butai.json knots for 08:30-08:43 fall on the Pearl City peninsula; 08:30 from us_ships.json crossFileNotes; 08:36-08:45 laid against the baked tracks of Monaghan (the ram on her stem at 08:43:05) and Curtiss (torpedo 1 passes astern of her to the Pearl City shore) so that the drawn boat is the boat the battle plan fires at (bt3); the submerged run up the channel follows the researched channel way-points' });
     return { K, active: [L.t, '08:45:00'] };
   }
   add(L.t, L.lat, L.lon, 0, 'released by the mother submarine'); K.push({ t: T(L.t) + 300, x: K[0].x, z: K[0].z, depth: 3 });
@@ -542,7 +587,7 @@ function midgetTrack(id, m) {
 }
 for (const m of KB.submarines.midgets) {
   const { K, active, hdg0 } = midgetTrack(m.id, m);
-  for (let i = 0; i < K.length; i++) { const a = K[i], b = K[Math.min(K.length - 1, i + 1)], p = K[Math.max(0, i - 1)]; const dx = (b.x - p.x), dz = (b.z - p.z); a.headingDeg = Math.hypot(dx, dz) > 1 ? (Math.atan2(dx, -dz) / DEG + 360) % 360 : (i ? K[i - 1].headingDeg : hdg0 ?? 0); }
+  for (let i = 0; i < K.length; i++) { const a = K[i], b = K[Math.min(K.length - 1, i + 1)], p = K[Math.max(0, i - 1)]; const dx = (b.x - p.x), dz = (b.z - p.z); a.headingDeg = a.hdg != null ? a.hdg : Math.hypot(dx, dz) > 1 ? (Math.atan2(dx, -dz) / DEG + 360) % 360 : (i ? K[i - 1].headingDeg : hdg0 ?? 0); }
   for (let i = 0; i < K.length; i++) { const a = K[i], b = K[i + 1]; a.speedKn = b ? r1(Math.hypot(b.x - a.x, b.z - a.z) / Math.max(1, b.t - a.t) / 0.514444) : 0; }
   for (const k of K) { const p = nearestClear(k.x, k.z, 8, 600); if (p && (p[0] !== k.x || p[1] !== k.z)) { corrections.push({ id: m.id, kind: 'track', t: clock(k.t), dist: r1(Math.hypot(p[0] - k.x, p[1] - k.z)), reason: 'midget knot on land / reef in the terrain mask; moved to the nearest water' }); k.x = p[0]; k.z = p[1]; } }
   const track = K.map((k) => ({ t: clock(k.t), x: r1(k.x), z: r1(k.z), headingDeg: r1(k.headingDeg), speedKn: k.speedKn, depth: k.depth, ...(k.note ? { note: k.note } : {}), ...(k.basis ? { basis: k.basis } : {}) }));
@@ -595,5 +640,6 @@ if (!quiet) {
   const by = {}; for (const c of corrections) by[c.kind] = (by[c.kind] || 0) + 1;
   console.log('ships', out.meta.counts, 'corrections by kind', by);
   for (const c of corrections.filter((c) => c.kind === 'berth' || c.kind === 'unresolved' || c.kind === 'ashore')) console.log(` ${c.kind.padEnd(10)} ${c.id.padEnd(16)} ${String(c.dist ?? '').padStart(6)} m  ${c.reason.slice(0, 120)}`);
+  if (I22) console.log('i22_tou in the harbour (bt3):', JSON.stringify(I22));
   console.log('track corrections:', corrections.filter((c) => c.kind === 'track').map((c) => `${c.id}${c.t ? '@' + c.t : ''}${c.dist ? ' ' + c.dist + 'm' : ''}`).join(', '));
 }

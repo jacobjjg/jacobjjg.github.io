@@ -236,7 +236,7 @@ const airfields = chapter('airfields', [
   {
     id: 'af_b17', dur: 14, sim: { from: '08:15:52' },
     rig: { type: 'tripod', target: 'us_b17_allen', place: { side: 70, ahead: 110, ground: 1.7, at: 0.6 }, lag: 0.5, maxRate: 30, fov: [11, 30], compose: [0.12, 0.14], handheld: 0.5 },   // beside Hickam's runway at the touchdown (08:16:00, 8 s): a chase inherits the touchdown's step
-    caption: { place: 'B-17 Flying Fortress, on approach to Hickam', time: 'auto:s' }, labels: ['us_b17_allen'],
+    caption: { place: 'B-17 Flying Fortress, on approach to Hickam', time: 'auto:s', dur: 6.5 }, labels: ['us_b17_allen'],   // the lower third clears before the touchdown (8 s)
     say: [
       { text: 'Into this fly twelve B-17 bombers from California, unarmed and low on fuel.', dur: 5.9 },
       'They land where they can: at Hickam, at Haleiwa, at Bellows, on a golf course.',
@@ -423,7 +423,7 @@ const second = chapter('second', [
 const aftermath = chapter('aftermath', [
   {
     id: 'am_return', dur: 11.5, sim: { from: '10:09:49.5' }, music: 'fleet',   // Murata on final, trapping aboard at 10:10:00 (10.5 s)
-    rig: orbit({ entity: 'akagi', offset: [0, 14, 50] }, [400, 350], [236, 228], [6, 5], 32, { relative: true, handheld: 0.4 }),   // Akagi's port quarter: the carrier and the returning aircraft (the chase looked at empty sea)
+    rig: orbit({ entity: 'akagi', offset: [0, 14, 40] }, [430, 390], [258, 250], [6, 5], 32, { relative: true, handheld: 0.4 }),   // Akagi's port quarter: the carrier and the returning aircraft (the chase looked at empty sea)
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Carrier Akagi, north of Oahu', time: 'auto', at: 3.6 }, labels: ['akagi'], tokyoClock: true,
     say: [[3.6, 'North of Oahu the aircraft land back aboard in a rising sea. Twenty-nine have not returned.']],

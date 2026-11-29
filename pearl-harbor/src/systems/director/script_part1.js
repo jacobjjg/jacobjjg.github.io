@@ -136,7 +136,7 @@ const kido = chapter('kido', [
   },
   {
     id: 'kb_niitaka', dur: 12.4, sim: { from: '1941-12-06 15:40' }, clock: false,
-    rig: orbit({ entity: 'akagi', offset: [0, 12, 0] }, [3900, 3700], [192, 186], [2.3, 2.1], 11),   // long lens from ahead of the force (heading 180): Akagi bow-on, Kaga and Zuikaku stacked behind her; real time (a long lens magnifies the roll)
+    rig: orbit({ entity: 'akagi', offset: [0, 12, 0] }, [2500, 2350], [36, 31], [2.2, 2.0], 9, { relative: true }),   // long lens on her starboard bow, sun behind the camera (bow-on she was a 31 m sliver); real time (a long lens magnifies the roll)
     transitionIn: { dissolve: 1.2 },
     caption: { place: 'Kido Butai, North Pacific', time: null }, labels: ['akagi'],
     say: { text: 'On the second of December, Tokyo time, the Combined Fleet\'s flagship signals: "Climb Mount Niitaka, 1208." Attack on the eighth: the seventh in Hawaii.', dur: 11.4 },
@@ -319,7 +319,7 @@ const opana = chapter('opana', [
   },
   {
     id: 'op_operators', dur: 8.5, sim: { from: '07:00:20' },
-    rig: orbit({ entity: 'opana_radar', world: [-7.8, 1.6, 12.2] }, [15, 11], [234, 244], [4, 3], 32),   // into the K-30 van through its open rear door (faces 242 deg): Lockard and Elliott at the set
+    rig: orbit({ entity: 'opana_radar', world: [0, 0, 0] }, [58, 44], [216, 236], [8, 6], 32),   // (a framing into the van's open door at the offset ships_air gave, [-7.8, 1.6, 12.2], showed empty grass in the render: kept the antenna and truck)
     caption: { place: 'SCR-270 radar, Opana', time: 'auto' },
     say: 'Its watch ends at seven. Privates Joseph Lockard and George Elliott keep the set running, for practice.',
   },

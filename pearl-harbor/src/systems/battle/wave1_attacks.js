@@ -296,7 +296,7 @@ export function planFighter(W, G) {
         for (let j = 0; j < ph.passes && !dead; j++) {
           if (loss && b.t > T(loss.t) - 45) { dead = true; break; }
           if (m.enc && b.t > T(m.enc.tFree) - 55) { dead = true; break; }      // held back for the American aircraft that fly into the battle (wave1.js INTERCEPT)
-          const tF = j === 0 && ph.tFirst ? (p === 0 && !def.hold ? tFire0 : T(ph.tFirst) + stag) : null;
+          const tF = j === 0 && ph.tFirst && !(m.civil && p === 0) ? (p === 0 && !def.hold ? tFire0 : T(ph.tFirst) + stag) : null;   // bt3: the Cubs' attacker opens its Ewa passes as soon as it can
           strafeRow(W, b, m, ph.base, i + 2 * j + p, j % 2 === 0 ? ph.dir : ph.dir + 180, tF, { turn: j > 0 ? 'left' : undefined, exit: 'left' });
         }
       });

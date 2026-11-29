@@ -683,7 +683,7 @@
   },
   { "id": "condor", "kind": "track", "t": "05:32:03", "reason": "reconstructed path ran through the hull of keosanqua; knot moved / way-point added to pass or lie alongside"
   },
-  { "id": "i22_tou", "kind": "track", "reason": "kido_butai.json knots for 08:30-08:43 fall on the Pearl City peninsula; replaced by the positions suggested in us_ships.json crossFileNotes; the submerged run up the channel follows the researched channel way-points"
+  { "id": "i22_tou", "kind": "track", "reason": "kido_butai.json knots for 08:30-08:43 fall on the Pearl City peninsula; 08:30 from us_ships.json crossFileNotes; 08:36-08:45 laid against the baked tracks of Monaghan (the ram on her stem at 08:43:05) and Curtiss (torpedo 1 passes astern of her to the Pearl City shore) so that the drawn boat is the boat the battle plan fires at (bt3); the submerged run up the channel follows the researched channel way-points"
   },
   { "id": "i20_tou", "kind": "track", "reason": "kido_butai.json and us_ships.json put the midget and Ward about 1 km apart at 06:45; the midget track was laid 75 m off Ward's starboard beam at 06:45 and back along course 020 at 5 kn"
   } ], "ships": [
@@ -5193,15 +5193,27 @@
     },
     { "t": "08:26:00", "x": -1348.3, "z": -243.6, "headingDeg": 327.7, "speedKn": 1, "depth": 3, "basis": "interpolated"
     },
-    { "t": "08:30:00", "x": -1441.6, "z": -332.2, "headingDeg": 97.2, "speedKn": 0.9, "depth": 0.6, "note": "conning tower sighted astern of Medusa"
+    { "t": "08:30:00", "x": -1441.6, "z": -332.2, "headingDeg": 63.6, "speedKn": 0.9, "depth": 0.6, "note": "conning tower sighted astern of Medusa (Zane)"
     },
-    { "t": "08:40:00", "x": -1172, "z": -221.4, "headingDeg": 104, "speedKn": 0.6, "depth": 0.3, "note": "surfaced; fires at Curtiss, is hit by a 5-inch shell"
+    { "t": "08:36:00", "x": -1284.4, "z": -275.3, "headingDeg": 109.9, "speedKn": 0.9, "depth": 0.6, "note": "conning tower awash, closing Curtiss; Curtiss sights it", "basis": "interpolated"
     },
-    { "t": "08:43:00", "x": -1130.5, "z": -254.7, "headingDeg": 260.7, "speedKn": 6, "depth": 0.3, "note": "rammed by Monaghan"
+    { "t": "08:39:20", "x": -1193.6, "z": -242.4, "headingDeg": 75.5, "speedKn": 0.3, "depth": 0.6, "note": "under fire from Curtiss and Medusa (from 08:37)", "basis": "interpolated"
     },
-    { "t": "08:44:00", "x": -1306.8, "z": -199.3, "headingDeg": 253.9, "speedKn": 0.5, "depth": 1.2, "note": "depth-charged"
+    { "t": "08:40:00", "x": -1188, "z": -240.4, "headingDeg": 41.1, "speedKn": 0.2, "depth": 0.15, "note": "broaches and fires her first torpedo at Curtiss (course 41.1)", "basis": "us_ships.json crossFileNotes 08:40; position laid against Curtiss and Monaghan"
     },
-    { "t": "08:45:00", "x": -1321.8, "z": -199.3, "headingDeg": 270, "speedKn": 0, "depth": 9, "note": "sunk in about 9 m of water"
+    { "t": "08:40:18", "x": -1186.7, "z": -241.9, "headingDeg": 41.1, "speedKn": 0.2, "depth": 0.3, "note": "hit in the conning tower by a 5-inch shell from Curtiss", "basis": "interpolated"
+    },
+    { "t": "08:42:00", "x": -1194.5, "z": -232.4, "headingDeg": 80, "speedKn": 0.2, "depth": 0.3, "note": "fires her second torpedo at the oncoming Monaghan (course 80)", "basis": "interpolated"
+    },
+    { "t": "08:43:05", "x": -1198.9, "z": -227.4, "headingDeg": 128.2, "speedKn": 1.3, "depth": 0.3, "note": "rammed by Monaghan: a glancing blow of her stem at the conning tower", "basis": "Monaghan's stem at 08:43:05 on her baked track"
+    },
+    { "t": "08:43:15", "x": -1194.3, "z": -232.5, "headingDeg": 102.5, "speedKn": 2.1, "depth": 1.8, "note": "rolled under Monaghan's forefoot as she rides over it", "basis": "interpolated"
+    },
+    { "t": "08:43:28", "x": -1180.9, "z": -238.2, "headingDeg": 72.5, "speedKn": 0.3, "depth": 4, "note": "under Monaghan's stern: two depth charges set shallow explode over it", "basis": "the burst points of the plan's depth charges"
+    },
+    { "t": "08:43:35", "x": -1181.8, "z": -237.8, "headingDeg": 72.5, "speedKn": 0.1, "depth": 4.6, "basis": "interpolated"
+    },
+    { "t": "08:44:30", "x": -1183.7, "z": -237.1, "headingDeg": 80.5, "speedKn": 0, "depth": 9, "note": "sunk in about 9 m of water", "basis": "interpolated"
     } ], "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": 2, "casualties": null, "fate": "Sunk in the harbour west-north-west of Ford Island at 08:43-08:44; both crew killed. Raised later in December and used, with the crew's remains inside, as fill for a quay at the submarine base. Identified as Iwasa's boat from a lieutenant's shoulder insignia (he was the only lieutenant among the ten).", "info": { "crew": ["Lt. Iwasa Naoji (senior midget officer)", "PO1c Sasaki Naokichi"], "mother": "i22", "wreck": { "lat": 21.3712, "lon": -157.9698, "basis": "E: placed from the Curtiss/Medusa berths (X-22 and X-23 as recalled; one source prints K-23 for Medusa) and the Ford Island shoreline; not a surveyed position.", "confidence": "low"
     }
    }, "basis": "research/kido_butai.json submarines.midgets", "confidence": "medium"

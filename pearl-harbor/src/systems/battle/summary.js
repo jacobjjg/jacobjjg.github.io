@@ -52,6 +52,7 @@ export function summarise(app, plan) {
   const w2loss = new Map(((W2 && W2.losses) || []).map((l) => [l.flight, l]));
   const killBy = new Map(((U && U.kills) || []).map((k) => [k.victim, k.by]));
   for (const a of (U && U.attackers) || []) if (a.by && a.mode === 'crash') killBy.set(a.victim, a.by);
+  for (const a of (plan.wave1 && plan.wave1.civilAttacks) || []) killBy.set(a.victim, a.by);     // bt3: the Cubs (wave1.js CIVIL_ATTACK)
   for (const h of (W2 && W2.handoff) || []) if ((h.kind === 'shoots_down' || h.kind === 'strafes_takeoff') && h.by) { const m = /(Bishop|Whiteman|Sterling)/.exec(h.victim || ''); if (m) killBy.set(`us_${m[1] === 'Sterling' ? 'p36' : 'p40'}_${m[1].toLowerCase()}`, h.by); }
   const losses = [];
   for (const f of plan.flights) {
@@ -91,10 +92,15 @@ export function summarise(app, plan) {
     if (!pos && e && h.local && e.localToWorld) pos = e.localToWorld(h.t, h.local).toArray();
     if (!pos && e) pos = e.getPosition(h.t).toArray();
     const r = { id: h.id, t: h.t, kind: h.kind, target, delivered: false, by: null, ordnanceId: null, dt: null, dPos: null, why: '' };
-    if (kind && pos) {
+    const rc = h.id && plan.impactById ? plan.impactById.get(h.id) : null;
+    if (rc && rc.record) {   // bt3: reconciled by hand (data/ground.json shipRecords): the Impact carries the record's id
+      const o = rc.ordnanceId ? plan.ordnanceById.get(rc.ordnanceId) : null;
+      Object.assign(r, { delivered: true, by: (o && o.by) || rc.by || null, ordnanceId: rc.ordnanceId, dt: rc.t - h.t, dPos: pos ? Math.hypot(rc.pos[0] - pos[0], rc.pos[1] - pos[1], rc.pos[2] - pos[2]) : null,
+        why: `${rc.record.action === 'alias' ? 'effect of' : 'delivered by'} ${rc.ordnanceId} (record re-timed ${(rc.t - h.t >= 0 ? '+' : '') + (rc.t - h.t).toFixed(0)} s; data/ground.json shipRecords)`, reconciled: rc.record.action });
+    } else if (kind && pos) {
       let best = null;
       for (const im of plan.impactsBetween(h.t - 30, h.t + 30)) {
-        if (!im.ordnanceId || (im.kind !== kind && !(kind === 'bomb_water' && im.kind === 'bomb_hit'))) continue;
+        if (!im.ordnanceId || (im.kind !== kind && !(kind === 'bomb_water' && (im.kind === 'bomb_hit' || im.kind === 'bomb_ground')))) continue;
         const d = Math.hypot(im.pos[0] - pos[0], im.pos[1] - pos[1], im.pos[2] - pos[2]);
         if (d <= 25 && (!best || d < best.d)) best = { im, d };
       }

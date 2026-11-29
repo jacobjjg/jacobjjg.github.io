@@ -532,8 +532,7 @@ part 2's documentary times did not move):
   letterboxed frame with north up); co_prep runs from 07:54:53.2 (the line is spoken at 07:54:55, the shot ends 0.8 s
   before the first bomb); kb_carriers' map camera ends at [1, 28, 203, 1.95, 0] (San Diego inside the frame);
   co_nevada_band from the port quarter, rd_fleet from over Aiea, rd_shallow over the loch's water, kb_niitaka on a long
-  lens bow-on to the force, fs_first closer, op_operators into the K-30 van's open rear door (Lockard and Elliott),
-  tr_kaneohe from upwind over the bay (the first fire's smoke was between lens and ramp);
+  lens off Akagi's starboard bow, fs_first closer,  tr_kaneohe from upwind over the bay (the first fire's smoke was between lens and ramp);
 - truth on screen: ln_sunrise moved to 06:31:10, when Fuchida (2,450 m) is above the tops (<= 2,115 m; at 06:27 he was
   inside the layer and the frame was cloud walls) - caption 'First wave, above the cloud' with the sunrise time as sub;
   op_echo runs in real time from 07:01:58 so the scope reads 132 miles while the line says it (x3.3 ran it to 130);

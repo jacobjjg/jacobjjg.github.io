@@ -63,7 +63,10 @@ function taylor(C, F) {
   C.route(b, [C.wp({ lat: 21.44, lon: -158.03, alt: 800 })]);
   b.orbit({ center: [C.wp({ lat: 21.425, lon: -158.035 }).x, C.wp({ lat: 21.425, lon: -158.035 }).z], radius: 1900, alt: 950, until: T(Q.ewa2.t) - 200 });
   C.route(b, [C.wp(Q.ewa2)]);
-  fightNear(C, b, { ...Q.ewa2, radius: 3000, orbit: 800 }, T(Q.ewa2.t), T(Q.ewa2.t) + 150, Q.bursts2, 'Taylor: second sortie over Ewa (research 09:35)');
+  // bt3: his opponent named (data/usair.json tunables, ewa2.target): the last dive bomber over Ewa, inside the research window 09:20-09:35
+  const t2 = Q.ewa2.target ? plan.flightById.get(Q.ewa2.target) : null, z2 = T(Q.bursts2[0][1]), note2 = 'Taylor: second sortie, a dive bomber over Ewa (research 09:20-09:35; one probable)';
+  if (t2 && t2.isActive(z2) && C.attackRun(b, t2, z2 - 40, z2, { burst: z2 - T(Q.bursts2[0][0]), credited: false, endSpeed: true, back: 420, note: note2 })) { b.phase('cruise'); C.route(b, [C.wp({ lat: 21.36, lon: -158.05, alt: 500 })]); }
+  else fightNear(C, b, { ...Q.ewa2, radius: 3000, orbit: 800 }, T(Q.ewa2.t), T(Q.ewa2.t) + 150, Q.bursts2, note2);
   C.landVia(b, 'wheeler', Q.land2, { inset: 380, side: 70, holdR: 350, holdUp: 120 });
   C.done(b, F, { until: '12:00', landedAt: 'wheeler' });
 }
@@ -136,19 +139,22 @@ function north(C, F) {
   C.takeoff(b, S.from, S.tOff, S.from === 'wheeler' ? { inset: 500, side: -150 } : { turn: 30 });
   const kahuku = C.wp(Q.kahuku), kaena = C.wp(Q.kaena);
   const hk = hand(C, 'kill', /us_p36_brown/)[0], v = victimOf(C, hk);
-  if (lead) b.followLeader(lead, S.slot, { until: hk && v ? hk.window[0] - 20 : T(Q.tKaena) - 240, joinSpeed: 112 });
+  // bt3: a named opponent (data/usair.json script.target): attack run over the last 40 s before the burst ends
+  const named = S.target && S.fire ? plan.flightById.get(S.target) : null, tNamed = named ? T(S.fire[1]) - 40 : null;
+  if (lead) b.followLeader(lead, S.slot, { until: Math.min(hk && v ? hk.window[0] - 20 : T(Q.tKaena) - 240, named ? tNamed - (S.leave || 130) : Infinity), joinSpeed: 112 });
   else {
     // patrol over Kahuku Point until the researched time, then west along the north shore
     if (S.from === 'wheeler') C.route(b, [C.wp({ lat: 21.6, lon: -158.03, alt: 1100 }), { x: kahuku.x - 2500, z: kahuku.z + 1500, alt: kahuku.alt }]);
     b.orbit({ center: [kahuku.x, kahuku.z - (S.from === 'wheeler' ? 1500 : 0)], radius: S.from === 'wheeler' ? 3200 : 2500, alt: kahuku.alt + (S.from === 'wheeler' ? 200 : 0), until: T(S.from === 'wheeler' ? Q.tKahukuMoore : Q.tKahuku) });
-    C.route(b, [{ x: kaena.x + (S.from === 'wheeler' ? 9000 : 12000), z: kaena.z - 5000, alt: 700 }]);
+    if (!named) C.route(b, [{ x: kaena.x + (S.from === 'wheeler' ? 9000 : 12000), z: kaena.z - 5000, alt: 700 }]);
   }
   if (me === 'us_p36_brown') {
     if (v) C.attackRun(b, v, hk.window[0], hk.t, { kill: true, burst: 5, note: 'Brown shoots down an aircraft off Kaena Point (research 09:45; credited with one)' });
     else C.mockFight(b, { ...Q.kaena, orbit: 1000 }, b.cursor().t, T(Q.tKaena) + 90, [['09:45:00', '09:45:05']], 'Brown: an aircraft shot down off Kaena Point (research 09:45)');
   } else {
-    const t0 = b.cursor().t, tF = T(S.fire[0]), o = tF - t0 > 30 ? C.targets([kaena.x, kaena.z], 16000, Math.max(t0 + 10, tF - 40), tF + 5, null)[0] : null;
-    if (o && C.attackRun(b, o, Math.max(t0 + 8, tF - 35), T(S.fire[1]), { burst: 4, credited: false, note: `${F.crew}: one damaged claimed` })) { /* flown */ }
+    const t0 = b.cursor().t, tF = T(S.fire[0]), o = named ? null : tF - t0 > 30 ? C.targets([kaena.x, kaena.z], 16000, Math.max(t0 + 10, tF - 40), tF + 5, null)[0] : null;
+    if (named && named.isActive(T(S.fire[1])) && C.attackRun(b, named, tNamed, T(S.fire[1]), { burst: T(S.fire[1]) - tF, credited: false, endSpeed: true, back: 420, note: `${F.crew}: one damaged claimed (${S.target})` })) { /* flown: bt3 */ }
+    else if (o && C.attackRun(b, o, Math.max(t0 + 8, tF - 35), T(S.fire[1]), { burst: 4, credited: false, note: `${F.crew}: one damaged claimed` })) { /* flown */ }
     else C.mockFight(b, { ...Q.kaena, lat: Q.kaena.lat + 0.02, orbit: 1200 }, t0, T(S.fire[1]) + 60, [S.fire], `${F.crew}: fires on a retiring aircraft off the north shore`);
     C.damages(b, S);
   }

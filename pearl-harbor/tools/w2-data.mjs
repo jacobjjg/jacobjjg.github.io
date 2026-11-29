@@ -112,8 +112,11 @@ jobs.w2_dive_kaga.push(
   F('09:09:50', 'nevada', 1, 28, -0.4, 'near_miss', { loss: 24, note: 'Nevada aground at Hospital Point' }), F('09:13:00', 'nevada', -1, 20, -0.5, 'near_miss', { note: 'near misses off the bow as the tugs close in (research 09:13)' }), F('09:13:45', 'nevada', 1, 40, -0.3, 'near_miss', { loss: 25 }),
 );
 jobs.w2_dive_soryu.push(
-  F('08:59:50', 'california', -1, 14, -0.42, 'near_miss', { note: 'near miss off the port bow (research). The 250 kg hit on California is carried by the ships timeline at 08:45, before the wave arrived: not delivered here' }),
-  F('09:00:05', 'california', 1, 35, 0.1), F('09:00:20', 'california', -1, 60, 0.4, 'miss'),
+  F('08:59:50', 'california', -1, 14, -0.42, 'near_miss', { record: 'hit_california_3', note: 'near miss off the port bow: the ships timeline\'s 08:25 near miss (hit_california_3), re-timed into the second wave (bt3; wave2.md note 7: US reports of second-wave events run 20-30 minutes early)' }),
+  // bt3: California's 250 kg bomb (starboard, frame 59): ship's time 08:45, attributed to the second wave at about 09:00 (wave2.md note 12, table: 09:00 California, Soryu)
+  { ...F('09:00:05', 'california', 1, 35, 0.1, 'hit', { record: 'hit_california_4', note: 'the bomb through the upper deck at frame 59 that set off an anti-aircraft magazine (hit_california_4; ship\'s time 08:45)' }),
+    local: (fleet.hits.find((h) => h.id === 'hit_california_4') || { local: [9.9, 9, -18.5] }).local.map((v) => +v.toFixed(2)), basis: 'research/wave2.md table and note 12 (time and unit); the point is the ships timeline\'s frame 59', confidence: 'medium' },
+  F('09:00:20', 'california', -1, 60, 0.4, 'miss'),
   F('09:05:40', 'san_francisco', 1, 26, 0.3, 'near_miss', { note: 'Navy Yard piers' }),
   F('09:06:40', 'pennsylvania', -1, 30, -0.35, 'near_miss', { note: 'dock coping and travelling crane (research 09:06)' }), F('09:08:20', 'downes', 1, 28, -0.6, 'miss'), F('09:09:10', 'pennsylvania', 1, 44, 0.45, 'miss'),
 );

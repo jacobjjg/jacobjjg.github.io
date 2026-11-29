@@ -208,18 +208,54 @@
       "basis": "research (number of rounds and the point on the reef interpolated)", "confidence": "medium"
     },
     "monaghan": {
-      "ship": "monaghan", "tRam": "08:43:05", "ramPoint": [-1196, -231],
-      "subTrack": [["08:36:00", -1180, 170], ["08:40:00", -1190, -40], ["08:43:05", -1196, -231]],
-      "curtiss": { "ship": "curtiss", "t0": "08:37:20", "rounds": 6, "intervalS": 12, "gun": [6, 12, 30], "hitRound": 3, "caliber": "5in" },
+      "ship": "monaghan", "boat": "i22_tou", "tRam": "08:43:05",
+      "trackNote": "bt3: one source of truth. The boat is the ships system's entity i22_tou (data/ships.json, baked by tools/shp-build.mjs midgetTrack against Monaghan's and Curtiss's tracks: the ram falls on Monaghan's stem at 08:43:05). Every round, both torpedoes (fired along the boat's heading), the ram check and the depth charges are aimed at that entity.",
+      "curtiss": { "ship": "curtiss", "rounds": 6, "times": ["08:37:22", "08:37:34", "08:37:46", "08:38:34", "08:39:36", "08:40:18"], "gun": [6, 12, 30], "hitRound": 6, "caliber": "5in",
+        "note": "times are when the rounds arrive; the sixth, at the second of the ships timeline (hit_curtiss_1), hits the conning tower just after the boat has broached and fired",
+        "basis": "opened fire about 08:37 (warnings.json: Monaghan at 08:37 sees the midget under fire from Curtiss); the hit at 08:40:18 from us_ships.json Curtiss damage[0] ('Curtiss hit the conning tower with 5-inch fire'); seconds interpolated" },
       "medusa": { "ship": "medusa", "t0": "08:37:50", "rounds": 5, "intervalS": 14, "gun": [4, 10, 20], "caliber": "5in" },
       "monaghanGun": { "t0": "08:41:30", "rounds": 2, "intervalS": 20, "gun": [0, 7.5, -36], "caliber": "5in", "note": "one round over the submarine hits a derrick barge" },
       "torpedoes": [
-        { "t": "08:40:10", "x": -1560, "z": -1560, "what": "the midget's first torpedo misses Curtiss and explodes against a dock at Pearl City", "search": 500 },
-        { "t": "08:42:30", "x": -640, "z": -330, "what": "the second passes Monaghan and explodes on the Ford Island shore", "search": 300 }
+        { "t": "08:40:00", "target": "curtiss", "depth": 2, "what": "her first torpedo, fired at Curtiss, passes astern of her and explodes against the shore of the Pearl City peninsula ('missed Curtiss and hit a dock at Pearl City')",
+          "basis": "us_ships.md section 4 (the ramming-point note), us_ships.json Curtiss damage[0] and crossFileNotes (08:40: surfaced, fires at Curtiss); course = the boat's heading at launch" },
+        { "t": "08:42:00", "target": "monaghan", "depth": 2, "what": "her second torpedo, fired at the oncoming Monaghan, misses and explodes on the north-west shore of Ford Island",
+          "basis": "kido_butai.md (one torpedo at Curtiss, one at Monaghan, both missed); the Ford Island shore as in the ships' Monaghan note; launch time interpolated" }
       ],
       "depthCharges": { "t0": "08:43:25", "n": 2, "intervalS": 4, "depth": 9, "note": "two depth charges set shallow explode 50 to 100 yards astern and lift her stern" },
       "note": "Monaghan rams the midget submarine a glancing blow north-west of Ford Island about 08:43 and depth-charges it. The ramming itself is in the ships system's damage timeline (hit_monaghan_1).",
-      "basis": "research; the submarine's track before the ramming and the torpedo end points are interpolated", "confidence": "medium"
+      "basis": "research; the boat's in-harbour track (ships system, i22_tou), the torpedo launch times and the seconds of fire are interpolated", "confidence": "medium"
     }
+  },
+  "shipRecords": {
+    "note": "bt3: how the ships system's hit records that no weapon of the plan matched by time and place are reconciled with the plan (src/systems/battle/index.js mergeShips). 'deliver': the record IS the Impact of that plan weapon - the Impact takes the record's id (its automatic id is listed in plan.renamedImpacts) and the time and place of the weapon. 'alias': the record is an effect of that weapon's arrival with no explosion of its own; an Impact of the given kind (one fx draws) is added at the weapon's end point and time. The ships system's own record times are unchanged (requestsForCore).",
+    "records": [
+      { "id": "hit_detroit_1", "action": "alias", "ordnance": "w1_soryu_torp_05_torp", "kind": "shell_splash", "size": 0.3,
+        "what": "the Soryu torpedo aimed at Raleigh that missed, passed close astern of Detroit and buried itself in the mud: a surge of muddy water, no explosion",
+        "source": "us_ships.json Detroit damage[0] (07:56, medium): 'A torpedo passed close astern and buried itself in the mud'; the plan's w1_soryu_torp_05 miss ends 14 m from the record point" },
+      { "id": "hit_oglala_1", "action": "alias", "ordnance": "w1_soryu_torp_01_torp", "kind": "shell_splash", "size": 0.4,
+        "what": "the blast of Nagai's torpedo, which ran under Oglala and exploded against Helena's starboard side - between the two ships - bursting Oglala's port bilge plating",
+        "source": "us_ships.json Oglala damage[0] (07:57, high: 'ran under Oglala; its blast burst her port bilge plating ... She was not struck directly'); us_ships.md damage table (Oglala: 0 hits, blast only); wave1.md order of attack 2. The 08:00 bomb between the ships (damage[1], medium) has no bomber: the first wave's dive bombers attacked airfields only (wave2.md note 12) and Kadono's torpedoes all missed" },
+      { "id": "hit_tangier_1", "action": "deliver", "ordnance": "w2_akagi_dive_14_b250",
+        "what": "one of the five near misses of Akagi's second-wave dive bombers on Tangier, about 09:12; fragment holes only",
+        "source": "wave2.md ships table (09:12 Tangier, five near misses to starboard, Akagi); us_ships.json Tangier damage[0] ('five near misses during the morning; fragment holes only') - the 08:00 time has no bomber over her" },
+      { "id": "hit_california_3", "action": "deliver", "ordnance": "w2_soryu_dive_01_b250",
+        "what": "the near miss off the port bow that opened her bow plating: Soryu's first dive bomber, 08:59:50",
+        "source": "us_ships.json California damage[2] (08:25, medium); wave2.md note 7 (US reports of second-wave events run 20 to 30 minutes early) and the dive allocation (Soryu on California); nothing Japanese is over the harbor at 08:25" },
+      { "id": "hit_curtiss_1", "action": "deliver", "ordnance": "curtiss_sub_shot_6",
+        "what": "Curtiss's 5-inch hit on the midget submarine's conning tower, just after the boat broached and fired its torpedo at her (the torpedo passes astern and explodes on the Pearl City shore: midget_ford_torpedo_1)",
+        "source": "us_ships.json Curtiss damage[0] (08:40, high): 'Torpedo from the midget submarine missed and exploded against a dock at Pearl City. Curtiss hit the conning tower with 5-inch fire'; us_ships.md section 4; crossFileNotes 08:40" },
+      { "id": "hit_medusa_1", "action": "deliver", "ordnance": "w2_akagi_dive_02_b250",
+        "what": "a near miss close aboard from Akagi's second-wave dive bombers, 09:05:30; Medusa was not hit",
+        "source": "us_ships.json Medusa damage[0] (08:35, medium): 'Fired on the midget submarine and on aircraft; not hit'; no aircraft is over her at 08:35 (the lull); wave2.md note 7 (US times 20-30 minutes early) and note 9 (Akagi on the north-west moorings)" },
+      { "id": "hit_california_4", "action": "deliver", "ordnance": "w2_soryu_dive_02_b250",
+        "what": "the 250 kg bomb through the upper deck at frame 59 that set off an anti-aircraft magazine; Soryu's second dive bomber, 09:00:05",
+        "source": "wave2.md table (09:00 California, one 250 kg bomb, starboard about frame 59; ship's report 08:45; Soryu) and note 12 ('I attribute it to the second wave at about 09:00 because the first wave's dive bombers attacked only airfields')" }
+    ]
+  },
+  "shipLightAA": {
+    "note": "bt3: machine guns on every US ship that fires (src/systems/battle/index.js lightAA). The ships system picks at most six AA sites per ship, heaviest first, so a ship whose model carries more heavy guns than six (or an auxiliary whose model carries only 3-inch) had no .50 site and no tracer left it. Every US ship with an AA envelope gets machine-gun sites when it has none (at the model's .50 / .30 / 1.1-inch anchors when present, else at the bridge wings and the after superstructure), and every machine-gun site opens before the ship's heavy guns.",
+    "leadS": 90, "notBefore": "07:55:30", "rate": 9, "caliber": ".50",
+    "sitesByType": { "BB": 4, "CA": 4, "CL": 4, "default": 2 },
+    "basis": "environment.md (machine guns opened first, 5-inch within about five minutes; machine guns and 1.1-inch quads showed as red-orange tracer); people.md (manned ready machine guns on ships fired almost at once; about a quarter of the fleet's .50-calibre guns were manned; Mine Division One fired within 15 minutes, Downes's machine guns within 15 minutes); chronology.md 08:02 (Nevada's machine guns open fire on torpedo planes on her port beam). No dossier lists a ship's 1.1-inch quads for December 1941, so only .50-calibre sites are added; the number of sites per ship and their places are interpolated."
   }
 }

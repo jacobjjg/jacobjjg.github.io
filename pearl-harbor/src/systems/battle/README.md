@@ -179,7 +179,7 @@ skips the Dubins solve where it cannot succeed, and a state function without par
 `bt2-framing.mjs --write F | --compare A B` (camera, target and subjects at the three instants script-check judges), `bt2-trace.mjs`,
 `bt2-probe.mjs`, `bt2-slow.mjs` (formations below the stall after their runs), `bt2-hits.mjs` (ship hit records without a delivering aircraft).
 
-**Loose ends checked and left** (nothing in the plan can deliver them without moving pinned events):
+**Loose ends checked and left** (nothing in the plan can deliver them without moving pinned events) - *all closed by the fourth round, see "Fourth round (bt3)" below*:
 - Ship hit records without an aircraft: no plan bomb falls within 600 m and 10 min of any of them. `hit_detroit_1` 07:56:19, `hit_oglala_1`
   08:00:06, `hit_tangier_1` 08:00:19 (near misses, medium / interpolated): only bomb-less dive bombers and torpedo planes are near.
   `hit_california_3` 08:25:08, `hit_medusa_1` 08:35:05, `hit_curtiss_1` 08:40:18 and the bomb `hit_california_4` 08:45:14 (the ships dossier's
@@ -196,6 +196,86 @@ tanks is interpolated (same distance flown; the dossier names the first wave onl
 (Lt Cdr / Cdr leading an attack unit or the wave: hikotaicho; Lt leading a carrier's unit or chutai: buntaicho). Roll rates per type are
 estimates (fighters 130-150 deg/s at their fighting speeds, dive and torpedo bombers 65-75, twins and floatplanes 45-55, four-engined
 aircraft and flying boats about 30). The Kaneohe divisions' dog-leg after their runs is interpolated (the waypoint and its time are modelled).
+
+## Fourth round (bt3): the loose ends between the systems
+
+All additive: no flight, entity or impact id is removed except the five automatic `imp_` ids below, which now carry the ids of the ship
+records they deliver; no film-framed event time moves (checked against `src/systems/director/` for every id touched).
+
+**1. The midget submarine north-west of Ford Island - one boat.** The boat that is drawn (ships entity `i22_tou`, its track baked by
+`tools/shp-build.mjs midgetTrack` against Monaghan's and Curtiss's baked tracks) is the boat the plan fires at: `ground_defence.js` reads the
+entity, `data/ground.json sea.monaghan` no longer has its own `subTrack` / `ramPoint` (`G.sea.monaghan.subTrack` is now the drawn boat sampled
+every 10 s). Curtiss's six rounds (`times` = arrival times; the sixth hits the conning tower at 08:40:18 = `hit_curtiss_1`), Medusa's five and
+Monaghan's two fall on / 12-42 m around the boat where it is when they arrive; its two torpedoes (`i22_tou_torp_1` 08:40:00, `_2` 08:42:00,
+new Ordnance, Type 97 as the Type 91 model with `makeTorpedo({ plunge })` for a tube launch) leave its bow along ITS heading: the first passes
+35 m astern of Curtiss and explodes in the shallows of the Pearl City shore 08:40:16.8 (`midget_ford_torpedo_1`), the second misses the oncoming
+Monaghan to her right and explodes on the north-west shore of Ford Island 08:42:44.6 (`midget_ford_torpedo_2`); the ram (`hit_monaghan_1`,
+08:43:05) falls on Monaghan's stem (`G.sea.monaghan.bowMiss` 0.0 m); the boat is rolled under her and lies along the line of her two depth
+charges, which burst 5-6 m from it (08:43:29.65 / 08:43:33.65), and is gone (depth 9 m) by 08:44:30. Phases as drawn (the ships system's
+`state(t).depth` / `.submerged`, `G.sea.monaghan.phases`): submerged until 08:28:42, conning tower awash 08:28:42-08:39:36 (seen by Zane at
+08:30 and fired on from 08:37), surfaced, broached 08:39:48-08:40:12 as it fires at Curtiss, surfaced until the ram, submerged from 08:43:11.
+`midget_ford` (point entity) stands at the ram point; the shells' `targetId` is now `i22_tou`. Check: `tools/bt3-midget.mjs` (exit 1 when the ram
+misses the stem by > 6 m or a hit lands > 6 m from the boat); `tools/ships-check.mjs` now checks the stem at 08:43:05 (was Monaghan's centre at
+08:43:00).
+
+**2. The ship records no weapon matched** (`data/ground.json shipRecords`, `index.js reconcile()`; `plan.reconciled`, `plan.renamedImpacts`,
+`impact.record` = the record's own time / kind / place). `deliver`: the record IS the Impact of that weapon, which takes the record's id.
+`alias`: an effect of that weapon's arrival with no explosion of its own - a small `shell_splash` at the weapon's end point and time.
+
+| id | record | now | what / source |
+|---|---|---|---|
+| hit_detroit_1 | 07:56:19 near miss astern | 07:56:28.6 alias of `w1_soryu_torp_05_torp` (shell_splash 0.3) | the torpedo aimed at Raleigh that passed close astern of Detroit and buried itself in the mud (us_ships.json Detroit damage[0]) |
+| hit_oglala_1 | 08:00:06 near miss between the ships | 07:57:12 alias of `w1_soryu_torp_01_torp` (shell_splash 0.4) | the blast of Nagai's torpedo under Oglala against Helena's starboard side (us_ships.json Oglala damage[0], high; md damage table "blast only"); the 08:00 bomb (medium) has no bomber |
+| hit_tangier_1 | 08:00:19 near miss | 09:12:04 = `w2_akagi_dive_14_b250` (was imp_0178) | one of Akagi's five near misses at 09:12 (wave2.md ships table) |
+| hit_california_3 | 08:25:08 near miss port bow | 08:59:50 = `w2_soryu_dive_01_b250` (was imp_0221) | wave2.md note 7: US times of second-wave events run 20-30 min early |
+| hit_medusa_1 | 08:35:05 near miss | 09:05:30 = `w2_akagi_dive_02_b250` (was imp_0164) | "not hit" (us_ships.json); the lull at 08:35; wave2.md notes 7 and 9 |
+| hit_curtiss_1 | 08:40:18 near miss astern | 08:40:18 = `curtiss_sub_shot_6` (was imp_0024) | Curtiss's 5-inch hit on the conning tower; the record's torpedo is `i22_tou_torp_1` |
+| hit_california_4 | 08:45:14 bomb frame 59 | 09:00:05 = `w2_soryu_dive_02_b250` (was imp_0222) | wave2.md table + note 12 (ship's time 08:45, the second wave about 09:00, Soryu); job made a hit in `tools/w2-data.mjs` |
+
+`plan.hitsReport` lists them as delivered (`reconciled: 'deliver' | 'alias'`); 70 of 72 records delivered (`hit_vestal_3` is the blast of
+Arizona's magazine, `hit_monaghan_1` the ramming). The ships system still shudders / lists the ships at the record times (requestsForCore).
+
+**3. The two Cubs** (civ_cub_1 07:55:20, civ_cub_2 07:56:05; crashes 07:55:24.5 / 07:56:12.5): shot down by `w1_akagi_fighter_09`, which leaves
+Akagi's fighter formation at 07:53:00 instead of making its first Ewa pass (`wave1.js CIVIL_ATTACK`; its four Ewa passes now start 07:59:00, the
+Hickam passes are unchanged; no parked fate changes). It comes up astern of each Cub on the Cub's course and fires the last 3 s (327 -> 160 m, the
+Cub within 3 degrees of its nose); `plan.wave1.civilAttacks`, the Cubs' `info.attackedBy`, `plan.losses[].byId`. The Cubs fly the last 40 s
+straight on those courses (`usair.js cubs()`). Cub 2's point moved 1.9 km east (still off the harbor entrance).
+
+**4. American bursts with a real opponent** (`data/usair.json`, baked by `tools/usair-data.mjs`: `script.target` / `tunables.fighters.taylor.ewa2.target`;
+`C.attackRun(..., { endSpeed: true, back })` arrives just overtaking): Taylor 09:35:10 -> **09:27:56-09:28:00** on `w2_soryu_dive_08`, the last
+dive bomber over Ewa (research window of his second sortie 09:20-09:35); Webster 09:40:30 -> **09:39:05-09:39:09** on the same aircraft off
+Kaena Point, 43 s before Brown shoots it down (his wound from its gunner at 09:39:12); Moore 09:40:00 -> **09:41:16-09:41:20** on
+`w2_akagi_ftr_09`, the last of Akagi's fighters passing Kaena Point for the rendezvous. All at 166-171 m, < 1 degree off the nose
+(`tools/bt3-fights.mjs`). `plan.usair.meetings` no longer has any burst at empty sky.
+
+**5. Dry Dock No. 1 near misses**: a non-hit bomb whose point falls on the walls or coping of a dry dock (target moored `drydock`) is aimed at
+the surface there and is a `bomb_ground` (`wave2_dive.js`): `imp_0230` (y 3.4, the coping and crane) and `imp_0231` (was `bomb_water` at y 0.2;
+now `bomb_ground` at y 3.2, the dock wall abreast Pennsylvania), also two near misses beside Cassin and Downes (moved 1-9 m). A pier-side
+near miss stays a water burst. The merge and `wave2-check` accept a ground burst for a documented near miss.
+
+**6. Machine guns on the ships** (`data/ground.json shipLightAA`, `index.js lightAA()`, `plan.lightAA`): the ships system keeps at most six AA
+sites per ship, heaviest first, so a model with more heavy guns (and every auxiliary, whose model carries only 3-inch) had no light site and no
+tracer. Every US ship with an AA envelope and no light site gets `.50` sites `aa_<ship>_mgN` (4 for BB / CA / CL, else 2) at the model's
+`.50 / .30 / 1.1in` anchors, else at the bridge wings and the after superstructure (node: 34 ships, 68 sites); every light site, new or the
+ships system's, opens 90 s before the ship's heavy guns (not before 07:55:30). Nevada's machine guns fire from 08:00:10 (0.53 at 08:02:30,
+tracking `w1_kaga_torp_09`). Sites firing: 62 at 07:57, 388 at 08:02, 499 at 08:10 (was 44 / 308 / ~431). No 1.1-inch site is added: no
+dossier lists a ship's quads for December 1941.
+
+**7. Kido Butai guide track (C2 corners)**: nothing of the battle caches carrier positions (decks, launch slots, landing grooves and the
+rendezvous are sampled from the entities at build time); `tools/bt2-jitter.mjs --from 05:45 --to 07:40 --match <carrier> --deck` for all six
+carriers: no deck jump left (the 25 g one-frame steps at 05:50:00 and 07:05:00 are gone).
+
+**Tools (bt3)**: `tools/bt3-midget.mjs`, `tools/bt3-hits.mjs` (the seven records against everything near them), `tools/bt3-fights.mjs`.
+
+**Reconstruction notes (bt3)**: the boat's in-harbour track, the seconds of fire and the torpedo launch times are interpolated (positions:
+us_ships.json crossFileNotes 08:30 / 08:40; us_ships.md section 4 ramming-point note; the ram on Monaghan's stem by construction); the first
+torpedo's course is laid 35 m astern of Curtiss so that it runs on to the Pearl City shore ("missed Curtiss and hit a dock at Pearl City"); the
+second torpedo's course is the first that misses Monaghan to the right and reaches Ford Island. WHICH Zero shot down the Cubs, the points and
+the Cubs' last courses are interpolated (airfields.json civil_cubs_soldiers: "shot down into the sea by fighters off the harbor entrance", low).
+Taylor's, Webster's and Moore's opponents and the moved bursts are interpolated inside the research windows (wave2.json usFighterSorties:
+Welch / Taylor sortie 2 09:20-09:35 over Wheeler, Wahiawa, Ewa and Barbers Point; north-shore pilots 09:30-09:50 Kahuku to Kaena Point in the
+path of aircraft heading for the rendezvous). The record re-timings follow wave2.md notes 7 and 12 and the ships dossier's own damage details
+(table above). The number and places of the added machine-gun sites are interpolated.
 
 ## Carrier deck operations (`fleetops.js`)
 
@@ -274,11 +354,11 @@ no speed or load-factor excess, no aircraft below mast height over a ship, none 
 - `validatePlan` on the complete plan (all five builders): 0 errors, about 255 warnings - 78 'slow' and 63 'climb' (seconds near the stall or above the
   sustained climb while joining up), 49 `impact_without_ordnance` (36 shells on Honolulu and two midget-submarine torpedoes of the ground builder, the
   ship records listed below), 37 proximity (within a span for a sample), 14 bombs steered 60-175 m onto their recorded points, 4 crash points.
-- Ship hit records no aircraft of the plan delivers (merged as Impacts without ordnance - an explosion with nothing seen to arrive): near misses
+- *(closed in bt3: every record is delivered or reconciled - see "Fourth round (bt3)")* Ship hit records no aircraft of the plan delivers (merged as Impacts without ordnance - an explosion with nothing seen to arrive): near misses
   `hit_detroit_1` 07:56:19, `hit_oglala_1` 08:00:06, `hit_tangier_1` 08:00:19 (no dive bomber of the first wave attacks ships), `hit_california_3`
   08:25:08, `hit_medusa_1` 08:35:05, `hit_curtiss_1` 08:40:18 and the bomb `hit_california_4` 08:45:14 (the ships dossier times them in the lull between
   the waves, when no Japanese bomber is over the harbor). 63 of the 72 records are delivered; `plan.hitsReport` lists each.
-- Nobody attacks the two civil aircraft shot down off the harbor entrance at 07:55-07:56 (the fighters are not yet free), and three bursts of the
+- *(closed in bt3)* Nobody attacks the two civil aircraft shot down off the harbor entrance at 07:55-07:56 (the fighters are not yet free), and three bursts of the
   American fighters still have no opponent in the plan: Taylor over Ewa at 09:35, Moore and Webster off the north shore at 09:40 (`plan.usair.meetings`).
 - The torpedo that passes under Oglala to hit Helena is flagged `torpedo_through_ship` by the validator (it is the documented track).
 - One near-miss bomb of Kaga's third chutai ends inside Maryland's hull outline; twelve wingman bombs are steered 60-200 m onto their points.

@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { createKit } from './flightkit.js';
 import { summarise } from './summary.js';
 import { finishCrews } from './crews.js';
+import { T } from '../../core/timeutil.js';
 
 export const BUILDERS = ['ground', 'fleetops', 'wave1', 'wave2', 'usair'];
 const isNode = typeof window === 'undefined';
@@ -39,16 +40,19 @@ function mergeShips(app, plan) {
   // hits: the ships' own damage timeline.  A hit already delivered by ordnance in the plan (same ship, same kind
   // of weapon, within 25 s and 45 m) is not added twice; the rest become Impacts without ordnance so that every
   // documented explosion is seen even before the air choreography covers it.
+  // bt3: ship records reconciled by hand with the weapon of the plan that delivered them (data/ground.json shipRecords)
+  const SR = plan.ground && plan.ground.data && plan.ground.data.shipRecords, REC = new Map(((SR && SR.records) || []).map((r) => [r.id, r]));
   const KIND = { torpedo: 'torpedo_hit', torpedo_hit: 'torpedo_hit', bomb: 'bomb_hit', bomb_hit: 'bomb_hit', magazine: 'magazine_explosion', magazine_explosion: 'magazine_explosion', near_miss: 'bomb_water', bomb_water: 'bomb_water', aircraft_crash: 'aircraft_crash', crash: 'aircraft_crash' };
   for (const h of ships.hits || []) {
     try {
+      if (h.id && REC.has(h.id) && reconcile(app, plan, h, REC.get(h.id), n)) continue;
       const kind = KIND[h.kind] || h.kind, targetId = h.targetId || h.shipId || h.ship || null, t = h.t;
       const e = targetId ? app.registry.get(targetId) : null;
       let pos = h.pos || null;
       if (!pos && e && h.local && e.localToWorld) pos = e.localToWorld(typeof t === 'number' ? t : 0, h.local).toArray();
       if (!pos && e) pos = e.getPosition(typeof t === 'number' ? t : 0).toArray();
       if (!pos) continue;
-      const dup = plan.impacts.find((i) => i.targetId === targetId && i.kind === kind && Math.abs(i.t - t) < 25 && Math.hypot(i.pos[0] - pos[0], i.pos[2] - pos[2]) < 45);
+      const dup = plan.impacts.find((i) => i.targetId === targetId && (i.kind === kind || (kind === 'bomb_water' && i.kind === 'bomb_ground' && i.ordnanceId)) && Math.abs(i.t - t) < 25 && Math.hypot(i.pos[0] - pos[0], i.pos[2] - pos[2]) < 45);   // bt3: a near miss on a dock edge is a ground burst
       if (dup) continue;
       // delivered by a weapon of the plan that did not explode (a dud) or whose Impact carries another kind: not a second, unexplained explosion
       if ((kind === 'bomb_hit' || kind === 'torpedo_hit') && plan.ordnance.some((x) => x.targetId === targetId && (x.result === 'dud' || x.result === 'hit') && Math.abs(x.t1 - t) < 25 && Math.hypot(x.p1[0] - pos[0], x.p1[2] - pos[2]) < 45)) { n.duds = (n.duds || 0) + 1; continue; }
@@ -73,6 +77,76 @@ function mergeShips(app, plan) {
     } catch (err) { plan.problems.push({ severity: 'warning', code: 'ships_hit', id: h && h.id, t: null, msg: `could not merge a ships hit: ${err.message}` }); }
   }
   return n;
+}
+
+/**
+ * bt3: machine guns on every US ship that fires (data/ground.json shipLightAA).  A ship with an AA envelope but no light site gets
+ * machine-gun sites (`aa_<ship>_mgN`) at the model's .50 / .30 / 1.1-inch anchors when it has them, else at the bridge wings and the
+ * after superstructure; every light site (new or the ships system's) opens `leadS` before the ship's heavy guns, not before notBefore.
+ * Returns { added, retimed, ships }.
+ */
+const LIGHT = { '.50': 1, '.30': 1, '1.1in': 1 };
+function lightAA(app, plan) {
+  const L = plan.ground && plan.ground.data && plan.ground.data.shipLightAA;
+  const out = { added: 0, retimed: 0, ships: [] };
+  if (!L || !app.registry) return out;
+  const lead = L.leadS || 90, floor = T(L.notBefore || '07:55:30');
+  const early = (act) => {
+    const a = act.map((k) => [k[0], k[1]]), i0 = a.findIndex((k) => k[1] > 0);
+    if (i0 < 0) return a;
+    for (let i = 0; i <= i0; i++) a[i][0] = Math.max(floor + (i === i0 && i0 > 0 ? 20 : 0), a[i][0] - lead);
+    for (let i = 1; i < a.length; i++) if (a[i][0] <= a[i - 1][0]) a[i][0] = a[i - 1][0] + 1;
+    return a;
+  };
+  const byShip = new Map();
+  for (const s of plan.aa) if (s.attach) { if (!byShip.has(s.attach)) byShip.set(s.attach, []); byShip.get(s.attach).push(s); }
+  for (const [id, sites] of byShip) {
+    const e = app.registry.get(id);
+    if (!e || e.side !== 'us' || !(e.length > 0)) continue;
+    const act = sites[0].activity;
+    if (!act || !act.some((k) => k[1] > 0)) continue;
+    const mg = early(act), light = sites.filter((s) => LIGHT[s.caliber]);
+    for (const s of light) { s.activity = mg.map((k) => k.slice()); out.retimed++; }
+    if (light.length) continue;
+    const n = (L.sitesByType && (L.sitesByType[e.type] || L.sitesByType.default)) || 2, A = e.anchors || {};
+    const anchors = (A.aa || []).filter((g) => LIGHT[g.caliber]).map((g) => g.pos);
+    const B = e.beam || 15, Lm = e.length, br = A.bridge || [0, 10, -0.22 * Lm], dk = (A.decks && A.decks[0] && A.decks[0].y) || br[1] - 8;
+    const est = [[-0.36 * B, br[1] - 2.5, br[2] + 3], [0.36 * B, br[1] - 2.5, br[2] + 3], [-0.3 * B, dk + 3.5, 0.28 * Lm], [0.3 * B, dk + 3.5, 0.28 * Lm]];
+    const pts = [];
+    for (let i = 0; i < n; i++) pts.push(anchors.length ? anchors[Math.floor((i + 0.5) * anchors.length / n) % anchors.length] : est[i % est.length]);
+    pts.forEach((p, i) => { if (plan.addAASite({ id: `aa_${id}_mg${i + 1}`, attach: id, local: p.slice(), caliber: L.caliber || '.50', rate: L.rate || 9, activity: mg.map((k) => k.slice()), side: 'us', note: 'machine guns (bt3: data/ground.json shipLightAA)' })) out.added++; });
+    out.ships.push(id);
+  }
+  return out;
+}
+
+/**
+ * bt3: one ship record that the generic rule could not match, reconciled with the weapon that delivered it (data/ground.json shipRecords).
+ *   deliver  the record IS the Impact of that weapon: the Impact takes the record's id (plan.renameImpact), keeps the weapon's time and place
+ *   alias    an effect of that weapon's arrival with no explosion of its own: an Impact of r.kind (a kind fx draws) at the weapon's end point and time
+ * The record's own time / place / kind are kept on the Impact as `record`.  Returns false (generic merge) when the weapon is missing.
+ */
+function reconcile(app, plan, h, r, n) {
+  const o = plan.ordnanceById.get(r.ordnance), targetId = h.targetId || h.shipId || h.ship || null;
+  const warn = (msg) => { plan.problems.push({ severity: 'warning', code: 'ships_hit', id: h.id, t: h.t, msg }); return false; };
+  if (!o) return warn(`record ${h.id}: weapon ${r.ordnance} is not in the plan - merged as recorded`);
+  if (plan._ids.has(h.id)) return warn(`record ${h.id}: the id is taken`);
+  const record = { t: h.t, kind: h.kind, targetId, local: h.local || null, note: h.note || null, action: r.action, source: r.source || null };
+  let im = null;
+  if (r.action === 'deliver') {
+    const old = plan.impacts.find((i) => i.ordnanceId === o.id);
+    if (!old) return warn(`record ${h.id}: ${o.id} has no Impact to carry the record`);
+    im = plan.renameImpact(old.id, h.id);
+    if (!im) return warn(`record ${h.id}: could not rename ${old.id}`);
+    im.note = `${r.what || im.note}${im.note ? ` (${im.note})` : ''}`;
+  } else if (r.action === 'alias') {
+    im = plan.addImpact({ id: h.id, t: o.t1, kind: r.kind || 'shell_splash', pos: o.p1.slice(), targetId, surface: r.surface || 'water', size: r.size || 0.3, ordnanceId: o.id, by: o.by, note: r.what || h.note || '' });
+    if (!im) return warn(`record ${h.id}: could not add the alias Impact`);
+  } else return warn(`record ${h.id}: unknown action ${r.action}`);
+  im.record = record;
+  (plan.reconciled = plan.reconciled || []).push({ id: h.id, action: r.action, ordnance: o.id, by: o.by, recordT: h.t, t: im.t, dt: im.t - h.t, kind: im.kind, recordKind: h.kind, what: r.what || null, source: r.source || null });
+  n.reconciled = (n.reconciled || 0) + 1;
+  return true;
 }
 
 /**
@@ -121,6 +195,7 @@ export async function buildPlan(app, o = {}) {
   plan.timing.finish = Math.round(now() - te);
   const tc = now();
   plan.merged = mergeShips(app, plan);
+  try { plan.lightAA = lightAA(app, plan); } catch (e) { plan.problems.push({ severity: 'warning', code: 'light_aa', id: null, t: null, msg: `ship machine guns failed: ${e.message}` }); }
   plan.freeze();
   try { plan.crews = finishCrews(plan); for (const m of plan.crews.problems) plan.problems.push({ severity: 'warning', code: 'crews', id: null, t: null, msg: m }); } catch (e) { plan.problems.push({ severity: 'warning', code: 'crews', id: null, t: null, msg: `drop tanks / command titles failed: ${e.message}` }); }
   plan.registerEntities(app.registry);
