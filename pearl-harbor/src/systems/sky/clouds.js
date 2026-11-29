@@ -447,9 +447,9 @@ const clouds = {
     this.dossier = 'not found (built-in wind aloft)';
     try {
       const url = app.asset('research/environment.json');
-      const head = await fetch(url, { method: 'HEAD', cache: 'no-cache' });
-      if (head.ok) {
-        const d = readWindAloft(await app.loadJSON('research/environment.json'));
+      const res = await fetch(url);                     // one GET (no HEAD probe: some hosts refuse HEAD)
+      if (res.ok) {
+        const d = readWindAloft(await res.json());
         if (d) { windFromDeg = d.fromDeg; windKn = d.kn; this.dossier = `research/environment.json windAloft ${d.fromDeg.toFixed(1)} deg / ${d.kn.toFixed(1)} kn`; }
       }
     } catch (e) { /* keep the defaults */ }

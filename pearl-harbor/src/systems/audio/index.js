@@ -18,6 +18,18 @@ const keyAt = (k, t) => {
   let i = 0; while (i < n - 2 && k[i + 1][0] <= t) i++;
   const a = k[i], b = k[i + 1]; return a[1] + (b[1] - a[1]) * ((t - a[0]) / (b[0] - a[0] || 1));
 };
+// iOS: Web Audio follows the ring / silent switch unless a media element is playing, and navigator.audioSession cannot
+// change the session from a cross-origin iframe (the published preview).  A looping silent <audio> element, started in the
+// viewer's click and kept playing while the film's sound is on, puts the page in the 'playback' session.
+const IS_IOS = typeof navigator !== 'undefined' && (/iP(hone|od|ad)/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+function silentWavURL() {
+  const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  b.fill(128, 44);                                          // 8-bit PCM silence, 0.5 s
+  let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
 const slowPitch = (scale) => clamp(Math.pow(Math.max(0.05, Math.abs(scale)), 0.3), 0.66, 1.2);
 
 export class AudioSystem {
@@ -54,16 +66,23 @@ export class AudioSystem {
     on('settings', (s) => this._applySettings(s));
     on('play', () => this._sync());
     on('pause', () => this._sync());
-    on('seek', () => this._jump(false));
+    on('seek', () => { this._jump(false); if (this.narration) this.narration.onSeek(); });
     on('mode', () => { this._jump(false); if (this.narration) this.narration.cancel(); });
     if (typeof window !== 'undefined' && window.addEventListener) {
       // first user gesture: only in dev mode or without a HUD (the HUD's opening card emits 'begin' itself).  Later
       // gestures resume a context the browser holds suspended (Safari after a pause or a tab switch, an iOS interruption,
       // a resume() refused outside a gesture): that is only allowed inside a gesture.
-      const gesture = () => {
-        if (this.disabled) return;
+      const gesture = (e) => {
+        if (this.disabled && !this.voiceReady) return;
         if (!this.started && !this.voiceReady) { if (app.dev || !app.getSystem('hud')) this.start(); return; }
-        if (this.ctx && this._on && this.ctx.state !== 'running' && !(this.engine && this.engine.offline)) this.ctx.resume().catch(() => {});
+        if (!this._on || !this.ctx || (this.engine && this.engine.offline)) return;
+        this._playUnlock();
+        if (this.ctx.state !== 'running') {
+          this.ctx.resume().catch(() => {});
+          // the click that brings the sound back must not also pause the film (the HUD skips a click right after a swallowed tap)
+          const hud = app.getSystem('hud');
+          if (hud && e && e.type === 'pointerdown') hud._swallowTap = e.timeStamp;
+        }
       };
       const vis = () => this._sync();
       const GESTURES = ['pointerdown', 'keydown', 'touchend', 'click'];
@@ -83,8 +102,15 @@ export class AudioSystem {
     if (this.disabled && !o.ctx) return false;
     this._starting = (async () => {
       try {
-        // iOS: the 'playback' session plays through the ring / silent switch (Web Audio is otherwise muted by it)
-        try { const s = typeof navigator !== 'undefined' ? navigator.audioSession : null; if (s && !o.ctx && s.type !== 'playback') s.type = 'playback'; } catch (e) { /* not supported */ }
+        // iOS: the 'playback' session plays through the ring / silent switch (Web Audio is otherwise muted by it).
+        // audioSession works in a top-level page; inside a cross-origin iframe only a playing media element does it.
+        if (!o.ctx) {
+          try { const s = typeof navigator !== 'undefined' ? navigator.audioSession : null; if (s && s.type !== 'playback') s.type = 'playback'; } catch (e) { /* not supported */ }
+          if (IS_IOS && typeof Audio !== 'undefined') {
+            try { const el = new Audio(silentWavURL()); el.loop = true; el.preload = 'auto'; el.setAttribute('playsinline', ''); el.setAttribute('x-webkit-airplay', 'deny'); this._unlock = el; } catch (e) { this._unlock = null; }
+            this._playUnlock();
+          }
+        }
         const ctx = (this.ctx = o.ctx || new this.AC({ latencyHint: 'interactive' }));
         const eng = (this.engine = new AudioEngine(ctx));
         if (!eng.offline && ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -101,11 +127,19 @@ export class AudioSystem {
         return true;
       } catch (e) {
         console.warn('[audio] unavailable:', e && e.message ? e.message : e);
+        // the narrator keeps working when only the effects failed (voiceReady); the gesture handler still resumes it
         this.disabled = true; this.started = false;
         return false;
       } finally { this._starting = null; }
     })();
     return this._starting;
+  }
+
+  /** iOS only: keep the silent media element playing while sound is wanted (see IS_IOS). */
+  _playUnlock() {
+    const el = this._unlock;
+    if (!el || !el.paused) return;
+    try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* refused outside a gesture: the next tap retries */ }
   }
 
   /** Mute and suspend until resume() (independent of the film's own pause). */
@@ -129,10 +163,12 @@ export class AudioSystem {
     const token = (this._tok = (this._tok || 0) + 1);
     if (want) {
       if (!eng.offline && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+      this._playUnlock();
       eng.fade(1, 0.35);
       if (this.narration) this.narration.resume();
     } else {
       eng.fade(0, 0.12);                                  // fade on pause, then stop the clock so nothing scheduled plays on
+      if (this._unlock) { try { this._unlock.pause(); } catch (e) { /* */ } }
       if (this.narration) this.narration.pause();
       if (!eng.offline) setTimeout(() => { if (this._tok === token && !this._on && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }, 220);
     }
@@ -437,6 +473,7 @@ export class AudioSystem {
   dispose() {
     for (const f of this._off) f(); this._off.length = 0;
     if (this.narration) this.narration.cancel();
+    if (this._unlock) { try { this._unlock.pause(); this._unlock.removeAttribute('src'); } catch (e) { /* */ } this._unlock = null; }
     if (this.ctx && !this.engine.offline && this.ctx.close) this.ctx.close().catch(() => {});
     this.started = false; this.voiceReady = false; this.state.started = false; this.ctx = null; this.engine = null;
   }

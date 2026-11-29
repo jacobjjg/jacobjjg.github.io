@@ -96,9 +96,9 @@ const sky = {
     this.dossier = 'not found (core default wind, LOOK.fogDensity)';
     try {
       const url = app.asset('research/environment.json');
-      const head = await fetch(url, { method: 'HEAD', cache: 'no-cache' });
-      if (head.ok) {
-        const d = readDossier(await (await fetch(url)).json());
+      const res = await fetch(url);                     // one GET (no HEAD probe: some hosts refuse HEAD)
+      if (res.ok) {
+        const d = readDossier(await res.json());
         if (d.windOahu) this.windOahu.copy(d.windOahu);
         if (d.windLaunch) this.windLaunch = d.windLaunch;
         if (d.fogDensity) LOOK.fogDensity = d.fogDensity;

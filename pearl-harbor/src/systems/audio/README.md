@@ -105,7 +105,11 @@ the next two (within 45 documentary seconds) are fetched ahead of time: bytes be
 it does (10 decoded buffers kept). A listed line plays on the narration bus from the offset `time.doc - start`; while its
 file is still on its way the line waits and then starts at the right offset (it does not fall back to speech). A playing
 line follows the picture: a speed change retunes it, a drift over 0.6 s (a context the browser held back) restarts it at
-the right offset. The narrator does not wait for the effect buffers: `start()` opens the narration bus first
+the right offset. A pause stops a recorded line and the resume starts it again at the picture's offset (the context is
+only suspended 220 ms after the fade). Seeks come from the app's `seek` event (or the clock running backwards): a slow
+frame is not a seek. After a seek the line starts on the next frame, in step with the picture. The manifest and the line
+files are fetched with a timeout and retried (3 tries); a line whose file failed is spoken by Web Speech that time and its
+file is tried again after 15 s; a manifest that failed for a network reason is retried in the background. The narrator does not wait for the effect buffers: `start()` opens the narration bus first
 (`voiceReady`), so lines play while the sounds are still being made.
 
 Only a line with no recording, or whose recording failed to load, is spoken with the Web Speech API (when the viewer's
@@ -142,10 +146,13 @@ real context and checks play / pause (suspended) / resume / seek / API / setting
   engines, explosions and the score *sound* right needs ears and probably a round of tuning.
 - The 0.7 s of buffer synthesis at `start()` runs on the main thread (longest single buffer about 90 ms); a Worker would hide it.
 - Web Speech cannot be routed through the graph: its level is only `utterance.volume`, and voices differ per browser / OS.
-- Browser rules: the context is created in the viewer's click on the opening card. On iOS the session is set to
-  `navigator.audioSession.type = 'playback'` (Safari 17+) so the ring / silent switch does not mute the film; older iOS
-  follows the switch. A context the browser keeps suspended is resumed on the next click / tap / key, and after 1.5 s the
-  HUD says so ("The browser is holding the sound back - click or tap anywhere to turn it on").
+- Browser rules: the context is created in the viewer's click on the opening card. iOS mutes Web Audio with the ring /
+  silent switch unless a media element is playing: `navigator.audioSession.type = 'playback'` is set (it works in a
+  top-level page, not from a cross-origin iframe such as the published preview), and on iOS a looping silent `<audio>`
+  element (an in-memory 0.5 s WAV) is started in the same click and kept playing while the film's sound is on. A context
+  the browser keeps suspended is resumed on the next click / tap / key (that click does not also pause the film: the
+  HUD's `_swallowTap`), and after 1.5 s the HUD says so ("The browser is holding the sound back - click or tap anywhere to
+  turn it on"). Not checked on a real iPhone.
 - No occlusion, no cockpit / interior filtering, no reverberation for diegetic sounds (only the built-in returns of the
   magazine explosion and the heavy gun). One-shots are not Doppler-shifted and their delay is fixed when the event happens.
 - Engine timbre varies only by cylinder count (14 / 9 / V-12), rpm, propeller gearing and number of engines.

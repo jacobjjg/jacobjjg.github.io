@@ -125,8 +125,10 @@ app.events.on('progress', ({ label, finished }) => {
   if (label === 'terrain data') progressDone += weightOf(label);
 });
 
+// Only 404 / 410 mean "not present".  A host that refuses HEAD (405, 501 ...) or a probe that fails is not proof of absence:
+// the import is tried and its own failure is reported.
 async function exists(url) {
-  try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); return r.ok; } catch (e) { return false; }
+  try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); return r.ok || (r.status !== 404 && r.status !== 410); } catch (e) { return true; }
 }
 
 // Systems the film cannot do without: when one of them fails to load the viewer is told, instead of being shown a broken picture.

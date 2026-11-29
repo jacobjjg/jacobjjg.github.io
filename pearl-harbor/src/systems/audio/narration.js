@@ -14,6 +14,24 @@ const AHEAD_S = 45;        // fetch the lines starting within this many document
 const AHEAD_N = 3;         // ... but at most this many lines ahead of the current one
 const KEEP = 10;           // decoded buffers kept (about 1.5 MB each)
 const DRIFT_S = 0.6;       // a playing line further than this from the picture is restarted at the right offset
+const RETRY_S = 15;        // a recording that failed to load is tried again after this many seconds
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+
+/** GET with a timeout and a few retries.  Resolves to the Response (ok) or null; 404 / 410 give up at once. */
+async function getWithRetry(url, { tries = 3, timeoutMs = 15000, as = 'arrayBuffer' } = {}) {
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
+    try {
+      const r = await fetch(url, ac ? { signal: ac.signal } : undefined);
+      if (r.status === 404 || r.status === 410) return null;
+      if (r.ok) return await (as === 'json' ? r.json() : r.arrayBuffer());
+    } catch (e) { /* network error, timeout or bad body: try again */ }
+    finally { if (timer) clearTimeout(timer); }
+    if (attempt < tries - 1) await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
+  }
+  return null;
+}
 
 /** decodeAudioData in its callback form too (older Safari has no promise form). */
 function decode(ctx, ab) {
@@ -36,6 +54,8 @@ export class Narration {
     this.bytes = new Map();    // id -> Promise<ArrayBuffer|null>   (fetched, not decoded)
     this.decoded = new Map();  // id -> AudioBuffer | null (null = failed); absent = not decoded yet
     this.decoding = new Map(); // id -> Promise
+    this.failedAt = new Map(); // id -> time (s) a recording failed to load; retried after RETRY_S
+    this._seekPending = false; // set by the app's 'seek' event (AudioSystem.onSeek), read by the next update()
     this.src = null; this.gain = null; this.utter = null;
     this._startCtx = 0; this._startAt = 0; this._rate = 1;
     this.lastDoc = null;
@@ -46,30 +66,39 @@ export class Narration {
   }
 
   /** Read the list of recorded lines (once; called when the system initialises).  A missing manifest is normal. */
-  loadManifest(app) {
+  loadManifest(app, background = false) {
     if (this._manifestP) return this._manifestP;
     if (typeof fetch !== 'function') { this.manifestState = 'none'; return (this._manifestP = Promise.resolve(false)); }
-    this.manifestState = 'loading';
+    this._app = app;
+    if (!background) this.manifestState = 'loading';     // lines wait for it (a fraction of a second normally)
     const url = app.asset('assets/audio/narration/manifest.json');
     this._manifestP = (async () => {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          const r = await fetch(url);
-          if (r.status === 404 || r.status === 410) break;            // no recorded narration
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          const m = await r.json();
-          if (m && m.files && typeof m.files === 'object') {
-            this.manifest = { base: m.base || 'assets/audio/narration/', files: m.files };
-            this.manifestState = 'ok';
-            this._prefetchKey = null;                                  // fetch the lines around the current time now
-            return true;
-          }
-          break;
-        } catch (e) {
+      let gone = false;
+      try {
+        // one GET per attempt (no HEAD probe: some hosts refuse HEAD), 8 s timeout each
+        for (let attempt = 0; attempt < 3 && !gone; attempt++) {
+          const a = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = a ? setTimeout(() => a.abort(), 8000) : null;
+          try {
+            const r = await fetch(url, a ? { signal: a.signal } : undefined);
+            if (r.status === 404 || r.status === 410) { gone = true; break; }   // no recorded narration
+            if (r.ok) {
+              const m = await r.json();
+              if (m && m.files && typeof m.files === 'object') {
+                this.manifest = { base: m.base || 'assets/audio/narration/', files: m.files };
+                this.manifestState = 'ok';
+                this._prefetchKey = null;                              // fetch the lines around the current time now
+                return true;
+              }
+              gone = true; break;                                     // not a manifest: nothing to retry
+            }
+          } catch (e) { /* network error or timeout */ }
+          finally { if (timer) clearTimeout(timer); }
           if (attempt < 2) await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
         }
-      }
+      } catch (e) { /* */ }
+      // lines fall back to the browser's voice meanwhile; a transient failure is retried in the background later
       this.manifestState = 'none';
+      this._manifestRetryAt = gone ? null : now() + RETRY_S;
       return false;
     })();
     return this._manifestP;
@@ -82,9 +111,7 @@ export class Narration {
     const entry = this._entry(id);
     if (!entry) return null;
     const file = typeof entry === 'string' ? entry : entry.file;
-    const p = fetch(this.sys.app.asset(this.manifest.base + file))
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .catch(() => null);
+    const p = getWithRetry(this.sys.app.asset(this.manifest.base + file)).catch(() => null);
     this.bytes.set(id, p);
     if (this.bytes.size > KEEP) for (const k of this.bytes.keys()) { if (k !== id && k !== this.id) { this.bytes.delete(k); break; } }
     return p;
@@ -93,20 +120,34 @@ export class Narration {
   /** Decode a line's file (needs the AudioContext).  The result lands in this.decoded. */
   _decode(id) {
     const ctx = this.sys.ctx;
-    if (!ctx || this.decoded.has(id) || this.decoding.has(id) || !this._entry(id)) return;
+    if (!ctx || !this._entry(id)) return;
+    this._expireFailure(id);
+    if (this.decoded.has(id) || this.decoding.has(id)) return;
     const p = Promise.resolve(this._fetch(id))
       .then((ab) => (ab ? decode(ctx, ab) : null))
       .then((buf) => buf || null, () => null)
       .then((buf) => {
         this.decoding.delete(id); this.bytes.delete(id);          // the bytes were consumed (decodeAudioData detaches them)
         this.decoded.set(id, buf);
+        if (buf) this.failedAt.delete(id); else this.failedAt.set(id, now());
         if (this.decoded.size > KEEP) for (const k of this.decoded.keys()) { if (k !== id && k !== this.id) { this.decoded.delete(k); break; } }
-        // the line is waiting for exactly this file and the film is playing: start now rather than on the next frame
-        const app = this.sys.app;
-        if (this.id === id && !this.tried && this.narr && this.sys._on && app && app.time && app.time.mode === 'doc') this._tryStart(app.time);
+        // the line is waiting for exactly this file, the film is playing and has not just jumped: start now rather than on
+        // the next frame (after a seek the start waits for update(), which knows the new line)
+        const app = this.sys.app, t = app && app.time, n = this.narr;
+        if (this.id === id && !this.tried && n && this.sys._on && t && t.mode === 'doc' && !this._seekPending
+          && t.doc >= n.start && t.doc < n.end) this._tryStart(t);
       });
     this.decoding.set(id, p);
   }
+
+  /** A recording that failed more than RETRY_S ago may be tried again (a transient network error). */
+  _expireFailure(id) {
+    const t = this.failedAt.get(id);
+    if (t != null && now() - t > RETRY_S && this.decoded.get(id) === null) { this.decoded.delete(id); this.bytes.delete(id); this.failedAt.delete(id); }
+  }
+
+  /** The app's 'seek' event: the next update() treats the line as interrupted (restart at the new offset). */
+  onSeek() { this._seekPending = true; }
 
   /**
    * Fetch (and, once there is an AudioContext, decode) the current line and the next few, so a line starts on its
@@ -142,15 +183,22 @@ export class Narration {
    */
   update(narr, time, enabled) {
     const doc = time.doc;
-    // a jump of the documentary clock (seek) restarts or drops the line; a camera cut does not
-    const seeked = this.lastDoc != null && (doc < this.lastDoc - 0.05 || doc > this.lastDoc + 1.0);
+    // a seek (the app's event, or the clock running backwards) restarts or drops the line; a camera cut does not, and
+    // neither does the clock catching up after a slow frame (real drift is _keepInSync's business)
+    const seeked = this._seekPending || (this.lastDoc != null && doc < this.lastDoc - 0.05);
+    this._seekPending = false;
     this.lastDoc = doc;
+    if (this.manifestState === 'none' && this._manifestRetryAt != null && now() > this._manifestRetryAt && this._app) {
+      this._manifestRetryAt = null; this._manifestP = null; this.loadManifest(this._app, true);
+    }
     const id = narr && enabled && time.mode === 'doc' ? narr.id : null;
     if (id !== this.id || (seeked && id)) {
       this.cancel();
       this.id = id; this.narr = id ? narr : null; this.tried = false;
     }
-    if (this.id && !this.tried) this._tryStart(time);
+    // on a seek frame the documentary clock does not count the frame's (long) render: start on the next frame, in step
+    // with the picture.  A camera cut does not need this: the documentary clock runs on through it.
+    if (this.id && !this.tried) { if (!seeked) this._tryStart(time); }
     else if (this.src) this._keepInSync(time);
     return this.speaking;
   }
@@ -163,6 +211,7 @@ export class Narration {
     const entry = this._entry(id);
     if (entry) {
       if (!ctx) { this.mode = 'wait'; return; }                     // the context comes with the viewer's first tap
+      this._expireFailure(id);
       if (!this.decoded.has(id)) { this._decode(id); this.mode = 'wait'; return; }   // on its way: start when it lands
       const buffer = this.decoded.get(id);
       if (buffer) {
@@ -222,7 +271,12 @@ export class Narration {
     try { synth.cancel(); synth.speak(u); this.speaking = true; } catch (e) { this.utter = null; this.speaking = false; }
   }
 
-  pause() { if (this.mode === 'tts' && this.synth && this.utter) { try { this.synth.pause(); } catch (e) { /* */ } } }
+  pause() {
+    // a recorded line stops now and starts again at the picture's offset on resume (buffers are cached): the context is
+    // only suspended 220 ms after the fade, and the voice would otherwise come back that much ahead of the picture
+    if (this.mode === 'file' && this.src) { this._stopSource(); this.tried = false; this.mode = null; return; }
+    if (this.mode === 'tts' && this.synth && this.utter) { try { this.synth.pause(); } catch (e) { /* */ } }
+  }
   resume() {
     if (this.mode !== 'tts' || !this.synth) return;
     try { this.synth.resume(); } catch (e) { /* */ }
