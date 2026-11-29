@@ -647,3 +647,9 @@ builds every model spec headless (stub canvas) and compares model length with th
   It stays 180 - 186 nm north of Kahuku Point, inside the researched band.
 - **Kido Butai**: swell from 050 deg; seaway amplitudes by type (carriers roll 10 deg, pitch 1.5 deg peak); turn lag 0-14 s per ship; supply groups, the Midway unit and I-19 / I-21 / I-23 are listed but not placed. `enterprise_tf8` (21.35 N 161.82 W) is an estimate from "about 215 nm west of Oahu".
 - **Deck cargo and others**: PT boats on Ramapo's deck at 4.7 m + their draught; PT-26 and PT-28 on dry ground beside her; the lighter towed by Antares rides 180 m astern as a rigid tow; mooring-buoy positions are schematic.
+
+### fs3 reconstruction notes
+- The midget's reaction to the ram (heel ~50 deg away from the stem, 9 deg down by the head, 0.5 m shove) is interpolated from
+  "rammed a glancing blow at the conning tower, rode over it"; the track (battle3) carries the rest (depth 0.3 -> 1.8 m by 08:43:15).
+- The stern lift from Monaghan's own depth charges (~1.3 deg, damped in ~3 s) follows the record ("which lift her stern") in
+  amplitude chosen by eye; Ward's depth charges at about 06:46 lift her stern the same way (same rule).

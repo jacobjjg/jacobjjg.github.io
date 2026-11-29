@@ -423,7 +423,7 @@ void main() {
     // heat: the tongue's own pattern, cooler toward the tip and torn by the turbulence; the tips burn dark orange-red and
     // shed soot (opaque, not additive), the root is a white-yellow core
     float heat = clamp(tx.b * vEmis.w * 1.25 + (vEmis.w - 0.6) * 0.5, 0.0, 1.0);
-    heat = heat * mix(1.18, 0.42, pow(tip, 1.2)) + 0.28 * (fn - 0.5) * (0.3 + tip);
+    heat = heat * mix(1.26, 0.45, pow(tip, 1.2)) + 0.28 * (fn - 0.5) * (0.3 + tip);
     heat = clamp(heat * (0.9 + 0.2 * fl), 0.0, 1.08);
     col = flameRamp(heat) * vEmis.rgb * fl;
     float soot = (1.0 - smoothstep(0.1, 0.36, heat)) * smoothstep(0.3, 0.85, tip) * smoothstep(0.05, 0.3, tx.a);

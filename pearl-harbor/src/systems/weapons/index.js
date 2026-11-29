@@ -28,8 +28,9 @@ export const TUNING = {
   depthCharge: [0.45, 0.70],
   entrySplash: 7,          // m: torpedo entry splash size
   prewarmFrames: 24,       // the next tracer chunk / flak window is generated over this many frames ahead of its second
-  lookAhead: 8,            // s before a documentary cut: the flak windows of the next shot's first frame are generated (look-ahead)
-  lookAheadSites: 24,      // heavy sites per frame for the look-ahead
+  lookAhead: 20,           // s before a documentary cut: the next shot's flak windows and tracer chunks are generated (look-ahead; fs3: was 8)
+  lookAheadSites: 24,      // heavy sites per frame for the look-ahead (tool-stepped frames)
+  lookAheadMs: 2.5,        // live frames: the look-ahead works in slices until this many ms are spent (fs3)
 };
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _anchor = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -166,7 +167,7 @@ const system = {
           lists.push(ch);
         }
       }
-      this.streaks.fill(lists, c * L.CHUNK, _anchor);
+      this.streaks.fill(lists, c * L.CHUNK, _anchor, cam); st.tracersDropped = this.streaks.dropped;
     }
     // pre-warm (pure memoisation, same records as the synchronous path): spread the generation of the chunk after next and
     // of the next flak window over the frames before they are needed, so a second boundary does not cost a frame
@@ -282,26 +283,32 @@ const system = {
     if (app.time.jumped) return;                    // never on a cut frame
     let J = this._la;
     if (!J || J.id !== id) J = this._la = { id, w: Math.floor((ts - L.FLAK_LIFE - 16) / L.WIN), w1: Math.floor((ts + L.WIN + 0.5) / L.WIN), i: 0 };
-    let n = TU.lookAheadSites;
+    // live frames work against a clock (so the work spreads over the whole look-ahead and still finishes on a slow machine);
+    // tool-stepped frames by counts, as before (what is drawn never depends on either: pure memoisation)
+    const live = !app.manual, tStart = performance.now(), spent = () => live && performance.now() - tStart > TU.lookAheadMs;   // app.manual: ?manual / ?capture tool stepping
+    let n = live ? Infinity : TU.lookAheadSites;
     while (n > 0 && J.w <= J.w1) {
       if (J.i >= this.sites.length) { J.i = 0; J.w++; continue; }
       const S = this.sites[J.i++];
       if (!S.gun.heavy || J.w * L.WIN + L.WIN < S.tOn || J.w * L.WIN > S.tOff) continue;
       L.flakWindow(this.ctx, S, J.w); n--; this.stats.lookAhead++;
+      if (spent()) return;
     }
     // ... then the tracer chunks the next shot's first frame draws (c - tracerChunksBack .. c + 1), for its camera, a slice of
     // the sites per frame (as the pre-warm does); adopted on the cut frame when the camera lands in the same 1 km cell
-    if (!camP || Math.abs(scale) > TU.maxTimeScale || n <= 0 && J.w <= J.w1) return;
+    if (!camP || Math.abs(scale) > TU.maxTimeScale || (n <= 0 && J.w <= J.w1)) return;
     let P = this._pfTr;
     if (!P || P.id !== id) {
       const a = (v) => Math.round(v / 1024) * 1024, c0 = Math.floor(ts / L.CHUNK);
       P = this._pfTr = { id, key: `${a(camP.x)},${a(camP.y)},${a(camP.z)}`, cam: camP.clone(), chunks: new Map(), cc: c0 - TU.tracerChunksBack, c1: c0 + 1, job: null };
     }
-    if (P.cc > P.c1) return;
     const cull = this.ctx.cull; cull.x = P.cam.x; cull.y = P.cam.y; cull.z = P.cam.z; cull.r2 = TU.tracerRange * TU.tracerRange;
-    const per = Math.ceil(this.sites.length / TU.prewarmFrames);
-    const job = P.job || (P.job = { cc: P.cc, ch: [], i: 0 });
-    if (this._chunkStep(job, P.cam, per)) { P.chunks.set(job.cc, job.ch); P.cc++; P.job = null; }
+    const per = live ? 8 : Math.ceil(this.sites.length / TU.prewarmFrames);
+    do {
+      if (P.cc > P.c1) break;
+      const job = P.job || (P.job = { cc: P.cc, ch: [], i: 0 });
+      if (this._chunkStep(job, P.cam, per)) { P.chunks.set(job.cc, job.ch); P.cc++; P.job = null; }
+    } while (live && !spent());
     this.stats.lookAheadChunks = P.chunks.size;
   },
 

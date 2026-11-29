@@ -101,7 +101,7 @@ Ship presets (fw2; meant for the ships system's `ships_steam_*` / `ships_funnel_
 |---|---|---|
 | `deck_steam` | wind-indicator steam jet at a carrier's bow: a thin white wisp laid flat aft by the wind over the deck, torn off within ~3 s | `radius` nozzle (0.3), `strength` 0..1 (0.6), `rise` (1.5 m) |
 | `funnel_haze` | oil-fired boilers at steady high power: a faint grey-brown veil (Kido Butai at 24 kn), alpha 0.035-0.095 | `radius` funnel (2.2), `strength` 0..1 (0.5 carrier, 1 battleship), `rise` (20 m) |
-| `funnel_smoke_underway` | raising steam / getting under way (Nevada's sortie, destroyers): brown-grey, leaning down-wind, trailing the ship | `radius` (2.0), `strength` 0..1 (0.5; 0.2 for a destroyer at patrol speed), `rise` (45 m) |
+| `funnel_smoke_underway` | raising steam / getting under way (Nevada's sortie, destroyers): brown-grey, leaning down-wind, trailing the ship; opacity 0.02 + 0.12 k + 0.4 k^2 and life 50 + 120 k s (fs3), so a destroyer at 0.2 is a thin light haze of wisps (alpha 0.06) and a battleship at 0.5 a plume (0.18) | `radius` (2.0), `strength` 0..1 (0.5; 0.2 for a destroyer at speed), `rise` (45 m) |
 
 ### Emitter definition (raw)
 Defaults and one-line documentation of every field: `EMITTER_DEFAULTS` in `particles.js`. Summary:
@@ -236,7 +236,7 @@ hence the 220 m gap for particles.
 - **Flames close up (fs3)**: a flame particle (`heat > 0`) samples its tongue tile through a domain warp that flows up
   through the sprite (`uTime`, the director's ambient clock, so time-lapse shots do not race; per-particle phase `vFl.x`):
   the root stays put, the upper half whips about and tears into licks; each tongue flickers on its own (+-16 %). Heat falls
-  from the root (x1.18: the white-yellow core, a new top step of `flameRamp`) to the tip (x0.42: deep orange-red) with
+  from the root (x1.26: the white-yellow core, a new top step of `flameRamp`) to the tip (x0.45: deep orange-red) with
   turbulence; where a tip has cooled below ~0.36 it turns into opaque soot (dark, lit by the ambient light and the fire's
   under-glow, not additive) that fades with the particle's age. Stateless: a pure function of sim time, `uTime` and hashed
   per-particle constants. No heat shimmer (it would need a refraction pass).
@@ -349,3 +349,15 @@ The emitter table (393 KB) is re-uploaded every frame.
   (0.12 m/s, 690 m in 100 minutes) follows from the two documented ends.
 - Ramming: Monaghan's bow riding over the midget submarine - spray heights and foam size are estimates (no photograph).
 - Dry dock: the effect of a bomb on the dry dock floor (coral-concrete dust, scorch) is the ground-burst recipe; no source.
+
+### fs3 additions (interpolated, visual choices)
+- Flame turbulence speed (2.3 sprite-heights per s of `uTime`), the root/tip heat factors (1.26 / 0.45), the soot threshold and the
+  per-tongue flicker (+-16 %) are chosen by eye against colour footage of oil and ship fires; no measurement.
+- The ram's spray, drops and boil are sized for legibility at the film's 170 - 230 m, larger than a glancing blow at the plan's
+  ~6 kn would throw; the record says only that Monaghan rammed the boat and rode over it.
+- Near-miss column variety (height x0.7-1.25, width x0.8-1.2, 0-0.35 s late, lean <= 8 deg) stands for fuse delay, burst depth and
+  the bomb's angle of entry; the plan's impact times are kept, the visible rise starts up to 0.35 s after them.
+- Arizona debris: 24 streamers, 48 fast + 112 slow fragments; the split and the drags (0.42 / 0.5 per s, i.e. 15 - 25 m/s falling)
+  are assumptions. `funnel_smoke_underway` opacity 0.02 + 0.12 k + 0.4 k^2 is a visual choice (destroyers 0.2 -> 0.06).
+- Signal flares: head 0.3 m, trail glow [1.2, 0.3, 0.03] for 0.08 s - a smaller bright projectile; the trail was not seen in the
+  two tr_flare frames rendered (doc 540.5 / 547.2), so the change is unconfirmed on screen.

@@ -188,17 +188,44 @@ export class Streaks {
     this.n = 0;
   }
   /** chunks: arrays of 12-number records (logic.REC); base: sim time the stored fire times are relative to. */
-  fill(chunks, base, anchor) {
+  fill(chunks, base, anchor, cam = null) {
     const [A, B, C] = this.attrs.map((a) => a.array);
     let n = 0;
     this.mesh.position.copy(anchor);
-    for (const ch of chunks) {
-      for (let i = 0; i + 11 < ch.length && n < this.cap; i += 12, n++) {
-        const o = n * 4;
-        A[o] = ch[i] - anchor.x; A[o + 1] = ch[i + 1] - anchor.y; A[o + 2] = ch[i + 2] - anchor.z; A[o + 3] = ch[i + 3] - base;
-        B[o] = ch[i + 4]; B[o + 1] = ch[i + 5]; B[o + 2] = ch[i + 6]; B[o + 3] = ch[i + 7];
-        C[o] = ch[i + 8]; C[o + 1] = ch[i + 9]; C[o + 2] = ch[i + 10]; C[o + 3] = ch[i + 11];
+    // fs3: the buffer holds the rounds that burn during this second [base, base + 1): rounds that burnt out before it are
+    // skipped, and when there are more than the buffer holds (with battle3's 160 machine-gun sites a busy second has several
+    // thousand) the NEAREST to the camera win.  Before, the chunks were copied oldest first (c - 4 .. c + 1) until the buffer
+    // was full, so it filled with 4 s old dead rounds and future ones, and no live tracer was drawn at all.
+    const m = chunks.length;
+    let nc = 0;
+    for (let k = 0; k < m; k++) { const ch = chunks[k]; for (let i = 0; i + 11 < ch.length; i += 12) if (ch[i + 3] + ch[i + 7] >= base && ch[i + 3] < base + 1.0001) nc++; }
+    if (!this._ck || this._ck.length < nc) { const N = Math.ceil(nc * 1.5) + 64; this._ck = new Float64Array(N); this._cr = new Uint32Array(N); this._ci = new Uint32Array(N); }
+    const KD = this._ck, KR = this._cr, KI = this._ci;
+    let j = 0;
+    const cx = cam ? cam.x : anchor.x, cy = cam ? cam.y : anchor.y, cz = cam ? cam.z : anchor.z;
+    for (let k = 0; k < m; k++) {
+      const ch = chunks[k];
+      for (let i = 0; i + 11 < ch.length; i += 12) {
+        if (ch[i + 3] + ch[i + 7] < base || ch[i + 3] >= base + 1.0001) continue;
+        const dx = ch[i] - cx, dy = ch[i + 1] - cy, dz = ch[i + 2] - cz;
+        KD[j] = dx * dx + dy * dy + dz * dz; KR[j] = k; KI[j] = i; j++;
       }
+    }
+    let order = null;
+    if (j > this.cap) {
+      if (!this._co || this._co.length < j) this._co = new Uint32Array(Math.ceil(j * 1.5));
+      order = this._co.subarray(0, j);
+      for (let q = 0; q < j; q++) order[q] = q;
+      order.sort((x, y) => KD[x] - KD[y]);
+    }
+    const cnt = Math.min(j, this.cap);
+    this.dropped = j - cnt;
+    for (let q = 0; q < cnt; q++) {
+      const r = order ? order[q] : q, ch = chunks[KR[r]], i = KI[r];
+      const o = n * 4; n++;
+      A[o] = ch[i] - anchor.x; A[o + 1] = ch[i + 1] - anchor.y; A[o + 2] = ch[i + 2] - anchor.z; A[o + 3] = ch[i + 3] - base;
+      B[o] = ch[i + 4]; B[o + 1] = ch[i + 5]; B[o + 2] = ch[i + 6]; B[o + 3] = ch[i + 7];
+      C[o] = ch[i + 8]; C[o + 1] = ch[i + 9]; C[o + 2] = ch[i + 10]; C[o + 3] = ch[i + 11];
     }
     this.n = n; this.base = base;
     upload(this.geo, this.attrs, n);

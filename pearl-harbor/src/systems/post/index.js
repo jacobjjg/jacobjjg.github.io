@@ -38,6 +38,11 @@ export const TUNING = {
   // (1 = off, the default: tried at 0.65 in round 2 - it also greyed the deep blue of the open sea, which sits at the same
   // display luminance as a dark grey hull in shade)
   shadowSaturation: 1.0,
+  // round 4: the same deep-tone desaturation, but only by night - multiplies shadowSaturation by mix(1, this, app.env.nightGrade).
+  // In moonlight and twilight colour vision fades first in the darkest tones (mesopic vision; night film prints the same way):
+  // the deep blue of the sea under the launch deck at 05:58 (display (24, 34, 54)) still read as a saturated navy.  Day frames
+  // are untouched (nightGrade 0 from sun elevation +3 deg).
+  nightShadowSaturation: 0.7,
   // toe (round 4): a gentle lift of the deepest display tones, for dim and uncalibrated displays - the shadow side of the ships'
   // 5-D Dark Gray at 07:55 printed at about 24 / 255.  Display luminance l is multiplied by 1 + toe (1 - l / toeKnee)^2 below
   // the knee (black stays at `lift`, mid grey and everything above the knee do not move; monotonic for toe < 3); at night it
@@ -463,7 +468,8 @@ export default {
     u.uSeed.value = seed % 4093; u.uFilm.value = film % 8191;
     const night = Math.min(1, Math.max(0, (app.env && app.env.nightGrade) || 0));
     u.uGradeA.value.set(T.lift, T.shoulder, T.contrast, T.saturation * (1 + (T.nightSaturation - 1) * night));
-    u.uGradeC.value.set(T.splitShadow, T.shadowSaturation, Math.max(0, T.toe || 0) * (1 - 0.6 * night), Math.max(0.05, T.toeKnee || 0.3));
+    const nss = Number.isFinite(T.nightShadowSaturation) ? T.nightShadowSaturation : 1;
+    u.uGradeC.value.set(T.splitShadow, T.shadowSaturation * (1 + (nss - 1) * night), Math.max(0, T.toe || 0) * (1 - 0.6 * night), Math.max(0.05, T.toeKnee || 0.3));
     st.nightGrade = night;
     u.uGradeB.value.set(T.split, T.vignette, T.grain, T.dither);
     u.uNewsA.value.set(T.newsGrain, T.newsFlicker, T.newsWeave, T.newsContrast);

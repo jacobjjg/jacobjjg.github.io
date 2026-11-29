@@ -66,6 +66,8 @@ Applied after ACES, on sRGB-encoded values. Deliberately small: the picture shou
 | `splitShadow` | 0.4 | share of `split` on the cool (shadow) side. Round 2: at 1 it pushed every dark grey in sky light toward navy (a ship's shadow side, wing undersides) |
 | `nightSaturation` | 0.55 | day-for-night: saturation is multiplied by this at `app.env.nightGrade` 1 (moonlight, deep twilight; the sky system ramps it to 0 by sunrise + 3 deg). Without it the moonlit sea was a saturated royal blue |
 | `shadowSaturation` | 1.0 (off) | saturation of the deepest tones (display luminance 0.02 -> 0.3 ramps it back to 1). Tried at 0.65: it also greyed the open sea, which sits at the same display level as a dark hull in shade |
+| `nightShadowSaturation` | 0.7 | round 4: `shadowSaturation` x mix(1, this, `env.nightGrade`) - the deepest tones lose colour first by night (mesopic vision); day frames untouched. The navy of the sea under the launch deck at 05:58 was still saturated after the overcast light |
+| `toe` / `toeKnee` | 0.3 / 0.3 | round 4: display-space toe lift for dim displays - display luminance l x (1 + toe (1 - l / knee)^2) below the knee (black stays at `lift`, mid grey and above unchanged, monotonic for toe < 3, hue kept); scaled by 1 - 0.6 x `env.nightGrade`. The shadow side of a 5-D sphere at 07:55 (lit-probe, 960x540 medium): (20,25,30) -> (23,28,34), its underside 16 -> 19, 18 % grey and lit sides unchanged. 0 = round 3 |
 | `vignette` | 0.2 | corner darkening, applied to scene light |
 | `grain` | 0.02 | amplitude at mid grey; strongest in mid-tones; 1 grain = 1 px at 1080p |
 | `dither` | 1.0 | triangular dither in 8-bit LSBs |
@@ -83,7 +85,9 @@ time gives the same file whatever was rendered before (checked: identical md5 fo
 ### The tone curve and the night grade (round 2)
 
 Per pixel: scene-linear HDR x `env.exposure` -> shadow lift (strength `env.shadowLift`, pivot 0.03, mid grey 0.18 held; see
-`tone.js`) -> ACES filmic -> sRGB -> grade (saturation x the night factor, contrast, split, shoulder, black lift). Exposure itself
+`tone.js`) -> ACES filmic -> sRGB -> grade (saturation x the night factor, contrast, toe (round 4), split, shoulder, black lift).
+`tone.js displayValue()` includes the toe at its day strength (the shader scales it down at night), so `tools/lit-check.mjs`'s
+display columns rose by 2-3 levels at the dark end in round 4. Exposure itself
 is folded into the lights by the sky system (`LOOK.adapt`, a function of the key light's level only); `env.exposure`,
 `env.shadowLift` and `env.nightGrade` are pure functions of the sun's elevation, so a cut or seek gives the same frame. Key values
 (`tools/lit-check.mjs`, display 0..255 of an 18 % card facing the key light / lit by the sky alone):

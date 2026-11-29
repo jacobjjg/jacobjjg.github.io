@@ -37,6 +37,15 @@ and transparency over the sea bed, foam, oil and dry docks. Everything is a pure
 - **Whitecaps**: resolved crests close up; world-anchored short-lived specks at the expected coverage once a pixel covers more
   than 1.2-3.6 m (from about 500 m up at 1080p), converging to the mean far away.
 
+## Under a cloud deck (round 4)
+
+`params.overcastMirror` (1.0) x `env.overcast` (the sky system's overcast weight, 0 in the open harbor) mixes the mirrored clear
+sky toward the sky system's CIE overcast sky (`env.overcastZenith`, `Lz (1 + 2 sin el) / 3`, melting into the haze colour
+`phSkyFog` toward the horizon); the cloud mirror is still drawn over it. Uniform `uOcOvercast` (rgb Lz, a weight), set in
+`_prime` every frame. The water body follows `uAmbientSky`, which the sky greys under a deck. Under the launch deck before
+sunrise the sea went from royal blue to slate (ln_first, display (30,44,73) sat 0.59 -> (38,46,64) sat 0.40); the open harbor
+does not change.
+
 ## Tunables
 
 `params` (live): `skyGain`, `glitterGain`, `glitterClamp`, `bedTint`, `debugView` (1 exposure map, 2 depth / foam / oil,

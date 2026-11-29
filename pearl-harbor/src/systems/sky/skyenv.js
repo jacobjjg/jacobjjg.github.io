@@ -87,6 +87,11 @@ export const LOOK = {
   // With 0.13 the total diffuse light at 07:55 is 0.22 of the sun's normal irradiance with B/R 1.4 (clear-sky model alone:
   // 0.09 and 2.8), inside the 0.18-0.30 measured for broken cumulus.  env.ambientSkyClear keeps the model's own share.
   cloudLight: 0.13, cloudLightWhite: 0.5,
+  // Round 4: cloudLightWhite by sun elevation (deg).  With a low sun most of the cumulus a surface sees is its shadowed side, lit
+  // by the blue sky, not its golden sunlit face: at 0.5 the very orange beam of 07:00 (about 2600 K) made the cloud light warm
+  // and the shade of 06:40-07:20 neutral-to-yellow (green land in shade read olive: the "yellow-olive cast" from altitude).
+  // From 17.2 deg up (07:55 and later) the round-2 value 0.5 holds, so the calibrated day light does not move.
+  cloudLightWhiteKeys: [[2, 0.8], [8, 0.72], [17.2, 0.5]],
   // Albedo of the surroundings that light the undersides of things: the light bounced up by ground and sea (aprons 0.4,
   // dry grass and soil 0.15-0.25, harbor water with its sky reflection and glitter about 0.08), slightly warm.  One value
   // for the whole film (a compromise between an airfield and open water).
@@ -130,6 +135,20 @@ export const LOOK = {
     footprintMin: 600, footprintMax: 3000,
   },
 };
+
+/**
+ * Round 4: hold a green-tinged colour's G near max(R, B) (85 % of the way to 1.04 x it), luminance kept; in place.  The JS twin
+ * of skylib.js phSkyDegreen (three-wavelength scattering turns the low-sun sky away from the sun, and the air light, green-grey).
+ */
+export function degreen(c) {
+  const gx = 1.04 * Math.max(c[0], c[2]);
+  if (!(c[1] > gx)) return c;
+  const l0 = lum(c);
+  c[1] = lerp(c[1], gx, 0.85);
+  const k = l0 / Math.max(lum(c), 1e-12);
+  c[0] *= k; c[1] *= k; c[2] *= k;
+  return c;
+}
 
 /** Illuminance of the moon relative to the full moon for an illuminated fraction k (Allen's phase law). */
 export function moonPhaseFactor(k) {
@@ -205,10 +224,10 @@ export class SkyState {
       for (let c = 0; c < 3; c++) dst[c] = lerp(src[c], wh[c] * l, k);
     };
     grey(this.fogColor, oc.fogColor, O.fogMix * w);
-    // the glow toward the sun: its excess over the base fog is cut (the air under the deck is mostly out of the sun) and greyed
+    // the glow toward the sun: its excess over the base fog is cut (the air under the deck is mostly out of the sun)
     const ex = _ex;
+    // (only cut, not greyed: what is left is sunlight scattered by the haze where the sun reaches under the deck - its colour)
     for (let c = 0; c < 3; c++) ex[c] = (this.fogSunColor[c] - this.fogColor[c]) * (1 - O.glowCut * w);
-    grey(ex, ex, O.fogMix * w);
     for (let c = 0; c < 3; c++) oc.fogSunColor[c] = Math.max(0, oc.fogColor[c] + ex[c]);
     grey(this.skyZenith, oc.skyZenith, O.skyMix * w);
     grey(this.skyHorizon, oc.skyHorizon, O.skyMix * w);
@@ -388,7 +407,7 @@ export class SkyState {
       this.skyHorizon[c] = s * sunFade * sun.horizon[c] + n * (moonSky * moon.horizon[c] + 1.6 * L.nightFloor[c]);
     }
     // cloud light: the direct beams (sun and moon, as they reach the ground here) scattered down by the morning's cumulus
-    const cl = L.cloudLight, cw = L.cloudLightWhite;
+    const cl = L.cloudLight, cw = Array.isArray(L.cloudLightWhiteKeys) ? keyed(L.cloudLightWhiteKeys, sunEl) : L.cloudLightWhite;
     const beamS = lum(this.sunColor), beamM = lum(this.moonColor);
     for (let c = 0; c < 3; c++) {
       this.cloudLight[c] = cl * (lerp(this.sunColor[c], beamS * wb[c], cw) + lerp(this.moonColor[c], beamM * wb[c] * mt[c] / lum(mt), cw));
@@ -443,6 +462,7 @@ export class SkyState {
     if (dl0 * k > maxExcess) k = maxExcess / dl0;                                 // cap the glow relative to the base fog
     if (!(dl0 > 0)) k = 0;
     for (let c = 0; c < 3; c++) this.fogSunColor[c] = Math.max(0, this.fogColor[c] + ex0[c] * k);
+    degreen(this.fogColor); degreen(this.fogSunColor); degreen(this.skyHorizon); degreen(this.skyZenith);   // round 4: no green air light
     // same highlight roll-off as the visible sky, so fogged distance and sky stay matched
     this.skyKnee = lerp(L.skyKneeTwilight, L.skyKneeDay, sstep(-1, 12, sunEl));
     for (const col of [this.fogColor, this.fogSunColor, this.skyHorizon, this.skyZenith]) {
@@ -485,6 +505,7 @@ export class SkyState {
       }
       const k = 1 / (1 + lum(out) / this.skyKnee);
       out[0] *= k; out[1] *= k; out[2] *= k;
+      degreen(out);
     }
     for (let c = 0; c < 3; c++) out[c] = lerp(out[c], lerp(this.fogColor[c], this.fogSunColor[c], lobe), w);
     return out;
@@ -505,7 +526,7 @@ export function overcastWeight(cover, base, top, x, y, z) {
   if (v <= 0) return 0;
   const r = clamp(1.2 * (base - y), O.footprintMin, O.footprintMax);
   let c = 0.4 * cover(x, z);
-  for (const q of RING) c += 0.1 * cover(x + q[0] * r, z + q[1] * r);
+  for (let i = 0; i < RING.length; i++) c += 0.1 * cover(x + RING[i][0] * r, z + RING[i][1] * r);
   return v * sstep(O.coverFrom, O.coverTo, c);
 }
 

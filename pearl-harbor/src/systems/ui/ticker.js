@@ -8,12 +8,13 @@ import { toWorld } from '../../core/geo.js';
 import { el, setText, setClass, setAttr } from './dom.js';
 import { ui } from './state.js';
 import { displayName } from './titles.js';
-import { blastSource } from './describe.js';
+import { blastSource, planHit } from './describe.js';
 
 /** The research record as the interface uses it.  Filled asynchronously; everything tolerates `ready === false`. */
 export const record = { ready: false, failed: false, events: [], losses: null, sources: null, strike: null };
 
 const HIT_TEXT = { torpedo: 'Torpedo hit', bomb: 'Bomb hit', near_miss: 'Near miss', crash: 'Aircraft crash', magazine: 'Magazine explosion' };
+// (records are read through describe.planHit: the battle plan's time and kind win; 'ramming' and a ship's own fire get their own lines)
 const WEIGHT = { high: 3, medium: 2, low: 1 };
 const _v = new THREE.Vector3();
 
@@ -75,12 +76,22 @@ export class Ticker {
       else if (!near) { const s = String(m.what); list.push({ t: m.t, text: s.charAt(0).toUpperCase() + s.slice(1) + '.', look: m.look || null, weight: 3, src: 'plan' }); }
     }
     // hits on ships (several on one ship within 20 s read as one line)
-    const hits = ships && Array.isArray(ships.hits) ? ships.hits : null;
+    const hits = ships && Array.isArray(ships.hits) ? ships.hits.map((h) => planHit(app, h)) : null;
     if (hits) {
       let last = null;
-      for (const h of hits.slice().sort((a, b) => a.t - b.t)) {
-        if (!Number.isFinite(h.t) || h.kind === 'near_miss' || blastSource(hits, h)) continue;   // a neighbour's blast is not this ship's explosion
+      for (const h of hits.sort((a, b) => a.t - b.t)) {
+        if (!Number.isFinite(h.t)) continue;
         const e = reg.get(h.targetId);
+        if (h.firedAt) {                  // the plan has this record as the ship's own fire hitting another target (Curtiss on the midget)
+          const tg = reg.get(h.firedAt);
+          list.push({ t: h.t, text: `${e ? displayName(e) : 'A ship'} hits ${tg ? displayName(tg) : 'the enemy'} with gunfire.`, look: h.firedAt, weight: 1, src: 'hit', kind: 'gunfire' });
+          continue;
+        }
+        if (h.kind === 'ramming') {       // hull against hull (plan impact kind 'ramming': Monaghan and the midget, 08:43)
+          list.push({ t: h.t, text: `${e ? displayName(e) : 'A destroyer'} rams the midget submarine.`, look: h.targetId || null, weight: 1, src: 'hit', kind: 'ramming' });
+          continue;
+        }
+        if (h.kind === 'near_miss' || blastSource(hits, h)) continue;   // a neighbour's blast is not this ship's explosion
         if (last && last.look === h.targetId && last.kind === h.kind && h.t - last.t < 20) continue;
         const what = HIT_TEXT[h.kind] || 'Hit';
         last = { t: h.t, text: `${what}${e ? ` on ${displayName(e)}` : ''}${h.note ? ` — ${h.note}` : ''}.`, look: h.targetId || null, weight: h.kind === 'magazine' ? 3 : 1, src: 'hit', kind: h.kind };

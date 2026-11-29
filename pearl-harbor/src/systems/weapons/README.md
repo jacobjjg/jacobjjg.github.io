@@ -141,7 +141,13 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   worst weapons frame of a cut was 0.6-2.9 s in a 20-cut sequence before the change and 0.16-0.85 s after it (08:10, with 431
   sites firing, is the worst: the six tracer chunks of the cut, one sky scan each, plus the flak windows).  Steady frames
   0.4-0.8 ms.  Tracer chunks depend on the camera and are not looked ahead.
-- Look-ahead (fs3): `_lookAhead` reads the core's `app.prefetch` (`{ active, shot, seq, t, scale, camPos, inSeconds }`) and falls back
+- Tracer buffer (fs3, `Streaks.fill`): once per second it holds the rounds that burn during that second (rounds that burnt out
+  before it, and the next second's, are skipped) and, when there are more than its capacity (`2048 x quality.particles`; 1229 at
+  medium), the NEAREST to the camera (one typed-array sort per second, no per-frame allocation). Before, the chunks were copied
+  oldest first until the buffer was full: with battle3's 160 machine-gun sites every busy second saturated it with dead 4 s old
+  rounds and future ones, so no live tracer was drawn anywhere in the film (09:05 Navy Yard: 0 live rounds of 1229 -> streams
+  visible). `stats.tracersDropped` counts the rounds left out.
+- Look-ahead (fs3): from `tuning.lookAhead` (20 s, was 8) before the cut, on frames that are not tool-stepped (`app.manual`) in slices until `lookAheadMs` (2.5 ms) are spent (tool frames: `lookAheadSites` per frame as before); `_lookAhead` reads the core's `app.prefetch` (`{ active, shot, seq, t, scale, camPos, inSeconds }`) and falls back
   to the director's shot list.  Never on a cut frame (`time.jumped`).  After the flak windows it generates the TRACER CHUNKS the next
   shot's first frame draws (`floor(t / CHUNK) - tracerChunksBack .. + 1`) for the next camera, `sites / prewarmFrames` AA sites per
   frame, into `_pfTr`; on the cut frame, when the camera lands in the prepared 1 km cell within 25 m of the prepared camera, those

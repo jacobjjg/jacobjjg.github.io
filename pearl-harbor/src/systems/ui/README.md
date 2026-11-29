@@ -15,7 +15,7 @@ Two systems live in this directory: `controls` (update order 5, the explore-mode
 | `labels.js` | entity labels: priority model, declutter, pooled DOM |
 | `minimap.js` | chart of Oahu with live positions; corner inset and expanded chart |
 | `chart.js` | renderer-free chart helpers: decoding `data/coast1941.json`, point-in-coast, raster sampler, `placeRank` / `isAutoName` |
-| `layout.js` | renderer-free film layout: `uiEm`, `shapeOf`, `letterboxPx`, `subtitleBudget`, `chunkNarration`, `filmLayout`, `cardFit`, `chapterKeyIndex`, `isPortraitPhone` (asserted by `tools/mu2-check.mjs`) |
+| `layout.js` | renderer-free film layout: `uiEm`, `shapeOf`, `matteRatio`, `matteBarPx`, `furnitureInBars`, `letterboxPx`, `lowerThirdPx`, `subtitleBudget`, `chunkNarration`, `filmLayout`, `cardFit`, `chapterKeyIndex`, `isPortraitPhone` (asserted by `tools/mu2-check.mjs`, `tools/su3-check.mjs`) |
 | `ticker.js` | "what is happening now" line; loader of `research/chronology.json` (`record`) |
 | `describe.js` | entities -> words: label lines, status lines, fact rows, key moments, vignette records |
 | `titles.js` | **editorial**: human titles for the 88 vignettes, `displayName()`, id -> title fallback, removal of Allied reporting names |
@@ -74,17 +74,26 @@ Renders `director.state`:
 - **film furniture layout** (`layout.js`, `--ph-subs-b`, `--ph-subs-lift`, `--ph-subs-band`, `--ph-card-shift`): the subtitle band sits on the letterbox bar, or above the transport bar while that is up (paused / pointer active); the lower third sits above the band; a title card is centred in what remains. Subtitles are at most two lines (character budget from the viewport, font >= 13 px at 844 x 390) and never cover the lower third, clock or labels (they are keep-out boxes for the label declutter). While a card whose text would not fit above the band is up (`end_note`, `end_sources` on small screens), the subtitles are hidden (`cardFit().hideSubs`) - the card carries the words. Swaps snap without a cross-fade when sim time jumps (seek, cut).
 - **no voice, still words**: when no narration voice can sound (no audio system, or neither recordings nor speech synthesis once audio has started) subtitles show even if switched off. The film never waits for audio: `begin` is emitted inside the gesture and listener errors cannot stop it.
 
-Letterbox and fades are drawn by the post system. The HUD reads `state.letterbox`, computes the bar height the
-way post does (`(h - w / 2.39) / 2 x letterbox`, zero when the window is already wider) and publishes it as
-`--ph-lbx`; clock, lower third and subtitles are positioned inside the picture area with it (on a portrait phone the
-picture is a band in the middle and they go into the black above and below it instead). In `newsreel` shots (4:3 inside
-pillars) clock and lower third move in by the pillar width (`--ph-pillar`). Labels follow
-`state.fade` (they belong to the picture). Without a post system the HUD draws the bars and the fade itself.
+Letterbox and fades are drawn by the post system. The HUD reads `state.letterbox` and computes the bars with post's own matte
+formula (`layout.js matteRatio / matteBarPx`: picture ratio `mix(0.8, 2.39, smoothstep(0.6, 1.2, aspect))` - 2.39:1 on every
+landscape screen, easing to 4:5 on a portrait one; keep the two identical). Where the bars are thin (16:9 and wider) clock,
+lower third and subtitles sit inside the picture just above / below them (`--ph-lbx` = the bar). On tall screens
+(`furnitureInBars`: aspect under 1.2, or full bars over 16 % of the height - portrait phones and tablets, 4:3, 5:4, 16:10)
+`letterboxPx` is 0, the clock sits at the top of the screen in the top bar, and `filmLayout` centres the subtitle band plus the
+lower third above it in the bottom bar (`lowerThirdPx` estimates the lower third from the CSS). Round 4 (was: bars from 2.39:1
+everywhere, so on a 390 x 844 phone the lower third stood over the bottom of post's 4:5 picture): at 390 x 844 the bar is 178 px
+and the lower third tops out at 142 px; at 768 x 1024 the bar is 146 px, lower third top 131 px; 1280 x 720 and 1920 x 1080 are
+unchanged (subtitles 104 / 152 px above the bottom edge, as before). A shot with letterbox < 1 or a raised transport bar can still
+put the band over the picture.
 
 ### 3. Explore mode
 - **Camera** (`controls.js`): drag = orbit, wheel / pinch = dolly (3 m - 150 km, exponential), right-drag or two fingers = slide the focus, `W A S D` / up / down = fly, `Q` / `E` down / up, Shift fast, `Z` / `X` lens, double-click = fly to (and follow aircraft), `V` chase frame while following. Fly speed = `max(6, max(distance to focus, 1.5 x height above ground) x 0.85)` m/s: metres per second on a pier, kilometres per second over the island. The camera is kept 2 m above terrain and sea and the focus point rides on the terrain, so it cannot pass through either. Optional gamepad (standard mapping): left stick fly, right stick look, triggers down / up, bumpers closer / farther; polled only after a `gamepadconnected` event.
 - **Timeline** 03:30 - 10:30 with a histogram of `plan.impacts`, major explosions in brass, six labelled moments that seek (their times come from the plan when it has the event), hour ticks, time rates 1x / 5x / 30x / 120x.
-- **Ticker** - "what is happening now": the latest entry at or before the clock from `research/chronology.json` (171 entries on 7 December), `plan.wave1.timeline` and `ships.hits` (hits on one ship within 20 s read as one line). Click: fly to where it happens. Above 8x only chronology-grade entries are shown. A pure function of sim time.
+- **Ticker** - "what is happening now": the latest entry at or before the clock from `research/chronology.json` (171 entries on 7 December), `plan.wave1.timeline` and `ships.hits` (hits on one ship within 20 s read as one line). Since round 4 every hit record is read
+through `describe.planHit(app, h)`: where the battle plan has an impact of the record's id, its time and kind win (seven records
+re-timed by the battle round, e.g. hit_california_3 08:25:08 -> 08:59:50), `'ramming'` reads "USS Monaghan rams the midget
+submarine." and a record whose plan impact lands on another entity is the ship's own fire ("USS Curtiss hits Type A midget
+submarine (I-22) with gunfire.", 08:40:18). Click: fly to where it happens. Above 8x only chronology-grade entries are shown. A pure function of sim time.
 - **Labels** - see the model below. The label button opens the class switches: all / ships / aircraft / places / people and moments.
 - **Selection**: click or tap any entity (nearest projected disc, places last) -> **info panel**: kind, name, class / unit, what it is doing *now* (heading, speed, list, phase, load ...), **key moments** as buttons that seek and re-frame (ships: hits by kind from `ships.hits`, getting under way, capsizing, settling; aircraft and air units: take-off, each ordnance release with target and result, fate; vignettes: begins / best seen / ends with the people system's camera hint; places: their entries in the chronology), a **provenance line** ("Documented position", "Documented ship, reconstructed track", "Reconstructed path", "From the record, staged" ...) with the research confidence and basis and a link to the record sheet (`describe.provenance()`), then the researched record (`entity.info`; ships lead with their 1941 berth, e.g. "F-7 (inboard)"; for vignettes the full record of `data/vignettes.json`: when, where, who, what the record says, outcome, decoration, confidence, staging, source), position. Buttons: Focus, Follow, Chase.
 - **Go to** (`G`): famous viewpoints, follow an attack (first torpedo / dive / level bombing runs from `plan.ordnance`), U.S. and Japanese ships by type, airfields, places, air units, **People and moments** (the vignettes in the order of the morning), with a search field.

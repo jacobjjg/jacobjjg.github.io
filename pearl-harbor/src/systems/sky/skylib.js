@@ -62,6 +62,17 @@ vec3 phSkyBody(vec3 d, vec3 s, float tile, float v) {
   float c = dot(d, s);
   return R * phSkyPhaseR(c) + M * phSkyPhaseM(c) + S;
 }
+// Round 4: three-wavelength scattering leaves the low-sun sky away from the sun green-tinged (the blue Rayleigh light and the
+// reddened light balance in G: at 06:46, 5 deg up, 90 deg from the sun the model gives (0.82, 1, 0.81)); no real sky is green.
+// G is held near max(R, B) (85 % of the way to 1.04 x it), luminance kept.  Blue and warm skies (G <= 1.04 max(R, B)) are
+// untouched, so the day sky from about 10 deg of sun elevation up does not change.  JS twin: skyenv.js degreen().
+vec3 phSkyDegreen(vec3 L) {
+  float gx = 1.04 * max(L.r, L.b);
+  if (L.g <= gx) return L;
+  float l0 = dot(L, vec3(0.2126, 0.7152, 0.0722));
+  L.g = mix(L.g, gx, 0.85);
+  return L * (l0 / max(dot(L, vec3(0.2126, 0.7152, 0.0722)), 1e-9));
+}
 vec3 phSkyFog(vec3 d) {
   return mix(uSkyFogColor, uSkyFogSunColor, pow(max(dot(d, uSkyFogDir.xyz), 0.0), uSkyFogDir.w));
 }
@@ -77,6 +88,7 @@ vec3 phSkyRadiance(vec3 d) {
   vec3 L = uSkyB.rgb + phSkyBody(d, uSkySunDir, 0.0, v);
   if (uSkyB.a > 0.5) L += phSkyBody(d, uSkyMoonDir, 3.0, v);
   L *= 1.0 / (1.0 + dot(L, vec3(0.2126, 0.7152, 0.0722)) / uSkyA.y);
+  L = phSkyDegreen(L);
   // The scene's sea and land are flat, so their horizon is at eye level whatever the altitude: there the sky
   // converges to the global fog function (by day), and below eye level it shows nothing else.
   float elev = 1.5707963 - theta;

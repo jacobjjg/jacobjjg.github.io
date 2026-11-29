@@ -62,7 +62,8 @@ From `research/environment.json` the sky takes the surface wind (Oahu and the la
 fraction of the rolled-off disc radiance, core radius in degrees), `moonSurface`, `starFlux`, `starGain`, `starSigma`,
 `starTwinkle`, `milkyWay`, `environmentMap`, `ambientGroundAlbedo`, `fogDensity`, `fogHazeExtra`, `fogHeightFalloff`,
 `fogProbeDistance`, `fogGlowMax`, and since round 2 `cloudLight` / `cloudLightWhite`, `shadowLiftKeys`, `nightGradeKeys`,
-`fogHazeTint` / `fogHazeMix`.
+`fogHazeTint` / `fogHazeMix`; round 4 `cloudLightWhiteKeys` and `overcast` { `coverFrom`, `coverTo`, `gainKeys`, `white`,
+`whiteNight`, `groundSun`, `fogMix`, `glowCut`, `skyMix`, `footprintMin`, `footprintMax` }.
 `ATMOS` (in `skymodel.js`): planet radius, Rayleigh / Mie / ozone coefficients and scale heights, ground albedo.
 `SHADOW` (in `index.js`): radius limits, bias in texels, PCF radius.
 
@@ -100,11 +101,55 @@ fraction of the rolled-off disc radiance, core radius in degrees), `moonSurface`
 - Measured: `tools/lit-check.mjs` (numbers per film time), `tools/lit-irr.mjs` (ambient by surface orientation),
   `tools/lit-probe.mjs` (grey / 5-D / white spheres in the browser), `tools/lit-matrix.mjs` (the 9 x 8 review matrix).
 
+### Changes of round 4 (light under a cloud deck)
+
+- **Overcast weight.** `overcastWeight(cover, base, top, x, y, z)` (skyenv.js): the clouds' weather map is averaged over a
+  footprint around the camera (centre 0.4 + six points 0.1 on a ring of radius 1.2 x the height of the base above the camera,
+  600-3000 m) and mapped by `smoothstep(LOOK.overcast.coverFrom 0.35, coverTo 0.85)`; above the base it fades out (smoothstep)
+  to 0 at the tops. The sky reads the map's Float32 cover / base channels and `clouds.growAt(t)` directly (no allocation), so
+  w is a pure function of the camera position and sim time with no step at a cover boundary. Film values: launch area 05:58-06:20
+  (cover 0.65-0.67) w 0.64-0.71, ln_second_spot 06:55 0.74, Kaneohe 07:49 / 08:14 (cover 0.61-0.63) 0.49-0.55, the harbor
+  at 07:55 (cover 0.13) **0** - the open-harbor frames are pixel-identical (co_row checked), above the deck (ln_sunrise,
+  ln_kgmb) 0.
+- **`SkyState.overcast(w)`** (pure; writes `state.oc`): `ambientSky = lerp(partly-cloudy ambient, white x its luminance x gain, w)`
+  with `gainKeys` 1.0 in twilight -> 1.35 by day (diffuse under broken cumulus 6/8 at a low sun is 0.3-0.4 of the beam's normal
+  irradiance against 0.2-0.25 for 2/8; in twilight there is no beam to scatter) and `white` (0.93, 1, 1.10) by day, `whiteNight`
+  (0.80, 1, 1.32) in twilight / moonlight (the base is lit by the blue sky above it), blended by `env.nightGrade`. Ground bounce
+  recomputed with half the ground out of the sun (`groundSun`). Base fog colour and the sky zenith / horizon colours go
+  toward grey (`fogMix` 0.6, `skyMix` 0.7); the sun's glow in the haze keeps its colour (sunlight scattered where the sun
+  reaches under the deck) and is cut by `glowCut` 0.35 x w. The direct sun is not
+  touched: the cloud-shadow hook takes it away where shadows fall.
+- **Environment map**: the upper hemisphere mixes toward the CIE overcast sky `Lz (1 + 2 sin el) / 3` (`Lz = 9 E / 7 pi`, so a
+  level surface receives `oc.ambientSky`), melting into the haze colour toward the horizon (smoothstep 0..0.5 of sin el); the
+  map is regenerated when w moves by more than 0.04. The ocean mirrors the same overcast sky (`ocean.params.overcastMirror`).
+- Measured (05:58, launch area, w 0.66): ambientSky B/R 4.95 -> 2.46 at the same luminance; Kaneohe 07:49 (w 0.49): ratio to the
+  sun 0.235 -> 0.275, B/R 1.36 -> 1.26. ln_first sea (display) (30,44,73) sat 0.59 -> (38,46,64) sat 0.40; deck whites lose the
+  navy cast (sat 0.36 -> 0.15).
+- **Cloud light at a low sun** (`cloudLightWhiteKeys`): the cumulus light is pulled further toward neutral with the sun under 17
+  degrees (0.8 at 2 deg, 0.72 at 8, 0.5 from 17.2 up - 07:55 and later unchanged). The very orange beam of 07:00 made the cloud
+  light warm and the shade of 06:40-07:20 yellow-neutral (ambient B/R 1.16 at 07:02): green land in shade read olive from
+  altitude. Now 1.30 (06:45: 1.07 -> 1.28). The sun itself is left as the research gives it (`#FFB66E` at 07:00, warmer still
+  than the model's): the low golden light on the land at 07:02 is right; the shade now leans slightly cool against it, as in
+  colour photographs of a low sun.
+- **No green sky** (`skylib.js phSkyDegreen`, JS twin `skyenv.js degreen`): three-wavelength scattering turned the low-sun
+  sky away from the sun green-tinged (06:46, 5 deg up, 90 deg from the sun: (0.82, 1, 0.81)) and the air light of 06:40-07:20
+  green-grey - the "yellow-olive" veil from altitude and green blotches between distant cumulus (fs_first). G is held near
+  max(R, B) (85 % of the way to 1.04 x it), luminance kept; applied to the dome / LUT sky (`phSkyRadiance`, so the
+  environment cube and the sea's mirror too), the fog and glow colours and the sky colours. Blue and warm skies are untouched:
+  co_row (07:48) changed by at most 1 / 255; fs_first's green-dominant pixels 3386 -> 235. What remains of the 07:02 veil is
+  warm (R = G > B), the low sun's colour, judged right against the research (`#FFB66E` at 07:00).
+- New env fields (additive): `env.overcast` (w), `env.ambientSkyOpen` (the partly-cloudy light the cloud tops receive whatever
+  the camera is under), `env.overcastZenith` (Lz). `debug().overcast` lists w, gain, cover and both ambients.
+
 ### Limitations
 
-- The clear-sky model does not know about the clouds: sky light under the deck is not reduced, and the environment map shows a
-  cloudless sky plus a uniform horizon band of cloud light (reflections on glossy steel are of blue sky). `LOOK.skyGain` 1.25 and
-  `LOOK.cloudLight` stand in for the light of the cumulus all round, the same for the whole film.
+- The clear-sky model does not know about the clouds. Round 4 greys and raises the diffuse light under a deck by the weight
+  above, but the weight is the cover around the CAMERA: a sunlit break inside a deck (Kaneohe's keep-clear) gets the deck's
+  whiter fill too (physically fair: the deck is all round), and a camera in the open looking at a distant overcast sees its own
+  sky's light. `LOOK.skyGain` 1.25 and `LOOK.cloudLight` stand in for the light of the cumulus all round elsewhere.
+- The clouds system lights its cumulus from above with `env.ambientSky`, which is now camera-dependent under a deck (whiter,
+  up to 1.35x): requested that it read `env.ambientSkyOpen`. Effect seen in the frames: none visible (cloud bases are lit from
+  below and by the march).
 - The sun's light is cut by cloud only through the cloud-shadow hook below; the sky's exposure does not react to an overcast.
 - The flat scene's horizon is at eye level whatever the altitude; the sky converges to the fog colour there by design.
 

@@ -409,7 +409,23 @@ export function infoRows(e) {
 // ======================================================================================================
 // Key moments of an entity (info panel: buttons that seek).  Pure functions of the plan / research data.
 // ======================================================================================================
-const HIT_WORD = { torpedo: 'Torpedo hit', bomb: 'Bomb hit', near_miss: 'Near miss', crash: 'Aircraft crash', magazine: 'Magazine explosion' };
+const HIT_WORD = { torpedo: 'Torpedo hit', bomb: 'Bomb hit', near_miss: 'Near miss', crash: 'Aircraft crash', magazine: 'Magazine explosion', ramming: 'Rams the midget submarine' };
+
+/** Battle-plan impact kind -> the ships' hit-record vocabulary (planHit). */
+const PLAN_HIT_KIND = { torpedo_hit: 'torpedo', bomb_hit: 'bomb', bomb_ground: 'bomb', bomb_water: 'near_miss', shell_splash: 'near_miss', depth_charge: 'near_miss', magazine_explosion: 'magazine', aircraft_crash: 'crash', ramming: 'ramming' };
+/**
+ * A ships-system hit record as the battle plan has it (round 4: the plan reconciles the records with its own attacks - seven
+ * were re-timed, hit_monaghan_1 is the 'ramming', hit_curtiss_1 is now Curtiss's own gun hitting the midget).  When the plan
+ * has an impact of the record's id its time and kind win; `firedAt` is set when that impact lands on another entity (the
+ * record is then the ship's own fire, not a hit on her).  Returns the record itself when the plan has nothing to add.
+ */
+export function planHit(app, h) {
+  const plan = app && app.plan, im = h && h.id && plan && plan.impactById ? plan.impactById.get(h.id) : null;
+  if (!im) return h;
+  const out = Object.assign({}, h, { t: Number.isFinite(im.t) ? im.t : h.t, kind: PLAN_HIT_KIND[im.kind] || h.kind });
+  if (im.targetId && h.targetId && im.targetId !== h.targetId) out.firedAt = im.targetId;
+  return out;
+}
 
 /**
  * The hit list files the blast of a neighbour's magazine explosion as a 'magazine' hit on the ship it sweeps (Vestal beside
@@ -427,15 +443,20 @@ const PLACE_ALIAS = { opana_radar: ['opana'], info_center: ['information_center'
 
 function shipMoments(app, e, out) {
   const ships = app.getSystem && app.getSystem('ships');
-  const hits = ships && Array.isArray(ships.hits) ? ships.hits.filter((h) => h.targetId === e.id && Number.isFinite(h.t)).sort((a, b) => a.t - b.t) : null;
+  const all = ships && Array.isArray(ships.hits) ? ships.hits.map((h) => planHit(app, h)) : null;
+  const hits = all ? all.filter((h) => h.targetId === e.id && Number.isFinite(h.t)).sort((a, b) => a.t - b.t) : null;
   if (hits) {
-    const all = ships.hits;
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
+      if (h.firedAt) {                    // the record is now this ship's own fire on another target
+        const tg = app.registry.get(h.firedAt);
+        out.push({ t: h.t, text: `Her gunfire hits ${tg ? displayName(tg) : 'the enemy'}`, lead: 8 });
+        continue;
+      }
       let n = 1;
-      while (i + 1 < hits.length && hits[i + 1].kind === h.kind && hits[i + 1].t - h.t < 240) { i++; n++; }
+      while (i + 1 < hits.length && !hits[i + 1].firedAt && hits[i + 1].kind === h.kind && hits[i + 1].t - h.t < 240) { i++; n++; }
       const from = blastSource(all, h), src = from ? app.registry.get(from) : null;
-      const note = n === 1 && h.note && String(h.note).length < 48 ? ` — ${h.note}` : '';
+      const note = n === 1 && h.note && String(h.note).length < 48 && h.kind !== 'ramming' ? ` — ${h.note}` : '';
       out.push({ t: h.t, text: from ? `Swept by the blast of ${src ? displayName(src) : 'the ship alongside'}` : `${HIT_WORD[h.kind] || prettify(h.kind)}${n > 1 ? ` (first of ${n})` : note}`, lead: 8 });
     }
   } else if (app.plan && Array.isArray(app.plan.impacts)) {
