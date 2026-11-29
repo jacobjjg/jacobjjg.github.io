@@ -131,3 +131,14 @@ At init, if `app.getSystem('people')` exists and has `addGroup`, the system regi
   formula as the HUD, `ui/layout.js matteBarPx`) and kept off the HUD clock and the entity-label boxes (`.ph-clock.ph-on`,
   visible `.ph-label-text`), which are pre-seeded into the de-clutter; labels that would fall outside or on them are dropped.
   `tools/fb5-radar.mjs` prints the read-outs over the op_echo line.
+
+## Round 6 fixes (fw6)
+
+- **The lost echo (g2-12, op_lost).** After the loss (07:39:00, `data/radar.json` `track.lost`; the comment in `index.js` that says 07:39:10 is
+  out of date) the echo's glow fades in `LOST_FADE` = 6 s (was 20 s) and the
+  last first-wave plot reads '07:39 · 22 MI · LOST', dimmed to `LOST_DIM` = 0.5 over 3 s.
+- **Renderer-free van anchors.** New module `anchors.js` (three + site.js only): `siteToGlobal`, `operatorPostsAt(site, times, t)`,
+  `vanAnchorEntities(getSite, times)`, `buildOpanaPosts(app, logic, spec)`. `logic.registerEntities(registry, { vanAnchors })`
+  now also registers `opana_van` / `opana_operators` from a node build of the Opana site (127 ms) unless `vanAnchors: false`;
+  the browser system passes false and registers the same entities from its own site build (same functions; the van door
+  is at (-5147.44, 162.94, -35493.10) in both). `operatorPosts(t)` and `_siteToGlobal` delegate to anchors.js. Probe: tools/fw6-radar.mjs.

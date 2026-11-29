@@ -12,7 +12,7 @@ export const COLORS = {
   ijnGreyGreen: '#A3A28D',     // [env] D3A1 / E13A1 overall light grey-green
   ijnDarkGreen: '#2F3F33',     // [env] B5N2 field-applied dark green upper surfaces
   ijnBrown: '#6B4A32',         // [env] B5N2 red-brown blotches (2nd Carrier Division reconstructions)
-  ijnBareMetal: '#B5B8BA',     // [env] B5N2 undersides, bare aluminium   // r5: lower surfaces roughness 0.38 -> 0.6, metalness 0.85 -> 0.6: weathered dull aluminium (it mirrored the bright sky in a bank)
+  ijnBareMetal: '#A8ABAC',     // [env] B5N2 undersides, bare aluminium   // r5: lower surfaces roughness 0.38 -> 0.6, metalness 0.85 -> 0.6; r6: 0.68 / 0.45 and a shade darker (#B5B8BA): oxidised, oil-streaked aluminium (still read as a chrome glider in br_west_torp)
   ijnCowlZero: '#17191E',      // [env] blue-black cowling
   ijnCowl: '#141414',          // [env] black cowling / anti-glare
   hinomaru: '#A8271E',         // [env]
@@ -128,6 +128,10 @@ function scheme(def) {
   return { mottle: null, wear: 0, dirt: 0.25, soft: 0, ...def, parts };
 }
 
+// r6b: the B5N2's field-applied dark green is a flat, weathered coat: roughness 0.55 -> 0.82. At 0.55 the upper wing of a torpedo
+// plane seen from behind toward a low sun reflected the bright sky near the sun at a grazing angle and read as a white glider
+// (br_west_torp); the underside change of r6 did not touch it.
+export const GREEN_ROUGH = 0.82;
 const ijnCommon = {
   [PART.PROP]: [C.ijnProp, 0.3, 0.9, C.ijnPropTip, 0.5, 0],
   [PART.SPIN]: [C.ijnProp, 0.28, 0.9],
@@ -169,19 +173,19 @@ export const SCHEMES = {
     wear: 0.03, dirt: 0.2,
   }),
   ijn_green: scheme({ // B5N2: field-applied dark green over bare metal undersides, already chipping
-    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.6, 0.6], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
+    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, GREEN_ROUGH, 0, C.ijnBareMetal, 0.68, 0.45], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, GREEN_ROUGH - 0.05, 0] },
     wear: 0.12, dirt: 0.3, soft: 0.25,
   }),
   ijn_green_brown: scheme({ // B5N2, green with red-brown blotches (Soryu / Hiryu reconstructions)
-    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.6, 0.6], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
+    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, GREEN_ROUGH, 0, C.ijnBareMetal, 0.68, 0.45], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, GREEN_ROUGH - 0.05, 0] },
     mottle: [C.ijnBrown, 0.55], wear: 0.08, dirt: 0.3, soft: 0.25,
   }),
   ijn_green_grey: scheme({ // B5N2, green over light grey undersides
-    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnGreyGreen, 0.45, 0], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
+    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, GREEN_ROUGH, 0, C.ijnGreyGreen, 0.45, 0], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, GREEN_ROUGH - 0.05, 0] },
     wear: 0.1, dirt: 0.3, soft: 0.25,
   }),
   ijn_green_redtail: scheme({ // Fuchida's AI-301: green, whole tail red (traditional reconstruction)
-    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.6, 0.6], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FIN]: [C.ijnTailRed, 0.45, 0], [PART.TAILH]: [C.ijnTailRed, 0.45, 0, C.ijnBareMetal, 0.6, 0.6], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
+    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, GREEN_ROUGH, 0, C.ijnBareMetal, 0.68, 0.45], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FIN]: [C.ijnTailRed, 0.45, 0], [PART.TAILH]: [C.ijnTailRed, 0.45, 0, C.ijnBareMetal, 0.68, 0.45], [PART.FRAME]: [C.ijnDarkGreen, GREEN_ROUGH - 0.05, 0] },
     wear: 0.1, dirt: 0.3, soft: 0.25,
   }),
 

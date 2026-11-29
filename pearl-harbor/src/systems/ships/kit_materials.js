@@ -18,6 +18,11 @@ export const MAX_BURN_ZONES = 3;
 
 const FRAG_COMMON = /* glsl */`
 varying vec3 vShipPos;
+#ifdef PHS_WATERLINE
+varying float vShipWY;                 // r6: height of the fragment above the sea (world y), for exposed underwater bodies
+#endif
+float phsWet = 0.0;
+float phsFilm = 0.0;                    // r6b: water film on an exposed bottom right at the sea (glossy like the sea it rises out of)
 uniform vec4 uBurn[${MAX_BURN_ZONES}];   // x: zone centre z (model m), y: half length (m), z: intensity 0..1, w: unused
 float phsSoot = 0.0;
 float phsHash(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -46,6 +51,34 @@ const FRAG_WEATHER = /* glsl */`
     float stk = phsNoise(vShipPos * vec3(0.55, 0.7, 0.016) + 11.7), mot = phsNoise(vShipPos * 0.23 + 5.3), mot2 = phsNoise(vShipPos * 1.1 + 2.9);
     float dark = deep * (0.34 * smoothstep(0.42, 0.8, stk) + 0.24 * smoothstep(0.3, 0.75, mot) + 0.1 * mot2 + 0.1);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.34, 0.29) + vec3(0.01, 0.008, 0.006), clamp(dark, 0.0, 0.85));
+    // r6: an underwater body lifted OUT of the water (Oklahoma and Utah bottom up, Oglala on her side, Cassin rolled over):
+    // seen at a grazing angle the fine streaks above average out, so the read comes from large shapes - dull, dried, fouled
+    // anti-fouling toward the keel, big fouling / rust patches 10-20 m long, the plating butts across the bottom (frame
+    // spacing, anti-aliased) and a wet, oil-blackened band where the hull leaves the oily water.  Keyed to the model frame
+    // (model y below the boot top) and to the height above the sea, so a ship floating upright never shows it.
+    float expo = smoothstep(-1.0, -3.0, vShipPos.y) * smoothstep(-0.8, 0.3, vShipWY);
+    if (expo > 0.0) {
+      float pat = phsNoise(vShipPos * vec3(0.11, 0.22, 0.05) + 21.3), pat2 = phsNoise(vShipPos * vec3(0.3, 0.5, 0.13) + 4.1);
+      vec3 dry = diffuseColor.rgb * vec3(0.47, 0.40, 0.38) + vec3(0.014, 0.011, 0.008);
+      dry *= 0.72 + 0.5 * pat + 0.18 * (pat2 - 0.5);
+      // rust-brown and grey-green fouling patches
+      dry = mix(dry, vec3(0.045, 0.036, 0.024), smoothstep(0.5, 0.85, pat2) * 0.65);
+      // plating butts every 7.3 m and strake seams every 2.4 m: thin dark lines, faded out once they are under a pixel
+      float fz = max(fwidth(vShipPos.z), 1e-4), fx = max(fwidth(vShipPos.x) + fwidth(vShipPos.y), 1e-4);
+      float bz = abs(fract(vShipPos.z / 7.3) - 0.5) * 7.3, bx = abs(fract((vShipPos.x + vShipPos.y * 0.5) / 2.4) - 0.5) * 2.4;
+      float butt = (1.0 - smoothstep(0.1, 0.1 + 1.5 * fz, bz)) * (1.0 - smoothstep(0.35, 1.6, fz));
+      float seam = (1.0 - smoothstep(0.06, 0.06 + 1.5 * fx, bx)) * (1.0 - smoothstep(0.25, 1.0, fx));
+      dry *= 1.0 - 0.36 * max(butt, seam * 0.7);
+      // wet and oil-coated near the water: nearly black, with a ragged upper edge
+      phsWet = smoothstep(2.4, 0.2, vShipWY + (n1 - 0.5) * 1.6 + (pat - 0.5) * 1.2);
+      dry = mix(dry, vec3(0.016, 0.014, 0.012) + dry * 0.12, phsWet * 0.9);
+      diffuseColor.rgb = mix(diffuseColor.rgb, dry, expo);
+      phsWet *= expo;
+      // r6b: the last half metre above the sea is awash: dark and glossy, so it mirrors the sky like the water and the hull's
+      // waterline edge (aliased at medium, no MSAA) no longer cuts a hard, stair-stepped line between dull red and blue sea
+      phsFilm = expo * smoothstep(0.7, 0.05, vShipWY + (n2 - 0.5) * 0.35);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.012, 0.012), phsFilm * 0.8);
+    }
   #endif
   for (int i = 0; i < ${MAX_BURN_ZONES}; i++) {
     vec4 b = uBurn[i];
@@ -69,8 +102,14 @@ function patch(mat, kind, burn, shared) {
     if (kind === 'detail') { shader.uniforms.uDayFactor = shared.uDayFactor; shader.uniforms.uShipLights = shared.uShipLights; }
     const defs = (kind === 'steel' ? '#define PHS_WEATHER 1.3\n#define PHS_WATERLINE\n' : kind === 'deck' ? '#define PHS_WEATHER 1.04\n' : kind === 'far' ? '#define PHS_WEATHER 1.0\n#define PHS_WATERLINE\n' : kind === 'cloth' ? '#define PHS_WEATHER 1.0\n' : '');
     let vs = shader.vertexShader, fs = shader.fragmentShader;
-    vs = vs.replace('#include <common>', `#include <common>\nvarying vec3 vShipPos;\n${kind === 'cloth' ? 'attribute float aAux;\nuniform float uTime;' : ''}${kind === 'detail' ? 'attribute float aAux;\nvarying float vAux;' : ''}`);
-    vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>\nvShipPos = position;\n${kind === 'cloth' ? `
+    const wl = kind === 'steel' || kind === 'far';
+    if (wl) shader.uniforms.uPhsOrigin = shared.uOrigin;
+    vs = vs.replace('#include <common>', `#include <common>\nvarying vec3 vShipPos;\n${wl ? 'varying float vShipWY;\nuniform vec3 uPhsOrigin;\n' : ''}${kind === 'cloth' ? 'attribute float aAux;\nuniform float uTime;' : ''}${kind === 'detail' ? 'attribute float aAux;\nvarying float vAux;' : ''}`);
+    vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>\nvShipPos = position;\n${wl ? `{ vec4 phsW = vec4(transformed, 1.0);
+      #ifdef USE_BATCHING
+        phsW = batchingMatrix * phsW;
+      #endif
+      vShipWY = (modelMatrix * phsW).y + uPhsOrigin.y; }\n` : ''}${kind === 'cloth' ? `
       if (aAux > 0.0) {
         float ph = uTime * 6.0 - aAux * 2.1 + position.y * 1.3;
         float amp = 0.11 * min(aAux, 3.0);
@@ -79,7 +118,7 @@ function patch(mat, kind, burn, shared) {
       }` : ''}${kind === 'detail' ? 'vAux = aAux;' : ''}`);
     fs = fs.replace('#include <common>', `#include <common>\n${defs}${FRAG_COMMON}${kind === 'detail' ? 'varying float vAux;\nuniform float uDayFactor;\nuniform float uShipLights;\n' : ''}`);
     fs = fs.replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_WEATHER}`);
-    fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, phsSoot);');
+    fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor, 0.5, phsWet), 0.14, phsFilm), 1.0, phsSoot);');
     if (kind === 'detail') {
       // lit glass: the dark glass texels of a decal whose aux > 0 glow at night.  Minified (a porthole a pixel or two across) the
       // glass and its frame blend in the mip chain, so the texel test fades into a flat share of the decal: lights stay lit far away.
@@ -119,6 +158,7 @@ export function getShipMaterials(app = null) {
     uTime: app ? app.uniforms.uTime : { value: 0 },
     uDayFactor: app ? app.uniforms.uDayFactor : { value: 1 },
     uShipLights: { value: 1 },      // 1 = peacetime lighting (lit portholes / windows glow at night), 0 = darkened ship / blackout
+    uOrigin: app && app.uniforms.uOrigin ? app.uniforms.uOrigin : { value: new THREE.Vector3() },   // floating origin (world y of the sea)
     lines: null,
   };
   if (app) {

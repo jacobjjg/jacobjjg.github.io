@@ -13,6 +13,7 @@ import * as L from './logic.js';
 import { OrdnanceMesh, Streaks, Puffs, SHAPE, PUFF, STREAK_COLORS, STREAK_TUNING, PUFF_TUNING, ORD_COLORS } from './draw.js';
 import { WakeDecals, buildShipWake, buildTorpedoTrack, WAKE_TUNING } from './wakes.js';
 import { hashString } from '../../core/math.js';
+const _view = { m: new THREE.Matrix4(), ox: 0, oy: 0, oz: 0, ym: 1 }, _viewInv = new THREE.Matrix4(), _one = new THREE.Vector3(1, 1, 1);   // r6b
 
 export const TUNING = {
   ordnanceRange: 9000,     // m from the camera: bombs and torpedoes beyond are not drawn
@@ -148,7 +149,7 @@ const system = {
     const fast = Math.abs(app.time.scale) > TU.maxTimeScale;
     const tr0 = performance.now();
     const c = Math.floor(t / L.CHUNK);
-    if (c !== this._c || dirty) {
+    if (c !== this._c || dirty || app.time.jumped) {     // r6b: + a cut (the selection depends on the picture)
       this._c = c;
       const lists = [];
       if (!fast) {
@@ -169,6 +170,13 @@ const system = {
         }
       }
       this.streaks.day = app.env && app.env.dayFactor != null ? app.env.dayFactor : 1;     // r5: day-time thinning of the far field (draw.js STREAK_THIN)
+      // r6b: the picture the rounds are selected for (draw.js STREAK_THIN.keepOff): camera projection x view, render space
+      //   (global frame: the camera's position is global and app.world has no rotation, so no floating-origin matrix is involved)
+      const camO = app.camera; _viewInv.compose(camO.position, camO.quaternion, _one).invert();
+      _view.m.multiplyMatrices(camO.projectionMatrix, _viewInv); this.streaks.view = _view;
+      //   the director's letterbox (2.39:1 at letterbox 1) hides the top and bottom of the frame: a gun under the bar is out of the picture
+      const dirS = app.getSystem && app.getSystem('director'), lb = (dirS && dirS.state && app.time.mode === 'doc' && dirS.state.letterbox) || 0;
+      _view.ym = 1 + lb * (Math.min(1, (camO.aspect || 1.78) / 2.39) - 1);
       this.streaks.fill(lists, c * L.CHUNK, _anchor, cam); st.tracersDropped = this.streaks.dropped;
     }
     // pre-warm (pure memoisation, same records as the synchronous path): spread the generation of the chunk after next and
@@ -256,7 +264,7 @@ const system = {
     for (const o of this.torps) {
       if (t < o.tw || t > o.t1 + WAKE_TUNING.torpTrackLife + 2) continue;
       if (Math.hypot(o.p1[0] - cam.x, o.p1[2] - cam.z) > TU.wakeRange) continue;
-      buildTorpedoTrack(D, o, t, (hashString(o.id || 'torp') % 997) / 997);
+      buildTorpedoTrack(D, o, t, (hashString(o.id || 'torp') % 997) / 997, !(app.plan && app.plan.flightById && app.plan.flightById.has(o.by)));
     }
     D.end();
     st.wakes = D.ribbons; st.wakeTris = D.ni / 3;

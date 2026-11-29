@@ -151,6 +151,7 @@ export class Labels {
 
   _fill(r, want) {
     r.pri = want.pri; r.forced = want.forced;
+    r.pin = want.pin || null;
     if (r.name !== want.name || r.sub !== want.sub || r.sideKey !== want.side) {
       r.name = want.name; r.sub = want.sub; r.sideKey = want.side;
       setText(r.nameNode, want.name); setText(r.subNode, want.sub || '');
@@ -265,8 +266,8 @@ export class Labels {
           const id = typeof item === 'string' ? item : item && item.id;
           const e = id ? reg.get(id) : null;
           if (!e || wanted.has(id)) continue;
-          const o = item && typeof item === 'object' ? item : null;
-          wanted.set(id, { pri: 1000 - n, name: (o && typeof o.text === 'string' && o.text) || labelName(e), sub: o && typeof o.sub === 'string' ? o.sub : subLine(e, app), side: e.side, forced: true });
+          const o = item && typeof item === 'object' ? item : (opts.docLabelOpts && opts.docLabelOpts[id]) || null;
+          wanted.set(id, { pri: 1000 - n, name: (o && typeof o.text === 'string' && o.text) || labelName(e), sub: o && typeof o.sub === 'string' ? o.sub : subLine(e, app), side: e.side, forced: true, pin: o && Array.isArray(o.pin) ? o.pin : null });
           if (++n >= MAX) break;
         }
       }
@@ -325,7 +326,10 @@ export class Labels {
         if (!r.e.isActive || r.e.isActive(t)) { r.e.getPosition(t, _p); r.ok = true; }
       } catch (err) { r.ok = false; }
       if (!r.ok) continue;
-      if (r.e.kind === 'ship') shipAnchor(r.e, t, _p);
+      if (r.pin) {                                                       // a documentary pin (director labels { id, pin }):
+        if (r.e.localToWorld) r.e.localToWorld(t, r.pin, _p);              //   a ship's model frame,
+        else { _p.x += r.pin[0]; _p.y += r.pin[1]; _p.z += r.pin[2]; }      //   otherwise a world-axes offset from the entity
+      } else if (r.e.kind === 'ship') shipAnchor(r.e, t, _p);
       proj.project(_p, _o);
       r.depth = _o.depth;
       if (_o.depth > 0.05) {

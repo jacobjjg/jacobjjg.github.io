@@ -157,3 +157,13 @@ export function chapterKeyIndex(code) {
 }
 /** The key cap shown beside chapter i (0-based) in the chapter menu. */
 export const chapterKeyCap = (i) => (i < 9 ? String(i + 1) : i === 9 ? '0' : i === 10 ? '-' : i === 11 ? '=' : '');
+
+/**
+ * Display form of film text (subtitles, lower thirds, cards; the narration text itself is frozen): a hyphen between a letter
+ * or digit and a digit ('P-40', 'B-17', 'SBD-3', 'YNg-17', 'F-2') is followed by U+2060 WORD JOINER, so a line never breaks
+ * inside an aircraft or hull designation ('two P-' / '40 fighters').  The word joiner is invisible and keeps the font's own
+ * hyphen glyph (U+2011 would fall back to another font where the face lacks it).
+ */
+export function keepDesignations(text) {
+  return String(text).replace(/([A-Za-z0-9])-(?=\d)/g, '$1-\u2060');
+}

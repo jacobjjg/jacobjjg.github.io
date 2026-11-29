@@ -63,6 +63,7 @@ export const EMITTER_DEFAULTS = {
   erode: 0,                     // alpha erosion with age 0..1
   delay: 0,                     // burst: births spread over this many seconds
   trailT: 4, headSize: 1.5,     // streamers: flight / burn time of the head (s), head sprite radius (m)
+  trailSkip: 0,                 // streamers (r6): trail puffs within trailSkip m of the source are not drawn (inside the fireball)
   segs: 1,                      // streamers: 16-particle blocks per streamer (count = streamers * 16 * segs); more = smoother arcs
   sortBias: 0,                  // metres toward the camera for depth sorting (layering inside one event)
   lod: 1,                       // LOD aggressiveness multiplier (0 = never reduce)
@@ -85,6 +86,8 @@ varying vec3 vLit;    // shade, erode, floor fade coordinate
 varying vec3 vGlow;
 varying vec3 vFl;    // flame: per-particle phase, life fraction, tumble (debris)
 #define EF(i) texelFetch(uEmitTex, ivec2(i, row), 0)
+#define TRAIL_OVERLAP 1.7
+#define FLAME_RIM 0.6
 
 uvec3 pcg3d(uvec3 v) {
   v = v * 1664525u + 1013904223u;
@@ -205,7 +208,13 @@ void main() {
     float t0k = eStrm.z * rk2.y;
     life = eTime.z;
     if (i < 0.5) { head = true; headT = tl - t0k; tb = t0k; age = headT; life = Tk; }
-    else { headT = Tk * (i - 1.0 + rnd3(j, 93.0, seed).x) / (SEG - 1.0); tb = t0k + headT; age = tl - tb; trailDt = Tk / (SEG - 1.0); }
+    else {
+      // r6: trail puffs evenly spaced along the flight (a small jitter only): fully random slots left gaps of up to two
+      // spacings, which drew the trail as a string of beads; puffs born inside the fireball (trailSkip m) are skipped
+      headT = Tk * (i - 0.5 + 0.3 * (rnd3(j, 93.0, seed).x - 0.5)) / (SEG - 1.0); tb = t0k + headT; age = tl - tb; trailDt = Tk / (SEG - 1.0);
+      // skip distance eAux.z (m; streamers only) along the head's drag-slowed flight: the time it takes to get that far
+      if (eAux.z > 0.0) { float vk = length(headV), dg = max(eVel.w, 1e-3), kq = eAux.z * dg / max(vk, 1e-3); if (kq >= 0.95 || headT < -log(1.0 - kq) / dg) return; }
+    }
   }
   vec3 rA = rnd3(pid, salt, seed), rB = rnd3(pid, salt + 1.0, seed), rC = rnd3(pid, salt + 2.0, seed);
   vec3 rD = rnd3(pid, salt + 3.0, seed), rE = rnd3(pid, salt + 4.0, seed);
@@ -274,6 +283,9 @@ void main() {
   float sz = eSize.x + eSize.y * R + eSiz2.x * (1.0 - exp(-age / max(eSiz2.y, 1e-3))) + eSiz2.w * age;
   sz *= (1.0 - eSiz2.z + 2.0 * eSiz2.z * rC.y) * (0.6 + 0.4 * I) * eLod.x;
   sz = max(sz, eSize.z);
+  // r6: flame tongues taper toward the rim of their source (shorter and narrower at the ends of a long fire), so a fire block
+  // does not end in a straight vertical edge of full-height cards (g5-09: Nevada, West Virginia, Arizona)
+  if (eMisc.x > 0.0 && mode < 0.5) sz *= 1.0 - FLAME_RIM * smoothstep(0.62, 1.0, length(srcOff.xz) / max(ePos.w, 0.5)) * (0.6 + 0.4 * rC.z);
   if (head) sz = eStrm.x * (0.7 + 0.6 * rC.y) * eLod.x * (1.0 - 0.6 * lifeF);
   float al = eColA.a * smoothstep(0.0, max(eFade.x, 1e-4), age) * (1.0 - smoothstep(1.0 - eFade.y, 1.0, lifeF));
   al *= min(1.0, eFade.z / max(sz, 1e-3)) * blockFade * min(1.0, I * 5.0) * (0.55 + 0.45 * I);
@@ -334,7 +346,7 @@ void main() {
     vec3 vh = headV * exp(-gDrag * headT) - vec3(0.0, gh / gDrag * (1.0 - exp(-gDrag * headT)), 0.0);
     vec3 vv = mat3(modelViewMatrix) * vh;
     float sv2 = length(vv.xy);
-    float halfLen = 1.05 * sv2 * trailDt;
+    float halfLen = TRAIL_OVERLAP * sv2 * trailDt;     // r6: 1.05 -> 1.7: neighbours overlap, the arc reads as one line
     if (halfLen > 0.6 * sz && sv2 > 1e-3) { vec2 ax = vv.xy / sv2; cs = vec2(ax.y, -ax.x); ext.y = max(sz, halfLen); }
   }
   if (frag) ext.x *= 0.22 + 0.78 * tumble;
@@ -363,6 +375,7 @@ void main() {
   vec3 dS = P - anchor;
   vGlow = eGlow.rgb * Inow / (1.0 + dot(dS, dS) / (eGlow.a * eGlow.a));
   vFl = vec3(rE.y * 61.0 + rC.x * 7.0, lifeF, 0.55 + 0.45 * tumble);
+  if (mode > 1.5 && !head) vFl.x = -1.0;    // r6b: marks a streamer trail puff for the fragment shader (vFl.x is a flame phase only)
 }`;
 
 const FRAG = /* glsl */`
@@ -380,6 +393,13 @@ varying vec4 vEmis;
 varying vec3 vLit;
 varying vec3 vGlow;
 varying vec3 vFl;    // flame: per-particle phase, life fraction, tumble (debris)
+uniform vec3 uKeyDir;
+#define CLOUD_SH_ELEV vec2(0.07, 0.26)
+#define SPRAY_SCATTER vec2(0.85, 1.35)   // r6: water spray / steam: share of the sun scattered regardless of the normal, sky-light gain
+// r6b: the r6 scatter term flattened sunlit spray columns into white blobs (it dropped the normal and most of the texture): it now
+// keeps part of the directional shading (x) and of the texture's crevice AO (y), and replaces only a share of the lit shading
+// (z for spray / steam, w for the smoke trails of streamer debris, which are smoke, not water)
+#define SPRAY_FORM vec4(0.55, 0.6, 0.6, 0.4)
 
 // black-body-ish ramp of a hydrocarbon flame, scene-referred (sunlit white is about 1)
 vec3 flameRamp(float h) {
@@ -445,16 +465,30 @@ void main() {
     vec3 direct = phIrradianceWrap(N, 0.4) - amb0;
     // the light that reaches this puff: cloud shadow, and the smoke ABOVE it (the pall over a column's base; its own slice of the
     // column is the self-shadow term below)
+    // r6: under a low sun the cloud-shadow lookup runs ~cot(elevation) metres sideways per metre of height, so every few
+    // metres of a tall plume samples a different cloud: regular horizontal bands across the whole pall (am_dec8, sun 7 deg).
+    // The shadow of a cloud on a plume is faded out below CLOUD_SH_ELEV (sin of 4 -> 15 deg elevation of the key light).
+    float shf = 1.0;
 #ifdef USE_FOG
+    float csK = 0.8 * smoothstep(CLOUD_SH_ELEV.x, CLOUD_SH_ELEV.y, uKeyDir.y);
   #ifdef PH_CLOUD_SHADOW_HAS_SMOKE
-    direct *= mix(1.0, phCloudShadowOnly(vFogViewPos), 0.8);     // a plume is hundreds of metres across: softened (light from the sunlit
-  #else                                                            // surroundings reaches into a cloud-shadowed column)
-    direct *= mix(1.0, phCloudShadow(vFogViewPos), 0.8);
+    shf *= mix(1.0, phCloudShadowOnly(vFogViewPos), csK);     // a plume is hundreds of metres across: softened (light from the sunlit
+  #else                                                         // surroundings reaches into a cloud-shadowed column)
+    shf *= mix(1.0, phCloudShadow(vFogViewPos), csK);
   #endif
-    direct *= pow(phSmokeShadowAbove(cameraPosition + vFogViewPos * mat3(viewMatrix), 220.0), 0.75);
+    shf *= pow(phSmokeShadowAbove(cameraPosition + vFogViewPos * mat3(viewMatrix), 220.0), 0.75);
 #endif
+    direct *= shf;
     float ao = 1.0 - 0.5 * tx.b;
     col = vCol * (direct * vLit.x * (0.75 + 0.25 * ao) + amb * ao * (0.55 + 0.45 * vLit.x));
+    // r6: water spray and steam (bright, neutral albedo) are a scattering medium, not a lit surface: sunlight reaches every
+    // droplet whatever the sprite's normal, and the whole sky dome lights it - a burst of spray reads white, not grey-brown
+    float wet = smoothstep(0.35, 0.6, min(vCol.r, min(vCol.g, vCol.b))) * (1.0 - smoothstep(0.06, 0.16, vCol.r - vCol.b));
+    wet *= vFl.x < -0.5 ? SPRAY_FORM.w : SPRAY_FORM.z;
+    if (wet > 0.0) {
+      float dirK = mix(1.0, 1.35 * clamp(dot(N, uSunDir) * 0.5 + 0.5, 0.0, 1.0), SPRAY_FORM.x);
+      col = mix(col, vCol * (uSunColor * shf * SPRAY_SCATTER.x * dirK + mix(amb, uAmbientSky, 0.6) * SPRAY_SCATTER.y) * (1.0 - SPRAY_FORM.y + SPRAY_FORM.y * ao), wet);
+    }
     col += (vCol + 0.05) * vGlow * (0.6 - 0.4 * N.y);     // fire light from below
     // incandescence: a hot particle glows all over, a cooling one only through its crevices
     float hotness = clamp(max(vEmis.r, vEmis.g) * 0.3, 0.0, 1.0);
@@ -638,7 +672,7 @@ export class ParticleField {
     let mf = 1 / (6 + 0.5 * d.radius), wrapN = 4194304, mPeriod = 1e6;
     if (em.steady) { mPeriod = Math.max(1, Math.round(em.wrapP * mf)); mf = mPeriod / em.wrapP; wrapN = 16 * em.count; }
     set(22, em.sizeScale, wrapN, mf, mPeriod);
-    set(23, d.tilesOld, 1, d.mode === MODE.PLUME && d.sizeK > 0 && !d.stretch ? 3.5 : 0, em.seg);
+    set(23, d.tilesOld, 1, d.mode === MODE.STREAMER ? (d.trailSkip || 0) : d.mode === MODE.PLUME && d.sizeK > 0 && !d.stretch ? 3.5 : 0, em.seg);   // z: plume trail stretch | streamer trail skip (m, r6)
   }
 
   // ---- anchors -----------------------------------------------------------------------------

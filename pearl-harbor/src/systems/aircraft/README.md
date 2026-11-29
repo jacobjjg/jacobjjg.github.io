@@ -252,3 +252,16 @@ Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc
   are olive drab over neutral grey without rudder stripes. **Reconstruction note**: research/environment.md lines 294-304 and
   open question 12: olive drab over neutral grey is the primary option for the B-17C/D, bare metal only 'possibly' (low
   confidence); camouflaged Army aircraft carried no rudder stripes.
+
+## Round 6 fixes (fw6)
+
+- **IJN bare-metal undersides (g3-12).** `ijnBareMetal` #B5B8BA -> #A8ABAC and the lower surfaces of ijn_green / ijn_green_brown /
+  the third IJN scheme roughness 0.6 -> 0.68, metalness 0.6 -> 0.45 (oxidised aluminium). In br_west_torp (650.05) the B5N2 seen
+  from below in a hard bank still reads light: it IS bare metal in sunlight; showing its upper camouflage is a framing matter (director).
+
+## Round 6 follow-up (fw6b)
+
+- **B5N2 upper finish (g3-12).** `GREEN_ROUGH = 0.82` (palette.js, exported): the field-applied dark green of the ijn_green*
+  schemes was roughness 0.55 (frames 0.5); a torpedo plane seen from behind and above toward the low morning sun reflected the
+  bright sky near the sun at a grazing angle and its upper wing read white (br_west_torp 647.67 / 650.05). Now dark olive-grey
+  with a soft sheen. The long greenhouse canopy still mirrors the sky (glass).

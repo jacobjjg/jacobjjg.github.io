@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { toWorld, toLatLon, MILE, DEG, vecToHeading } from '../../core/geo.js';
 import { T, fmtClock } from '../../core/timeutil.js';
 import { clamp, smoothstep, angleDiff, mod, hashString, hash3 } from '../../core/math.js';
+import { vanAnchorEntities, buildOpanaPosts } from './anchors.js';      // r6: renderer-free van / operator anchors
 
 export const RADAR_EARTH_K = 4.124;   // km per sqrt(m): radar horizon with 4/3-earth refraction, d = K (sqrt(h1) + sqrt(h2))
 
@@ -571,10 +572,19 @@ export function createRadarLogic(app, data) {
   }
 
   // ---- entities ----------------------------------------------------------------------------------
-  /** Register the place entities (and the moving echo) in app.registry.  Returns the list of ids. */
-  function registerEntities(registry = app.registry) {
+  /** Register the place entities (and the moving echo) in app.registry.  Returns the list of ids.
+   *  r6: opts.vanAnchors (default true) also registers opana_van / opana_operators from a renderer-free build of the Opana
+   *  site (anchors.js), so node tools frame op_operators on the real anchor; the browser system passes false and registers
+   *  them from its own site build (same functions, same positions). */
+  function registerEntities(registry = app.registry, opts = {}) {
     const ids = [];
     if (!registry) return ids;
+    if (opts.vanAnchors !== false && !registry.get('opana_van')) {
+      try {
+        const a = vanAnchorEntities(() => buildOpanaPosts(app, api, spec), api.times);
+        if (a.ready()) { registry.add(a.van); if (!registry.get('opana_operators')) registry.add(a.men); ids.push('opana_van', 'opana_operators'); }
+      } catch (e) { /* the anchors are optional (node tools fall back to opana_radar through the script's cast) */ void e; }
+    }
     const fixed = (id, name, pos, radius, info) => {
       const p = pos.clone();
       registry.add({ id, kind: 'place', side: 'us', name, radius, getPosition: (_t, out = new THREE.Vector3()) => out.copy(p), isActive: () => true, info });
@@ -601,7 +611,7 @@ export function createRadarLogic(app, data) {
     return ids;
   }
 
-  return {
+  const api = {
     data, spec, MILE,
     stations, stationById, opana, infoCenter, antennaAltM,
     isOnAir, stationsOnAir,
@@ -617,4 +627,5 @@ export function createRadarLogic(app, data) {
     track: { fix: fix.clone(), courseDeg: trk.courseDegTrue, cpaM, sweepPeriodS: PERIOD },
     realTerrain,
   };
+  return api;
 }

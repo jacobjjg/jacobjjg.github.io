@@ -10,6 +10,7 @@ import { makeEquipmentMaterial } from './kit.js';
 import { createGroundPad } from './ground.js';
 import { createOverlay } from './overlay.js';
 import { createScope } from './scope.js';
+import { siteToGlobal, operatorPostsAt, vanAnchorEntities } from './anchors.js';
 import { DEG } from '../../core/geo.js';
 import { smoothstep, clamp } from '../../core/math.js';
 import { SIM_EPOCH, fmtClock } from '../../core/timeutil.js';
@@ -17,6 +18,7 @@ import { matteBarPx } from '../ui/layout.js';           // r5: the post matte's 
 
 const LOD_NEAR = 150, LOD_MID = 1500, LOD_FAR = 9000;      // metres at a 35 degree lens; scaled with the field of view
 const _v = new THREE.Vector3(), _c = new THREE.Vector3();
+const LOST_FADE = 6, LOST_DIM = 0.5;                            // r6: the lost echo fades out in s; the last plot dims to this and reads "lost"
 
 const system = {
   id: 'radar',
@@ -28,7 +30,7 @@ const system = {
     const data = await app.loadJSON('data/radar.json');
     const logic = (this.logic = createRadarLogic(app, data));
     this.app = app;
-    this.entityIds = logic.registerEntities(app.registry);
+    this.entityIds = logic.registerEntities(app.registry, { vanAnchors: false });   // r6: the van anchors come from this system's own site build
 
     // ---- public data (README) -------------------------------------------------------------
     this.stations = logic.stations;
@@ -135,31 +137,11 @@ const system = {
    * Where the two operators are at t (documented hook for the people system), global coordinates:
    * [{ id, name, pos: Vector3, headingDeg, pose: 'sit_scope' | 'sit_plot' | 'phone' | 'stand' | 'away', inside: bool }]
    */
-  operatorPosts(t) {
-    const site = this.opanaSite, T = this.logic.times, out = [];
-    if (!site || !site.posts.scopeSeat) return out;
-    const toGlobal = (p) => this._siteToGlobal(site, p, new THREE.Vector3());     // bt5: pure (no matrixWorld, no floating origin)
-    const vanH = site.posts.vanHeading + site.st.layoutHeadingDeg;
-    const gone = t >= T.shutdown + 180;                               // left on the breakfast truck about 07:45
-    // before 07:00 Lockard is on the scope and Elliott plots; after 07:00 Elliott is at the scope under instruction, Lockard beside him
-    const elliottOnScope = t >= 7 * 3600 && t < T.firstDetection + 40;
-    const elliottPhone = t >= T.firstDetection + 240 && t < T.firstDetection + 480;      // 07:06-07:10
-    const lockardPhone = t >= 7 * 3600 + 19 * 60 && t < 7 * 3600 + 22 * 60;              // about 07:20
-    const lockardPose = gone ? 'away' : lockardPhone ? 'phone' : elliottOnScope ? 'stand' : 'sit_scope';
-    const lockardSeat = elliottOnScope ? site.posts.plotterSeat : site.posts.scopeSeat;
-    // r5: standing, his feet go on the van floor (posts.plotterStand), not on the stool top; seat keeps the old point for the
-    // opana_operators anchor so the director's framing does not move
-    out.push({ id: 'lockard', name: 'Pvt Joseph L. Lockard', pos: toGlobal(lockardPose === 'stand' && site.posts.plotterStand ? site.posts.plotterStand : lockardSeat), seat: toGlobal(lockardSeat), headingDeg: vanH - 90, pose: lockardPose, inside: true });
-    out.push({ id: 'elliott', name: 'Pvt George E. Elliott Jr.', pos: toGlobal(elliottOnScope ? site.posts.scopeSeat : site.posts.plotterSeat), headingDeg: elliottOnScope ? vanH - 90 : vanH + 90, pose: gone ? 'away' : elliottPhone ? 'phone' : elliottOnScope ? 'sit_scope' : 'sit_plot', inside: true });
-    return out;
-  },
+  operatorPosts(t) { return operatorPostsAt(this.opanaSite, this.logic.times, t); },     // r6: shared with node (anchors.js)
 
   /** Site-local point (metres) -> GLOBAL world point, from the site group's own position and heading only (pure). */
-  _siteToGlobal(site, p, out) {
-    const h = site.st.layoutHeadingDeg * DEG, c = Math.cos(h), s = Math.sin(h);
-    // group.rotation.y = -heading: local (x, z) -> (c x - s z, s x + c z)
-    return out.set(site.st.pos.x + c * p[0] - s * p[2], site.st.pos.y + p[1], site.st.pos.z + s * p[0] + c * p[2]);
-  },
+  _siteToGlobal(site, p, out) { return siteToGlobal(site, p, out); },
+
   /**
    * bt5: registry anchors for the K-30 operations van and the two men in it, so the director can frame them by id:
    *   opana_van        (place)  the van's open rear doorway, 1.5 m above its floor; info: { vanHeadingDeg, doorFacingDeg, centre }
@@ -167,26 +149,13 @@ const system = {
    *                             while they are at the set (to about 07:45)
    */
   _registerVanAnchors(app) {
+    // r6: the entities are built by anchors.js (also used renderer-free by logic.registerEntities in node tools)
     const site = this.opanaSite, R = app.registry;
     if (!site || !site.posts || !site.posts.vanDoor || !R) return;
-    const P = site.posts, vanH = ((P.vanHeading + site.st.layoutHeadingDeg) % 360 + 360) % 360;
-    const door = this._siteToGlobal(site, [P.vanDoor[0], P.vanDoor[1] + 1.5, P.vanDoor[2]], new THREE.Vector3());
-    const centre = this._siteToGlobal(site, [LAYOUT.van.x, (P.vanDoor[1] || 0) + 1.5, LAYOUT.van.z], new THREE.Vector3());
-    const info = { type: 'radar_van', vanHeadingDeg: +vanH.toFixed(1), doorFacingDeg: +((vanH + 180) % 360).toFixed(1), centre: centre.toArray().map((v) => +v.toFixed(2)),
-      note: 'K-30 operating van of the SCR-270-B at Opana; open rear door toward the crew tent. Vehicle placement interpolated (radar README, Reconstruction notes 1).' };
-    if (!R.get('opana_van')) R.add({ id: 'opana_van', kind: 'place', side: 'us', name: 'SCR-270 operations van, Opana', radius: 4, getPosition: (_t, out = new THREE.Vector3()) => out.copy(door), isActive: () => true, info });
-    const self = this, A = new THREE.Vector3(), B = new THREE.Vector3(), tOff = this.logic.times.shutdown + 180;
-    if (!R.get('opana_operators')) R.add({
-      id: 'opana_operators', kind: 'group', side: 'us', name: 'Pvts Lockard and Elliott', radius: 1.5,
-      getPosition(t, out = new THREE.Vector3()) {
-        const posts = self.operatorPosts(Math.min(t, tOff - 1));
-        if (posts.length < 2) return out.copy(door);
-        A.copy(posts[0].seat || posts[0].pos); B.copy(posts[1].seat || posts[1].pos);
-        return out.copy(A).add(B).multiplyScalar(0.5).setY(Math.max(A.y, B.y) + 0.75);
-      },
-      isActive: (t) => t < tOff,
-      info: { type: 'radar_operators', members: ['lockard', 'elliott'], van: 'opana_van', note: 'seats from operatorPosts(t); before 07:00 Lockard on the scope, Elliott plotting; after 07:00 Elliott on the scope, Lockard beside him' },
-    });
+    const a = vanAnchorEntities(() => site, this.logic.times);
+    if (!a.ready()) return;
+    if (!R.get('opana_van')) R.add(a.van);
+    if (!R.get('opana_operators')) R.add(a.men);
     (this.entityIds || (this.entityIds = [])).push('opana_van', 'opana_operators');
   },
 
@@ -251,7 +220,8 @@ const system = {
       sh.uPxAngle.value = (2 * Math.tan((cam.fov * DEG) / 2)) / Math.max(1, app.uniforms.uResolution.value.y);
       // the echo being followed: the first wave while held (fading for 20 s after it is lost), or the scout
       let c = null, alpha = 0;
-      if (t >= T.firstDetection && t <= T.lost + 20) { c = logic.trackAt(t); alpha = smoothstep(0, 2, t - T.firstDetection) * (1 - smoothstep(0, 20, t - T.lost)); }
+      // r6: the lost echo fades in LOST_FADE s (was 20 s: op_lost ended with the contact still glowing under 'the echo is lost')
+      if (t >= T.firstDetection && t <= T.lost + LOST_FADE) { c = logic.trackAt(t); alpha = smoothstep(0, 2, t - T.firstDetection) * (1 - smoothstep(0, LOST_FADE, t - T.lost)); }
       else { c = logic.scoutAt(t); if (c) alpha = 0.7 * smoothstep(T.scoutFrom, T.scoutFrom + 15, t) * (1 - smoothstep(T.scoutTo - 15, T.scoutTo, t)); }
       if (c) { sh.uP1.value.set(c.pos.x - O.x, 0, c.pos.z - O.z); sh.uEcho.value.set(c.strength, alpha); } else sh.uEcho.value.set(0, 0);
       sh.uBearing.value = alpha;
@@ -274,11 +244,14 @@ const system = {
       return smoothstep(30, 320, d) * (1 - smoothstep(grazeLo, grazeHi, d / camH));
     };
     // priority order for the de-clutter: newest plot first, then older ones, then the rings from the station outward
+    // r6: once the echo is lost (07:39:10) the last plot of the first wave is marked 'lost' and dims to LOST_DIM
+    const lostK = smoothstep(0, 3, t - this.logic.times.lost); let lastWave = true;
     if (f.plots > 0) for (let i = this.logic.plots.length - 1; i >= 0; i--) {
       const p = this.logic.plots[i];
       if (p.t > t || (p.track !== 'wave1' && p.label !== '0645')) continue;
       const scout = p.track !== 'wave1';      // the early marks are labelled on the left so the two tracks do not collide
-      list.push({ pos: p.pos, text: `${p.clock} · ${p.rangeMi} mi`, alpha: f.plots * f.opacity * (p.timeDoubtful ? 0.55 : scout ? 0.7 : 0.95) * smoothstep(0, 1.5, t - p.t) * fade(p.pos, 120, 520), dx: scout ? -12 : 12, dy: 0, align: scout ? 'right' : 'left', kind: 'plot' });
+      const lost = !scout && lastWave && lostK > 0; if (!scout) lastWave = false;
+      list.push({ pos: p.pos, text: `${p.clock} · ${p.rangeMi} mi${lost ? ' · lost' : ''}`, alpha: f.plots * f.opacity * (p.timeDoubtful ? 0.55 : scout ? 0.7 : 0.95) * smoothstep(0, 1.5, t - p.t) * fade(p.pos, 120, 520) * (lost ? 1 - (1 - LOST_DIM) * lostK : 1), dx: scout ? -12 : 12, dy: 0, align: scout ? 'right' : 'left', kind: 'plot' });
     }
     if (f.rings > 0) for (const r of (this._ringLabels ||= this.logic.ringLabels())) list.push({ pos: r.pos, text: r.text, alpha: f.rings * f.opacity * 0.9 * fade(r.pos, 60, 260), dx: 6, dy: -7, kind: 'ring' });
     this.overlay.drawLabels(list, this._labelClip(app));

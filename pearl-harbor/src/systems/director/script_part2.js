@@ -158,7 +158,7 @@ const row = chapter('row', [
   },
   {
     id: 'br_okla_over', dur: 12, sim: ['08:07:50', '08:08:20'],
-    rig: orbit({ entity: 'maryland', offset: [-40, 6, 0] }, [340, 280], [252, 272], [11, 8], 30, { relative: true }),   // from the channel side: the upturned hull with Maryland behind
+    rig: orbit({ entity: 'maryland', offset: [-40, 6, 0] }, [340, 280], [252, 272], [11, 8], 30, { relative: true }),   // from the channel side: the upturned hull with Maryland behind (fd6 tried el 19-15: the bottom still reads flat and the pin falls on Maryland - reverted)
     caption: { place: 'USS Oklahoma', time: 'auto' }, labels: ['oklahoma'],
     say: { text: 'By 08:08 Oklahoma has capsized, her masts in the mud. She loses 429 of her crew. Many are trapped alive inside the hull.', dur: 12.0 },
   },
@@ -195,7 +195,7 @@ const row = chapter('row', [
 const airfields = chapter('airfields', [
   {
     id: 'af_map', dur: 12.5, sim: { at: '07:50:00' }, music: 'tension',
-    rig: { type: 'topdown', target: { blend: ['wheeler_field', 'ford_island_nas'], k: 0.6 }, span: [92000, 80000], northUp: true, tilt: 10, fov: 30 },
+    rig: { type: 'topdown', target: { blend: ['wheeler_field', 'ford_island_nas'], k: 0.25 }, span: [118000, 110000], northUp: true, tilt: 10, fov: 30 },   // fd6: north and wider - Haleiwa's label clears the top bar, Ewa / Hickam stay above the subtitles
     transitionIn: { fade: 1.5 }, title: TITLE,
     labels: ['wheeler_field', 'hickam_field', 'kaneohe_nas', 'ewa_mcas', 'bellows_field', 'haleiwa_field', 'ford_island_nas'], clock: false,
     say: [[3.6, 'The ships are half the plan. The other half is to destroy American air power on the ground, before it can rise.']],
@@ -211,13 +211,21 @@ const airfields = chapter('airfields', [
   },
   {
     id: 'af_wheeler_attack', dur: 9, sim: { from: '07:51:22' }, music: 'attack',
-    rig: orbit('wheeler_field', [1000, 880], [196, 208], [18, 15], 34, { handheld: 0.5 }),
+    // fd6: riding down with one of Zuikaku's divers (w1_zuikaku_dive_08: in the dive from 07:51:22, release 07:51:23, pull-out
+    // about 07:51:28 at 200 m): the burning hangar line and the bursts of the divers ahead of her fill the picture below the D3A
+    rig: chase('w1_zuikaku_dive_08', [46, 60], [16, 10], [10, 14], { lookAhead: 90, lookUp: -9, lag: 0.7, bank: 0.3, fov: 44, handheld: 0.3 }),
     caption: { place: 'Wheeler Field', time: 'auto:s' },
     say: 'Twenty-five dive bombers from the carrier Zuikaku fall on them. Then Japanese fighters come down to strafe.',
   },
   {
-    id: 'af_hickam', dur: 11.8, sim: { from: '07:56:27' },
-    rig: vig('hickam_first_bombs_on_the_flight_line', [300, 240], [22, 40], [16, 13], 34, { handheld: 0.5 }),
+    // fd6: from south of the apron, the parked rows in front of the hangar line; real time over Shokaku's first hangar hits
+    // (07:56:30-35), a time-lapse through the rest of them under 'Dive bombers hit the hangars', and the first strafing pass
+    // along the line (07:57:52, w1_shokaku_dive_11) under 'Fighters strafe the line'
+    // fd6b: the last 4.4 s run at x2.7 (was x3.9) over the strafing pass of w1_shokaku_dive_11 along the line (07:57:52 - 07:57:54, at 9.2 - 9.9 s),
+    // and the operator pans left onto the strafed stretch of the line before it comes in (lookAt to the line's middle, a slightly longer lens)
+    id: 'af_hickam', dur: 11.8, sim: { keys: [[0, '07:56:27'], [5.2, '07:56:35.5'], [7.4, '07:57:47'], [11.8, '07:57:59']], unit: 's', interp: 'spline' },
+    rig: orbit([-20, 8, 3530], [540, 490], [160, 168], [12, 10], [[0, 40], [0.7, 40], [0.86, 34], [1, 34]],
+      { handheld: 0.5, lookAt: { blend: [[-20, 8, 3530], [-146, 20, 3675]], k: [[0, 0], [0.6, 0], [0.78, 0.75], [1, 0.8]] } }),
     caption: { place: 'Hickam Field', time: 'auto:s' }, labels: ['hickam_field'],
     say: 'At Hickam Field, beside the harbor entrance, the Army\'s bombers are lined up the same way. Dive bombers hit the hangars. Fighters strafe the line.',
   },
@@ -229,7 +237,7 @@ const airfields = chapter('airfields', [
   },
   {
     id: 'af_kaneohe', dur: 9, sim: ['08:14:00', '08:14:30'],
-    rig: orbit('kaneohe_nas', [620, 520], [52, 70], [15, 12], 32),   // from upwind (north-east), clear of the smoke
+    rig: orbit([20000, 4, -8445], [470, 420], [36, 50], [15, 12], 34),   // fd6: on the PBY apron (parked-block centre), from upwind (north-east), clear of the smoke
     caption: { place: 'Naval Air Station Kaneohe Bay', time: 'auto' }, labels: ['kaneohe_nas'],
     say: 'At Kaneohe, twenty-seven of thirty-six flying boats will be destroyed. Only the three out on patrol escape.',
   },
@@ -244,7 +252,14 @@ const airfields = chapter('airfields', [
   },
   {
     id: 'af_sbd', dur: 14.5, sim: { from: '08:27:18' },   // healthy, then hit by the fighters at 08:27:30 (12 s, under 'About six are lost'); from 08:29:20 she was a ball of fire from the first frame, and the fatal turn (08:29:35) is a kink no chase can follow
-    rig: chase('us_sbd_6s4_dickinson', [34, 26], [4, 2.5], [10, -8], { lookAhead: 60, lookUp: -15, lag: 0.7, bank: 0.35, fov: 44 }),
+    // fd6b: from 2.2 s the camera plane breaks out to starboard (160 m by 9 s) and turns until the view centres between the SBD and the
+    // Zero closing 155 m astern of her (w1_hiryu_fighter_03, gunfire 08:27:27 - 08:27:30): attacker, tracers and the hit in one picture.
+    // A dolly with world-axes offsets (frameMode 'position'), not a chase: a 160 m lever on the SBD's rotating frame turns the end of
+    // her 5 deg/s turn (08:27:27) into a 4 g kink. Offsets = back / side in her frame at headings 083 / 108 / 120 / 129 deg.
+    rig: { type: 'dolly', frame: 'us_sbd_6s4_dickinson', frameMode: 'position',
+      path: [{ p: [-34.9, 4, 6], u: 0 }, { p: [-36.5, 4, 3], u: 0.15 }, { p: [-41.4, 5, -2.4], u: 0.3 }, { p: [-127, 7, 100], u: 0.5 }, { p: [-158.7, 8, 77.6], u: 0.62 }, { p: [-164.1, 8, 79.2], u: 1 }],
+      lookAt: { blend: [{ entity: 'us_sbd_6s4_dickinson', lead: 0.8 }, { centroid: ['us_sbd_6s4_dickinson', 'w1_hiryu_fighter_03'] }], k: [[0, 0], [0.3, 0], [0.62, 1], [1, 1]] },
+      fov: 44, handheld: 0.3 },
     caption: { place: 'SBD Dauntless, USS Enterprise', time: 'auto:s' }, labels: ['us_sbd_6s4_dickinson'],
     say: [
       'From the west come eighteen scout bombers of the carrier Enterprise, flying ahead of her to land at Ford Island.',
@@ -292,15 +307,17 @@ const back = chapter('back', [
     say: 'Two Army pilots, George Welch and Kenneth Taylor, drive ten miles from Wheeler to the airstrip at Haleiwa.',
   },
   {
-    id: 'fb_takeoff', dur: 9.5, sim: { from: '08:30:04' },
-    rig: { type: 'flyby', target: 'us_p40_welch', place: { side: 34, ahead: 60, ground: 1.6, at: 0.5 }, fill: [0.2, 0.3], handheld: 0.6 },
+    id: 'fb_takeoff', dur: 9.5, sim: ['08:30:08', '08:30:21'],   // fd6: Welch lifts off at 08:30:13.85 = 4.3 s, under the line; Taylor rolls from 2.9 s
+    // fd6b: the tracking zoom lets go as Welch climbs away (fill 0.28 at the pass -> 0.1 at the cut, about 34 deg at the end instead of 12):
+    // he shrinks into the sky over the tree line, and the near cumulus behind him is no longer blown up by a long lens
+    rig: { type: 'flyby', target: 'us_p40_welch', place: { side: 34, ahead: 60, ground: 1.6, at: 0.5 }, fill: [[0, 0.2], [0.55, 0.28], [0.75, 0.24], [1, 0.1]], compose: [[0, [0, 0]], [0.72, [0, 0]], [1, [0, 0.3]]], handheld: 0.6 },   // fd6b: and he rises into the upper half, so the tree line stays along the bottom
     caption: { place: 'Haleiwa Field', time: 'auto:s' }, labels: ['us_p40_welch', 'us_p40_taylor'],
     say: 'At about 08:30 they take off in two P-40 fighters, and climb toward the fight.',
   },
   {
     id: 'fb_dogfight', dur: 9, sim: { from: '08:45:31' },
-    rig: chase('us_p40_welch', [26, 20], [3, 2], [-7, 6], { lookAhead: 60, lookUp: -13, lag: 0.6, bank: 0.5, fov: 46 }),
-    caption: { place: 'Over Ewa', time: 'auto:s' }, labels: ['us_p40_welch'],
+    rig: chase('us_p40_welch', [26, 20], [3, 2], [-7, 6], { lookAhead: 60, lookUp: -13, lag: 0.6, bank: 0.5, fov: 40 }),   // fd6: a little longer lens, the D3A ahead reads
+    caption: { place: 'Over Ewa', time: 'auto:s' }, labels: [{ id: 'us_p40_welch', dur: 3.8 }],   // fd6: Welch's name fades before his burst (08:45:36, 5 s): the plate never sits on his target
     say: 'Over Ewa they attack a formation of dive bombers. They land, rearm, and go up again.',
   },
   {
@@ -351,9 +368,15 @@ const second = chapter('second', [
     say: [{ at: 3.6, text: 'Nevada, torpedoed, gets under way with her captain ashore. No other battleship moves today.', dur: 6.0 }],
   },
   {
-    id: 'sw_past_arizona', dur: 7.5, sim: ['08:45:10', '08:46:10'],
-    rig: { type: 'mount', entity: 'nevada', pos: [15, 25, 14], lookAt: { entity: 'arizona', offset: [0, 14, 0] }, level: 1, fov: [44, 36], handheld: 0.4 },
-    caption: { place: 'From USS Nevada', time: 'auto' }, labels: ['arizona'],
+    // fd6: from Nevada's foretop (34 m) as she passes Arizona's bow: Arizona's burning forward half shows past the stern of the
+    // repair ship Vestal (moored outboard of her), and both hulls are named - Arizona's pin on her forward section, which is
+    // clear of Vestal in this window (tools/fd6-occl.mjs), not amidships behind Vestal
+    id: 'sw_past_arizona', dur: 7.5, sim: ['08:46:45', '08:47:40'],
+    rig: { type: 'mount', entity: 'nevada', pos: [14, 34, -30], lookAt: { entity: 'arizona', offset: [0, 6, -48] }, level: 1, fov: [42, 36], handheld: 0.4 },
+    // fd6b: Arizona's pin further forward (z -72: 130+ px clear of Vestal's fire-lit stern), Vestal's pin on her after part (z +55), so the red
+    // stern beside the fire field carries Vestal's name; the yard tug in the foreground is named too (YT-142 Nokomis, the first tug at Arizona's bow,
+    // research us_ships.md / ships.json), from 2.5 s when her plate clears the lower third
+    caption: { place: 'From USS Nevada', time: 'auto' }, labels: [{ id: 'arizona', pin: [0, 12, -72] }, { id: 'vestal', pin: [0, 12, 55] }, { id: 'nokomis', sub: 'yard tug', at: 2.5 }],
     say: { text: 'She steams down the channel past the burning Arizona, her flag flying.', dur: 5.2 },
   },
   {
@@ -372,7 +395,7 @@ const second = chapter('second', [
   },
   {
     id: 'sw_dive_nevada', dur: 12, sim: { from: '09:00:03' },
-    rig: orbit({ entity: 'nevada', offset: [0, 14, -30] }, [330, 280], [318, 300], [3, 4], 38, { relative: true, handheld: 0.6 }),   // low off the port bow, the dive bombers coming down over her
+    rig: orbit({ entity: 'nevada', offset: [0, 14, -30] }, [330, 280], [318, 300], [6, 7], 38, { relative: true, handheld: 0.6 }),   // low off the port bow, the dive bombers coming down over her (fd6: 3 m higher, a nearer hull's funnel drops out of the bottom of the frame)
     caption: { place: 'USS Nevada, in the channel', time: 'auto:s' }, labels: ['nevada'],
     say: [{ text: 'They find Nevada in the channel, moving, and alone.', dur: 4.1 }, [6.4, 'If she sinks here, she may block the harbor.']],
   },
@@ -384,7 +407,7 @@ const second = chapter('second', [
   },
   {
     id: 'sw_nevada_aground', dur: 10, sim: ['09:07:00', '09:10:40'],
-    rig: orbit({ entity: 'nevada', offset: [0, 12, 0], lead: [140, -80] }, [560, 450], [48, 66], [8, 6], 30),   // from the north-east, upwind of her smoke; target = Nevada at 09:09:20 (lead keeps it fixed), she steams in and stops
+    rig: orbit({ entity: 'nevada', offset: [0, 12, 0], lead: [70, -80] }, [560, 450], [48, 66], [14, 10], 30),   // fd6b: the pivot starts on her 09:08:10 position (lead 70 s, was 140) and settles on 09:09:20, so she is whole in frame from the first frame; 2 deg higher at the start   // fd6: higher - the nested destroyers no longer crowd the bottom edge   // from the north-east, upwind of her smoke; target = Nevada at 09:09:20 (lead keeps it fixed), she steams in and stops
     caption: { place: 'Hospital Point', time: 'auto' }, labels: ['nevada'],
     say: 'At 09:10 she is run aground at Hospital Point, to keep the channel clear.',
   },
@@ -402,7 +425,7 @@ const second = chapter('second', [
   },
   {
     id: 'sw_shaw_burns', dur: 10, sim: ['09:14:00', '09:27:00'],
-    rig: orbit({ entity: 'shaw', offset: [0, 8, 0] }, [420, 350], [96, 112], [8, 6], 30),   // from the east (the Navy Yard side): the next shot looks from Ford Island, the vantage of the explosion photograph
+    rig: orbit({ entity: 'shaw', offset: [0, 8, 0] }, [420, 350], [96, 112], [11, 9], 30),   // fd6: higher - no stray funnel at the bottom right   // from the east (the Navy Yard side): the next shot looks from Ford Island, the vantage of the explosion photograph
     caption: { place: 'Floating dry dock YFD-2', time: 'auto' }, labels: ['shaw'],
     say: 'In the floating dry dock, three bombs have set the destroyer Shaw on fire. The fires cannot be fought.',
   },
@@ -427,8 +450,8 @@ const second = chapter('second', [
 // ---------------------------------------------------------------------------------------------------
 const aftermath = chapter('aftermath', [
   {
-    id: 'am_return', dur: 11.5, sim: { from: '10:09:49.5' }, music: 'fleet',   // Murata on final, trapping aboard at 10:10:00 (10.5 s)
-    rig: orbit({ entity: 'akagi', offset: [0, 14, 40] }, [430, 390], [258, 250], [6, 5], 32, { relative: true, handheld: 0.4 }),   // Akagi's port quarter: the carrier and the returning aircraft (the chase looked at empty sea)
+    id: 'am_return', dur: 11.5, sim: { from: '10:09:52.5' }, music: 'fleet',   // fd6: Murata on final, touching down about 80 m aft at 10:10:00.5 (8 s) and stopping by 10:10:02 (9.5 s): trap and roll-out before the cut
+    rig: orbit({ entity: 'akagi', offset: [0, 16, 52] }, [400, 360], [262, 268], [8, 7], 30, { handheld: 0.4 }),   // fd6: Akagi's starboard quarter (absolute bearings: she heads about 128 while barely making way, so 'relative' followed her drift, not her bow): Murata crosses left to right onto the after deck
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Carrier Akagi, north of Oahu', time: 'auto', at: 3.6 }, labels: ['akagi'], tokyoClock: true,
     say: [[3.6, 'North of Oahu the aircraft land back aboard in a rising sea. Twenty-nine have not returned.']],
@@ -451,8 +474,12 @@ const aftermath = chapter('aftermath', [
   },
   {
     id: 'am_yard', dur: 11, sim: ['10:40:00', '10:41:00'],
-    rig: orbit('navy_yard', [1350, 1150], [172, 190], [13, 11], 32),   // from the south: the smoke of Battleship Row stays behind the yard (fa5 tried a pan onto the empty carrier berth F-9: from here it lies behind Ford Island and the smoke - reverted)
-    caption: { place: 'Navy Yard and Submarine Base', time: 'auto' }, labels: ['navy_yard', 'submarine_base'],
+    // fd6: from the south-west over the entrance channel, one frame holds the Navy Yard (centre), the Submarine Base at the head
+    // of Southeast Loch (right) and Ford Island's empty carrier berth F-2 (left, research/us_ships.md: 'F-2 (the usual carrier
+    // berth) and F-1 were empty'); the berth is labelled with a pin on the ford_island_nas entity (world offset to F-2's quay)
+    rig: orbit([600, 20, 1010], [1850, 1700], [222, 230], [8, 7.5], 33),
+    caption: { place: 'Navy Yard and Submarine Base', time: 'auto' },
+    labels: ['navy_yard', 'submarine_base', { id: 'ford_island_nas', text: 'Berth F-2', sub: 'carrier berth \u00b7 empty', pin: [233, -5, 525] }],
     say: [
       { text: 'The Navy Yard\'s repair shops, all but untouched. The submarine base.', dur: 4.8 },
       'And the aircraft carriers. None was in port.',
@@ -469,6 +496,8 @@ const aftermath = chapter('aftermath', [
   },
   {
     id: 'am_hospital', dur: 13.3, sim: { from: '08:40:00' }, clock: false,
+    // fd6b: the fd6 rise-and-pan to Honolulu (11 km of haze, dithered tree crowns in the foreground) is reverted: the shot stays
+    // on the nurses and the wounded on the lawn, the hospital wards behind them, as in round 5 (the city cannot be shown from here)
     rig: vig('naval_hospital_nurses', [70, 56], [18, 30], [30, 25], 30),   // closer (hint 32 m): at 76 - 100 m nobody was visible; fa5: from the north, the hospital wards behind the nurses
     caption: { place: 'Naval Hospital, Pearl Harbor', time: null },
     say: [

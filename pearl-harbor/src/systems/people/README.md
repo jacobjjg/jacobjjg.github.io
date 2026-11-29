@@ -287,3 +287,11 @@ groups in that frame.
   one slot each in the order the parties arrive (default: scattered within `rb`).
 - naval_hospital_nurses: the 12 wounded are three rows of four lying men (4 m apart, rows 3.4 m apart, arriving 08:27 - 08:45)
   and the litter parties set theirs down in two more rows; they had been scattered within 16 m and lay through each other.
+
+## Round 6 fixes (fw6)
+
+- **Distant swimmers (g3-08, br_oil).** Beyond 70 m a swimmer also draws decal type 3: an UPRIGHT, camera-facing patch of broken
+  white water held at about 4 px (`SPLASH = { near: 70, far: 800, px: 4, minM: 1.4, alpha: 0.75 }`, dimmer in oil). A flat
+  patch on the water is foreshortened to under a pixel from the film's low cameras. In br_oil (doc 880.8) only one swimmer is
+  within 200 m of the camera (now a white speck); the others in frame are 480-750 m away near the fire, so the line still needs
+  a closer framing (director).

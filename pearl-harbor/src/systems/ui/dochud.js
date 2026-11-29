@@ -3,7 +3,7 @@
 import { fmtClock, fmtDate, tokyo } from '../../core/timeutil.js';
 import { el, setText, setClass, setStyle } from './dom.js';
 import { ui } from './state.js';
-import { chunkNarration, subtitleBudget, filmLayout, cardFit } from './layout.js';
+import { chunkNarration, subtitleBudget, filmLayout, cardFit, keepDesignations } from './layout.js';
 
 export { chunkNarration };
 
@@ -49,7 +49,7 @@ export class DocHud {
     this.title = el('div.ph-title', { aria: { live: 'polite' } }, el('div.ph-title-inner', null, this.tKicker, this.tText, el('i.ph-title-rule'), this.tSub));
     root.append(this.title);
     this.titleSwap = new Swap(this.title, (d) => {
-      setText(this.tKicker, d.kicker || ''); setText(this.tText, d.text || ''); setText(this.tSub, d.sub || '');
+      setText(this.tKicker, keepDesignations(d.kicker || '')); setText(this.tText, keepDesignations(d.text || '')); setText(this.tSub, keepDesignations(d.sub || ''));
       setClass(this.title, 'ph-title-nokicker', !d.kicker); setClass(this.title, 'ph-title-nosub', !d.sub);
       setClass(this.title, 'ph-title-long', String(d.text || '').length > 26);
       setClass(this.title, 'ph-title-wordy', String(d.sub || '').length > 120);
@@ -60,7 +60,7 @@ export class DocHud {
     this.lA = el('div.ph-lower-a'); this.lB = el('div.ph-lower-b');
     this.lower = el('div.ph-lower', null, el('i.ph-lower-rule'), el('div.ph-lower-text', null, this.lA, this.lB));
     root.append(this.lower);
-    this.lowerSwap = new Swap(this.lower, (d) => { setText(this.lA, d.a); setText(this.lB, d.b || ''); setClass(this.lower, 'ph-lower-single', !d.b); }, 0.36);
+    this.lowerSwap = new Swap(this.lower, (d) => { setText(this.lA, keepDesignations(d.a)); setText(this.lB, keepDesignations(d.b || '')); setClass(this.lower, 'ph-lower-single', !d.b); }, 0.36);
 
     // subtitles
     this.subText = el('span.ph-subs-text');
@@ -123,7 +123,7 @@ export class DocHud {
     // ---- subtitles ----
     if (narr) {
       const key = `${narr.id || ''}|${narr.text}|${this.budget}`;
-      if (key !== this.narrKey) { this.narrKey = key; this.chunks = chunkNarration(narr.text, this.budget); }
+      if (key !== this.narrKey) { this.narrKey = key; this.chunks = chunkNarration(narr.text, this.budget); for (const c of this.chunks) c.text = keepDesignations(c.text); }   // display form built once per line, not per frame
       const dur = (narr.end - narr.start) || 0;
       const now = Number.isFinite(state.t) ? state.t : app.time.doc;
       const u = dur > 0 ? Math.min(0.9999, Math.max(0, (now - narr.start) / dur)) : 0;

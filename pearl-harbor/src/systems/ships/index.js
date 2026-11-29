@@ -41,6 +41,7 @@ const PREFETCH_AT = [[1, 0], [0, 1], [1, 0.5], [1, 1]];   // views built ahead, 
 const SMALL_SHADOW = { length: 70, range: 350 };   // ships shorter than `length` m cast shadows only within `range` m of the camera
 const CULL_PX = 1.6;                  // ships smaller than this on screen are not drawn
 const LINES_RANGE = 1300;             // mooring lines are drawn within this distance (m)
+const AWNING_LIST_MAX = 30;           // r6: awnings are struck (hidden) on a ship listing further than this (deg)
 const SHUDDER = { torpedo: 0.55, bomb: 0.22, magazine: 1.6, crash: 0.12, near_miss: 0.18 }; // peak roll (deg) of the hull shudder
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _cam = new THREE.Vector3(), _fwd = new THREE.Vector3();
 const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -92,7 +93,8 @@ const system = {
       let tMove = Infinity;
       if (rec.formation || rec.mooring.kind === 'underway') tMove = -Infinity;
       else if (rec.track && rec.track.length > 1) { const k = rec.track, i = k.findIndex((q) => Math.hypot(q.x - k[0].x, q.z - k[0].z) > 3); if (i > 0) tMove = T(k[i - 1].t); }
-      this.items.push({ e, rec, ship, minLod, heroLod: Math.min(heroLod, minLod), variants, fires, hits, us: e.side === 'us', flags: null, boats: null, awn: null, tMove, vKey: '', dKey: '', lines: null, partT: Infinity });
+      const rolls = (rec.state || []).some((s) => Math.abs(s.listDeg || 0) >= AWNING_LIST_MAX);   // r6: she lists past the awning limit
+      this.items.push({ e, rec, ship, minLod, heroLod: Math.min(heroLod, minLod), variants, fires, hits, us: e.side === 'us', flags: null, boats: null, awn: null, tMove, rolls, vKey: '', dKey: '', lines: null, partT: Infinity });
     }
     fleet.buildLists();
     this.fires = fleet.fires; this.aaSites = fleet.aaSites; this.hits = fleet.hits; this.voyageTrack = fleet.voyageTrack; this.docks = fleet.docks; this.berths = fleet.berths; this.places = fleet.places; this.force = fleet.force;
@@ -503,8 +505,9 @@ const system = {
       if (it.us && ship.lod < 2) { const want = colours || it.rec.mooring.kind === 'underway', key = want ? (t < it.tMove ? 2 : 1) : 0; if (it.flags !== key) { it.flags = key; if (ship.parts.ensign) ship.parts.ensign.setVisible(want); if (ship.parts.jack) ship.parts.jack.setVisible(colours && t < it.tMove); } }   // the jack flies only while moored or at anchor
       // boats lying at the boat booms: only while the ship lies quietly at her berth (they are drawn at the model waterline)
       if (ship.parts.boomboats && ship.lod === 0) { const calm = Math.abs(p.list) < 2.5 && p.sink < 0.6 && t < it.tMove && t < it.partT; if (it.boats !== calm) { it.boats = calm; ship.parts.boomboats.setVisible(calm); } }
-      // harbour awnings come down when a ship gets under way (Nevada's sortie), unless a wreck variant has already removed them
-      if (ship.parts.awnings && it.tMove !== Infinity && !it.vKey) { const up = t < it.tMove; if (it.awn !== up) { it.awn = up; ship.parts.awnings.setVisible(up); } }
+      // harbour awnings come down when a ship gets under way (Nevada's sortie), unless a wreck variant has already removed them;
+      // r6: and once a ship lists past AWNING_LIST_MAX (Oklahoma rolling over) - a rigid awning would stand up like a white board
+      if (ship.parts.awnings && !it.vKey && (it.tMove !== Infinity || it.rolls)) { const up = t < it.tMove && Math.abs(p.list) < AWNING_LIST_MAX; if (it.awn !== up) { it.awn = up; ship.parts.awnings.setVisible(up); } }
       if (it.lines) { const on = t < it.linesT && dist < LINES_RANGE; if (it.lines.visible !== on) it.lines.visible = on; }
       if (it.us && dist < LINES_RANGE * 1.6 && it.partT !== -Infinity) nearLines = true;
     }

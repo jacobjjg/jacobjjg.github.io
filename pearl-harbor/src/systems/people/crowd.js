@@ -301,7 +301,7 @@ varying vec4 vUv; varying vec3 vK;
 void main() {
   vec3 n = iD3.xyz, u = iD2.xyz, v = cross(n, u);
   float len = iD1.w, w = iD0.w, a, c = position.z * w;
-  if (iD1.x > 0.5 && iD1.x < 1.5) a = position.x * w; else a = (position.x + 0.5) * (len + 0.7) - 0.35;
+  if ((iD1.x > 0.5 && iD1.x < 1.5) || iD1.x > 2.5) a = position.x * w; else a = (position.x + 0.5) * (len + 0.7) - 0.35;
   vUv = vec4(a, c, len, w); vK = iD1.xyz;
   vec4 worldPosition = modelMatrix * vec4(iD0.xyz + u * a + v * c, 1.0);
   vec4 mvPosition = viewMatrix * worldPosition;
@@ -333,6 +333,13 @@ void main() {
     float wv = 0.5 + 0.5 * sin(rw * 13.0 - uTime * 2.6 + vK.z * 40.0), br = 0.55 + 0.45 * sin(an * 5.0 + rw * 4.0 + vK.z * 9.0);
     a = r > 1.0 ? 0.0 : vK.y * wv * wv * br * smoothstep(1.0, 0.45, r) * smoothstep(0.1, 0.35, r);
     col = vec3(0.6) * phIrradiance(vec3(0.0, 1.0, 0.0));
+  } else if (vK.x > 2.5) {
+    // r6: a distant swimmer's splashing (type 3): a small soft patch of broken white water that flickers as the arms work, sized
+    // by the caller to stay a few pixels wide - at 150-300 m the rings above are under a pixel and the man himself is a dot
+    float r = length(vUv.xy) * 2.0 / vUv.w, an = atan(vUv.y, vUv.x);
+    float fl = 0.55 + 0.45 * sin(uTime * 3.1 + vK.z * 23.0 + an * 2.0);
+    a = vK.y * (1.0 - smoothstep(0.25, 1.0, r * (1.0 + 0.25 * sin(an * 3.0 + vK.z * 11.0)))) * fl;
+    col = vec3(0.85) * (phIrradiance(vec3(0.0, 1.0, 0.0)) + phAmbient(vec3(0.0, 1.0, 0.0)));
   } else {
     float r = length(vec2((vUv.x - 0.5 * vUv.z) / (0.5 * vUv.z + 0.3), vUv.y * 2.0 / vUv.w));
     a = vK.y * (1.0 - smoothstep(0.5, 1.0, r)) * phDirect();

@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { SIM_EPOCH } from '../../core/timeutil.js';
 import { makeTextureArray, makeMaterial, MeshBuilder, addObject } from './buildkit.js';
 import { inRect, SOLID, DECAL } from './layout.js';
+import { buildNet, gateOpenAt } from './net.js';      // r6: the anti-torpedo net and its gate (g1-05)
 
 const FAR = 42000;        // sites further than this from the camera are not drawn
 const DETAIL = 2600;      // bollards, flags, vehicles
@@ -107,6 +108,13 @@ const sys = {
     if ((app.plan || null) !== this._plan) this._applyPlan(app.plan || null);
     if (app.worldVisible === false) return;
     const cam = app.camera.position;
+    // r6: the anti-torpedo net, built once the ships system has registered the gate vessel (static geometry; the gate's
+    // open / closed state is a function of sim time)
+    if (this.net === undefined && this.root) { this.net = buildNet(app); if (this.net) this.root.add(this.net.group); else if (app.registry.get('yng_17')) this.net = null; else this.net = undefined; }
+    if (this.net) {
+      const g = this.net.group, vis = Math.hypot(cam.x - g.position.x, cam.z - g.position.z) < 9000 && cam.y < 9000, op = gateOpenAt(app.time.sim);
+      g.visible = vis; if (this.net.meshes.open) this.net.meshes.open.visible = op; if (this.net.meshes.closed) this.net.meshes.closed.visible = !op;
+    }
     for (const s of this.sites.values()) {
       const d = Math.hypot(cam.x - s.x, cam.z - s.z) - s.radius;
       s.group.visible = d < FAR && cam.y < 60000;
@@ -116,6 +124,7 @@ const sys = {
 
   dispose(app) {
     if (this.root) { app.world.remove(this.root); this.root.traverse((m) => m.geometry && m.geometry.dispose()); }
+    if (this.net) { this.net.mat.dispose(); this.net = undefined; }
     this._tex?.dispose(); for (const m of Object.values(this._mats || {})) m.dispose();
     this.sites.clear();
   },

@@ -206,7 +206,9 @@ export const VIEWS = {
     // framed for the film's 2.39:1 letterbox with two subtitle lines: Oahu sits about a fifth of the picture above the bottom
     // bar (clear of the subtitle band), the 05:55 launch point stays inside the top edge (mu2; was 23.55 / 0.27 -> 23.3 / 0.25,
     // which put Oahu under the subtitles)
-    camera: [[0, 23.0, 201.75, 0.34, 0], [1, 22.85, 201.8, 0.32, 0]],
+    // fd6: the zoom-in ended with the launch point under the top bar (07:32); now it holds the launch point's title inside
+    // the picture to the end and Oahu stays above the subtitle band (was [[0, 23.0, 201.75, 0.34], [1, 22.85, 201.8, 0.32]])
+    camera: [[0, 23.08, 201.75, 0.355, 0], [1, 23.07, 201.8, 0.345, 0]],
     layers: {
       graticule: { step: 1 }, places: { sets: ['hawaii'] },
       track: { run: [0.08, 0.95], from: '1941-12-07 05:55', to: '1941-12-07 09:00', ticks: false, marker: true, strike: true },   // same clock as `waves`

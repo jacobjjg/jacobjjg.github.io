@@ -154,7 +154,7 @@ Map scene: 5-8 draw calls (sea sphere, land, coast, graticule, date line, ribbon
   where it names them (Saipan, Roi, Formosa, southern Indochina, Ryujo, Ushio / Sazanami, the Kido Butai) with interpolated map
   positions; Samah (Hainan) for the Malaya / Thailand convoys and Canton for Hong Kong are authored here (interpolated).
 - **Waves on the strategic map** follow the lead group's research route to the deployment point, then a straight line to Pearl
-  Harbor at 07:55 / 08:54. The launch note says "about 230 miles north of Oahu" (Japanese record); the plotted point is the
+  Harbor at 07:55 / 08:54. The launch note says "about 230 nautical miles north of Oahu" (Japanese record; round 6: nautical miles, as the narration and the chart scale); the plotted point is the
   research's adopted 25.4 N 158.0 W (242 nm from Pearl Harbor, +-20 nm).
 - **Radar ring** = range of the 07:02 plot (132 statute miles), not the limit of the SCR-270.
 - **US carriers**: research positions derived from stated distances (Enterprise low / medium, Lexington low).

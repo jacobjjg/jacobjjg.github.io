@@ -43,7 +43,16 @@ function ordnanceGeometry() {
 }
 
 /** r5: day-time thinning of the far tracer field and the near-camera exclusion (Streaks.fill). */
-export const STREAK_THIN = { near: 300, far: 1600, keepFar: 0.15, clearM: 35 };
+export const STREAK_THIN = { near: 250, far: 1200, keepFar: 0.08, clearM: 50, keepNear: 0.5, groundY: 45, boostIn: 150, boostOut: 520, keepOff: 0.35, keepCross: 0.12, offMargin: 0.12, clearOff: 160 };
+// r6b: by day a round from a ship or shore gun whose muzzle lies outside the picture (with an offMargin share of the frame around
+// it) is kept with probability keepOff when it burns out inside the picture (aimed into it: logic.aaChunk aims at plan.aaAim's
+// aircraft) and keepCross when it only crosses the frame - the parallel 'rain' with no gun and no aircraft (g5-04, g3-19); either
+// is dropped if its path passes within clearOff m of the camera. Rounds from a gun in view keep the r6 rules. Needs
+// Streaks.view (set by the weapons system from the camera before each fill; `ym` = the share of the frame height the director's
+// letterbox leaves visible); without it nothing changes.
+// r6: by day the near field is thinned too (keepNear) and the rounds kept within boostOut m of the camera are drawn brighter and
+// longer (boost ramps from 1 at boostIn to 0 at boostOut): fewer, readable streams near the lens instead of a rain of dashes;
+// the far field falls to keepFar from `near` to `far`; any round whose path passes within clearM of the camera is dropped.
 export class OrdnanceMesh {
   constructor(app, capacity = 256) {
     this.cap = capacity;
@@ -141,7 +150,8 @@ export class Streaks {
             float vNow = sp / (1.0 + k * sp * age);
             vec3 vel = d * vNow + vec3(0.0, -9.81 * age, 0.0);
             vec3 dir = normalize(vel);
-            float len = min(s, vNow * uShutter);
+            float bst = max(iC.w - 1.0, 0.0);                     // r6: day boost of a near round (fill): longer, brighter
+            float len = min(s, vNow * uShutter * (1.0 + 0.6 * bst));
             vec3 head = iA.xyz + d * s + vec3(0.0, -4.905 * age * age, 0.0);
             vec3 hw = (modelMatrix * vec4(head, 1.0)).xyz;
             vec3 toCam = cameraPosition - hw;
@@ -153,7 +163,7 @@ export class Streaks {
             mvPosition = viewMatrix * vec4(p, 1.0);
             // a tracer burns bright, then dims toward burn-out; widened sub-pixel streaks keep their energy
             float burn = smoothstep(0.0, 0.04, age) * (1.0 - smoothstep(iB.w * 0.75, iB.w, age));
-            vCol = col * burn * min(1.0, iC.z / w * 4.0) * mix(uLook.y, uLook.x, uDayFactor);
+            vCol = col * burn * min(1.0, iC.z / w * 4.0) * mix(uLook.y, uLook.x, uDayFactor) * (1.0 + 0.8 * bst);
             vFlash = -min(1.0, iC.z * 1.6 / w);                    // <= 0: tracer; magnitude = how well the streak is resolved (the white core needs pixels)
           } else {
             mvPosition = modelViewMatrix * vec4(iA.xyz, 1.0);
@@ -210,21 +220,37 @@ export class Streaks {
     // the same rounds are kept on every frame and after a seek); and a round from a distant gun whose path passes within
     // clearM of the camera is dropped (it crossed the space between a close camera and its subject as a huge streak)
     const TH = STREAK_THIN, day = Math.min(1, Math.max(0, this.day != null ? this.day : 1)), cam2 = TH.clearM * TH.clearM;
+    const V = this.view, M = V ? V.m.elements : null, mg = 1 + TH.offMargin, camOff2 = TH.clearOff * TH.clearOff;
+    // clip-space test of a global point against the (widened) picture
+    const inView = (x, y, z) => {
+      x -= V.ox; y -= V.oy; z -= V.oz;
+      const w = M[3] * x + M[7] * y + M[11] * z + M[15]; if (w <= 0) return false;
+      const cx2 = M[0] * x + M[4] * y + M[8] * z + M[12], cy2 = M[1] * x + M[5] * y + M[9] * z + M[13];
+      return Math.abs(cx2) <= w * mg && Math.abs(cy2) <= w * mg * (V.ym || 1);
+    };
     for (let k = 0; k < m; k++) {
       const ch = chunks[k];
       for (let i = 0; i + 11 < ch.length; i += 12) {
         if (ch[i + 3] + ch[i + 7] < base || ch[i + 3] >= base + 1.0001) continue;
         const dx = ch[i] - cx, dy = ch[i + 1] - cy, dz = ch[i + 2] - cz;
-        if (cam && day > 0) {
+        const vx = ch[i + 4], vy = ch[i + 5], vz = ch[i + 6], vv = vx * vx + vy * vy + vz * vz;
+        if (cam && day > 0 && vv > 1) {
           const d0 = Math.sqrt(dx * dx + dy * dy + dz * dz);
-          if (d0 > TH.near) {
-            const u = Math.min(1, (d0 - TH.near) / (TH.far - TH.near)), keep = 1 - day * (1 - TH.keepFar) * u;
-            const hsh = Math.sin(ch[i + 3] * 1731.13 + ch[i] * 0.371 + ch[i + 2] * 0.913) * 43758.5453;
-            if (hsh - Math.floor(hsh) > keep) continue;
-            // closest approach of the round's flight to the camera (straight line over its life)
-            const vx = ch[i + 4], vy = ch[i + 5], vz = ch[i + 6], vv = vx * vx + vy * vy + vz * vz;
-            if (vv > 1) { const tc = Math.min(ch[i + 7], Math.max(0, -(dx * vx + dy * vy + dz * vz) / vv)); const qx = dx + vx * tc, qy = dy + vy * tc, qz = dz + vz * tc; if (qx * qx + qy * qy + qz * qz < cam2) continue; }
+          const u = d0 > TH.near ? Math.min(1, (d0 - TH.near) / (TH.far - TH.near)) : 0;
+          // the near thinning is for the guns of ships and shore (muzzle low, not firing downward); aircraft guns keep every round
+          const ground = ch[i + 1] < TH.groundY && vy > -0.02 * Math.sqrt(vv);
+          let keep = d0 > TH.near ? 1 - day * (1 - TH.keepFar) * u : ground ? 1 - day * (1 - TH.keepNear) : 1;
+          let off = false;
+          if (M && ground && !inView(ch[i], ch[i + 1], ch[i + 2])) {
+            // r6b: the burn-out point (drag-slowed flight along the launch direction, plus the drop)
+            const sp = Math.sqrt(vv), L = ch[i + 7], k = ch[i + 8], sd = (k > 0 ? Math.log(1 + k * sp * L) / k : sp * L) / sp;
+            off = true;
+            keep *= 1 - day * (1 - (inView(ch[i] + vx * sd, ch[i + 1] + vy * sd - 4.905 * L * L, ch[i + 2] + vz * sd) ? TH.keepOff : TH.keepCross));
           }
+          const hsh = Math.sin(ch[i + 3] * 1731.13 + ch[i] * 0.371 + ch[i + 2] * 0.913) * 43758.5453;
+          if (hsh - Math.floor(hsh) > keep) continue;
+          // closest approach of the round's flight to the camera (straight line over its life)
+          const tc = Math.min(ch[i + 7], Math.max(0, -(dx * vx + dy * vy + dz * vz) / vv)); const qx = dx + vx * tc, qy = dy + vy * tc, qz = dz + vz * tc; if (qx * qx + qy * qy + qz * qz < (off ? camOff2 : cam2)) continue;
         }
         KD[j] = dx * dx + dy * dy + dz * dz; KR[j] = k; KI[j] = i; j++;
       }
@@ -244,6 +270,9 @@ export class Streaks {
       A[o] = ch[i] - anchor.x; A[o + 1] = ch[i + 1] - anchor.y; A[o + 2] = ch[i + 2] - anchor.z; A[o + 3] = ch[i + 3] - base;
       B[o] = ch[i + 4]; B[o + 1] = ch[i + 5]; B[o + 2] = ch[i + 6]; B[o + 3] = ch[i + 7];
       C[o] = ch[i + 8]; C[o + 1] = ch[i + 9]; C[o + 2] = ch[i + 10]; C[o + 3] = ch[i + 11];
+      if (cam && day > 0 && ch[i + 4] * ch[i + 4] + ch[i + 5] * ch[i + 5] + ch[i + 6] * ch[i + 6] > 1) {   // r6: near-round boost (iC.w = 1 + boost)
+        const d0 = Math.sqrt(KD[r]); C[o + 3] = 1 + day * Math.min(1, Math.max(0, (TH.boostOut - d0) / (TH.boostOut - TH.boostIn)));
+      }
     }
     this.n = n; this.base = base;
     upload(this.geo, this.attrs, n);

@@ -1,0 +1,10 @@
+import * as THREE from 'three';
+import { createFilmApp } from '/home/user/jacobjjg.github.io/pearl-harbor/tools/film-env.mjs';
+import { T, fmtClock } from '/home/user/jacobjjg.github.io/pearl-harbor/src/core/timeutil.js';
+const app = await createFilmApp(); const P = app.plan;
+const [tgt, a, b, pat] = process.argv.slice(2);
+const wf = app.registry.get(tgt).getPosition(T(a), new THREE.Vector3()); console.log(tgt, wf.toArray().map(Math.round));
+const ta = T(a), tb = T(b), re = new RegExp(pat);
+for (const o of P.ordnance) if (re.test(o.by) && o.t0 >= ta - 30 && o.t0 <= tb) console.log('ord', o.id, o.by, fmtClock(o.t0, true), '->', fmtClock(o.t1, true), o.kind, o.targetId, o.p1.map(Math.round));
+for (const s of P.strafes) if ((re.test(s.by) || s.targetId === tgt) && s.t1 >= ta && s.t0 <= tb) console.log('strafe', s.id, s.by, fmtClock(s.t0, true), fmtClock(s.t1, true), s.targetId, s.p0.map(Math.round), s.p1.map(Math.round));
+for (const i of P.impacts) if (i.t >= ta && i.t <= tb && i.targetId && (i.targetId === tgt || re.test(i.ordnanceId || ''))) console.log('imp', i.id, fmtClock(i.t, true), i.kind, i.targetId, i.pos.map(Math.round));

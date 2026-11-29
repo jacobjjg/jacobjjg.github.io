@@ -45,6 +45,8 @@ export const FLAK_ERR = { along: [40, 0.035], lateral: [18, 0.014], vertical: [1
  *   salvoShare    share of the fuze-length error common to every round a gun fires in one 4 s window: bursts come in clusters
  *   lobes         billboards per burst (1 core + n - 1 lobes; draw.js) - a burst is a small 3D cluster, not one disc
  */
+/** r6b: share of a heavy gun's plan rate that draws a muzzle flash without a drawn burst (aaChunk; near the camera only). */
+export const FLASH_SHARE = 0.5;
 export const FLAK_TUNING = { rateScale: 0.08, minTargetAlt: 150, minBurstAlt: 180, minBurstVar: 120, salvoShare: 0.7, lobes: 4 };
 /**
  * Aiming at the aircraft the plan says a site is tracking (plan.aaAim): the gunners of 7 December under-led their targets,
@@ -312,6 +314,30 @@ export function aaChunk(ctx, S, c, out) {
     for (const b of flakWindow(ctx, S, w)) if (b.tFire >= c && b.tFire < c + CHUNK && inRange(ctx.cull, b.mx, b.my, b.mz)) {
       let fx = b.x - b.mx, fy = b.y - b.my, fz = b.z - b.mz; const fl = Math.hypot(fx, fy, fz) || 1; fx *= 4.5 / fl; fy *= 4.5 / fl; fz *= 4.5 / fl;
       flash(out, b.mx + fx, b.my + fy, b.mz + fz, b.tFire, 0.16, gun.flash);
+    }
+    // r6b (g4-12): only FLAK_TUNING.rateScale (8 %) of the plan's heavy rounds become a drawn burst, so a 5-inch mount flashed
+    // about once a minute and fb_forgy's 15 s close-up of New Orleans' guns showed none. The other rounds are fired too (their
+    // bursts are lost in the sky): FLASH_SHARE of the plan's rate adds a flash, aimed at the aircraft the plan says the gun tracks,
+    // drawn only near the camera (ctx.cull). Pure function of the chunk (hashed slots).
+    if (FLASH_SHARE > 0) {
+      const p = sitePosition(ctx.app, S, c + 0.5 * CHUNK, _sp);
+      if (p && inRange(ctx.cull, p.x, p.y, p.z)) {
+        const aimF = planAim(ctx, site, c);
+        if (aimF) {
+          const lam = S.rate * FLASH_SHARE * act * CHUNK, slots = Math.max(1, Math.ceil(lam)), prob = Math.min(1, lam / slots), ci = Math.round(c / CHUNK);
+          const px = p.x, py = p.y, pz = p.z;
+          for (let k = 0; k < slots; k++) {
+            if (hash3(S.seed + 7, ci, k) >= prob) continue;
+            const tFire = c + ((k + hash3(S.seed + 8, ci, k)) / slots) * CHUNK;
+            if (tFire < aimF.t0 || tFire > aimF.t1) continue;
+            aimF.getPosition(tFire, _a);
+            let fx = _a.x - px, fy = _a.y - py, fz = _a.z - pz; const fl = Math.hypot(fx, fy, fz) || 1;
+            if (fl > gun.range) continue;
+            fx *= 4.5 / fl; fy *= 4.5 / fl; fz *= 4.5 / fl;
+            flash(out, px + fx, py + fy, pz + fz, tFire, 0.16, gun.flash);
+          }
+        }
+      }
     }
     return;
   }

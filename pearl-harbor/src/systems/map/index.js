@@ -356,7 +356,7 @@ export default {
     note(T('1941-12-06 11:30'), 32.711, -158.07, 'Run-in at 24 knots', 'from 11:30, 6 December', { align: 'left', dx: 44, dy: 22 });
     const launchA = (S) => { const e = tr(S); const w = S.L.waves; return Math.max(e && !e.cfg.ghost ? e.a * smoothstep(V.launch.t - 1800, V.launch.t, e.t) : 0, w ? w.a : 0); };
     place(G.tick, V.launch.lat, V.launch.lon, launchA);
-    label(text('jp', 'Launch point', '06:00, 7 December: about 230 miles north of Oahu', 'jpsub'), V.launch.lat, V.launch.lon, launchA, { align: 'left', dx: 8, dy: -18 });
+    label(text('jp', 'Launch point', '06:00, 7 December: about 230 nautical miles north of Oahu', 'jpsub'), V.launch.lat, V.launch.lon, launchA, { align: 'left', dx: 8, dy: -18 });
     const fleetPos = (S) => { const w = S.L.withdrawal, e = tr(S); if (w && w.t > V.tWithdraw) return V.all.at(w.t); return V.all.at(e ? trackHead(S) : V.approach.t0); };
     lb.add({ rect: G.fleet, lat: 0, lon: 0, a: (S) => { const e = tr(S), w = S.L.withdrawal; return Math.max(e && e.cfg.marker ? e.a : 0, w ? w.a : 0); }, pos: fleetPos });
 

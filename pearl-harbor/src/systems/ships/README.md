@@ -683,3 +683,23 @@ builds every model spec headless (stub canvas) and compares model length with th
 - Darkened at sea (`index.js DARKENED_AT_SEA`: ward, condor, antares): built from a `:dark` copy of their class with palette
   `lights: 0` - no lit ports, windows or lamps (g1-17; the README limitation above no longer applies to them). Costs one extra class
   build each (only the LODs actually drawn are built).
+
+## Round 6 fixes (fw6)
+
+- **Exposed underwater body (g3-02).** `kit_materials.js` (steel and far kinds): a new varying `vShipWY` (the fragment's height
+  above the sea: `modelMatrix` x position, with `batchingMatrix` for the far batch, plus the shared `uOrigin.y` as `uPhsOrigin`)
+  selects the plating that is BELOW the boot top in the model frame (model y < -1..-3 m) and ABOVE the sea in the world: the
+  upturned bottoms of Oklahoma and Utah, Oglala on her side, Cassin rolled over. There the anti-fouling is drawn dried and dull
+  (x 0.47 / 0.40 / 0.38), with 10-20 m fouling / rust patches, plating butts every 7.3 m and strake seams every 2.4 m
+  (anti-aliased with `fwidth`, faded under a pixel) and a wet, oil-black band up to about 2.4 m above the water with a ragged edge
+  (lower roughness 0.5 there: a wet sheen). A ship floating upright never shows it (her underwater body is below the sea).
+  The r5 fine streaks stay for close views. Why r5's attempt never showed: at the grazing angles of the film the 1.8 m-wide
+  streaks averaged to a flat colour; the fix works with large shapes and height above the water instead.
+- **Awnings on a rolling ship (g3-09).** `AWNING_LIST_MAX = 30` (index.js): the awnings of a ship whose researched state lists
+  past 30 deg are hidden while `|list| >= 30` (Oklahoma from about 08:00:30); they no longer stand up like white boards.
+
+## Round 6 follow-up (fw6b)
+
+- **Exposed bottom at the waterline (g3-02).** `phsFilm` (kit_materials.js): the last ~0.7 m of an exposed underwater body above
+  the sea (same `expo` mask as r6) is awash - near-black and glossy (roughness 0.14), so it mirrors the sky like the sea and the
+  hull's waterline edge has less contrast. The geometric edge itself still aliases at medium (no MSAA): that needs an AA pass (post).

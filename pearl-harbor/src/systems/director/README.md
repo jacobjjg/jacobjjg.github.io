@@ -80,7 +80,7 @@ export default {
 | `caption` | `{ place, time, sub, at, dur }` \| `'place'` \| `null` | `null` | lower third. `time`: `'auto'` = `HH:MM` of the sim clock, `'auto:s'` = `HH:MM:SS`, any other string verbatim, omitted = no time. `at` / `dur` window inside the shot (default: whole shot) |
 | `title` | `{ kicker, text, sub, at, dur }` \| `'chapter'` \| `{ chapter: true, at, dur }` \| `null` | `null` | title card. `'chapter'` shows the chapter's kicker / title / sub. `dur` default 5 s |
 | `narration` | `[{ id, at, text, dur }]` | `[]` | `at` = seconds into the shot. `dur` optional (estimated from the word count at 2.5 words/s + 0.6 s). A line may run past the cut; two lines may not overlap. Extra fields (`voice`, `file`, ...) are passed through |
-| `labels` | `[entityIds]` \| `{ auto: n, ids: [...], kinds, side, maxDist }` | `[]` | labels the HUD shows. `auto: n` adds the n most prominent entities in frame (re-ranked every 0.5 s, deterministic) |
+| `labels` | `[entityIds or { id, pin, text, sub, at, dur }]` \| `{ auto: n, ids: [...], kinds, side, maxDist }` | `[]` | labels the HUD shows. `auto: n` adds the n most prominent entities in frame (re-ranked every 0.5 s, deterministic). Round 6: an entry may be an object - `pin: [x, y, z]` puts the label's pin at that point (a ship's model frame via `localToWorld`, otherwise a world-axes offset from the entity), `text` / `sub` replace the name / second line, `at` / `dur` (s into the shot) show it only in that window. `state.labels` stays a list of ids; the options go out as `state.labelOpts` (keyed by resolved id, or null) |
 | `music` | any cue | sticky | **sticky**: omitted = keep the previous shot's cue, `null` = silence. State carries `{ cue, start }` (when the cue began) |
 | `look` | `'colour'` \| `'newsreel'` | `'colour'` | grade applied by post |
 | `letterbox` | 0..1 (keyframable) | 0 | 0 = full frame, 1 = 2.39:1 bars |
@@ -599,6 +599,77 @@ Picture-only changes for the final review's confirmed findings (no id, doc start
   `am_hospital` from the north and higher (el 30-25, above the trees): the wards behind the nurses. `am_yard` unchanged (a pan
   onto the empty carrier berth F-9 was tried: from the south it lies behind Ford Island and the smoke).
 
+## 7c. Sixth round (fd6): the review findings round 5 left open
+
+Additive API: label entries `{ id, pin, text, sub, at, dur }` (shot field `labels`, section 2), `state.labelOpts`; the HUD
+(`ui/labels.js`) honours `pin`, `ui/layout.js keepDesignations()` keeps 'P-40' / 'B-17' / 'SBD-3' together in subtitles,
+lower thirds and cards (a word joiner after the hyphen; the narration text is unchanged). Ids, doc starts, lengths and
+narration timing unchanged; only sim windows, rigs, lenses, labels and captions moved. Probes: `tools/fd6-probe.mjs`
+(project ids / impacts / strafes / every flight into the director's pose at doc times, 960x540 with the 2.39:1 picture),
+`tools/fd6-occl.mjs` (is a model-frame point of one ship hidden by another's hull box), `tools/fd6-geo.mjs`,
+`tools/fd6-events.mjs`, `tools/fd6-imps.mjs`, `tools/fd6-parked.mjs`, `tools/fd6-anch.mjs`.
+
+| shot | change |
+|---|---|
+| sw_past_arizona | sim 08:46:45-08:47:40 (was 08:45:10-08:46:10), mount on Nevada's foretop `[14, 34, -30]` looking at Arizona's forward half; labels Arizona (pin `[0, 12, -58]`, her burning forward section, clear of Vestal) and Vestal. The USS ARIZONA marker no longer sits on Vestal |
+| af_wheeler_attack | chase down the dive of `w1_zuikaku_dive_08` (release 07:51:23): the burning hangar line and the bursts below the D3A, the pull-out and the divers ahead |
+| af_hickam | orbit from south of the apron (rows in front of the hangar line), sim speed ramp 07:56:27 -> 07:56:35.5 (5.2 s) -> 07:57:44 (7.4 s) -> 07:58:01: the first hangar hits in real time, the rest under 'Dive bombers hit the hangars', the strafing pass along the line (07:57:52, `w1_shokaku_dive_11`) under 'Fighters strafe the line' |
+| af_kaneohe | orbit on the PBY apron (parked-block centre) from upwind |
+| af_map | plate north and wider (k 0.25, span 118-110 km): Haleiwa clears the top bar, Ewa / Hickam stay above the subtitles |
+| fb_takeoff | sim 08:30:08-08:30:21 (was from 08:30:04): Welch lifts off at 4.3 s and climbs away; Taylor rolls behind him |
+| fb_dogfight | Welch's label `dur: 3.8` (gone before his burst at 5 s), fov 40 (was 46): the D3A ahead reads |
+| am_return | sim from 10:09:52.5 (was 10:09:49.5), absolute bearings 262-268 from Akagi's after deck (starboard quarter): Murata crosses onto the after deck, touchdown at 8 s, stopped by 9.5 s. (`relative: true` followed her drift, not her bow: she makes 4 kn on a track 60 deg off her heading) |
+| am_yard | one frame from the south-west over the entrance channel: Navy Yard, Submarine Base and the empty carrier berth F-2 (labelled 'Berth F-2 / carrier berth - empty' with a pin on `ford_island_nas`) under 'None was in port' |
+| am_hospital | under n_147 the camera rises and turns to Honolulu, 11 km east-south-east (label from 9.5 s); the blend factor follows tan() so the pan is even (**reverted by fd6b**, below) |
+| tr_kaneohe | sim from 07:48:17 (was 07:49:30): a hand-held tripod at the south edge of the PBY rows follows `w1_shokaku_fighter_02` down its strafing run (07:48:23-26) (reframed by fd6b, below) |
+| fs_antares | fixed camera low on the water beyond `i20_tou` (1,370 m on Antares' starboard quarter): the conning tower in front, Antares and her barge beyond; labels both |
+| fs_condor | fixed camera low beyond the periscope and its feather (42-51 m off Condor's bow), Condor behind it |
+| op_overlay / op_lost | plates wider and further north: the plot labels of 06:45-07:30 stay below the top bar |
+| op_second | caption 'Carrier Zuikaku, 200 nautical miles north' |
+| tr_tora | aim 0.7 (was 0.6) toward Ford Island and a label 'Pearl Harbor / Ford Island and Battleship Row' on `ford_island_nas`: the harbor 12 km out in the haze is named while 'The harbor is in sight' is spoken |
+
+Not changed by fd6 (reasons): kb_niitaka / kb_akagi already hold three / two ships of the force since round 5's crossing
+formation (1.47 km spacing; rendered at doc 195.5 / 206.5). ln_stream: the 28 first-wave aircraft in the picture are 2-8 km
+out and do not render visibly in the twilight; a label on them was tried and reverted (it named empty sky and crowded the
+clock). af_sbd: the attacker flies about 130 m astern of the SBD, behind the chase camera; a pull-back behind the Zero was
+tried and reverted (motion check: 5 g step from the 200 m lever arm; the Zero sat under the subtitles). br_okla_over: a
+higher camera (el 19-15) gave no visible gain on the flat upturned bottom (a hull-shader matter) and put the pin on
+Maryland - reverted. sw_hickam ('At Kaneohe, a hangar is destroyed' over Hickam) stays, as the verifier allowed.
+| sw_dive_nevada / sw_nevada_aground / sw_shaw_burns | cameras 3-4 deg higher: no stray funnels / nested destroyers at the bottom edge |
+
+### Sixth round, follow-up (fd6b): the skeptic's open items on fd6
+
+Same rules (ids, doc starts, lengths, narration text and timing unchanged; script and labels only). Probes:
+`tools/fd6b-pts.mjs` (project entities, flights and world points `name:x:y:z` into a shot at a step),
+`tools/fd6b-inframe.mjs` (every registry entity that projects into the picture at doc times),
+`tools/fd6b-rel.mjs` (one flight in another's level frame: back / side / up), `tools/fd6b-kan.mjs` (Kaneohe fires, parked fates,
+strafes and the fighter's track around tr_kaneohe).
+
+| shot | change |
+|---|---|
+| fb_takeoff | the tracking zoom lets go after the pass: `fill` 0.2 -> 0.28 (pass) -> 0.24 -> 0.1 at the cut (fov about 34 deg instead of 12), `compose` puts Welch in the upper half for the last 2.6 s: he climbs away over the tree line instead of a long lens blowing up the near cumulus behind him |
+| am_hospital | fd6's rise-and-pan to Honolulu (11 km of haze, dithered tree crowns in the foreground, the nurses gone) reverted to the round-5 move on the nurses, the wounded and the wards; the HONOLULU label removed |
+| tr_kaneohe | sim from 07:48:20 (was 07:48:17); `compose` keyed so the fighter enters on the left third with the PBY rows across the frame; the tripod's target blends (`k` 0.66 -> 0.97, inOutSine) from `w1_shokaku_fighter_02` to the burning rows (PBYs 04 / 13) once it has passed, and the next fighter (`_03`) enters at the cut |
+| sw_nevada_aground | pivot lead 70 s at the start (was 140), el 14 -> 10: Nevada whole and centred from the first frame, no nested ships at the bottom edge |
+| sw_past_arizona | Arizona's pin `[0, 12, -72]` (130+ px clear of Vestal's fire-lit stern), Vestal's pin on her after part `[0, 12, 55]` (the red stern beside the fire carries her name), the yard tug in the foreground labelled (YT-142 Nokomis, 'yard tug', from 2.5 s) |
+| af_sbd | a `dolly` with world-axes offsets (`frameMode: 'position'`) instead of the chase: from 2.2 s the camera plane breaks out to starboard (160 m by 9 s) and turns until the view centres between Dickinson's SBD and `w1_hiryu_fighter_03` 155 m astern: the Zero and its tracers on the left, the SBD on the right at 08:27:27-30 under 'About six are lost'. (A chase with the same offsets put a 160 m lever on the SBD's rotating frame: the end of her 5 deg/s turn at 08:27:27 became a 4 g kink) |
+| af_hickam | the last 4.4 s at x2.7 (sim key 7.4 s = 07:57:47, end 07:57:59) and `lookAt` blending (k 0 -> 0.75) to the middle of the strafed stretch of the line, fov 40 -> 34: tracers into the parked bombers at 9.5 s, two of them burning by 11 s, under 'Fighters strafe the line' |
+| fs_condor | the periscope post named when the line reaches it: `{ id: 'i20_tou', pin: [0, 2.8, -2.1], text: 'Periscope', sub: 'close aboard', at: 7.4 }` |
+
+Tried and reverted: ln_stream - a tilt-and-zoom (fov 15) onto Akagi's level bombers 1-8 km ahead: 16 flights project into
+the picture but only the nearest (1.2 km) is drawn (aircraft side), so the zoom showed empty sky.
+
+### Sixth round, final check (fin6)
+
+- `tr_wheeler_dive`: the fa5 tilt onto the burst (`lookAt` imp_0134 at [-8673, 265, -12915], `aim` 0 -> 0.88) took the
+  view through the nadir at doc 624.4-624.6 while the aircraft passed over the burst, where the chase's up vector (world up
+  blended with the aircraft's) is degenerate: the picture rolled 148 deg in three frames (98 deg in one; `fq1-check
+  --motion` w-step, wmax 2349 deg/s). `lookAt` is now keyed: 80 m +z of the burst until u 0.78 (the view stays about 20 deg
+  off the vertical), back on the burst by u 0.84. The overpass is now a continuous turn of about 8 deg a frame for 0.6 s
+  (wmax 206 deg/s, no w-step) - still a fast whip, not watched in motion; from doc 625.5 the burst sits where fa5 put it,
+  at 07:51:00 (doc 625.0) it is at NDC (-0.15, 0.32). A rig-level fix (blend `up` toward the subject's forward when the
+  view is near vertical) would remove the roll for any chase; not done (it changes every chase rig). Probe: `tools/fin6-wstep.mjs SHOT_ID`.
+
 ## 8. Demo reel (`script_demo.js`)
 
 ```
@@ -705,6 +776,16 @@ the state object is reused.
   (her hull is not in frame; she is seen in the shots before and after).
 
 ## 13. Reconstruction notes
+
+- fd6b, sw_past_arizona: the yard tug labelled in Nevada's foreground is YT-142 Nokomis; research/us_ships.md and data/ships.json
+  put her off Arizona's bow from 08:30 ('first tug at Arizona according to her record'; start position assumed, way-points
+  estimated, confidence low / event confidence medium).
+- fd6b, fs_condor: the 'Periscope - close aboard' label marks the drawn periscope of `i20_tou`; which boat Condor saw is unknown
+  (research warnings.md sec. 5: a periscope close aboard, about 50 yards); the label names no boat.
+- fd6b, af_hickam: the strafing shown under 'Fighters strafe the line' is the plan's first strafing pass on the Hickam line, a
+  D3A (`w1_shokaku_dive_11`, 07:57:52-54); the plan's first fighter strafe there is at 08:07:00. The narration text is frozen.
+- fd6b, af_sbd: the attacker framed at 08:27:27-30 is the plan's `w1_hiryu_fighter_03` (gunfire on Dickinson's SBD from 150-160 m
+  astern); the plan's damage event on the SBD is 08:27:30 (smoke from 08:27:31).
 
 - The demo entities (`demo_plane`, `demo_ship`, `demo_battleship`) are test stand-ins, **not history**. The
   plane's track follows the general line of the Akagi torpedo group (down the west side, over Hickam, north-west

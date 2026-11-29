@@ -175,9 +175,10 @@ const kido = chapter('kido', [
 const firstShots = chapter('first_shots', [
   {
     id: 'fs_condor', dur: 11, sim: ['03:42:00', '03:43:00'], music: 'tension',
-    rig: orbit({ entity: 'condor', offset: [0, 4, 0] }, [130, 85], [70, 96], [5, 4], 30),
+    rig: { type: 'fixed', pos: { entity: 'i20_tou', world: [[0, [72, 3.5, 34]], [1, [62, 3, 26]]], ground: 2 }, target: { blend: ['i20_tou', 'condor'], k: 0.4 }, fov: 26, handheld: 0.4 },   // fd6: low on the water beyond the periscope and its feather (i20_tou, 42-51 m off Condor's starboard bow, round 5), Condor behind it
     transitionIn: { fade: 1.5 }, title: TITLE,
-    caption: { place: 'Off the harbor entrance', time: 'auto', at: 3.6 }, labels: ['condor'],
+    // fd6b: the periscope (a 3 x 12 px post at night) is named when the line reaches it: pin on the post's top (model z -2.1, 2.8 m up)
+    caption: { place: 'Off the harbor entrance', time: 'auto', at: 3.6 }, labels: ['condor', { id: 'i20_tou', pin: [0, 2.8, -2.1], text: 'Periscope', sub: 'close aboard', at: 7.4 }],
     say: [{ at: 3.6, text: '03:42. In the dark off the harbor entrance, the minesweeper Condor sights a periscope.', dur: 6.7 }],
   },
   {
@@ -194,8 +195,10 @@ const firstShots = chapter('first_shots', [
   },
   {
     id: 'fs_antares', dur: 10, sim: ['06:30:00', '06:30:40'],
-    rig: orbit({ entity: 'antares', offset: [0, 8, 60] }, [380, 290], [150, 168], [7, 5], 30, { relative: true }),
-    caption: { place: 'USS Antares, with a barge in tow', time: 'auto' }, labels: ['antares'],
+    // fd6: from low on the water beyond the midget's conning tower (i20_tou, 1,370 m on Antares' starboard quarter, round 5),
+    // looking up her wake at Antares and her barge: the tower in the foreground, the ship that reports it beyond
+    rig: { type: 'fixed', pos: { entity: 'i20_tou', world: [[0, [44, 5, 100]], [1, [36, 5.5, 88]]], ground: 3 }, target: { blend: ['i20_tou', 'antares'], k: 0.07 }, fov: [26, 24], handheld: 0.5 },
+    caption: { place: 'USS Antares, with a barge in tow', time: 'auto' }, labels: ['antares', 'i20_tou'],
     say: 'At 06:30 the stores ship Antares, towing a barge toward the entrance, reports a small conning tower in her wake.',
   },
   {
@@ -275,8 +278,8 @@ const launch = chapter('launch', [
   },
   {
     id: 'ln_stream', dur: 11.9, sim: ['06:07:36', '06:08:30'],   // x4.5: two take-offs (level_15 06:07:45, Murata 06:08:15) without the carrier's roll turning into a shiver
-    rig: orbit({ entity: 'akagi', offset: [0, 22, -30] }, [330, 280], [196, 186], [7, 5.5], 34, { relative: true }),   // low off the port quarter, along the deck: the take-offs read (fa5 tried a lift onto the aircraft climbing out ahead: at 1-5 km in the twilight they stay specks - reverted)
-    labels: ['akagi'],
+    rig: orbit({ entity: 'akagi', offset: [0, 22, -30] }, [330, 280], [196, 186], [7, 5.5], 34, { relative: true }),   // low off the port quarter, along the deck: the take-offs read (fa5 tried a lift onto the aircraft climbing out ahead: at 1-5 km in the twilight they stay specks - reverted; fd6b tried a tilt-and-zoom (fov 15) onto Akagi's level bombers 1-8 km ahead: 16 flights project into the picture but only the nearest (1.2 km) is drawn - reverted)
+    labels: ['akagi'],   // fd6 tried a 'First wave' label on w1_level_akagi (28 aircraft are in this picture, 2-8 km out): they do not render visibly in the twilight and the plate crowded the clock - reverted
     say: { text: 'In fifteen minutes 183 aircraft are in the air: 49 level bombers, 40 torpedo bombers, 51 dive bombers and 43 fighters.', dur: 10.9 },
   },
   {
@@ -336,7 +339,7 @@ const opana = chapter('opana', [
   },
   {
     id: 'op_overlay', dur: 12, sim: ['07:02:30', '07:14:00'],
-    rig: { type: 'topdown', target: { blend: ['opana_radar', 'opana_contact'], k: 0.32 }, span: [600000, 460000], heading: 3, tilt: 40, fov: 30 },
+    rig: { type: 'topdown', target: { blend: ['opana_radar', 'opana_contact'], k: 0.4 }, span: [680000, 520000], heading: 3, tilt: 40, fov: 30 },   // fd6: wider, the frame a little further north: the plots of 06:45 - 07:02 and their labels stay below the top bar
     overlay: RADAR_ALL,
     labels: ['opana_radar', 'opana_contact'],
     say: [
@@ -368,7 +371,7 @@ const opana = chapter('opana', [
   },
   {
     id: 'op_lost', dur: 9.8, sim: { keys: [[0, '07:33:00'], [6.6, '07:37:50'], [9.8, '07:39:18']], unit: 's', interp: 'spline' },   // fa5: ends after the loss (clutter 07:39:00, lost 07:39:10; the contact entity goes inactive soon after)
-    rig: { type: 'topdown', target: { blend: ['opana_radar', 'opana_contact'], k: 0.28 }, span: [200000, 125000], heading: 3, tilt: 42, fov: 30 },
+    rig: { type: 'topdown', target: { blend: ['opana_radar', 'opana_contact'], k: 0.36 }, span: [215000, 140000], heading: 3, tilt: 42, fov: 30 },   // fd6: wider and further north: the 75 / 50 mile rings and the 07:30 plot label stay below the top bar
     overlay: RADAR_ALL,
     labels: ['opana_radar', 'opana_contact'],
     say: 'At 07:39, about twenty miles out, the echo is lost in the clutter of the island\'s own mountains.',
@@ -376,7 +379,7 @@ const opana = chapter('opana', [
   {
     id: 'op_second', dur: 11, sim: { from: '07:15:20' }, music: 'fleet',
     rig: orbit({ entity: 'zuikaku', offset: [0, 12, 0] }, [420, 300], [28, 52], [6, 9], 30, { relative: true }),
-    caption: { place: 'Carrier Zuikaku, 200 miles north', time: 'auto' }, labels: ['zuikaku'], tokyoClock: true,
+    caption: { place: 'Carrier Zuikaku, 200 nautical miles north', time: 'auto' }, labels: ['zuikaku'], tokyoClock: true,
     say: { text: 'Far to the north, at 07:15, the second wave has begun to launch: 167 aircraft, under Lieutenant Commander Shigekazu Shimazaki.', dur: 10 },
     transitionOut: { fade: 1.5 },
   },
@@ -429,8 +432,8 @@ const tora = chapter('tora', [
   },
   {
     id: 'tr_tora', dur: 10.8, sim: { from: '07:52:55' },
-    rig: chase(MURATA, [44, 30], [4, 2.5], [16, 12], { lookAhead: 70, lookUp: -16, lag: 0.8, bank: 0.35, fov: 46, lookAt: 'ford_island_nas', aim: 0.6 }),   // fa5: Ford Island lay 49 deg left of his nose: from his starboard quarter the view turns about 30 deg toward it, aircraft right, harbor left
-    caption: { place: 'Torpedo bombers, over the Ewa plain', time: 'auto:s' },
+    rig: chase(MURATA, [44, 30], [4, 2.5], [16, 12], { lookAhead: 70, lookUp: -16, lag: 0.8, bank: 0.35, fov: 46, lookAt: 'ford_island_nas', aim: 0.7 }),   // fd6: aim 0.7 (was 0.6) and the harbor labelled   // fa5: Ford Island lay 49 deg left of his nose: from his starboard quarter the view turns about 30 deg toward it, aircraft right, harbor left
+    caption: { place: 'Torpedo bombers, over the Ewa plain', time: 'auto:s' }, labels: [{ id: 'ford_island_nas', text: 'Pearl Harbor', sub: 'Ford Island and Battleship Row' }],
     say: [{ at: 0.8, text: '07:53. The harbor is in sight, and nothing is stirring. Fuchida sends the code for surprise achieved: "Tora, tora, tora."', dur: 9.8 }],
   },
   {
@@ -440,14 +443,14 @@ const tora = chapter('tora', [
     say: { text: 'In the harbor, boats are carrying church parties ashore. At 07:55 the blue "prep" flag will go up, for morning colors.', dur: 9 },
   },
   {
-    id: 'tr_kaneohe', dur: 10, sim: { from: '07:49:30' },
-    rig: vig('kaneohe_first_strafing', [190, 150], [60, 74], [13, 11], 32),   // from upwind over the bay (wind from 047): the first fire's smoke drifts away from the lens instead of across it
+    id: 'tr_kaneohe', dur: 10, sim: { from: '07:48:20' },   // fd6b: 3 s later - the fighter is already low over the bay, coming at the rows, in the first frame   // fd6: onto the first strafing passes (07:48:20-07:48:49): Shokaku's fighters rake the PBY rows under 'Fighters are strafing'
+    rig: { type: 'tripod', pos: { entity: 'kaneohe_nas', world: [25, 6, 340], ground: 1.8 }, target: { blend: ['w1_shokaku_fighter_02', [20026, 8, -8420]], k: [[0, 0], [0.66, 0], [0.97, 1, 'inOutSine']] }, lag: 0.45, maxRate: 35, fov: 40, compose: [[0, [-0.62, 0.3]], [0.5, [-0.56, 0.3]], [0.72, [0, 0.3]], [1, [0.05, 0.25]]], handheld: 0.6 },   // fd6b: the fighter enters on the left third with the PBY rows across the frame (compose); once it has passed, the operator lets it go and settles on the burning rows (PBYs 04 / 13, 07:48:24 / 26)   // fd6: a hand-held camera at the south edge of the PBY rows follows the second of Shokaku's fighters down its strafing run (07:48:23-26) under 'Fighters are strafing'; the first fires start in the rows behind it
     caption: { place: 'Naval Air Station Kaneohe Bay', time: 'auto' }, labels: ['kaneohe_nas'], music: 'attack',
     say: 'On the far side of the island, at Kaneohe, the attack has already begun. Fighters are strafing the Navy\'s flying boats.',
   },
   {
     id: 'tr_wheeler_dive', dur: 10, sim: { from: '07:50:52' },
-    rig: chase('w1_zuikaku_dive_01', [34, 26], [2.5, 1.5], [9, -6], { lookAhead: 70, lookUp: -16, lag: 0.5, bank: 0.5, frame: 'body', fov: 46, lookAt: [-8673, 265, -12915], aim: [[0, 0], [0.5, 0], [0.79, 0.88]] }),   // fa5: during the pull-out the view tilts onto the burst (imp_0134, 07:51:00)
+    rig: chase('w1_zuikaku_dive_01', [34, 26], [2.5, 1.5], [9, -6], { lookAhead: 70, lookUp: -16, lag: 0.5, bank: 0.5, frame: 'body', fov: 46, lookAt: [[0, [-8673, 265, -12835]], [0.78, [-8673, 265, -12835]], [0.84, [-8673, 265, -12915]], [1, [-8673, 265, -12915]]], aim: [[0, 0], [0.5, 0], [0.79, 0.88]] }),   // fa5: during the pull-out the view tilts onto the burst (imp_0134 at -8673, 265, -12915; 07:51:00). fin6: while the aircraft passes over the burst (u < 0.78) the aim point is 80 m +z of it, so the view no longer goes through the nadir, where the picture rolled 148 deg in 3 frames (98 deg in one) at doc 624.5; by u 0.84 it is back on the burst (max 8.6 deg a frame)
     caption: { place: 'Over Wheeler Field', time: 'auto:s' },
     say: [[1.0, 'At about 07:51, dive bombers fall on Wheeler Field, in the middle of the island.']],
   },

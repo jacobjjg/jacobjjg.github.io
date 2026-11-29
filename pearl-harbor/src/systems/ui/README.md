@@ -179,6 +179,16 @@ What the HUD reads from other systems, all optional: `director` (`state`, `chapt
 (`impacts`, `flights`, `flightById`, `ordnance`, `ordnanceById`, `wave1.timeline`), `ships.hits`,
 `people.getVignette(id)`, `radar.getMinimap(t)`, `app.height.raster()`, `post` (presence only), `research/chronology.json`.
 
+### Round 6 additions (fd6)
+
+- Documentary labels take per-label options from the director (`state.labelOpts`, passed to `Labels.update` as
+  `docLabelOpts`): `pin` (a ship's model-frame point through `localToWorld`, otherwise a world-axes offset from the entity's
+  position) replaces the automatic ship anchor; `text` / `sub` replace the name lines. Entries of `docLabels` may also be such
+  objects themselves (as before).
+- `layout.js keepDesignations(text)`: a hyphen between a letter or digit and a digit gets a U+2060 word joiner after it, so
+  'P-40', 'B-17', 'SBD-3', 'YNg-17' never break across subtitle lines ('two P-' / '40 fighters'). Applied to subtitles, the
+  lower third and title cards (display only; lines.json is untouched). The word joiner keeps the face's own hyphen glyph.
+
 ## Performance
 
 Budget: HUD update <= 0.8 ms per frame at 60 fps. Measured in headless Chromium (software GL on a shared 4-core
@@ -253,6 +263,10 @@ key moments are sorted and inside the day; the ticker list is sorted.
 - The clean frame (`ui=0`) hides the HUD's fallback letterbox / fade too; they are only used when no post system is loaded.
 - Gamepad support is written to the standard mapping and has not been tested with hardware.
 - `H` hides DOM that other systems put into `#hud` (radar labels and scope) as well: a clean frame is clean.
+- Small viewports (seen at 640x360 in the round-6 final contact sheet, not at 960x540): the clock's keep-out rectangle in
+  `hud.js _keepOut` is `edge + 17 em` wide, narrower than the date line under the clock at that size, so a documentary
+  label can sit on "HAWAII TIME" (`fs_condor`, `tr_tora`); `af_map`'s Haleiwa label is not shown at that size (cause not traced). Widening that rect to
+  the date line's measured width would fix it (not changed in the closing round).
 
 ## Reconstruction notes
 

@@ -155,7 +155,7 @@ of airfields.json (John Rodgers not built), every one on dry ground and clear of
   (alpha-tested mip-maps) and cast solid shadows.
 - Shadows of burnt-out roofs are still cast (the depth pass does not know the damage state).
 - Not built: John Rodgers airport, Bishop Point section base, coast-artillery batteries, sugar mills, plantation and
-  country towns, the class-raster town fabric (brief item g), the anti-torpedo net, YFD-2 (a ship). Radar sites are
+  country towns, the class-raster town fabric (brief item g), YFD-2 (a ship); the anti-torpedo net is built since r6 (net.js). Radar sites are
   left clear for the radar system.
 - Checked only on the headless software renderer (`low`, `medium`, `high`); frame times on a real GPU not measured.
 
@@ -226,3 +226,12 @@ Everything below is recorded per object in `basis` / `src`.
   Service Information Center. **Reconstruction note**: the temporary frame building was never located on a plan; it is placed at
   the radar data's estimate (`data/radar.json infoCenter`, 21.347 N 157.8865 W, +-400 m); size and orientation assumed.
 - Not done: the anti-torpedo net's float line across the channel (g1-05) is still not built.
+
+## Round 6 fixes (fw6)
+
+- **Anti-torpedo net (g1-05).** `net.js`: a line of steel floats (1.8 m drums every 6.5 m) across the entrance channel through the
+  gate vessel YNg-17 (ships entity `yng_17`) on the shortest shore-to-shore crossing through her (bearing 064, 416 m on the 1941
+  height field); the 60 m gate section on her far side is drawn swung 78 deg toward the harbour while the gate stood open
+  (04:58 - 08:46, research/chronology.md), in line otherwise (`gateOpenAt(t)`). Built once when the ships system has registered
+  the gate vessel (3 draw calls when near, about 9 k triangles); hidden beyond 9 km. Reconstruction: the net's real line is not
+  recovered (research/geography.md, low confidence); float size and spacing interpolated. Probe: tools/fw6-net.mjs.

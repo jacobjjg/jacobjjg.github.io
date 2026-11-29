@@ -378,3 +378,39 @@ The emitter table (393 KB) is re-uploaded every frame.
 - Not done: the horizontal banding of the long overnight plumes in am_dec8 (g5-03; the smoke-shadow map was ruled out by the
   review, the cause - octave boundaries or flat puff layers - is not identified); the straight edges of large ship-fire flame
   blocks (g5-09); a warm reflection of the Arizona flash on the water (g3-17, ocean).
+
+## Round 6 fixes (fw6)
+
+- **Banded plumes under a low sun (g5-03, am_dec8).** Cause found: not the smoke-shadow map but the CLOUD shadow lookup of every
+  smoke particle - under a 7 deg sun it moves ~8 m sideways per metre of height, so the pall sampled alternating clouds in
+  horizontal bands. `particles.js`: the cloud shadow on smoke fades in with the key light's elevation (`CLOUD_SH_ELEV` = sin 4 deg ->
+  sin 15 deg); the shots after about 07:45 are unchanged. (A render with the term removed showed the bands gone; the fix keeps it
+  above 15 deg.)
+- **Flash light on the water (g3-17).** The beige / lilac wash was the additive GLOW decal (decals.js), not the point lights (the
+  ocean shader does not use them). The glow is now a rough-sea specular lobe toward the fireball (`GLOW_HEIGHT` 0.2 of the decal
+  radius, mean square slope `GLOW_SLOPE2` 0.03, Fresnel) - a warm glitter column on the camera's side of the fire - plus a small
+  pool under the fire. Seen at br_az_hit 817.8 and sw_shaw_explodes 1232.05.
+- **Shaw's trails (g5-05).** Streamer trail puffs are evenly spaced along the flight (small jitter only; fully random slots left
+  gaps of two spacings = beads), overlap more (`TRAIL_OVERLAP` 1.05 -> 1.7) and Shaw's meander less (turb 0.12); new streamer option
+  `skip` (m, emitter field `trailSkip`, stored in the streamer-only slot eAux.z) drops the trail puffs inside the fireball (Shaw: 50 m).
+- **Water spray reads white (fb_ram request).** Bright neutral particles (water spray, steam: min albedo > 0.35, not warm) are lit as
+  a scattering medium: sunlight regardless of the sprite normal (x `SPRAY_SCATTER.x` 0.85, with the cloud / smoke shadow) plus
+  sky light (x 1.35). The Monaghan ram burst and the Curtiss near-miss columns read white instead of grey-brown.
+- **Flame-card edges (g5-09).** Flame tongues shrink toward the rim of their source (`FLAME_RIM` 0.6 from 62 % of the radius out):
+  the ends of a fire block taper instead of ending in a straight vertical edge.
+
+## Round 6 follow-up (fw6b)
+
+- **Spray form (regression of r6's SPRAY_SCATTER).** The r6 scatter term replaced the lit shading of every bright neutral particle
+  (spray, steam) and kept only 0.8 + 0.2 AO of its texture: sunlit near-miss columns lost their streaky jets and read as flat white
+  blobs (br_tenn 871.5: region mean 194, std 15). `SPRAY_FORM = vec4(0.55, 0.6, 0.6, 0.4)`: x share of the scattered sun that
+  follows the sprite normal (wrap), y share of the texture's crevice AO kept, z share of the lit shading replaced for spray /
+  steam, w the same for streamer smoke trails (the vertex shader marks a trail puff with `vFl.x = -1`; vFl.x is a flame phase
+  only). br_tenn 871.5 now: mean 166, std 17 (r5 grey 127), white with its jets; fb_ram and the Curtiss shell splashes keep form.
+- **Shaw (g5-05).** Fireball `burn` 2.0 -> 1.3, and the fireball emitter gets intensity `keys` (1 -> 0.2 at +4 s -> 0.04 at
+  +7 s): a burst's fire under-light (`glow`, scaled by the emitter's CURRENT intensity) stayed at full strength for its whole
+  10 s life and lit the smoke orange. At +5.5 s (doc 1238.6) the centre is now dark brown-black smoke behind the trails, and the
+  trails (wet share 0.4) are shaded grey with lit tops instead of flat cotton white. Still: at +2 s the trails read as chains
+  of round puffs, and the black crown over the fireball is above the frame in sw_shaw_explodes.
+  A soot crown emitter and wisp-tile trails were tried and removed (the crown is above the frame in sw_shaw_explodes, sorted in
+  front it covered the fireball; wisp tiles broke the trails into flakes). Streamers accept `tile0` / `tiles` / `roll` options.

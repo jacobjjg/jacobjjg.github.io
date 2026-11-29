@@ -48,6 +48,8 @@ void main() {
 }`;
 
 const FRAG = /* glsl */`
+#define GLOW_HEIGHT 0.2     // r6: height of the fireball as a share of the glow decal's radius
+#define GLOW_SLOPE2 0.03    // r6: mean square wave slope of the harbour water for the fire's glitter column
 ${FRAG_PARS}
 ${GLSL_LIGHTING}
 ${GLSL_NOISE}
@@ -104,10 +106,21 @@ void main() {
     sheen = (1.0 - body) * body * 4.0;
     a = max(a, sheen * 0.4 * smoothstep(0.0, 120.0, age));          // the thin film around the thick oil: smoother, brighter than the water
   } else {                                           // glow: light of a fireball on the water (additive)
+    // r6: water is lit by a fireball mostly through its mirror: a glitter column on the camera's side of the fire, warm and
+    // concentrated toward the light (a rough-sea specular lobe), plus a small pool right under the fire.  The old additive
+    // disc spread a diffuse warm wash over hundreds of metres of blue water, which read as a flat beige / lilac tint.
     float env = (1.0 - exp(-age / max(vPar.y, 1e-3))) * exp(-age / max(vPar.x, 1e-3));
-    float n = phFbm2(wxz * 0.11 + seed);
-    a = exp(-r * r * 4.5) * env * (0.55 + 0.9 * n);
-    a *= mix(1.0, 0.35, uDayFactor);                 // by day the sunlit water swamps the fireball's light: keep it a faint warm tint
+    float n = phFbm2(wxz * 0.11 + seed), n2 = phFbm2(wxz * 0.9 + seed * 1.3);
+    vec2 cxz = vWorld.xy - vUv * vWorld.z;
+    vec3 P = vec3(vWorld.x, -uOrigin.y, vWorld.y);
+    vec3 Lp = vec3(cxz.x, P.y + GLOW_HEIGHT * vWorld.z, cxz.y);
+    vec3 V = normalize(P - cameraPosition), Ld = normalize(Lp - P), Hh = normalize(Ld - V);
+    float hy2 = max(Hh.y * Hh.y, 1e-4);
+    float glint = exp(-(1.0 - hy2) / hy2 / GLOW_SLOPE2);
+    float F = 0.02 + 0.98 * pow(1.0 - clamp(-V.y, 0.0, 1.0), 5.0);
+    float pool = exp(-r * r * 22.0) * 0.35;
+    a = (glint * clamp(F * 4.0, 0.12, 1.0) * 2.2 * (0.35 + 1.3 * smoothstep(0.32, 0.78, n2)) + pool) * exp(-r * r * 1.6) * env * (0.55 + 0.9 * n);
+    a *= mix(1.0, 0.6, uDayFactor);
     add = 1.0;
   }
   a *= vColor.a * (1.0 - smoothstep(0.93, 1.0, r));

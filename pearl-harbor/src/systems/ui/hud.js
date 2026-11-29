@@ -530,6 +530,7 @@ const hud = {
     this.labels.update(app, {
       enabled: labelsOn, dt,
       docLabels: !explore && state && Array.isArray(state.labels) ? state.labels : null,
+      docLabelOpts: !explore && state && state.labelOpts ? state.labelOpts : null,
       auto: explore, classes: this.settings.classes(),
       keepOut: this._keepOut(explore && !opening, !opening && !ended && this.mapShown(), showTransport),
       lbxTop: lb > 0 ? matteBarPx(ui.vw, ui.vh, lb) : 0,         // the matte's bars (post, or the dochud fallback): label text stays in the picture

@@ -228,3 +228,34 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   the 7 m aerial entry column.
 - Heavy AA muzzle flash (`logic.js aaChunk`): drawn 4.5 m out along the line of fire (ahead of the barrel, clear of the mount and
   its shield) for 0.16 s (was at the mount centre for 0.11 s: hidden by the mount in fb_forgy's daylight close-up).
+
+## Round 6 fixes (fw6)
+
+- **Tracers (g5-04, g3-19).** `STREAK_THIN = { near: 250, far: 1200, keepFar: 0.08, clearM: 50, keepNear: 0.5, groundY: 45, boostIn: 150,
+  boostOut: 520 }`: by day the far field falls to 8 % (was 15 % at 1600 m), rounds of ship / shore guns (muzzle below 45 m, not
+  firing downward) within 250 m are kept at 50 % (aircraft guns keep every round), any round passing within 50 m of the camera is
+  dropped, and the rounds kept within 520 m are drawn up to 1.6x longer and 1.8x brighter (`iC.w` = 1 + boost, written by
+  `Streaks.fill`; flashes keep their size there). Fewer, readable streams instead of a rain of dashes; still parallel where many
+  guns aim at one aircraft (no per-gun convergence drawn).
+- **Midget torpedo track (fb_curtiss request).** `buildTorpedoTrack(D, o, t, seed, tube)`: a torpedo whose `by` is not a flight
+  shows its bubble track 1.9 s sooner, 2x stronger and 1.2 m wide (`WAKE_TUNING.torpTubeGain / torpTubeLead / torpTubeWidth`);
+  track opacity is clamped at 0.9.
+
+## Round 6 follow-up (fw6b)
+
+- **Tracer rain from guns out of the picture (g5-04, g3-19).** `STREAK_THIN` adds `keepOff` 0.35, `keepCross` 0.12, `offMargin`
+  0.12, `clearOff` 160: by day a round of a ship / shore gun whose muzzle is outside the picture (widened by 12 %) is kept with
+  probability 0.35 when its burn-out point lies inside the picture (aimed into it - logic.aaChunk aims at plan.aaAim's aircraft)
+  and 0.12 when it only crosses the frame; such rounds are also dropped when they pass within 160 m of the camera (the long
+  streaks across the foreground water). Rounds from a gun in view keep the r6 rules. `Streaks.view = { m: projection x inverse
+  camera (global frame), ox, oy, oz }` is set by the weapons system before each fill; the streak buffer is now also refilled on a
+  cut (`time.jumped`), since the selection depends on the picture; `view.ym` is the share of the frame height the director's
+  letterbox leaves visible (2.39:1 at letterbox 1), so a gun under the bar counts as out of the picture. Night (dayFactor 0):
+  unchanged. br_nevada_torp 747.6: ~35 dashes over Ford Island -> ~8 faint far ones. The selection uses the camera of the frame
+  that fills the buffer (once per sim second, and on a cut), like the r5 distance rules.
+- **Heavy-gun muzzle flashes (g4-12).** `logic.FLASH_SHARE = 0.5`: only `FLAK_TUNING.rateScale` (8 %) of a heavy site's plan
+  rate becomes a drawn burst, so a 5-inch mount flashed about once a minute. aaChunk now adds flash-only rounds at 50 % of the
+  plan rate x activity, aimed at plan.aaAim's aircraft, only for sites inside `ctx.cull` (near the camera). Pure function of the
+  chunk (hashed slots). Note: the browser plan's AA site locals for New Orleans (kit anchors: z -17.9, -9.5, 0, 8.1 port side)
+  differ from the node plan's (catalogue anchors.aa: z -35.8, -11.9, 11.9) - node probes (tools/fw6b-aa.mjs, fw6b-flashes.mjs)
+  give the right TIMES but not the browser positions.

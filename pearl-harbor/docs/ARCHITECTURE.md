@@ -185,7 +185,11 @@ All getters are pure functions of sim time. `registry.add(e)`, `get(id)`, `list(
 Ids are lowercase snake_case and stable (`arizona`, `west_virginia`, `akagi`, `opana_radar`, `hickam_field`, `w1_akagi_torp_03`).
 Round 5 added (additively) `opana_van` (place: the K-30 van's rear doorway) and `opana_operators` (group: Lockard and Elliott
 inside the van, active until about 07:45), registered by the radar system; the `honolulu` → `honolulu_city` alias was removed
-(use `honolulu_city`). Ids never change once the film script frames on them.
+(use `honolulu_city`). Round 6 made those two registrations renderer-free: `radar/logic.js registerEntities(registry,
+{ vanAnchors = true })` builds them from the new `radar/anchors.js` (three + `site.js` only), so node tools see the same
+positions as the browser (the radar system itself passes `vanAnchors: false` and registers them from its own site build).
+The anti-torpedo net added in round 6 is scene geometry only (`installations/net.js`, group `ins:anti_torpedo_net`), not an
+entity. Ids never change once the film script frames on them.
 
 ### Ship entities (registered by the ships system)
 Extra fields: `class`, `type` ('BB','CA','CL','DD','CV',...), `hull`, `length`, `beam`, `model` (Object3D),
@@ -237,6 +241,14 @@ forecastle, from 09:00:22); `imp_0002` (Ward's No. 3 gun, 06:45:07) now targets 
 `hit_tennessee_2`); formation-join corrections of flight paths are C2 and large acceleration steps are blended over 0.5 s
 (`JOIN_STEP_G`, `JOIN_BLEND` in `battle/flightkit_flight.js`). See `src/systems/battle/README.md`.
 
+Round 6 changed no plan data, id or event time. Consumers changed additively: `weapons/logic.js` `FLASH_SHARE` (0.5) adds
+flash-only heavy-gun rounds near the camera, aimed with `plan.aaAim` (a pure function of the 1-s chunk); `weapons` tracer
+thinning (`STREAK_THIN.keepOff / keepCross / clearOff`) uses the camera of the frame that fills the streak buffer (once per
+sim second, on every cut and on a time jump), so rounds near the picture edge can differ between a direct seek and playback
+through that second - the same exception the round-5 distance rules already had. Known divergence: the node film app
+(`tools/film-env.mjs`) and the browser place ship AA sites at different model-frame points (node: the catalogue's
+`anchors.aa`; browser: the drawn kit mounts), so node probes give the right flash times but not the browser's positions.
+
 ## 8. Director ↔ HUD ↔ audio
 
 The director owns documentary playback: a list of shots, each mapping documentary time to sim time and a camera rig, with
@@ -252,6 +264,12 @@ only with `tools/fq1-narr.mjs` / `narrate-plan --sync`, and `tools/narrate-check
 the chase rig's `lookAt` + `aim` (turn a fraction of the view toward an anchor) and `cast` roles that fall back to another entity
 in node (`cast.opana_men = ['opana_operators', 'opana_radar']`); see the director README. `tools/f5-shotlist.mjs` writes the shot
 list, `tools/f5-cloudscan.mjs` checks every shot at 24 fps against the cloud field (run by `script-check`).
+Round 6 (additive): a shot's `labels` entries may be objects `{ id, pin: [x,y,z], text, sub, at, dur }` besides plain ids -
+`pin` is a model-frame point for ships (through `localToWorld`) and a world-axes offset from the entity's position for
+anything else, `at` / `dur` a window in seconds into the shot. `state.labels` stays an id list (filtered by the windows);
+the new `state.labelOpts` (an object keyed by resolved id, or `null`) carries the options, and the HUD passes it to
+`Labels.update` as `docLabelOpts`. `ui/layout.js keepDesignations(text)` puts a U+2060 word joiner after a hyphen that is
+followed by a digit, so 'P-40', 'B-17' or 'SBD-3' never break in subtitles, lower thirds or cards.
 
 ## 9. Testing your work
 

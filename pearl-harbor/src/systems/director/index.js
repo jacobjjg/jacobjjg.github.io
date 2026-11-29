@@ -371,9 +371,18 @@ class Director {
       });
 
       // labels
-      let labels = get('labels'), auto = null;
+      let labels = get('labels'), auto = null, labelOpts = null;
       if (labels == null) labels = [];
-      else if (Array.isArray(labels)) { if (labels.some((x) => typeof x !== 'string')) { bag.push(['error', 'labels must be entity ids']); labels = labels.filter((x) => typeof x === 'string'); } }
+      else if (Array.isArray(labels)) {
+        // round 6 (additive): an entry may be { id, pin: [x, y, z] (model frame of a ship: where its pin goes), text, sub }
+        const ok = (x) => typeof x === 'string' || (x && typeof x === 'object' && typeof x.id === 'string');
+        if (labels.some((x) => !ok(x))) { bag.push(['error', 'labels must be entity ids or { id, pin, text, sub }']); labels = labels.filter(ok); }
+        for (const x of labels) if (typeof x === 'object') {
+          (labelOpts || (labelOpts = {}))[x.id] = { pin: Array.isArray(x.pin) && x.pin.length === 3 && x.pin.every(isNum) ? x.pin.slice() : null, text: typeof x.text === 'string' ? x.text : null, sub: typeof x.sub === 'string' ? x.sub : null,
+            at: isNum(x.at) ? x.at : 0, end: isNum(x.dur) ? (isNum(x.at) ? x.at : 0) + x.dur : Infinity };   // shown from `at` for `dur` s of the shot
+        }
+        labels = labels.map((x) => (typeof x === 'string' ? x : x.id));
+      }
       else if (typeof labels === 'object' && (isNum(labels.auto) || Array.isArray(labels.ids))) {
         auto = isNum(labels.auto) && labels.auto > 0 ? { n: Math.floor(labels.auto), kinds: labels.kinds || ['ship', 'aircraft', 'place'], side: labels.side || null, maxDist: isNum(labels.maxDist) ? labels.maxDist : Infinity } : null;
         labels = Array.isArray(labels.ids) ? labels.ids.slice() : [];
@@ -386,7 +395,7 @@ class Director {
         id, index: shots.length, chapter: ch ? ch.id : null, chapterIndex: ch ? ch.index : -1, start, end: start + dur, dur, sim, scale: sim.mean,
         visual0, vtab, rig, rigType: rig.type, rigSpec, hasRig: raw.rig != null, tin, tout, look: LOOKS.includes(look) ? look : 'colour', letterbox, shake, black, data: raw.data !== undefined ? raw.data : null, overlay: normOverlay(get('overlay'), bag),
         clock: !!get('clock'), tokyoClock: !!get('tokyoClock'), mapInset: !!get('mapInset'), map: map && typeof map === 'object' ? { ...map, u: 0, t: 0, dur, shot: id } : null,
-        caption, title, labels, auto, music: music == null ? null : { cue: music, start: musicStart },
+        caption, title, labels, labelOpts, auto, music: music == null ? null : { cue: music, start: musicStart },
         notes: raw.notes || '', seed: hashString(id) % 4093, raw, ctx: null, trueDissolve: false,
       };
       shots.push(shot); byId.set(id, shot);
@@ -561,7 +570,8 @@ class Director {
     }
     st.caption = cap;
     st.narration = this.narrationAt(d);
-    st.labels = s.auto ? this._autoLabels(s, d) : this._labelIds(s);
+    st.labels = s.auto ? this._autoLabels(s, d) : this._labelIds(s, tau);
+    st.labelOpts = s.labelOpts ? this._labelOpts(s) : null;
     st.title = s.title && d >= s.title.start && d < s.title.end ? s.title : null;
     st.letterbox = clamp(s.letterbox.at(u, tau), 0, 1);
     st.fade = s.black.constant && s.black.v === 0 ? fade : Math.max(fade, clamp(s.black.at(u, tau), 0, 1));
@@ -596,10 +606,29 @@ class Director {
     return i >= 0 && t < n[i].end ? n[i] : null;
   }
 
-  _labelIds(s) {
+  /** per-label options keyed by the resolved entity id ({ pin, text, sub }; round 6), or null. */
+  _labelOpts(s) {
     const size = this.app && this.app.registry ? this.app.registry.byId.size : 0;
-    if (!s._labels || s._labelsSize !== size) { s._labels = s.labels.map(this._resolve); s._labelsSize = size; }
-    return s._labels;
+    if (!s._labelOptsR || s._labelOptsSize !== size) {
+      s._labelOptsR = {};
+      for (const raw in s.labelOpts) s._labelOptsR[this._resolve(raw)] = s.labelOpts[raw];
+      s._labelOptsSize = size;
+    }
+    return s._labelOptsR;
+  }
+
+  _labelIds(s, tau) {
+    const size = this.app && this.app.registry ? this.app.registry.byId.size : 0;
+    if (!s._labels || s._labelsSize !== size) { s._labels = s.labels.map(this._resolve); s._labelsSize = size; s._labelsW = null; }
+    if (!s.labelOpts || !Number.isFinite(tau)) return s._labels;
+    // labels with an `at` / `dur` window (round 6): one cached array per visible subset, so no per-frame allocation
+    let mask = 0;
+    for (let i = 0; i < s.labels.length; i++) { const o = s.labelOpts[s.labels[i]]; if (!o || (tau >= o.at && tau < o.end)) mask |= 1 << i; }
+    if (mask === (1 << s.labels.length) - 1) return s._labels;
+    const cache = s._labelsW || (s._labelsW = new Map());
+    let arr = cache.get(mask);
+    if (!arr) { arr = s._labels.filter((_, i) => mask & (1 << i)); cache.set(mask, arr); }
+    return arr;
   }
 
   // automatic labels: the n most prominent entities in frame, re-ranked on a coarse documentary-time grid

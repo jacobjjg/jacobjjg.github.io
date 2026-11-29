@@ -18,6 +18,7 @@ export const WAKE_TUNING = {
   torpTrackDelay: 2.5,  // s before the bubbles reach the surface behind the torpedo
   torpTrackAlpha: 0.5,  // peak opacity of a bubble track (a thin pale line from the air, not a painted stripe)
   torpTrackWidth: [0.8, 0.03],   // half width (m) = a + b * age, age capped at 60 s
+  torpTubeGain: 2.0, torpTubeLead: 1.9, torpTubeWidth: 1.2,   // r6: tube-launched torpedo: track opacity x, bubbles surface this much sooner (s), half width (m)
   bowFoam: 0.85,        // strength of the white bow wave along the forward hull at full speed
   armGain: 0.34,        // strength of the Kelvin arms relative to the foam
   depthBias: [0.9988, 0.35],   // log-depth pull toward the camera: w * a - b (m)
@@ -120,7 +121,7 @@ export class WakeDecals {
             float x = vW.x;
             float bub = (0.35 + 0.65 * wn(vG * 2.5 + vP.z * 17.0)) * (0.5 + 0.5 * wn(vG * 0.75 + 5.0));
             float prof = max(1.0 - x * x, 0.0);
-            a = prof * prof * bub * uTorp.z * 1.6 * vP.y * smoothstep(0.3 * uTorp.y, uTorp.y, age) * exp(-age / (uTorp.x * 0.42)) * (1.0 - smoothstep(uTorp.x * 0.6, uTorp.x, age));
+            a = min(0.9, prof * prof * bub * uTorp.z * 1.6 * vP.y * smoothstep(0.3 * uTorp.y, uTorp.y, age) * exp(-age / (uTorp.x * 0.42)) * (1.0 - smoothstep(uTorp.x * 0.6, uTorp.x, age)));
             albedo = vec3(0.76, 0.86, 0.84);
           } else {
             vec2 e = vec2(vW.x, vW.y / vP.w);
@@ -223,8 +224,11 @@ export function buildShipWake(D, track, e, t, seed = 0) {
 }
 
 /** Bubble track + dark body of a torpedo ordnance (kind 'torpedo', tw = water entry) at t.  Visible from tw to t1 + track life. */
-export function buildTorpedoTrack(D, o, t, seed = 0) {
+export function buildTorpedoTrack(D, o, t, seed = 0, tube = false) {
   const T = WAKE_TUNING;
+  // r6: a torpedo fired from a submerged tube (the midget's) shows its track sooner and brighter: the air blown out of the tube
+  // and the first exhaust rise within a second of the launch, and at 300+ m the plain track was too faint to carry the shot
+  const kTube = tube ? T.torpTubeGain : 1, aTube = tube ? T.torpTubeLead : 0, wTube = tube ? T.torpTubeWidth : T.torpTrackWidth[0];
   if (o.tw == null || t < o.tw || t > o.t1 + T.torpTrackLife + 2) return false;
   const tHead = Math.min(t, o.t1);
   o.getPosition(o.tw, _p); const x0 = _p.x, z0 = _p.z;
@@ -237,7 +241,7 @@ export function buildTorpedoTrack(D, o, t, seed = 0) {
     const u = i / steps, tt = o.tw + (tHead - o.tw) * u;
     o.getPosition(tt, _p);
     const age = t - tt;
-    D.sx[i] = _p.x; D.sz[i] = _p.z; D.cx[i] = -dz; D.cz[i] = dx; D.hw[i] = T.torpTrackWidth[0] + T.torpTrackWidth[1] * Math.min(age, 60); D.sd[i] = len * (1 - u); D.sa[i] = age; D.sk[i] = 1;
+    D.sx[i] = _p.x; D.sz[i] = _p.z; D.cx[i] = -dz; D.cz[i] = dx; D.hw[i] = wTube + T.torpTrackWidth[1] * Math.min(age, 60); D.sd[i] = len * (1 - u); D.sa[i] = age + aTube; D.sk[i] = kTube;
   }
   D.ribbon(steps + 1, 3, KIND.TORP_TRACK, 1, seed, len, T.y + 0.02);
   if (t < o.t1) {

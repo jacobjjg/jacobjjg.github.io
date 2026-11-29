@@ -13,6 +13,7 @@ import * as behaviours from './behaviours.js';
 import { CLIPS, clipId } from './crowd_clips.js';
 
 const HERO_D = 46, MID_D = 190, FAR_D = 1500, SHADOW_D = 130, RIPPLE_D = 320;   // metres at a 35 deg lens
+const SPLASH = { near: 70, far: 800, px: 4, minM: 1.4, alpha: 0.75 };          // r6: distant swimmers' splash patches (decal type 3)
 const POSE_CLIP = { sit: 'sit', sit_scope: 'operate', sit_plot: 'operate', phone: 'phone', stand: 'idle', walk: 'walk' };
 const _c = new THREE.Vector3(), _s = new THREE.Sphere(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _an = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
@@ -136,6 +137,7 @@ export default {
     const sun = app.env.sunDir, E = app.env, tv = app.time.visual != null ? app.time.visual : t;
     const lumS = E.sunColor ? 0.2126 * E.sunColor.r + 0.7152 * E.sunColor.g + 0.0722 * E.sunColor.b : 2, lumA = E.ambientSky ? 0.2126 * E.ambientSky.r + 0.7152 * E.ambientSky.g + 0.0722 * E.ambientSky.b : 0.6;
     const shOn = sun.y > 0.035 && lumS > 0.02, shD = SHADOW_D / fovK, ripD = RIPPLE_D / fovK;
+    const pxM = 2 * Math.tan(((app.camera.fov || 35) * Math.PI) / 360) / Math.max(1, app.uniforms.uResolution ? app.uniforms.uResolution.value.y : 540);   // r6: metres per pixel per metre
     const out = this.out, planes = _fr.planes;
     let drawn = 0, people = 0, built = 0; const b0 = app.dev ? performance.now() : 0;
     // live relief: the frame-time governor's crowd multiplier (app.quality.dyn.crowd <= 1) trims the farthest groups' figures
@@ -156,7 +158,18 @@ export default {
         if (!vis) continue;
         if (!crowd.add(d < heroD ? 0 : d < midD ? 1 : 2, out, p)) break;
         drawn++;
-        if (out.water > 0) { if (d < ripD) { const a = p.seed * 6.28; crowd.decal(1, out.x, 0.06, out.z, 2.6 * out.water, 0.26 * (1 - d / ripD) * (1 - 0.6 * out.oil), 1 + 0.25 * p.seed, 0, Math.cos(a), 0, Math.sin(a), 0, 1, 0); } }
+        if (out.water > 0) {
+          if (d < ripD) { const a = p.seed * 6.28; crowd.decal(1, out.x, 0.06, out.z, 2.6 * out.water, 0.26 * (1 - d / ripD) * (1 - 0.6 * out.oil), 1 + 0.25 * p.seed, 0, Math.cos(a), 0, Math.sin(a), 0, 1, 0); }
+          // r6: beyond SPLASH.near a swimmer also churns a small white patch held at about SPLASH.px pixels (br_oil: the men in the
+          // water did not read at 165-195 m); fades out beyond SPLASH.far
+          if (d > SPLASH.near && d < SPLASH.far / fovK) {
+            const k = Math.min(1, (d - SPLASH.near) / SPLASH.near) * (1 - Math.max(0, (d * fovK - SPLASH.far * 0.6) / (SPLASH.far * 0.4)));
+            const w = Math.max(SPLASH.minM, d * pxM * SPLASH.px) * out.water;
+            // upright, facing the camera: a flat patch on the water is foreshortened to under a pixel from a low camera
+            const hl = Math.hypot(dx, dz) || 1, nx = -dx / hl, nz = -dz / hl;
+            if (k > 0.01) crowd.decal(3, out.x, w * 0.28, out.z, w, SPLASH.alpha * k * (1 - 0.45 * out.oil), p.seed, 0, -nz, 0, nx, nx, 0, nz);
+          }
+        }
         else if (shOn && d < shD && out.seg.f0 === out.seg.f1 && (out.seg.f0 === 0 || out.frame)) {
           // the surface the man stands on: the ground, a deck (which may list), the side plating or the bottom of a capsized hull
           let nx = 0, ny = 1, nz = 0, lift = 0.07;
