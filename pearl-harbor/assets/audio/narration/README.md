@@ -149,6 +149,22 @@ all three 20-50 % higher. The voice alone does not set the register with this mo
 own voice-quality tags (`[deep voice]`, `[raspy]`), a higher `similarity` setting, another model
 (`eleven_multilingual_v2`, `eleven_v3`), or lowering the pitch in ingest (free; 2 semitones takes A to 99 Hz).
 
+## Machine listening check (29 November 2026)
+
+No person had heard the recording, so `tools/narrate-listen.py` ran an offline recogniser (pocketsphinx, its bundled
+US-English model) over all 158 clips. It compares what it hears with the spoken text, and measures each clip's start
+and end with ffmpeg.
+
+- **No clip is cut short or cut off:** every clip ends in silence (the last 60 ms below -45 dB). Speech starts 40-90 ms
+  in, so no clip starts mid-word.
+- **No clipping:** peaks are 0.60-0.84 of full scale.
+- **The words are there:** the recogniser's median word match is 0.79. Every miss checked is a recogniser error
+  (proper nouns, homophones, "oh-eight" heard as "oh wait"), not a missing or added word.
+- **Pace outliers:** `narrate-check` lists n_006, n_056, n_060, n_094 and n_118 as far from the voice's usual pace.
+  All five are complete. The recogniser hears n_006 and n_094 word for word.
+- **Not checked:** how proper nouns are pronounced (Kaneohe, Haleiwa, Kolekole, fo'c'sle, Chuichi, Kido Butai,
+  Hitokappu). A weak recogniser cannot judge that; a person should listen to those lines.
+
 ## Limits
 
 - Lines are generated one by one; the model does not hear the previous line, so tone and pace can differ a little from
