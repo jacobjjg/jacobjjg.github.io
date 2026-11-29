@@ -58,6 +58,7 @@ export class BattlePlan {
     this._ids = new Set();
     this._active = { t: NaN, list: [] };
     this._fires = { t: NaN, list: [] };
+    this._aim = { t: NaN, n: 0, list: [] };
     this._firesT0 = [];
   }
 
@@ -281,26 +282,37 @@ export class BattlePlan {
     const reg = o.registry || this._registry, heavy = site.caliber === '5in' || site.caliber === '3in';
     const reach = site.caliber === '5in' ? 9000 : site.caliber === '3in' ? 7000 : site.caliber === '1.1in' ? 3000 : site.caliber === '.50' ? 1600 : 800, minAlt = heavy ? 350 : 0;
     let sx, sy, sz;
-    if (site.attach) { const e = reg ? reg.get(site.attach) : null; if (!e) return null; if (e.localToWorld) { e.localToWorld(t, site.local, _p2); } else e.getPosition(t, _p2); sx = _p2.x; sy = _p2.y; sz = _p2.z; }
+    if (site.attach) { const e = reg ? reg.get(site.attach) : null; if (!e) return null; e.getPosition(t, _p2); sx = _p2.x; sy = _p2.y + (site.local ? site.local[1] : 0); sz = _p2.z; }      // the ship's own position is near enough for choosing a target
     else { sx = site.pos[0]; sy = site.pos[1]; sz = site.pos[2]; }
     const enemy = site.side === 'jp' ? 'us' : 'jp';
+    // positions of everything airborne at t, shared by all sites asking for the same t (one scan per frame)
+    const C = this._aim;
+    if (C.t !== t) {
+      C.t = t; C.n = 0;
+      for (const f of this.activeFlights(t)) {
+        const ph = f.phaseAt(t);
+        if (ph === 'deck' || ph === 'gone') continue;
+        f.getPosition(t, _p);
+        const k = C.n++, a = C.list[k] || (C.list[k] = { f: null, x: 0, y: 0, z: 0, h: 0 });
+        a.f = f; a.x = _p.x; a.y = _p.y; a.z = _p.z; a.h = f._aimH != null ? f._aimH : (f._aimH = hashId(f.id));
+      }
+    }
     let best = null, bd = Infinity, n = 0;
-    // each site prefers its own aircraft among those in reach (a hash of the site spreads the fire over the raid)
-    const h = (site._h != null ? site._h : (site._h = hashId(site.id))), slot = Math.floor(t / 6);
-    for (const f of this.activeFlights(t)) {
-      if (f.side !== enemy) continue;
-      f.getPosition(t, _p);
-      if (_p.y - sy < minAlt) continue;
-      const d = Math.hypot(_p.x - sx, _p.y - sy, _p.z - sz);
+    // each site prefers its own aircraft among those in reach (a hash of site, aircraft and a six-second slot spreads the
+    // fire over the raid); the heavy guns favour what flies high - the horizontal bombers
+    const h = (site._h != null ? site._h : (site._h = hashId(site.id))), slot = Math.imul(Math.floor(t / 6), 2654435761);
+    for (let k = 0; k < C.n; k++) {
+      const a = C.list[k];
+      if (a.f.side !== enemy || a.y - sy < minAlt) continue;
+      const d = Math.hypot(a.x - sx, a.y - sy, a.z - sz);
       if (d > reach) continue;
-      const sc = d * (0.6 + 0.8 * (((h ^ hashId(f.id) ^ (slot * 2654435761)) >>> 8) & 255) / 255);
+      const sc = d * (0.6 + 0.8 * (((h ^ a.h ^ slot) >>> 8) & 255) / 255) * (heavy && a.y > 1800 ? 0.45 : 1);
       n++;
-      if (sc < bd) { bd = sc; best = f; }
+      if (sc < bd) { bd = sc; best = a; }
     }
     if (!best) return null;
-    best.getPosition(t, _p);
     const out = o.out || {};
-    out.flight = best; out.pos = (out.pos || new THREE.Vector3()).copy(_p); out.range = Math.hypot(_p.x - sx, _p.y - sy, _p.z - sz); out.alt = _p.y; out.inReach = n;
+    out.flight = best.f; out.pos = (out.pos || new THREE.Vector3()).set(best.x, best.y, best.z); out.range = Math.hypot(best.x - sx, best.y - sy, best.z - sz); out.alt = best.y; out.inReach = n;
     return out;
   }
 

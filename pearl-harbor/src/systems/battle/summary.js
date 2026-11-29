@@ -16,6 +16,7 @@ const WEAPON = { torpedo: 'torpedo_hit', torpedo_hit: 'torpedo_hit', bomb: 'bomb
 const classify = (cause, kind) => {
   const c = String(cause || '');
   if (/American anti-aircraft|friendly/i.test(c)) return 'friendly_fire';
+  if (/^anti-aircraft/i.test(c)) return 'aa';
   if (/P-36|P-40|Army fighter|Welch|Dains|Brown|Sanders|by fighters|Zeros?\b|Hiryu fighters|Soryu fighter|with fighters|about six fighters|withdrawing first wave/i.test(c)) return 'fighter';
   if (/ground fire/i.test(c) && !/anti-aircraft/i.test(c)) return 'ground_fire';
   if (/anti-aircraft|guns\b|ships\b|ground fire|AA\b/i.test(c)) return 'aa';
@@ -98,6 +99,11 @@ export function summarise(app, plan) {
         if (d <= 25 && (!best || d < best.d)) best = { im, d };
       }
       if (best) { r.delivered = true; r.ordnanceId = best.im.ordnanceId; r.by = best.im.by || null; r.dt = best.im.t - h.t; r.dPos = best.d; }
+      else {
+        const x = plan.ordnance.find((q) => q.targetId === target && (q.result === 'dud' || q.result === 'hit') && Math.abs(q.t1 - h.t) < 25 && Math.hypot(q.p1[0] - pos[0], q.p1[2] - pos[2]) < 45);
+        if (x) { r.delivered = true; r.ordnanceId = x.id; r.by = x.by || null; r.dt = x.t1 - h.t; r.dPos = Math.hypot(x.p1[0] - pos[0], x.p1[1] - pos[1], x.p1[2] - pos[2]); r.why = x.result === 'dud' ? 'dud: strikes without exploding' : ''; }
+      }
+      if (r.delivered) { /* matched */ }
       else r.why = 'no aircraft of the plan releases a weapon that arrives here at this time';
     } else if (/crash/.test(h.kind) && pos) {
       const sp = e ? e.getPosition(h.t, new THREE.Vector3()) : new THREE.Vector3(pos[0], pos[1], pos[2]);

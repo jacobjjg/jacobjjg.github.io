@@ -49,6 +49,8 @@ function mergeShips(app, plan) {
       if (!pos) continue;
       const dup = plan.impacts.find((i) => i.targetId === targetId && i.kind === kind && Math.abs(i.t - t) < 25 && Math.hypot(i.pos[0] - pos[0], i.pos[2] - pos[2]) < 45);
       if (dup) continue;
+      // delivered by a weapon of the plan that did not explode (a dud) or whose Impact carries another kind: not a second, unexplained explosion
+      if ((kind === 'bomb_hit' || kind === 'torpedo_hit') && plan.ordnance.some((x) => x.targetId === targetId && (x.result === 'dud' || x.result === 'hit') && Math.abs(x.t1 - t) < 25 && Math.hypot(x.p1[0] - pos[0], x.p1[2] - pos[2]) < 45)) { n.duds = (n.duds || 0) + 1; continue; }
       let k2 = kind;
       if (kind === 'magazine_explosion') {
         // the blast of a neighbour's magazine sweeping this ship (Vestal beside Arizona) is that explosion's effect, not a second one
