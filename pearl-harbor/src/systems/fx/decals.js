@@ -6,7 +6,12 @@ import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END, GLSL_LIGHTING } f
 import { GLSL_NOISE } from '../../core/noise.js';
 import { SIM_EPOCH } from '../../core/timeutil.js';
 
-export const DECAL = { SCORCH: 0, FOAM: 1, SHOCK: 2, SLICK: 3 };
+export const DECAL = { SCORCH: 0, FOAM: 1, SHOCK: 2, SLICK: 3, GLOW: 4 };
+// params per type:
+//   SCORCH  -                                   FOAM   [spread tau s, patch share]
+//   SHOCK   [speed m/s, front width m, max radius m]
+//   SLICK   [grow time s (radius 12 % -> 100 %), drift x m/s, drift z m/s, drift time limit s]   oil spreading and drifting on the water
+//   GLOW    [decay tau s, rise time s]          additive: the light of a fireball on the water (colour = HDR radiance)
 
 const VERT = /* glsl */`
 ${VERT_PARS}
@@ -25,8 +30,14 @@ void main() {
   float age = uSimTime - aTime.x;
   float ext = aPosR.w;
   if (aTime.z > 1.5 && aTime.z < 2.5) ext = min(aPosR.w, aParam.x * age + aParam.y * 3.0);
+  vec3 ctr = aPosR.xyz;
+  if (aTime.z > 2.5 && aTime.z < 3.5) {                 // slick: spreads from its source and drifts with wind and tide
+    float gk = clamp(age / max(aParam.x, 1.0), 0.0, 1.0);
+    ext = aPosR.w * (0.12 + 0.88 * sqrt(gk));
+    ctr.xz += aParam.yz * clamp(age, 0.0, aParam.w);
+  }
   vUv = position.xy; vInfo = vec4(age, aTime.y, aTime.z, aTime.w); vPar = aParam; vColor = aColor;
-  vec3 p = aPosR.xyz + vec3(position.x, 0.0, position.y) * ext;
+  vec3 p = ctr + vec3(position.x, 0.0, position.y) * ext;
   vec4 wp = modelMatrix * vec4(p, 1.0);
   wp.y += uLift.x + uLift.y * length(wp.xyz - cameraPosition);
   vWorld = vec3(wp.xz, ext);
@@ -41,6 +52,7 @@ ${FRAG_PARS}
 ${GLSL_LIGHTING}
 ${GLSL_NOISE}
 uniform vec3 uOrigin;
+uniform vec3 uSkyZenith;
 varying vec2 vUv;
 varying vec4 vInfo;
 varying vec4 vPar;
@@ -52,7 +64,7 @@ void main() {
   if (r >= 1.0) discard;
   float age = vInfo.x, life = vInfo.y, type = vInfo.z, seed = vInfo.w;
   vec2 wxz = vWorld.xy + uOrigin.xz;
-  float a = 0.0;
+  float a = 0.0, add = 0.0, sheen = 0.0;
   if (type < 0.5) {                                  // scorch: ragged dark blot with radial streaks
     float n = phFbm2(vUv * 2.6 + seed);
     float ang = atan(vUv.y, vUv.x);
@@ -74,20 +86,32 @@ void main() {
     float rm = r * vWorld.z, rf = vPar.x * age;
     float w = vPar.y * (1.0 + rf / 400.0);
     float band = exp(-pow((rm - rf) / w, 2.0));
-    float trail = rm < rf ? exp(-(rf - rm) / (w * 7.0)) : 0.0;
+    float trail = rm < rf ? exp(-(rf - rm) / (w * 9.0)) : 0.0;
     float n = phFbm2(wxz * 0.045 + seed);
-    float fadeR = 1.0 - smoothstep(0.45, 1.0, rf / vPar.z);
-    a = (band * (0.55 + 0.45 * n) + trail * 0.45 * smoothstep(0.35, 0.7, n)) * fadeR;
-  } else {                                           // slick: soft irregular patch (oil, wet ash)
-    float n = phFbm2(wxz * 0.12 + seed);
-    a = (1.0 - smoothstep(0.35, 0.95, r + (n - 0.5) * 0.5)) * smoothstep(0.0, vPar.x + 1e-3, age);
+    float n2 = phFbm2(wxz * 0.31 + seed * 3.0);
+    float fadeR = (1.0 - smoothstep(0.35, 1.0, rf / vPar.z)) / (1.0 + rf / 500.0);
+    // the front is a broken line of ruffled water (cat's-paws), not a drawn circle
+    a = (band * smoothstep(0.30, 0.62, n * 0.6 + n2 * 0.4) + trail * 0.5 * smoothstep(0.42, 0.72, n * 0.5 + n2 * 0.5)) * fadeR;
+  } else if (type < 3.5) {                           // slick: ragged streaky patch of fuel oil, thick near the middle, a thin sheen at the rim
+    float n = phFbm2(wxz * 0.035 + seed);
+    float n2 = phFbm2(wxz * 0.21 + seed * 1.7);
+    float body = 1.0 - smoothstep(0.30, 0.95, r + (n - 0.5) * 0.75);
+    a = body * (0.55 + 0.45 * smoothstep(0.3, 0.7, n2)) * smoothstep(0.0, 120.0, age);
     if (life > 0.0) a *= 1.0 - smoothstep(0.6, 1.0, age / life);
+    sheen = (1.0 - body) * body * 4.0;
+  } else {                                           // glow: light of a fireball on the water (additive)
+    float env = (1.0 - exp(-age / max(vPar.y, 1e-3))) * exp(-age / max(vPar.x, 1e-3));
+    float n = phFbm2(wxz * 0.11 + seed);
+    a = exp(-r * r * 4.5) * env * (0.55 + 0.9 * n);
+    add = 1.0;
   }
   a *= vColor.a * (1.0 - smoothstep(0.93, 1.0, r));
   if (a < 0.004) discard;
-  vec3 col = vColor.rgb * phIrradiance(vec3(0.0, 1.0, 0.0));
-  gl_FragColor = vec4(col, a);
+  vec3 col = add > 0.5 ? vColor.rgb : vColor.rgb * phIrradiance(vec3(0.0, 1.0, 0.0));
+  col += sheen * uSkyZenith * 0.25;
+  gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - add));
 }`;
 
 export class DecalField {
@@ -110,6 +134,8 @@ export class DecalField {
     this.material = new THREE.ShaderMaterial({
       name: 'fx-decals', uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG,
       fog: true, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,      // premultiplied: glow decals are additive
     });
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.name = 'fx-decals';

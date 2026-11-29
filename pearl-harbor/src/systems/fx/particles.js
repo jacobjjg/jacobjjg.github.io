@@ -61,6 +61,7 @@ export const EMITTER_DEFAULTS = {
   erode: 0,                     // alpha erosion with age 0..1
   delay: 0,                     // burst: births spread over this many seconds
   trailT: 4, headSize: 1.5,     // streamers: flight / burn time of the head (s), head sprite radius (m)
+  segs: 1,                      // streamers: 16-particle blocks per streamer (count = streamers * 16 * segs); more = smoother arcs
   sortBias: 0,                  // metres toward the camera for depth sorting (layering inside one event)
   lod: 1,                       // LOD aggressiveness multiplier (0 = never reduce)
 };
@@ -191,8 +192,9 @@ void main() {
     life = eTime.z;
     tb = 0.0; age = tl;
   } else {                                  // ---- streamers: block = one streamer, slot 0 = burning head
-    float ks = floor(j / 16.0);
-    float i = j - ks * 16.0;
+    float SEG = max(eAux.w, 16.0);            // particles per streamer (head + SEG - 1 trail puffs)
+    float ks = floor(j / SEG);
+    float i = j - ks * SEG;
     pid = j; salt = 96.0;
     vec3 rk = rnd3(ks, 91.0, seed), rk2 = rnd3(ks, 92.0, seed);
     headV = coneDir(normalize(eDir.xyz), eMisc.w, eDir.w, rk.xy) * mix(eVel.x, eVel.y, pow(rk.z, eStrm.w));
@@ -200,7 +202,7 @@ void main() {
     float t0k = eStrm.z * rk2.y;
     life = eTime.z;
     if (i < 0.5) { head = true; headT = tl - t0k; tb = t0k; age = headT; life = Tk; }
-    else { headT = Tk * (i - 1.0 + rnd3(j, 93.0, seed).x) / 15.0; tb = t0k + headT; age = tl - tb; trailDt = Tk / 15.0; }
+    else { headT = Tk * (i - 1.0 + rnd3(j, 93.0, seed).x) / (SEG - 1.0); tb = t0k + headT; age = tl - tb; trailDt = Tk / (SEG - 1.0); }
   }
   vec3 rA = rnd3(pid, salt, seed), rB = rnd3(pid, salt + 1.0, seed), rC = rnd3(pid, salt + 2.0, seed);
   vec3 rD = rnd3(pid, salt + 3.0, seed), rE = rnd3(pid, salt + 4.0, seed);
@@ -326,7 +328,7 @@ void main() {
     vec3 vv = mat3(modelViewMatrix) * vh;
     float sv2 = length(vv.xy);
     float halfLen = 1.05 * sv2 * trailDt;
-    if (halfLen > sz && sv2 > 1e-3) { vec2 ax = vv.xy / sv2; cs = vec2(ax.y, -ax.x); ext.y = halfLen; }
+    if (halfLen > 0.6 * sz && sv2 > 1e-3) { vec2 ax = vv.xy / sv2; cs = vec2(ax.y, -ax.x); ext.y = max(sz, halfLen); }
   }
   vec2 c = position.xy * ext;
   vec2 q = vec2(cs.x * c.x - cs.y * c.y, cs.y * c.x + cs.x * c.y);
@@ -408,7 +410,8 @@ void main() {
     col += (vCol + 0.05) * vGlow * (0.6 - 0.4 * N.y);     // fire light from below
     // incandescence: a hot particle glows all over, a cooling one only through its crevices
     float hotness = clamp(max(vEmis.r, vEmis.g) * 0.3, 0.0, 1.0);
-    col += vEmis.rgb * mix(0.12 + 0.88 * tx.b * tx.b, 0.6 + 0.4 * tx.b, hotness);
+    float hw = mix(0.05 + 0.95 * tx.b * tx.b, 0.30 + 0.70 * tx.b, hotness);
+    col += vEmis.rgb * hw * vec3(1.0, 0.40 + 0.85 * hw, 0.20 + 1.6 * hw * hw);   // lumps cool to deep red first, crevices stay yellow-orange
   }
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
@@ -532,11 +535,12 @@ export class ParticleField {
     const row = this.freeRows.pop();
     const q = this.qScale;
     let count;
-    if (d.mode === MODE.STREAMER) count = Math.max(BLOCK, Math.round(d.count * Math.min(1, 0.4 + 0.6 * q) / BLOCK) * BLOCK);
+    const seg = BLOCK * Math.max(1, Math.round(d.segs || 1));          // streamers: particles per streamer
+    if (d.mode === MODE.STREAMER) count = Math.max(seg, Math.round(d.count * Math.min(1, 0.4 + 0.6 * q) / seg) * seg);
     else count = Math.max(BLOCK, Math.round(d.count * q / BLOCK) * BLOCK);
     const sizeScale = d.mode === MODE.STREAMER ? 1 : Math.pow(Math.max(d.count, BLOCK) / count, d.mode === MODE.PLUME ? 0.4 : 0.33);
     const em = {
-      row, def: d, group, count, octaves: Math.max(1, d.octaves | 0), sizeScale,
+      row, def: d, group, count, seg, octaves: Math.max(1, d.octaves | 0), sizeScale,
       steady, wrapP: 16 * d.life,
       t0: d.t0, dur: (Number.isFinite(d.t1) ? d.t1 : 1e7) - d.t0,
       seed: (d.seed != null ? d.seed : (hashStr(group.id) % 9973) + group.emitters.length * 131) % 16000,
@@ -585,7 +589,7 @@ export class ParticleField {
     let mf = 1 / (6 + 0.5 * d.radius), wrapN = 4194304, mPeriod = 1e6;
     if (em.steady) { mPeriod = Math.max(1, Math.round(em.wrapP * mf)); mf = mPeriod / em.wrapP; wrapN = 16 * em.count; }
     set(22, em.sizeScale, wrapN, mf, mPeriod);
-    set(23, d.tilesOld, 1, d.mode === MODE.PLUME && d.sizeK > 0 && !d.stretch ? 3.5 : 0, 0);
+    set(23, d.tilesOld, 1, d.mode === MODE.PLUME && d.sizeK > 0 && !d.stretch ? 3.5 : 0, em.seg);
   }
 
   // ---- anchors -----------------------------------------------------------------------------

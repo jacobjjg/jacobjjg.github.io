@@ -17,11 +17,11 @@ import { MARK_COLORS, INSIGNIA, COLORS } from './palette.js';
 export const MAX_SLOTS = 12;
 export const SLOT_KIND = { roundel: 1, text1: 2, text2: 3, const: 4, bands: 5, stripes: 6, rudder: 7 };
 /** Marking bit layout of iD.w (see packMarks). */
-export const MARK_BIT = { RUDDER: 15, RING: 16, NO_FUSE_ROUNDEL: 17 };
+export const MARK_BIT = { RUDDER: 15, RING: 16, NO_FUSE_ROUNDEL: 17, EDGE: 18 };
 
-export function packMarks({ nat = 0, bands = 0, bandColor = 0, stripes = 0, stripeColor = 0, codeColor = 0, rudder = false, ring = false, noFuseRoundel = false }) {
+export function packMarks({ nat = 0, bands = 0, bandColor = 0, stripes = 0, stripeColor = 0, codeColor = 0, rudder = false, ring = false, noFuseRoundel = false, edge = false }) {
   return (nat & 3) | ((bands & 3) << 2) | ((bandColor & 7) << 4) | ((stripes & 3) << 7) | ((stripeColor & 7) << 9) | ((codeColor & 7) << 12)
-    | (rudder ? 1 << 15 : 0) | (ring ? 1 << 16 : 0) | (noFuseRoundel ? 1 << 17 : 0);
+    | (rudder ? 1 << 15 : 0) | (ring ? 1 << 16 : 0) | (noFuseRoundel ? 1 << 17 : 0) | (edge ? 1 << 18 : 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -198,6 +198,8 @@ flat varying vec4 vIA;
 flat varying vec4 vID;
 
 float phLine( float f, float target ) { float d = abs( f - target ) / max( fwidth( f ), 1e-6 ); return 1.0 - smoothstep( 0.6, 1.5, d ); }
+// line of half-width w pixels (canopy frames keep their true width close up)
+float phLineW( float f, float target, float w ) { float d = abs( f - target ) / max( fwidth( f ), 1e-6 ); return 1.0 - smoothstep( w - 0.5, w + 0.6, d ); }
 float phPeriodic( float f ) { float d = abs( fract( f + 0.5 ) - 0.5 ) / max( fwidth( f ), 1e-6 ); return 1.0 - smoothstep( 0.6, 1.5, d ); }
 // signed distance to a regular five-pointed star of outer radius 1, one point up (after Inigo Quilez)
 float phStar( vec2 p ) {
@@ -238,6 +240,7 @@ vec3 phSkyReflect( vec3 dirW, float rough ) {
 }
 
 float phAlpha;
+float phFrameA;
 void phPaint( out vec3 albedo, out float rough, out float metal ) {
   int part = int( vA.x + 0.5 );
   int row = int( vIA.x + 0.5 ) * 3;
@@ -257,17 +260,19 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
   rough = mix( pm.z, pm.x, isUp );
   metal = mix( pm.w, pm.y, isUp );
   phAlpha = 1.0;
+  phFrameA = 0.0;
   float decal = 0.0;
 
   if ( camo ) {
     // blotches of a second upper colour
-    if ( sp.w > 0.0 ) {
+    bool paintTop = part != ${PART.COWL} && part != ${PART.ANTIGLARE};
+    if ( sp.w > 0.0 && paintTop ) {
       vec3 mot = texelFetch( uPal, ivec2( ${PAL_COL_MOTTLE}, row ), 0 ).rgb;
       float mm = smoothstep( 0.5, 0.56, phFbm3( rp * vec3( 0.75, 0.9, 0.75 ) + seed + 7.3 ) ) * isUp;
       albedo = mix( albedo, mot, mm * 0.92 );
     }
     // thin, chipped field-applied paint showing the finish underneath
-    if ( sp.x > 0.0 ) {
+    if ( sp.x > 0.0 && paintTop ) {
       // wear concentrates where crews walk and along leading edges; elsewhere only scattered scuffs
       float area = smoothstep( 0.35, 0.75, phFbm3( rp * vec3( 0.9, 0.9, 0.5 ) + seed * 3.1 ) );
       float fleck = phNoise3( rp * vec3( 26.0, 26.0, 9.0 ) + seed ) * 0.65 + phNoise3( rp * 60.0 ) * 0.35;
@@ -280,6 +285,7 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
     // ---- markings -------------------------------------------------------------------------------------
     int marks = int( vID.w + 0.5 );
     int nat = marks & 3;
+    bool edged = ( ( marks >> ${MARK_BIT.EDGE} ) & 1 ) == 1;
     vec3 gn = normalize( vRestN ) * ( gl_FrontFacing ? 1.0 : - 1.0 );
     for ( int i = 0; i < uSlotN; i ++ ) {
       vec4 SA = uSlotA[ i ];
@@ -296,6 +302,7 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
         for ( int b = 0; b < nb; b ++ ) {
           float zc = SB.x + ( float( b ) - float( nb - 1 ) * 0.5 ) * SB.w;
           float a = 1.0 - smoothstep( SB.z - pxm, SB.z + pxm, abs( rp.z - zc ) );
+          if ( edged ) { float ae = ( 1.0 - smoothstep( SB.z + 0.028 - pxm, SB.z + 0.028 + pxm, abs( rp.z - zc ) ) ) * clamp( 0.05 / pxm, 0.0, 1.0 ); albedo = mix( albedo, uMarkCol[ 0 ], ae ); decal = max( decal, ae ); }
           albedo = mix( albedo, uMarkCol[ ( marks >> 4 ) & 7 ], a ); decal = max( decal, a );
         }
         continue;
@@ -305,6 +312,7 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
         for ( int b = 0; b < ns; b ++ ) {
           float yc = b < 2 ? SB.x + float( b ) * SB.w : SB.y;
           float a = 1.0 - smoothstep( SB.z - pxm, SB.z + pxm, abs( rp.y - yc ) );
+          if ( edged ) { float ae = ( 1.0 - smoothstep( SB.z + 0.02 - pxm, SB.z + 0.02 + pxm, abs( rp.y - yc ) ) ) * clamp( 0.04 / pxm, 0.0, 1.0 ); albedo = mix( albedo, uMarkCol[ 0 ], ae ); decal = max( decal, ae ); }
           albedo = mix( albedo, uMarkCol[ ( marks >> 9 ) & 7 ], a ); decal = max( decal, a );
         }
         continue;
@@ -371,8 +379,9 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
   else if ( part == ${PART.FIN} ) wk = max( wk, phPeriodic( rp.y / uPanel.y ) );
   if ( part == ${PART.GLASS} ) {
     vec3 fr = texelFetch( uPal, ivec2( ${PART.FRAME}, row ), 0 ).rgb;
-    float a = sx * clamp( 0.06 / pxm, 0.0, 1.0 );
-    albedo = mix( albedo, fr, a ); rough = mix( rough, 0.6, a );
+    float fw = clamp( 0.021 / pxm, 0.75, 8.0 );
+    float a = max( phLineW( vA.z, 1.0, fw ), phLineW( vA.w, 1.0, fw ) ) * clamp( 0.09 / pxm, 0.0, 1.0 );
+    albedo = mix( albedo, fr, a ); rough = mix( rough, 0.6, a ); phFrameA = a;
   } else {
     float dark = max( sx * clamp( 0.016 / pxm, 0.0, 1.0 ) * 0.78, wk * clamp( 0.006 / pxm, 0.0, 1.0 ) * 0.5 );
     albedo *= 1.0 - dark * ( 1.0 - decal * 0.5 );
@@ -435,7 +444,7 @@ const FRAG_GLASS_ALPHA = /* glsl */`
 #ifdef PH_GLASS
 {
   float phF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-  diffuseColor.a = clamp( 0.2 + 0.65 * phF + dot( totalSpecular, vec3( 0.3333 ) ) * 1.6, 0.0, 1.0 );
+  diffuseColor.a = clamp( max( 0.26 + 0.6 * phF + dot( totalSpecular, vec3( 0.3333 ) ) * 1.6, phFrameA ), 0.0, 1.0 );
 }
 #endif
 #include <opaque_fragment>
@@ -529,23 +538,30 @@ export function makePropDiscMaterial(app) {
         ${FRAG_BEGIN}
         float r = length( vQ );
         if ( r > 1.0 ) discard;
-        // blurred blade: fraction of the circumference swept by blade chord at this radius
-        float chord = mix( 0.16, 0.2, smoothstep( 0.15, 0.55, r ) ) * ( 1.0 - smoothstep( 0.8, 1.0, r ) * 0.6 );
-        float cov = clamp( vTip.w * chord / ( 6.2832 * max( r, 0.08 ) ), 0.0, 1.0 );
+        float nb = floor( vTip.w + 0.01 );
+        bool darkBack = fract( vTip.w ) > 0.25;
+        // blurred blade: fraction of the circumference swept by the blade at this radius (round shank at the
+        // root, widest near 60 % radius, narrowing to the tip) - a film frame shows a faint veil, not a plate
+        float chord = mix( 0.06, 0.19, smoothstep( 0.14, 0.52, r ) ) * ( 1.0 - smoothstep( 0.78, 1.0, r ) * 0.6 );
+        float cov = clamp( nb * chord / ( 6.2832 * max( r, 0.14 ) ), 0.0, 1.0 );
         // stroboscopic blade ghosts, as a film camera records them
         float ang = atan( vQ.y, vQ.x ) + uSimTime * 9.0 + vTint.r * 40.0;
-        float ghost = pow( abs( cos( ang * vTip.w * 0.5 ) ), 10.0 );
-        float a = cov * ( 0.38 + 1.1 * ghost ) * vTint.a;
-        a *= 1.0 - smoothstep( 0.965, 1.0, r );
-        vec3 col = mix( vTint.rgb, vTip.rgb, smoothstep( 0.9, 0.93, r ) );
+        float ghost = pow( abs( cos( ang * nb * 0.5 ) ), 14.0 );
+        float a = cov * ( 0.3 + 1.0 * ghost ) * vTint.a;
+        a *= 1.0 - smoothstep( 0.95, 1.0, r );
         vec3 n = normalize( vNw );
         vec3 v = normalize( cameraPosition - vPw );
-        if ( dot( n, v ) < 0.0 ) n = - n;
+        float facing = dot( n, v );
+        vec3 base = vTint.rgb;
+        // Japanese naval propellers: polished faces, backs painted dark against glare
+        if ( darkBack && facing < 0.0 ) base = vec3( 0.045, 0.035, 0.03 );
+        vec3 col = mix( base, vTip.rgb, smoothstep( 0.9, 0.925, r ) * ( 1.0 - smoothstep( 0.955, 0.98, r ) ) );
+        if ( facing < 0.0 ) n = - n;
         vec3 lit = col * phIrradianceWrap( n, 0.5 );
-        // sun flash on the polished disc
-        float fl = pow( max( dot( reflect( - uSunDir, n ), v ), 0.0 ), 60.0 );
-        lit += uSunColor * 3.14159 * fl * 0.5;
-        a = clamp( a + fl * cov * 2.0, 0.0, 0.85 );
+        // sun flash on the disc (polished faces only)
+        float fl = pow( max( dot( reflect( - uSunDir, n ), v ), 0.0 ), 90.0 ) * ( darkBack && facing < 0.0 ? 0.15 : 1.0 );
+        lit += uSunColor * 3.14159 * fl * 0.35;
+        a = clamp( a + fl * cov * 1.5, 0.0, 0.6 );
         gl_FragColor = vec4( lit, a );
         ${FRAG_END}
       }`,

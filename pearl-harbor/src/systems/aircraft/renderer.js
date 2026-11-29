@@ -97,6 +97,7 @@ export function resolveVariant(typeId, variant) {
     marks = packMarks({
       nat: 1, bands: C.bands, bandColor: C.band, stripes: Math.min(leader, 3),
       stripeColor: dark || redTail ? MC.yellow : C.stripe, codeColor: redTail ? MC.white : MC.red, ring: !!v.ring,
+      edge: C.band === MC.white && !dark,        // white bands / stripes on grey aircraft carry a thin red edging [env]
     });
   } else if (meta.nat === 'army') {
     if (!scheme) scheme = meta.schemes[0];
@@ -119,7 +120,7 @@ export function resolveVariant(typeId, variant) {
   const r = {
     row: SCHEME_INDEX[scheme], scheme, seed, code: code1, code2,
     c1a: packGlyphs(code1.slice(0, 4)), c1b: packGlyphs(code1.slice(4, 8)), c2: packGlyphs(code2.slice(0, 4)), marks,
-    disc: new THREE.Color(disc[0]), tip: new THREE.Color(disc[1]), speck: up.multiplyScalar(0.8),
+    disc: new THREE.Color(disc[0]), tip: new THREE.Color(disc[1]), speck: up.multiplyScalar(0.8), back: scheme.startsWith('ijn') ? 0.5 : 0,
   };
   if (variant) Object.defineProperty(variant, '__ac', { value: r, enumerable: false, configurable: true, writable: true });
   return r;
@@ -408,7 +409,7 @@ export class AircraftRenderer {
           for (let c = 0; c < 16; c++) dm[d16 + c] = m[o + c];
           dHub[d4] = pr.c[0]; dHub[d4 + 1] = pr.c[1]; dHub[d4 + 2] = pr.c[2] - 0.03; dHub[d4 + 3] = pr.r;
           dTint[d4] = v.disc.r; dTint[d4 + 1] = v.disc.g; dTint[d4 + 2] = v.disc.b; dTint[d4 + 3] = op;
-          dTip[d4] = v.tip.r; dTip[d4 + 1] = v.tip.g; dTip[d4 + 2] = v.tip.b; dTip[d4 + 3] = pr.n;
+          dTip[d4] = v.tip.r; dTip[d4 + 1] = v.tip.g; dTip[d4 + 2] = v.tip.b; dTip[d4 + 3] = pr.n + v.back;
           nd++;
         }
       }
@@ -506,7 +507,7 @@ export function buildAircraft(type, options = {}) {
       sh.props.forEach((pr, e) => {
         discGeo.getAttribute('iHub').setXYZW(e, pr.c[0], pr.c[1], pr.c[2] - 0.03, pr.r);
         discGeo.getAttribute('iTint').setXYZW(e, v.disc.r, v.disc.g, v.disc.b, op);
-        discGeo.getAttribute('iTip').setXYZW(e, v.tip.r, v.tip.g, v.tip.b, pr.n);
+        discGeo.getAttribute('iTip').setXYZW(e, v.tip.r, v.tip.g, v.tip.b, pr.n + v.back);
         disc.setMatrixAt(e, new THREE.Matrix4());
       });
       for (const n of ['iHub', 'iTint', 'iTip']) discGeo.getAttribute(n).needsUpdate = true;

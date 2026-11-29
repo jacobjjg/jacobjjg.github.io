@@ -6,6 +6,12 @@
 //   app.height.normal(x, z, out)
 //   app.height.raster('island' | 'harbor')  -> { w, h, rect, heights: Float32Array, water: Uint8Array }
 //   app.height.texture('island' | 'harbor') -> THREE.DataTexture, RG half-float: R = metres, G = water (0..1)
+//   app.height.corrections     the parsed assets/geo/harbor1941.json once applied (null otherwise)
+//
+// The rasters are the PRESENT-DAY shoreline.  assets/geo/harbor1941.json lists what differed in 1941
+// ({ water: [{ id, polygon [[x,z]..], depth, bank?, basis, note }], land: [{ id, polygon, elevation, bank?, basis, note }] },
+// world metres); applyCorrections() burns it into the rasters right after they load - in the browser (load) and in
+// node (tools/node-env.mjs) alike - so at / isWater / depth / raster() / texture() all describe the 1941 harbor.
 //
 // Height PNG encoding: v = R*256 + G ; metres = v*0.05 - 600 ; B = 255 on water.
 import * as THREE from 'three';
@@ -73,6 +79,53 @@ function sampleWater(r, x, z) {
   const j = Math.max(0, Math.min(r.h - 1, Math.floor((z - r.rect.z0) / (r.rect.z1 - r.rect.z0) * r.h)));
   return r.water[j * r.w + i] === 1;
 }
+
+/**
+ * Burn one correction polygon into a raster.  Water: pixel centres inside become water, the bed follows a bank profile
+ * (a 1:4 shelf next to the edge, full `depth` from `bank` metres in), land pixels just outside are trimmed to the same
+ * 1:4 plane so that the bilinear zero contour - the shoreline the terrain mesh draws - runs along the polygon edge
+ * instead of the pixel stair-steps.  Land: pixel centres inside become land at `elevation` (0.5 m at the very edge).
+ */
+function paintPolygon(r, c, water) {
+  const P = c.polygon, n = P.length;
+  if (!P || n < 3) return 0;
+  const px = (r.rect.x1 - r.rect.x0) / r.w, pz = (r.rect.z1 - r.rect.z0) / r.h;
+  const bank = Math.max(1, c.bank ?? (water ? 12 : 3)), band = water ? Math.max(px, pz) * 1.5 : 0;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of P) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
+  const i0 = Math.max(0, Math.floor((x0 - band - r.rect.x0) / px)), i1 = Math.min(r.w - 1, Math.ceil((x1 + band - r.rect.x0) / px));
+  const j0 = Math.max(0, Math.floor((z0 - band - r.rect.z0) / pz)), j1 = Math.min(r.h - 1, Math.ceil((z1 + band - r.rect.z0) / pz));
+  const K = 0.25, shelf = Math.min(8, bank * 0.5), shelfD = Math.max(0.5, K * shelf), depth = Math.max(0.6, c.depth ?? 12), elev = Math.max(0.5, c.elevation ?? 2);
+  let changed = 0;
+  for (let j = j0; j <= j1; j++) {
+    const z = r.rect.z0 + (j + 0.5) * pz;
+    for (let i = i0; i <= i1; i++) {
+      const x = r.rect.x0 + (i + 0.5) * px;
+      let ins = false, d2 = Infinity;
+      for (let a = 0, b = n - 1; a < n; b = a++) {
+        const ax = P[a][0], az = P[a][1], bx = P[b][0], bz = P[b][1];
+        if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) ins = !ins;
+        const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)) : 0;
+        const qx = ax + ex * t - x, qz = az + ez * t - z, q2 = qx * qx + qz * qz;
+        if (q2 < d2) d2 = q2;
+      }
+      const d = Math.sqrt(d2), k = j * r.w + i;
+      if (water) {
+        if (ins) {
+          let u = (d - shelf) / Math.max(0.01, bank - shelf); u = u < 0 ? 0 : u > 1 ? 1 : u;
+          const bed = d <= shelf ? Math.max(0.5, K * d) : shelfD + (depth - shelfD) * u * u * (3 - 2 * u);
+          if (r.water[k] !== 1 || r.heights[k] > -bed) changed++;
+          r.water[k] = 1; if (r.heights[k] > -bed) r.heights[k] = -bed;
+        } else if (d < band && r.water[k] !== 1) { const top = Math.max(0.5, K * d); if (r.heights[k] > top) r.heights[k] = top; }
+      } else if (ins) {
+        const top = Math.max(0.5, elev * Math.min(1, d / bank));
+        if (r.water[k] !== 0) changed++;
+        r.water[k] = 0; if (r.heights[k] < top) r.heights[k] = top;
+      }
+    }
+  }
+  return changed;
+}
 const inside = (rect, x, z, margin = 0) => x >= rect.x0 + margin && x <= rect.x1 - margin && z >= rect.z0 + margin && z <= rect.z1 - margin;
 
 export class HeightField {
@@ -81,6 +134,7 @@ export class HeightField {
     this.textures = {};
     this.synthetic = true;
     this.feather = 400; // metres over which the harbor raster blends into the island raster at its edge
+    this.corrections = null; // assets/geo/harbor1941.json once applied
   }
 
   /** baseUrl ends with '/'.  Tries the 1941-corrected rasters first. */
@@ -92,13 +146,34 @@ export class HeightField {
       console.warn(`[height] ${names[0]} not found - using synthetic stand-in terrain`);
       return synthetic(rect, fw, fh);
     };
-    const [island, harbor] = await Promise.all([
+    const [island, harbor, corrections] = await Promise.all([
       tryLoad(['island_height.png', 'island_height41.png'], RECT_ISLAND, lowMemory ? 320 : 640, lowMemory ? 256 : 512),
       tryLoad(['harbor_height.png', 'harbor_height41.png'], RECT_HARBOR, 512, 512),
+      fetch(baseUrl + 'harbor1941.json').then((res) => (res.ok ? res.json() : null)).catch(() => null),
     ]);
     this.rasters.island = island;
     this.rasters.harbor = harbor;
     this.synthetic = island.synthetic || harbor.synthetic;
+    if (corrections) this.applyCorrections(corrections); else console.warn('[height] harbor1941.json not found - present-day shoreline');
+    return this;
+  }
+
+  /**
+   * Apply the 1941 shoreline corrections (see the header) to the loaded rasters: all `water` entries in order, then all
+   * `land` entries (land wins where they overlap - a pier standing in a re-opened slip).  Synthetic stand-in terrain is
+   * left alone.  Call before anything samples the field; cached textures are dropped.
+   */
+  applyCorrections(c) {
+    if (!c || this.corrections) return this;
+    const stats = { water: 0, land: 0, pixels: 0 };
+    for (const name of ['harbor', 'island']) {
+      const r = this.rasters[name];
+      if (!r || r.synthetic) continue;
+      for (const w of c.water || []) { stats.pixels += paintPolygon(r, w, true); if (name === 'harbor') stats.water++; }
+      for (const l of c.land || []) { stats.pixels += paintPolygon(r, l, false); if (name === 'harbor') stats.land++; }
+    }
+    for (const k of Object.keys(this.textures)) { this.textures[k].dispose(); delete this.textures[k]; }
+    this.corrections = c; this.correctionStats = stats;
     return this;
   }
 

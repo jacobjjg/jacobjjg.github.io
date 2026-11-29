@@ -59,11 +59,16 @@ function loadHeightRaster(names, rect) {
   return null;
 }
 
-export async function createNodeApp({ requireTerrain = false } = {}) {
+/** `corrections: false` leaves the present-day rasters untouched (QA: before / after assets/geo/harbor1941.json). */
+export async function createNodeApp({ requireTerrain = false, corrections = true } = {}) {
   const height = new HeightField();
   const island = loadHeightRaster(['island_height.png', 'island_height41.png'], geo.RECT_ISLAND);
   const harbor = loadHeightRaster(['harbor_height.png', 'harbor_height41.png'], geo.RECT_HARBOR);
-  if (island && harbor) { height.rasters.island = island; height.rasters.harbor = harbor; height.synthetic = false; }
+  if (island && harbor) {
+    height.rasters.island = island; height.rasters.harbor = harbor; height.synthetic = false;
+    const c41 = path.join(ROOT, 'assets/geo/harbor1941.json'); // the same correction step HeightField.load() runs in the browser
+    if (corrections && fs.existsSync(c41)) height.applyCorrections(JSON.parse(fs.readFileSync(c41, 'utf8')));
+  }
   else if (requireTerrain) throw new Error('terrain rasters missing in assets/geo');
   const data = {};
   const app = {
