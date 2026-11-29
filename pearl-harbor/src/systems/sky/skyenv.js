@@ -125,7 +125,7 @@ export const LOOK = {
     // ground bounce: under the deck about half the ground is out of the sun
     groundSun: 0.5,
     // haze and visible sky toward grey: base fog colour (luminance kept), the sun's glow in the haze, the sky colours
-    fogMix: 0.6, glowCut: 0.55, skyMix: 0.7,
+    fogMix: 0.6, glowCut: 0.35, skyMix: 0.7,
     // footprint of the cover average (m): radius = clamp(1.2 x height below the base, min, max)
     footprintMin: 600, footprintMax: 3000,
   },

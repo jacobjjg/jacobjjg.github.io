@@ -390,13 +390,13 @@ function magazineArizona(imp, c) {
   //    one draws a curved arc: a burning head, a glowing stretch behind it, then a thin trail that darkens and drifts
   //    (fs3: 36 thin dark trails all leaving the fireball's rim drew a regular 'hedgehog' of radial dashes; fewer, unequal ones whose
   //    trails swell into soft smoke and fade, and the tumbling fragments below carry the debris)
-  e.push(streamers(T, 18, 50 * s, 220 * s, { segs: 3, flight: 7.5, trailLife: 6.5, head: 1.2 * s, size: 0.9 * s, grow: 6 * s, growTau: 2.2, drag: 0.5, cone: 1.3, coneMin: 0.25, radius: 12 * s,
-    colA: mul3(COLOR.oilYoung, 0.7), colB: COLOR.oilOld, emis: [3.2, 0.7, 0.06], emisTau: 0.35, alpha: 0.55, floorY: 0, delay: 0.6, speedPow: 1.6, sortBias: 30 }));
+  e.push(streamers(T, 24, 50 * s, 220 * s, { segs: 3, flight: 7.5, trailLife: 6.5, head: 1.2 * s, size: 0.9 * s, grow: 6 * s, growTau: 2.2, drag: 0.5, cone: 1.3, coneMin: 0.25, radius: 12 * s,
+    colA: mul3(COLOR.oilYoung, 0.7), colB: COLOR.oilOld, emis: [3.2, 0.7, 0.06], emisTau: 0.35, alpha: 0.65, floorY: 0, delay: 0.6, speedPow: 1.6, sortBias: 30 }));
   //    plating and fittings: a few fast pieces flung far, most of them heavy and slow - they tumble (the shader turns each one
   //    edge-on and face-on), arc over and rain back down around the hull (drag stops them within seconds; then they fall at
   //    15 - 25 m/s).  Short motion streaks only: long radial dashes all pointing away from the fireball read as a 'hedgehog'
   e.push(chunks(T, 48, 40 * s, 150 * s, { size: 0.55 * s, life: 13, drag: 0.42, radius: 10 * s, floorY: 0, cone: 1.2, streak: 0.009 }));
-  e.push(chunks(T, 112, 10 * s, 55 * s, { size: 0.8 * s, life: 11, drag: 0.5, radius: 15 * s, floorY: 0, cone: 1.05, streak: 0.005 }));
+  e.push(chunks(T, 112, 10 * s, 55 * s, { size: 1.2 * s, life: 11, drag: 0.5, radius: 15 * s, floorY: 0, cone: 1.05, streak: 0.005 }));
   // 6. burning powder grains and embers raining down for a quarter of a minute
   e.push(sparks(T, 96, 25 * s, 130 * s, { life: 13, drag: 0.6, size: 0.36 * s, streak: 0.018, emis: [3.4, 0.8, 0.07], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
   e.push(sparks(T, 96, 60 * s, 200 * s, { life: 1.6, drag: 0.9, size: 0.42 * s, streak: 0.026, emis: [9, 3.6, 0.7], radius: 10 * s, floorY: 0, cone: 1.4 }));

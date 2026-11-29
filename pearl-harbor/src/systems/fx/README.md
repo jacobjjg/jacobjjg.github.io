@@ -243,7 +243,7 @@ hence the 220 m gap for particles.
 - **Debris fragments (fs3)**: particles of the DEBRIS tile tumble at a steady 5-18 rad/s (they do not settle like smoke) and
   turn edge-on and face-on (width x 0.22-1, brightness x 0.55-1). The Arizona magazine throws 48 fast pieces (40-150 m/s, drag
   0.42) and 112 heavy slow ones (10-55 m/s, drag 0.5) that arc over and rain back around the hull, with short motion streaks;
-  18 unequal smoke-trailed streamers (was 36 thin dark ones: a regular 'hedgehog' of radial dashes) whose trails swell into
+  24 unequal smoke-trailed streamers (was 36 thin dark ones: a regular 'hedgehog' of radial dashes) whose trails swell into
   soft smoke and fade within ~6 s.
 - **Ramming (fs3)**: k 2.2 at the default size: a 160-drop burst out to both sides of the stem, a sheet up the stem as the
   forefoot rides over the boat, heavy drops falling back, a 9 s boil of churned white water where the boat was forced under,
@@ -268,7 +268,7 @@ emitters, 313 decals, CPU median 0.2-0.4 ms per frame (p90 0.4-0.5 ms; a frame t
 1-5 ms, the first frame after a seek 5-15 ms); Hickam flight line 08:10 at `high` 21.6 k particles (the maximum seen;
 pool 60 k), Arizona 08:06:10 13.8 k. At `medium` the same views use 6.7 k / 11.6 k / 10.8 k.
 Draw calls: 2 (particles, decals) + 4 pooled lights (no draw calls). Triangles: 2 per particle.
-Streamers cost `16 x segs` particles each: Arizona 18 x 48 = 864 (fs3; was 36), Shaw 72 x 48 = 3 456, a bomb hit 10 x 32 = 320. Arizona debris chunks 48 + 112 (was 96).
+Streamers cost `16 x segs` particles each: Arizona 24 x 48 = 1 152 (fs3; was 36), Shaw 72 x 48 = 3 456, a bomb hit 10 x 32 = 320. Arizona debris chunks 48 + 112 (was 96).
 Nothing is allocated per frame by this system (plan queries allocate inside the plan, at most 4 per sim second).
 fw2, full application at `medium`, load 24-26 on the shared 4-core machine: steady frames 0.6-0.9 ms; smoke-shadow rebuild
 (once per sim second and on a cut) 1.6-30 ms with 200-2 150 blobs (median about 8 ms; expect a third of that unloaded);

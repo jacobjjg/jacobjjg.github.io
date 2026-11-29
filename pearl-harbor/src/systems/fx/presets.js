@@ -225,11 +225,13 @@ export const EMITTER_PRESETS = {
   funnel_smoke_underway: (o) => {
     const r = o.radius || 2.0, k = o.strength != null ? o.strength : 0.5, H = o.rise || 45;
     return [{
-      mode: MODE.PLUME, life: 110, octaves: 6, count: 32, radius: r, dir: [0, 1, 0], speed: [4, 8], drag: 0.8,
-      rise: H, riseTau: H / 3.4, wInf: 0.08, wind: 1, windTau: 2.0, betaH: 0.3, betaX: 0.09, flat: 0.6, turb: 0.45,
-      size: r * 1.25, sizeK: 0.65, sizeVar: 0.3, colA: mix3(lin(0x6a645c), COLOR.funnel, k), colB: COLOR.funnelOld, colTau: 35,
-      alpha: 0.08 + 0.28 * k, fadeIn: 0.4, fadeOut: 0.55, densRef: r * (2.5 + 4 * k), erode: 0.55, tile0: TILE.PUFF, tiles: TILE.PUFFS,
-      roll: 0.6, shadow: 0.3 + 0.25 * k,
+      // fs3: opacity grows with the square of the strength, so a destroyer at speed (0.2) leaves a thin light haze (a heavy
+      // brown column from one of Ward's funnels at 06:45 before) while a battleship forcing her boilers (0.5) stays a plume
+      mode: MODE.PLUME, life: 50 + 120 * k, octaves: k < 0.35 ? 5 : 6, count: 32, radius: r, dir: [0, 1, 0], speed: [4, 8], drag: 0.8,
+      rise: H, riseTau: H / 3.4, wInf: 0.08, wind: 1, windTau: 2.0, betaH: 0.3 + 0.2 * (1 - k), betaX: 0.09 + 0.05 * (1 - k), flat: 0.6, turb: 0.45,
+      size: r * 1.25, sizeK: 0.65, sizeVar: 0.3, colA: mix3(lin(0x8c877f), COLOR.funnel, k), colB: mix3(lin(0x9a968f), COLOR.funnelOld, k), colTau: 35,
+      alpha: 0.02 + 0.12 * k + 0.4 * k * k, fadeIn: 0.4, fadeOut: 0.55, densRef: r * (2.5 + 4 * k), erode: 0.55 + 0.2 * (1 - k), tile0: TILE.PUFF, tiles: k < 0.35 ? TILE.PUFFS + TILE.WISPS : TILE.PUFFS,
+      roll: 0.6, shadow: 0.15 + 0.4 * k,
     }];
   },
   // dust kicked up from coral / earth (taxiing aircraft, vehicles, collapsing structures)

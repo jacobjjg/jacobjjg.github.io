@@ -39,7 +39,7 @@ void main() {
     // under a cloud deck (round 4): toward the CIE overcast sky, Lz (1 + 2 sin el) / 3 - a level surface then receives about
     // SkyState.oc.ambientSky, and glossy steel mirrors a grey sky instead of a blue one
     // (toward the horizon the deck's base melts into the haze, as the visible sky does)
-    if (uEnvOvercast.a > 0.0) col = mix(col, mix(phSkyFog(d), uEnvOvercast.rgb * ((1.0 + 2.0 * d.y) / 3.0), smoothstep(0.0, 0.3, d.y)), uEnvOvercast.a);
+    if (uEnvOvercast.a > 0.0) col = mix(col, mix(phSkyFog(d), uEnvOvercast.rgb * ((1.0 + 2.0 * d.y) / 3.0), smoothstep(0.0, 0.5, d.y)), uEnvOvercast.a);
   } else {
     float dist = uEnvGround.a / max(-d.y, 2e-3);
     col = mix(uEnvGround.rgb, phSkyFog(d), 1.0 - exp(-uEnvFog * dist));

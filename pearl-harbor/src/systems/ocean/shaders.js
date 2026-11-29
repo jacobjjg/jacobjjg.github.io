@@ -599,7 +599,7 @@ void main() {
   // lights the scene with (Lz (1 + 2 sin el) / 3); the cloud mirror below still draws the cloud field's own pattern on top
   // toward the horizon the deck's base melts into the haze (the sky system's fog colour), as the visible sky does
 #ifdef OC_USE_SKY
-  if (uOcOvercast.a > 0.0) refl = mix(refl, mix(phSkyFog(Rv), uOcOvercast.rgb * ((1.0 + 2.0 * Rv.y) / 3.0), smoothstep(0.0, 0.3, Rv.y)), uOcOvercast.a);
+  if (uOcOvercast.a > 0.0) refl = mix(refl, mix(phSkyFog(Rv), uOcOvercast.rgb * ((1.0 + 2.0 * Rv.y) / 3.0), smoothstep(0.0, 0.5, Rv.y)), uOcOvercast.a);
 #endif
 #ifdef PH_CLOUD_SHADOW
   if (F > 0.03) {
