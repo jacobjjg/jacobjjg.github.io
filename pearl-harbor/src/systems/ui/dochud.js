@@ -100,8 +100,13 @@ export class DocHud {
     this.titleSwap.set(title ? `${title.kicker || ''}|${title.text || ''}|${title.sub || ''}` : '', title, snap);
 
     // ---- lower third ----
+    // keyed on the place only: the time line (a running clock, minute by minute, fast in a time-lapse) is updated in place,
+    // so the plate does not fade out and in every time the minute changes
     const cap = doc ? parseCaption(state.caption) : null;
-    this.lowerSwap.set(cap && !title ? `${cap.a}|${cap.b}` : '', cap, snap);
+    this.lowerSwap.set(cap && !title ? cap.a : '', cap, snap);
+    if (cap && !title && this.lowerSwap.shown && !this.lowerSwap.pending) {
+      setText(this.lB, keepDesignations(cap.b || '')); setClass(this.lower, 'ph-lower-single', !cap.b);
+    }
 
     // ---- where things go: the subtitle band sits above the letterbox bar and above the transport bar while that is up; the
     //      lower third above the band; a title card is centred in what remains and gives way upwards (layout.js) ----
