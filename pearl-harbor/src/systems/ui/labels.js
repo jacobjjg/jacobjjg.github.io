@@ -12,10 +12,20 @@
 //   4. collision avoidance: four stacking levels on either side of the anchor, otherwise suppressed.
 // Documentary labels (director state.labels), the selection and the followed entity are always shown.
 // The registry is scanned in slices (SLICE entities per frame); nothing is scanned while time and camera stand still.
+//
+// STATELESS RULE.  What is labelled, with which lines and in which slot is a pure function of sim time, camera, viewport
+// and the label switches whenever the picture is at rest or was just reached by a seek / cut:
+//   - reset() (hud.js calls it when app.time.jumped) forgets every record; the next update scans the whole registry at once;
+//   - a "pure" pass uses no memory of what was shown before (no stickiness bonus, no hysteresis of the second line) and
+//     assigns the stacking slots from scratch, in priority order;
+//   - capture / screenshot frames (ui.instant) are always pure;
+//   - while time runs or the camera moves, hysteresis keeps labels from flickering at their thresholds; as soon as the view
+//     stands still one pure pass replaces that state, so a paused frame never depends on how it was reached.
 import * as THREE from 'three';
 import { el, setText } from './dom.js';
 import { ui } from './state.js';
-import { LABELS, PLACES } from './constants.js';
+import { LABELS } from './constants.js';
+import { placeRank } from './chart.js';
 import { labelName, subLine, shipTypeKey, isLeader } from './describe.js';
 import { isVignette, isAirUnit } from './titles.js';
 
@@ -34,7 +44,7 @@ const PLACE_PRI = { 1: 72, 2: 50, 3: 30 };
 export function labelMeta(e) {
   if (e.kind === 'ship') { const k = shipTypeKey(e); return { e, cls: 'ships', type: 'ship', pri: SHIP_PRI[k] + (e.info && e.info.flagship ? 3 : 0), minPx: LABELS.shipPx[k] || 20 }; }
   if (e.kind === 'place') {
-    const c = PLACES[e.id], rank = c ? c.rank : (e.info && Number.isFinite(e.info.rank) ? Math.max(1, Math.min(4, e.info.rank)) : 3);
+    const rank = placeRank(e);
     return rank >= 4 ? null : { e, cls: 'places', type: 'place', pri: PLACE_PRI[rank], rank };
   }
   if (e.kind === 'aircraft') return { e, cls: 'aircraft', type: 'aircraft', pri: isLeader(e) ? 58 : 52 };
@@ -69,7 +79,7 @@ export class Labels {
     this.scanList = []; this.scanPos = 0; this.regSize = -1;
     this.cand = [];              // candidates of the pass in progress
     this.auto = [];              // published result of the last pass: [{ id, pri, sub }]
-    this.reach = 2000; this.sig = '';
+    this.reach = 2000; this.sig = ''; this.pureSig = ''; this.fullScan = true; this.replace = true; this.snap = true;
     this.ctx = document.createElement('canvas').getContext('2d');
     this.metricsEm = 0;
     this.wanted = new Map();     // id -> { pri, name, sub, forced }
@@ -167,13 +177,18 @@ export class Labels {
     const proj = this.proj, list = this.scanList;
     if (this.scanPos === 0) {
       const c = proj.cam, f = proj.fwd;
-      const sig = `${t.toFixed(2)}|${c.x.toFixed(1)},${c.y.toFixed(1)},${c.z.toFixed(1)}|${f.x.toFixed(4)},${f.y.toFixed(4)},${f.z.toFixed(4)}|${proj.tanY.toFixed(4)}|${proj.w}x${proj.h}|${maxAuto}|${classes.ships ? 1 : 0}${classes.aircraft ? 1 : 0}${classes.places ? 1 : 0}${classes.people ? 1 : 0}|${this.active.size}`;
-      if (sig === this.sig) return;
-      this.pendingSig = sig;
+      const view = `${t.toFixed(2)}|${c.x.toFixed(1)},${c.y.toFixed(1)},${c.z.toFixed(1)}|${f.x.toFixed(4)},${f.y.toFixed(4)},${f.z.toFixed(4)}|${proj.tanY.toFixed(4)}|${proj.w}x${proj.h}|${maxAuto}|${classes.ships ? 1 : 0}${classes.aircraft ? 1 : 0}${classes.places ? 1 : 0}${classes.people ? 1 : 0}`;
+      const sig = `${view}|${this.active.size}`;
+      // pure pass: after a reset, in capture mode, and once when the view has come to rest (see the header)
+      this.purePass = this.fullScan || ui.instant || (view === this.viewSig && this.pureSig !== view);
+      if (sig === this.sig && !this.purePass) return;
+      if (this.purePass && this.pureSig === view && sig === this.sig) return;
+      this.pendingSig = sig; this.pendingView = view;
       this.reach = this._reach();
       this.cand.length = 0;
     }
-    const end = ui.instant ? list.length : Math.min(list.length, this.scanPos + SLICE);
+    const pure = this.purePass;
+    const end = pure ? list.length : Math.min(list.length, this.scanPos + SLICE);
     const cx = proj.w / 2, cy = proj.h / 2, norm = 1 / Math.max(1, cx * cx + cy * cy), cam = proj.cam, reach = this.reach;
     for (let i = this.scanPos; i < end; i++) {
       const m = list[i], e = m.e;
@@ -193,15 +208,16 @@ export class Labels {
         try { ph = m.flight.state(t).phase; } catch (err) { ph = null; }
         if (ph === 'deck' || ph === 'gone') continue;                 // parked, on a flight deck, or no longer there
       }
-      const sx = _o.x - cx, sy = _o.y - cy, was = this.active.get(e.id);
+      const sx = _o.x - cx, sy = _o.y - cy, was = pure ? null : this.active.get(e.id);
       const score = m.pri * (0.6 + 0.4 * Math.min(px / 40, 1)) * (0.5 + 0.5 * vis) - (sx * sx + sy * sy) * norm * 18 + (was && was.alpha > 0.2 ? 5 : 0);
-      this.cand.push({ id: e.id, m, score, sub: px >= LABELS.subPx * (was && was.sub ? 0.8 : 1) || m.type === 'unit' });
+      this.cand.push({ id: e.id, m, score, sub: px >= LABELS.subPx * (was && was.sub ? 0.8 : 1) || m.type === 'unit' });   // `was` is null in a pure pass
     }
     this.stats.scanned += end - this.scanPos;
     this.scanPos = end;
     if (this.scanPos < list.length) return;
     // ---- pass complete: publish the best `maxAuto` within the class quotas ----
-    this.scanPos = 0; this.sig = this.pendingSig; this.stats.passes++;
+    this.scanPos = 0; this.sig = this.pendingSig; this.viewSig = this.pendingView; this.stats.passes++;
+    if (pure) { this.pureSig = this.pendingView; this.replace = true; this.fullScan = false; }
     const arr = this.cand.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
     const used = { ships: 0, places: 0, aircraft: 0, people: 0 }, quota = LABELS.quota;
     this.auto.length = 0;
@@ -262,7 +278,13 @@ export class Labels {
     this._resort = false;
 
     // ---- project, fade, declutter ----
-    const dt = opts.dt, kFade = ui.instant ? 1 : 1 - Math.exp(-9 * dt), kMove = ui.instant ? 1 : 1 - Math.exp(-11 * dt);
+    const snapNow = ui.instant || this.snap;          // first frame after a seek / cut: labels are simply there, in their slots
+    const dt = opts.dt, kFade = snapNow ? 1 : 1 - Math.exp(-9 * dt), kMove = snapNow ? 1 : 1 - Math.exp(-11 * dt);
+    // slots from scratch (pure): after a reset, after a pure pass, on every capture frame
+    if (this.replace || ui.instant) {
+      this.replace = false;
+      for (const r of this.active.values()) { r.level = 0; r.side = 1; r.suppressed = false; r.freeSince = -1; r.levelAt = -1e9; if (snapNow) r.off = -1; }
+    }
     const W = proj.w, H = proj.h, now = ui.clock, dpr = Math.min(window.devicePixelRatio || 1, 3);
     const placed = this._placed || (this._placed = []);
     placed.length = 0;
@@ -329,12 +351,12 @@ export class Labels {
         };
         let level = -1, side = r.side;
         if (!r.suppressed && free(r.level, r.side, -3)) level = r.level;
-        else if (now - r.levelAt > 0.35 || ui.instant || r.off < 0) {
+        else if (now - r.levelAt > 0.35 || snapNow || r.off < 0) {
           search: for (let L = 0; L < LEVELS; L++) for (let k = 0; k < 2; k++) {
             const sd = k === 0 ? r.side : -r.side;
             if (free(L, sd, 4)) { level = L; side = sd; break search; }
           }
-          if (level >= 0 && r.suppressed && !ui.instant) {          // come back only after staying clear for a moment
+          if (level >= 0 && r.suppressed && !snapNow) {             // come back only after staying clear for a moment
             if (r.freeSince < 0) r.freeSince = now;
             if (now - r.freeSince < 0.3) level = -1;
           }
@@ -369,6 +391,17 @@ export class Labels {
       r.wO = off;
     }
     if (this._resortNext) { this._resortNext = false; this.order = [...this.active.values()]; this._resort = true; }
+    this.snap = false;
+  }
+
+  /**
+   * Forget everything that came from earlier frames (seek, cut, chapter jump, mode change).  The next update scans the whole
+   * registry in one pure pass and shows the result without fades: the same sim time and camera always give the same labels.
+   */
+  reset() {
+    for (const r of [...this.active.values()]) this._release(r);
+    this.order.length = 0; this.auto.length = 0; this.cand.length = 0; this.scanPos = 0;
+    this.sig = ''; this.viewSig = ''; this.pureSig = ''; this.fullScan = true; this.replace = true; this.snap = true;
   }
 
   clear() { for (const r of [...this.active.values()]) this._release(r); this.order.length = 0; this.auto.length = 0; this.cand.length = 0; this.scanPos = 0; this.sig = ''; }

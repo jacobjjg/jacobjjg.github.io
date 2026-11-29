@@ -60,6 +60,7 @@ const ICONS = {
   compass: `<circle cx="12" cy="12" r="8.5" ${S}/><path d="M15.5 8.5l-2 5-5 2 2-5z" ${S}/>`,
   film: `<rect x="3.5" y="5" width="17" height="14" rx="1.5" ${S}/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4" ${S}/>`,
   help: `<circle cx="12" cy="12" r="8.5" ${S}/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 2" ${S}/><circle cx="12" cy="16.6" r=".6" fill="currentColor" stroke="none"/>`,
+  info: `<path d="M5 4.5h10.5l3.5 3.5v11.5H5z" ${S}/><path d="M15.5 4.5v3.5H19M8.5 12h7M8.5 15.5h7M8.5 8.5h3" ${S}/>`,
   close: `<path d="M6 6l12 12M18 6L6 18" ${S}/>`,
   target: `<circle cx="12" cy="12" r="5.5" ${S}/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" ${S}/>`,
   follow: `<path d="M3.5 12s3.2-6 8.5-6 8.5 6 8.5 6-3.2 6-8.5 6-8.5-6-8.5-6z" ${S}/><circle cx="12" cy="12" r="2.6" ${S}/>`,

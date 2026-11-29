@@ -2,8 +2,10 @@
 import { T, fmtClock } from '../../core/timeutil.js';
 import { el, button, setText, setClass, icon, fmtRun } from './dom.js';
 import { ui } from './state.js';
-import { SHIP_TYPES, AIRCRAFT_TYPES, BOOKMARKS, PLACES } from './constants.js';
-import { shipTypeKey, shipTypeName, subLine, labelName, kindLine, classLine, statusLines, infoRows, positionText, aircraftType, isLeader, keyMoments, vignetteRows, vignetteOf } from './describe.js';
+import { SHIP_TYPES, BOOKMARKS, PLACES, aircraftTypeInfo } from './constants.js';
+import { shipTypeKey, shipTypeName, subLine, labelName, kindLine, classLine, statusLines, infoRows, positionText, aircraftType, isLeader, keyMoments, vignetteRows, vignetteOf, provenance } from './describe.js';
+import { ABOUT } from './constants.js';
+import { chapterKeyCap } from './layout.js';
 import { displayName, isVignette, isAirUnit } from './titles.js';
 import { record } from './ticker.js';
 
@@ -117,13 +119,13 @@ export class GotoPanel {
       for (const f of flights) {
         const key = `${f.side}|${f.group || f.unit || f.type || 'aircraft'}`;
         let g = groups.get(key);
-        if (!g) groups.set(key, (g = { name: f.group || f.unit || (aircraftType(f) ? aircraftType(f).role : 'Aircraft'), side: f.side, n: 0, lead: null, type: f.type, wave: f.wave, t0: Infinity }));
+        if (!g) groups.set(key, (g = { name: f.group || f.unit || aircraftType(f).role, side: f.side, n: 0, lead: null, type: f.type, wave: f.wave, t0: Infinity }));
         g.n++;
         if (!g.lead || (isLeader(f) && !isLeader(g.lead))) g.lead = f;
       }
       for (const [side, title] of [['jp', 'Japanese air units'], ['us', 'U.S. aircraft'], ['civ', 'Civilian aircraft']]) {
         const items = [...groups.values()].filter((g) => g.side === side).sort((a, b) => (a.wave || 0) - (b.wave || 0) || String(a.name).localeCompare(String(b.name)))
-          .map((g) => { const a = AIRCRAFT_TYPES[String(g.type || '').toLowerCase()]; return { id: g.lead.id, name: String(g.name), sub: `${g.n} × ${a ? a.short : String(g.type || 'aircraft').toUpperCase()}${g.wave ? ` · wave ${g.wave}` : ''}`, side: g.side, follow: true, window: [g.lead.t0, g.lead.t1] }; });
+          .map((g) => { const a = aircraftTypeInfo(g.type); return { id: g.lead.id, name: String(g.name), sub: `${g.n} × ${a.short}${g.wave ? ` · wave ${g.wave}` : ''}`, side: g.side, follow: true, window: [g.lead.t0, g.lead.t1] }; });
         if (items.length) out.push({ id: `air_${side}`, title, open: false, items });
       }
     }
@@ -204,7 +206,12 @@ export class InfoCard {
     this.followBtn = button('ph-btn-wide ph-toggle', 'follow', 'Keep the camera on it', () => hud.followSelected(), 'Follow');
     this.frameBtn = button('ph-btn-wide ph-toggle', null, 'Chase view: the camera turns with it (V)', () => hud.toggleFollowFrame(), 'Chase');
     this.nowBox = el('div.ph-card-nowbox', null, this.nowHead, this.now);
-    this.body = el('div.ph-card-body', null, this.name, this.cls, this.lede, this.nowBox, this.momentsHead, this.moments, this.facts, this.pos);
+    // "how we know": documented position / reconstructed path, the research's confidence and basis, and the way to the full statement
+    this.provTag = el('div.ph-card-provtag');
+    this.provText = el('div.ph-card-provtext');
+    this.prov = el('div.ph-card-prov', null, el('div.ph-card-sechead', { text: 'How we know' }), this.provText,
+      el('button.ph-linkbtn', { attrs: { type: 'button' }, text: ABOUT.link, on: { click: (e) => { e.stopPropagation(); hud.toggleAbout(true); } } }));
+    this.body = el('div.ph-card-body', null, this.name, this.cls, this.provTag, this.lede, this.nowBox, this.momentsHead, this.moments, this.facts, this.prov, this.pos);
     this.node = el('div.ph-card.ph-panel', { attrs: { role: 'dialog' }, aria: { label: 'Selected' } },
       el('div.ph-panel-head', null, el('i.ph-pip'), this.kind, button('ph-panel-close', 'close', 'Close (Esc)', () => hud.select(null))),
       this.body,
@@ -241,6 +248,10 @@ export class InfoCard {
     for (const r of (vr ? vr.rows : infoRows(e))) {
       this.facts.appendChild(el(`div.ph-fact${r.wide ? '.ph-fact-wide' : ''}`, null, el('dt', { text: r.label }), el('dd', { text: r.value })));
     }
+    const pv = provenance(app, e);
+    setText(this.provTag, pv.tag); this.provTag.dataset.k = pv.kind;
+    this.provText.textContent = '';
+    for (const line of pv.lines) this.provText.appendChild(el('p', { text: line }));
     this._moments(e);
     this.recordSeen = record.ready;
     this.body.scrollTop = 0;
@@ -301,7 +312,7 @@ export class ChapterMenu {
     this.items = chs.map((c, i) => {
       const end = i + 1 < chs.length ? chs[i + 1].start : dur;
       const node = el('button.ph-chapter-item', { attrs: { type: 'button' }, on: { click: () => { this.app.seekDoc(c.start + 0.001); this.app.play(); this.hud.togglePanel('chapters', false); this.hud.idle(); } } },
-        el('span.ph-chapter-n', { text: String(i + 1).padStart(2, '0') }),
+        el('span.ph-chapter-n', { text: String(i + 1).padStart(2, '0'), title: chapterKeyCap(i) ? `Key ${chapterKeyCap(i)}` : '' }),
         el('span.ph-chapter-main', null, c.kicker ? el('span.ph-chapter-kicker', { text: c.kicker }) : null, el('span.ph-chapter-title', { text: c.title || c.id }), c.sub ? el('span.ph-chapter-sub', { text: c.sub }) : null),
         el('span.ph-chapter-time', null, el('b', { text: fmtRun(c.start) }), el('i', { text: end > c.start ? `${Math.max(1, Math.round((end - c.start) / 60))} min` : '' })));
       this.list.appendChild(node);

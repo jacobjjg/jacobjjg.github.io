@@ -14,18 +14,46 @@ export const OPENING = {
   note2: 'Positions of individual aircraft and people are interpolated between documented events.',
   begin: 'Watch the documentary',
   explore: 'Explore the morning',
+  rotate: 'Turn your phone sideways.',
+  rotateSub: 'The film is made for a wide screen.',
   exploreStart: '07:45',                 // sim time the free exploration starts at
   exploreView: { target: [500, 0, 250], dist: 2700, az: 205, el: 18, fov: 40 }, // establishing view of Ford Island and Battleship Row from the SSW, 830 m up: under the cloud base
   keys: [['Space', 'play / pause'], ['← →', 'step through time'], ['1 – 9', 'famous viewpoints'], ['M', 'map'], ['L', 'labels'], ['H', 'hide interface'], ['F', 'fullscreen'], ['?', 'all controls']],
   touch: [['Drag', 'look around'], ['Pinch', 'closer / farther'], ['Two fingers', 'move'], ['Tap', 'select a ship, aircraft or place']],
 };
 
-/** End card of the documentary. `figures` are read from research/chronology.json (losses) when it loads; nothing is hard-coded here. */
+/**
+ * End card of the documentary.  It follows the script's own closing cards (end_note, end_sources, end_card), so it repeats
+ * neither their words nor their figures: it offers what comes next.
+ */
 export const ENDCARD = {
-  kicker: '7 December 1941',
-  title: 'PEARL HARBOR',
-  // the closing line of docs/SOURCES.md, word for word
-  note: 'This film is a reconstruction. Ship positions, the times of hits and the routes of units follow the historical record. The exact path of each aircraft and the movements of individual people are interpolated between documented events.',
+  kicker: 'End of the film',
+  line: 'Every ship, every aircraft and every minute of the morning can be explored freely.',
+  replay: 'Watch again',
+  explore: 'Explore the morning',
+  exploreNote: 'free camera · any minute',
+  chapters: 'Chapters',
+};
+
+/**
+ * "Record and reconstruction": the statement of what in this film is documented and what is not.  `statement` is the closing
+ * line of docs/SOURCES.md, word for word (the film's end_note card says the same).  The three grades are the ones the info
+ * panels use (describe.js provenance()).  Figures are read from research/chronology.json when it loads; nothing is hard-coded.
+ */
+export const ABOUT = {
+  link: 'Record and reconstruction',
+  kicker: 'About this film',
+  title: 'What is record, what is reconstruction',
+  statement: 'This film is a reconstruction. Ship positions, the times of hits and the routes of units follow the historical record. The exact path of each aircraft and the movements of individual people are interpolated between documented events.',
+  grades: [
+    { kind: 'documented', title: 'Documented', text: 'Where each ship lay at 07:55 and how she headed; which units flew, in what strength, against which targets; the times and places of hits; the Opana radar plot; the losses. Taken from action reports, deck logs, the 1946 hearings and Japanese records.' },
+    { kind: 'mixed', title: 'Reconstructed', text: 'What the record fixes only at certain moments: the tracks of ships under way between logged times, the routes of air units between recorded points, the dead-reckoned track of the carrier force, how damage, fire and smoke developed between reports.' },
+    { kind: 'reconstructed', title: 'Interpolated', text: 'What no record holds: the exact path of each aircraft and its place in the formation, the steps and gestures of individual people, the shape of every explosion. These are made plausible, not known.' },
+  ],
+  panels: 'When exploring, the panel of every ship, aircraft, unit, place and scene says which of these applies to it and gives the confidence the research assigns (high, medium or low) with its basis.',
+  figuresTitle: 'The toll, as the record gives it',
+  figuresNote: 'Official United States figures (Navy and Joint Committee) and Japanese records, as compiled in this project’s research; other counts of the dead range from 2,335 to 2,403.',
+  figuresMissing: 'The figures could not be loaded.',
   sourcesTitle: 'Principal sources',
   // shown when research/chronology.json (meta.sourceKeys) cannot be read
   sources: [
@@ -36,9 +64,7 @@ export const ENDCARD = {
     'Walter Lord, Day of Infamy (1957)',
     'Arakaki & Kuborn, 7 December 1941: The Air Force Story (1991)',
   ],
-  sourcesLink: { text: 'Full source list', href: 'docs/SOURCES.md' },
-  replay: 'Watch again',
-  explore: 'Explore the morning',
+  sourcesLink: { text: 'Full source list and fact-check notes', href: 'docs/SOURCES.md' },
 };
 
 /**
@@ -160,6 +186,8 @@ export const HULL_CODES = {
   AVP: 'Small seaplane tender', AO: 'Fleet oiler', AE: 'Ammunition ship', AF: 'Stores ship', AH: 'Hospital ship',
   AG: 'Miscellaneous auxiliary', AK: 'Cargo ship', AKS: 'General stores issue ship', AT: 'Fleet tug', ASR: 'Submarine rescue vessel',
   PG: 'Gunboat', PT: 'Motor torpedo boat', YFD: 'Floating drydock', YT: 'Harbor tug', YO: 'Fuel oil barge', PY: 'Patrol yacht',
+  IX: 'Unclassified vessel', AGS: 'Survey ship', YG: 'Garbage lighter', YM: 'Dredge', YNG: 'Gate vessel', WPG: 'Coast Guard cutter', YC: 'Open lighter',
+  CVL: 'Light aircraft carrier', ARD: 'Floating drydock', AP: 'Transport', YP: 'Patrol craft', YN: 'Net tender', AN: 'Net layer',
   aircraft_carrier: 'Aircraft carrier', battleship: 'Battleship', heavy_cruiser: 'Heavy cruiser', light_cruiser: 'Light cruiser',
   destroyer: 'Destroyer', submarine: 'Submarine', midget_submarine: 'Midget submarine', oiler: 'Fleet oiler',
 };
@@ -176,7 +204,10 @@ export const AIRCRAFT_TYPES = {
   e8n: { name: 'Nakajima E8N2 Type 95 reconnaissance floatplane', short: 'E8N2 floatplane', role: 'Reconnaissance' },
   p40: { name: 'Curtiss P-40 Warhawk', short: 'P-40 pursuit', role: 'Pursuit' },
   p36: { name: 'Curtiss P-36A Hawk', short: 'P-36A pursuit', role: 'Pursuit' },
-  b17: { name: 'Boeing B-17 Flying Fortress', short: 'B-17 bomber', role: 'Bombers' },
+  b17: { name: 'Boeing B-17C Flying Fortress', short: 'B-17C bomber', role: 'Bombers' },
+  b17c: { name: 'Boeing B-17C Flying Fortress', short: 'B-17C bomber', role: 'Bombers' },
+  b17d: { name: 'Boeing B-17D Flying Fortress', short: 'B-17D bomber', role: 'Bombers' },
+  b17e: { name: 'Boeing B-17E Flying Fortress', short: 'B-17E bomber', role: 'Bombers' },
   b18: { name: 'Douglas B-18 Bolo', short: 'B-18 bomber', role: 'Bombers' },
   a20: { name: 'Douglas A-20 Havoc', short: 'A-20 bomber', role: 'Bombers' },
   sbd: { name: 'Douglas SBD Dauntless', short: 'SBD scout bomber', role: 'Scout bombers' },
@@ -185,8 +216,26 @@ export const AIRCRAFT_TYPES = {
   os2u: { name: 'Vought OS2U Kingfisher', short: 'OS2U floatplane', role: 'Observation' },
   soc: { name: 'Curtiss SOC Seagull', short: 'SOC floatplane', role: 'Observation' },
   j2f: { name: 'Grumman J2F Duck', short: 'J2F utility amphibian', role: 'Utility' },
+  sb2u: { name: 'Vought SB2U-3 Vindicator', short: 'SB2U-3 scout bomber', role: 'Scout bombers' },
+  cub: { name: 'Piper J-3 Cub', short: 'Piper Cub', role: 'Civilian' },
   civil: { name: 'Civilian light aircraft', short: 'Civilian aircraft', role: 'Civilian' },
 };
+/** What the interface says about an aircraft type it has no entry for: the bare designation, never 'undefined'. */
+export function aircraftTypeInfo(type) {
+  const k = String(type == null ? '' : type).toLowerCase();
+  if (AIRCRAFT_TYPES[k]) return AIRCRAFT_TYPES[k];
+  const code = k ? k.toUpperCase().replace(/^([A-Z]+)(\d+)([A-Z]?)$/, (m, a, n, v) => (a.length === 1 ? `${a}-${n}${v}` : `${a}${n}${v}`)) : '';
+  return { name: code ? `${code} aircraft` : 'Aircraft', short: code ? `${code} aircraft` : 'Aircraft', role: 'Aircraft', generic: true };
+}
+
+/** Flight.role -> wording for the info card (anything else is prettified from the role itself). */
+export const ROLE_TEXT = {
+  fighter: 'Fighter: escort and strafing', level_bomber: 'Level bomber', torpedo: 'Torpedo bomber', dive_bomber: 'Dive bomber',
+  scout: 'Reconnaissance', navy_patrol: 'Navy patrol', enterprise_sbd: 'Scout bomber flown in from USS Enterprise',
+  b17_arrival: 'Unarmed bomber arriving from California', civil: 'Civilian flight',
+  abort: 'Did not take off',          // spotted for the second wave and struck below (battle plan: plan.wave2.aborts)
+};
+export const WAVE_TEXT = { 0: 'reconnaissance before the first wave', 1: 'first wave', 2: 'second wave' };
 
 /** Flight.state().phase / .load -> wording for the info card. */
 export const PHASE_TEXT = {
@@ -200,7 +249,10 @@ export const LOAD_TEXT = {
 export const IMPACT_TEXT = {
   torpedo_hit: 'Torpedo hit', bomb_hit: 'Bomb hit', bomb_water: 'Near miss', bomb_ground: 'Bomb strike', magazine_explosion: 'Magazine explosion',
   aircraft_crash: 'Aircraft crash', depth_charge: 'Depth charge', shell_splash: 'Shell splash',
+  ramming: 'Ramming',                 // hull against hull: USS Monaghan and the midget submarine, 08:43
 };
+/** Impact.surface -> where it fell (used when an impact has no target entity). */
+export const SURFACE_TEXT = { ship: 'on a ship', water: 'in the water', ground: 'on the ground', building: 'on a building', air: 'in the air' };
 
 /** Info-card labels for well-known entity.info keys (anything else is prettified from the key itself). */
 export const INFO_LABELS = {
@@ -254,12 +306,13 @@ export const CHART_VIEWS = [
   { id: 'approach', title: 'North of Oahu', rect: { x0: -337500, x1: 337500, z0: -480000, z1: 60000 }, scaleBar: 100000, raster: 'island' },
   { id: 'island', title: 'Oahu', rect: { x0: -40960, x1: 40960, z0: -45568, z1: 19968 }, scaleBar: 10000, raster: 'island' },
   { id: 'harbor', title: 'Pearl Harbor', rect: { x0: -5600, x1: 5600, z0: -3980, z1: 4980 }, scaleBar: 1000, raster: 'harbor' },
+  { id: 'row', title: 'Ford Island · Navy Yard', rect: { x0: -1650, x1: 3050, z0: -1560, z1: 2200 }, scaleBar: 500, raster: 'harbor' },   // berths are readable at this scale (shown while the camera works low over it)
 ];
 
 /** Chart inks. */
 export const CHART = {
   seaDeep: [9, 14, 20], seaShelf: [22, 34, 45], landLow: [54, 53, 47], landHigh: [128, 121, 104],
-  coast: 'rgba(236,230,214,0.62)', grid: 'rgba(236,230,214,0.10)', gridText: 'rgba(236,230,214,0.42)',
+  coast: 'rgba(236,230,214,0.62)', coastLine: 'rgba(214,208,192,0.9)', grid: 'rgba(236,230,214,0.10)', gridText: 'rgba(236,230,214,0.42)',
   name: 'rgba(239,233,218,0.86)', nameHalo: 'rgba(6,8,10,0.85)', frustum: 'rgba(239,233,218,0.9)', frustumFill: 'rgba(239,233,218,0.10)',
   radar: 'rgba(201,178,124,0.75)', radarFill: 'rgba(201,178,124,0.07)',
 };

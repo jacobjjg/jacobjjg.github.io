@@ -72,13 +72,18 @@
       'It runs in current versions of Chrome, Edge, Firefox and Safari. If you are using one of them, check that hardware acceleration is switched on in the browser settings, then reload.');
     return;
   }
+  // a system id this table does not know yet still reads as words: 'tide_gauges' -> 'Tide gauges'
+  function human(id) {
+    for (var i = 0; i < STAGES.length; i++) if (STAGES[i][0] === id) return STAGES[i][1];
+    var s = String(id).replace(/[_-]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^\s+|\s+$/g, '').toLowerCase();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Preparing';
+  }
   function show(label) {
-    var human = label, i;
-    for (i = 0; i < STAGES.length; i++) if (STAGES[i][0] === label) human = STAGES[i][1];
+    var text = human(label), i;
     for (i = 0; i < seen.length; i++) if (items[seen[i]]) items[seen[i]].className = 'done';
-    if (!items[label] && steps) { var li = document.createElement('li'); li.textContent = human; steps.appendChild(li); items[label] = li; seen.push(label); }
+    if (!items[label] && steps) { var li = document.createElement('li'); li.textContent = text; steps.appendChild(li); items[label] = li; seen.push(label); }
     if (items[label]) items[label].className = 'on';
-    stage.textContent = human;
+    stage.textContent = text;
   }
   function sync() {
     var t = text.textContent || '';

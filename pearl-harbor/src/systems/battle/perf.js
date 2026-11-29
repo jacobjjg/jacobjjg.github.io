@@ -212,6 +212,12 @@ export const LOADS = {
   depth_charge: { mass: 300, speedLoss: 0.03, climbLoss: 0.06, name: 'Mk 17 depth bombs' },
 };
 
+// Peak roll rate (deg/s) the drawn bank schedule is limited to (flightkit_flight.js bankChunk), est: fighters 130-150 at
+// the 150-250 kn they fight at, dive and torpedo bombers 65-75, twin-engined and float types 45-55, four-engined bombers and
+// flying boats about 30.
+const ROLL = { a6m: 140, p40: 135, p36: 150, f4f: 130, d3a: 75, sbd: 75, sb2u: 70, b5n: 65, a20: 55, e13a: 45, civil: 60, os2u: 50, soc: 50, j2f: 50, b17: 32, b17e: 32, b18: 34, pby: 30 };
+for (const k in ROLL) PERF[k].rollRate = ROLL[k];
+
 export const TYPES = Object.keys(PERF);
 
 /** Performance record of a type (throws on an unknown type so that typos surface at build time). */

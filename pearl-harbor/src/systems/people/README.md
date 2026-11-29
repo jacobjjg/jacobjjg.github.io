@@ -148,16 +148,20 @@ rolling aircraft clear, Welch and Taylor at Haleiwa, Schofield, Ewa, Bellows, Tr
 
 ## Performance (measured)
 
+Measured in the polish round on a shared 4-core box under heavy load (load average 12-15, software GL); the same shot measured
+12 ms before the round's changes, so absolute times here are several times what an idle machine gives.
+
 | | |
 |---|---|
-| evaluation, node | 4,014 people in 108 groups at 08:03: 1.0-1.5 ms per frame |
-| `people.update`, headless Chromium (software GL, shared box), `--q high` | 4,000 people in one group, 3,776 drawn: median 1.3 ms, worst 2.3 ms |
-| real scene, 08:07 at Oklahoma (704 drawn) / 07:54 Battleship Row from 330 m (563 drawn) | 0.6 ms |
-| build | all 162 groups, 5,750 people, 194 k segments: 200-235 ms in node; worst single group 15-25 ms (a 150-man carrier crew or Oklahoma) |
-| triangles | 3,776 far figures = 136 k; 180 hero + 25 mid at colours = 102 k |
+| evaluation, node | 4,011 people in 95 groups at 08:03: best 0.98 ms, median 1.5-2.2 ms per frame (`people-check` asserts on the best of 30 frames) |
+| `people.update`, assembled scene, headless Chromium, `--q high`, 56 vignette shots | 0.1-4.9 ms with 0-1,131 figures drawn; 7-26 ms on the first frame after a cut that builds several groups (Oklahoma: 11 ms) |
+| draw calls | **1-5** in every shot (hero, mid, far, decals, boats); no shadow-pass draws |
+| triangles | 0.8-82 k (worst: Arizona's fantail at colours, 66 hero + 97 mid + 968 far figures) |
+| build | all 167 groups, 6,289 people, 218 k segments: about 770 ms in node under load (200-235 ms on an idle machine before the round, with 5,750 people); worst single group 74 ms (Oklahoma) |
+| fragment cost | one 5-tap PCF shadow lookup + the cloud-shadow lookup per figure / decal fragment (figures cover little of the screen) |
 
 Group shells cost nothing until the camera is within 1.5 km and the clock inside the window; a cut to a new place builds a few
-groups in that frame (a few ms each).
+groups in that frame.
 
 ## Limitations
 

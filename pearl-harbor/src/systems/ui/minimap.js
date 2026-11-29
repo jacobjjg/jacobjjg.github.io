@@ -8,35 +8,14 @@ import * as THREE from 'three';
 import { toWorld, toLatLon, M_PER_DEG_LAT, M_PER_DEG_LON, LAT0, LON0 } from '../../core/geo.js';
 import { el, button, setText, setClass, setIcon } from './dom.js';
 import { ui } from './state.js';
-import { CHART, CHART_VIEWS, FALLBACK_PLACES, NEIGHBOUR_ISLANDS, SIDES, PLACES } from './constants.js';
+import { CHART, CHART_VIEWS, FALLBACK_PLACES, NEIGHBOUR_ISLANDS, SIDES } from './constants.js';
+import { sampler, decodeCoast, placeRank } from './chart.js';
 import { labelName } from './describe.js';
 import { isAirUnit, unitMembers } from './titles.js';
 
 const _p = new THREE.Vector3(), _v = new THREE.Vector3();
 const REDRAW = 0.1;       // seconds between live redraws
 const lerp = (a, b, t) => a + (b - a) * t;
-
-function sampler(r) {
-  if (!r) return null;
-  const { w, h, rect, heights, water } = r;
-  const sx = w / (rect.x1 - rect.x0), sz = h / (rect.z1 - rect.z0);
-  return {
-    rect,
-    inside: (x, z) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1,
-    height(x, z) {
-      const fx = (x - rect.x0) * sx - 0.5, fz = (z - rect.z0) * sz - 0.5;
-      const i0 = Math.max(0, Math.min(w - 1, Math.floor(fx))), j0 = Math.max(0, Math.min(h - 1, Math.floor(fz)));
-      const i1 = Math.min(w - 1, i0 + 1), j1 = Math.min(h - 1, j0 + 1);
-      const u = Math.max(0, Math.min(1, fx - i0)), v = Math.max(0, Math.min(1, fz - j0));
-      const a = heights[j0 * w + i0], b = heights[j0 * w + i1], c = heights[j1 * w + i0], d = heights[j1 * w + i1];
-      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-    },
-    water(x, z) {
-      const i = Math.max(0, Math.min(w - 1, Math.floor((x - rect.x0) * sx))), j = Math.max(0, Math.min(h - 1, Math.floor((z - rect.z0) * sz)));
-      return water[j * w + i] === 1;
-    },
-  };
-}
 
 export class Minimap {
   constructor(app, hud, proj) {
@@ -62,6 +41,12 @@ export class Minimap {
       e.stopPropagation();
     });
     this.canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (Math.abs(e.deltaY) > 4 && ui.clock - (this.wheelAt || -9) > 0.25) { this.wheelAt = ui.clock; this.zoom(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
+  }
+
+  /** data/coast1941.json (tools/map-oahu.mjs): the 1941 coast as vectors.  Until it arrives the chart is drawn from the raster alone. */
+  setCoast(json) {
+    this.coast = json ? { harbor: decodeCoast(json.harbor), island: decodeCoast(json.island) } : null;
+    this.base.clear(); this.nextAt = 0; this.sig = '';
   }
 
   zoom(d) {
@@ -101,7 +86,7 @@ export class Minimap {
   _places() {
     const reg = this.app.registry.list('place');
     if (reg.length >= 3) {
-      return reg.map((e) => { e.getPosition(0, _p); const c = PLACES[e.id]; return { name: labelName(e), x: _p.x, z: _p.z, rank: c ? c.rank : (e.info && Number.isFinite(e.info.rank) ? e.info.rank : 3), r: e.radius || 200 }; });
+      return reg.map((e) => { e.getPosition(0, _p); return { name: labelName(e), x: _p.x, z: _p.z, rank: placeRank(e), r: e.radius || 200 }; });
     }
     return FALLBACK_PLACES.map((p) => { const w = toWorld(p.lat, p.lon); return { name: p.name, x: w.x, z: w.z, rank: p.rank, r: 300 }; });
   }
@@ -124,36 +109,61 @@ export class Minimap {
         hgt[k] = s.height(x, z); wat[k] = s.water(x, z) ? 1 : 0;
       }
     }
+    // The 1941 coast as vectors when it has loaded: sea and land are shaded separately and the land is clipped to the coast
+    // polygons, so the shoreline is a clean line at any chart scale; otherwise land / sea follow the raster mask pixel by pixel.
+    const lod = this.coast ? (view.raster === 'harbor' ? this.coast.harbor : this.coast.island) : null;
     const img = g.createImageData(W, H), d = img.data;
-    const exag = view.id === 'harbor' ? 9 : view.id === 'island' ? 2.6 : 5;
+    const landImg = lod ? g.createImageData(W, H) : null, ld = landImg ? landImg.data : null;
+    const exag = view.id === 'row' ? 7 : view.id === 'harbor' ? 9 : view.id === 'island' ? 2.6 : 5;
     const { seaDeep, seaShelf, landLow, landHigh } = CHART;
+    const up = (v) => (v > 0 ? v : 0);
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < W; i++) {
         const k = j * W + i, o = k * 4, h = hgt[k];
-        let r, gg, b;
-        if (wat[k]) {
+        if (lod || wat[k]) {
           const t = Math.min(1, Math.max(0, -h / 120));            // shelf -> deep
           const s = 1 - Math.pow(t, 0.5);
-          r = lerp(seaDeep[0], seaShelf[0], s); gg = lerp(seaDeep[1], seaShelf[1], s); b = lerp(seaDeep[2], seaShelf[2], s);
-        } else {
-          const hl = hgt[j * W + Math.max(0, i - 1)], hr = hgt[j * W + Math.min(W - 1, i + 1)];
-          const hu = hgt[Math.max(0, j - 1) * W + i], hd = hgt[Math.min(H - 1, j + 1) * W + i];
+          d[o] = lerp(seaDeep[0], seaShelf[0], s); d[o + 1] = lerp(seaDeep[1], seaShelf[1], s); d[o + 2] = lerp(seaDeep[2], seaShelf[2], s); d[o + 3] = 255;
+        }
+        if (lod || !wat[k]) {
+          const hl = up(hgt[j * W + Math.max(0, i - 1)]), hr = up(hgt[j * W + Math.min(W - 1, i + 1)]);
+          const hu = up(hgt[Math.max(0, j - 1) * W + i]), hd = up(hgt[Math.min(H - 1, j + 1) * W + i]);
           const nx = -((hr - hl) / (2 * mx)) * exag, nz = -((hd - hu) / (2 * mz)) * exag;
           const inv = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
           const shade = (nx * -0.5 + 0.7 + nz * -0.5) * inv / 0.99;   // light from the north-west, 45 deg up
           const e = Math.pow(Math.min(1, Math.max(0, h / 1100)), 0.6);
           const lum = 0.62 + 0.62 * (shade - 0.7);
-          r = lerp(landLow[0], landHigh[0], e) * lum; gg = lerp(landLow[1], landHigh[1], e) * lum; b = lerp(landLow[2], landHigh[2], e) * lum;
-          // coastline: land pixel touching water
-          if (wat[j * W + Math.max(0, i - 1)] || wat[j * W + Math.min(W - 1, i + 1)] || wat[Math.max(0, j - 1) * W + i] || wat[Math.min(H - 1, j + 1) * W + i]) { r = lerp(r, 236, 0.55); gg = lerp(gg, 230, 0.55); b = lerp(b, 214, 0.55); }
+          let r = lerp(landLow[0], landHigh[0], e) * lum, gg = lerp(landLow[1], landHigh[1], e) * lum, b = lerp(landLow[2], landHigh[2], e) * lum;
+          if (ld) { ld[o] = r; ld[o + 1] = gg; ld[o + 2] = b; ld[o + 3] = 255; }
+          else {
+            // coastline: land pixel touching water
+            if (wat[j * W + Math.max(0, i - 1)] || wat[j * W + Math.min(W - 1, i + 1)] || wat[Math.max(0, j - 1) * W + i] || wat[Math.min(H - 1, j + 1) * W + i]) { r = lerp(r, 236, 0.55); gg = lerp(gg, 230, 0.55); b = lerp(b, 214, 0.55); }
+            d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
+          }
         }
-        d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
 
     const X = (x) => ((x - rect.x0) / (rect.x1 - rect.x0)) * W, Z = (z) => ((z - rect.z0) / (rect.z1 - rect.z0)) * H;
     const em = Math.max(9, Math.min(13, this.W / 26)) * dpr;
+    if (lod) {
+      const path = new Path2D(), pad = 40 * mx;
+      for (const r of lod.rings) {
+        // skip rings that lie wholly outside the chart
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (let n = 0; n < r.length; n += 2) { if (r[n] < x0) x0 = r[n]; if (r[n] > x1) x1 = r[n]; if (r[n + 1] < z0) z0 = r[n + 1]; if (r[n + 1] > z1) z1 = r[n + 1]; }
+        if (x1 < rect.x0 - pad || x0 > rect.x1 + pad || z1 < rect.z0 - pad || z0 > rect.z1 + pad) continue;
+        path.moveTo(X(r[0]), Z(r[1]));
+        for (let n = 2; n < r.length; n += 2) path.lineTo(X(r[n]), Z(r[n + 1]));
+        path.closePath();
+      }
+      // the stroke is drawn first and the land painted over its inner half: outlines of piers where they stand on the shore disappear
+      g.lineJoin = 'round'; g.strokeStyle = CHART.coastLine; g.lineWidth = (view.id === 'approach' ? 1.4 : 2.2) * dpr; g.stroke(path);
+      const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+      tmp.getContext('2d').putImageData(landImg, 0, 0);
+      g.save(); g.clip(path, 'nonzero'); g.drawImage(tmp, 0, 0); g.restore();
+    }
 
     // schematic neighbours on the wide chart
     if (view.id === 'approach') {
@@ -178,7 +188,7 @@ export class Minimap {
 
     // place names (ranked, no overlaps)
     // names by rank: the island chart shows the major places, the harbor chart adds the working areas; minor points only on the expanded chart
-    const maxRank = view.id === 'island' ? (this.big ? 2 : 1) : (this.big ? 3 : 2);
+    const maxRank = view.id === 'island' ? (this.big ? 2 : 1) : view.id === 'row' ? 3 : (this.big ? 3 : 2);
     const names = this._places().filter((p) => p.rank <= maxRank && p.x > rect.x0 && p.x < rect.x1 && p.z > rect.z0 && p.z < rect.z1).sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
     const boxes = [];
     const maxNames = view.id === 'approach' ? 0 : Math.round(this.W / (this.big ? 34 : 38));
@@ -221,7 +231,8 @@ export class Minimap {
   }
 
   _autoView(cam) {
-    const h = CHART_VIEWS[2].rect, i = CHART_VIEWS[1].rect;
+    const h = CHART_VIEWS[2].rect, i = CHART_VIEWS[1].rect, r = CHART_VIEWS[3] && CHART_VIEWS[3].rect;
+    if (r && cam.x > r.x0 - 200 && cam.x < r.x1 + 200 && cam.z > r.z0 - 200 && cam.z < r.z1 + 200 && cam.y < 1500) return 3;
     if (cam.x > h.x0 - 1500 && cam.x < h.x1 + 1500 && cam.z > h.z0 - 1500 && cam.z < h.z1 + 1500 && cam.y < 7000) return 2;
     if (cam.x > i.x0 - 25000 && cam.x < i.x1 + 25000 && cam.z > i.z0 - 25000 && cam.z < i.z1 + 25000) return 1;
     return 0;
@@ -348,7 +359,10 @@ export class Minimap {
 
     // ---- ships: moored ones from the cached layer, the rest live ----
     const ships = app.registry.list('ship');
-    const key = `${vi}|${W}|${Math.floor(t / 30)}|${ships.length}`;
+    // the cached layer shows the moored ships as they are at the START of the current 30 s bucket, whenever the bucket was
+    // entered: the same sim time always gives the same chart (stateless rule)
+    const tb = Math.floor(t / 30) * 30;
+    const key = `${vi}|${W}|${tb}|${ships.length}`;
     if (key !== this.shipKey) {
       this.shipKey = key;
       if (!this.shipLayer) this.shipLayer = document.createElement('canvas');
@@ -356,7 +370,7 @@ export class Minimap {
       if (L.width !== W || L.height !== H) { L.width = W; L.height = H; }
       const lg = L.getContext('2d');
       lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, W, H);
-      this._ships(lg, ships, t, rect, scale, false);
+      this._ships(lg, ships, tb, rect, scale, false);
     }
     g.drawImage(this.shipLayer, 0, 0);
     this._ships(g, ships, t, rect, scale, true);
@@ -433,10 +447,12 @@ export class Minimap {
     g.beginPath(); g.arc(cxp, czp, (outside ? 3.2 : 2.6) * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
   }
 
-  update(app, show) {
+  /** snap: sim time jumped this frame - redraw now and take the automatic chart scale without the usual half-second delay. */
+  update(app, show, snap) {
     setClass(this.node, 'ph-on', show);
     if (!show) return;
     if (!this.W) this.resize();
+    if (snap) { this.nextAt = 0; this.autoSince = -1e9; }
     if (ui.clock < this.nextAt && !ui.instant) return;
     // 10 Hz while the camera turns or time runs fast; 5 Hz otherwise (at 1x nothing on a chart moves a pixel in 0.2 s)
     const pc = this.proj.cam, pf = this.proj.fwd, lc = this._lastCam || (this._lastCam = { x: 0, y: 0, z: 0, fx: 0, fz: 0 });

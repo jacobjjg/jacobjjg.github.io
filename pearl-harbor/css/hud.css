@@ -31,7 +31,11 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
   --ph-xbarh: 14.6em;          /* explore bar: measured by hud.js on resize, this is the fallback */
   --ph-map-ch: 200px;
   --ph-lbx: 0px;               /* height of the letterbox bars post is drawing (hud.js) */
-  --ph-subs-b: max(5.5vh, 2em, calc(var(--ph-lbx) + 0.9em));
+  /* film furniture: set in px by dochud.js from layout.js (these are the values before the first frame) */
+  --ph-subs-b: max(5.5vh, 2em, calc(var(--ph-lbx) + 0.9em));   /* resting bottom of the subtitle band */
+  --ph-subs-lift: 0px;         /* how far the band (and the lower third) is raised while the transport bar is up */
+  --ph-subs-band: 4.7em;       /* height reserved for two subtitle lines: the lower third sits above it */
+  --ph-card-shift: 0px;        /* a title card moves up by this much to clear the band / the bar */
   position: absolute; inset: 0; overflow: hidden;
   font: 400 var(--ph-em, 14px)/1.45 var(--ph-sans);
   color: var(--ph-ink);
@@ -82,29 +86,36 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 
 /* ------------------------------------------------------------------ title card */
 .ph-title {
-  position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 10vh 7vw;
+  position: absolute; inset: var(--ph-lbx) 0; display: grid; place-items: center; text-align: center; padding: 0.8em 7vw;
   opacity: 0; pointer-events: none; transition: opacity 1.1s ease;
   background: radial-gradient(ellipse 70% 62% at 50% 50%, rgba(5, 6, 8, 0.62) 0%, rgba(5, 6, 8, 0.34) 48%, rgba(5, 6, 8, 0) 78%);
 }
 .ph-title.ph-on { opacity: 1; transition: opacity 1.5s ease; }
-.ph-title-inner { max-width: 100%; transform: translateY(0.6em); transition: transform 2.6s var(--ph-ease); }
-.ph-title.ph-on .ph-title-inner { transform: none; }
+.ph-title-inner { max-width: 100%; transform: translateY(calc(0.6em - var(--ph-card-shift))); transition: transform 1.4s var(--ph-ease); }
+.ph-title.ph-on .ph-title-inner { transform: translateY(calc(-1 * var(--ph-card-shift))); }
 .ph-title-kicker { font: 600 0.9em/1.4 var(--ph-sans); letter-spacing: 0.44em; text-indent: 0.44em; text-transform: uppercase; color: var(--ph-brass); margin-bottom: 1.5em; text-shadow: var(--ph-shadow); }
 .ph-title-text { margin: 0; font: 400 clamp(1.9em, 5.4vw, 6.2em)/1.1 var(--ph-serif); letter-spacing: 0.15em; text-indent: 0.15em; text-transform: uppercase; white-space: pre-line; text-wrap: balance; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 1.2em rgba(0, 0, 0, 0.55); }
 .ph-title-long .ph-title-text { font-size: clamp(1.6em, 3.9vw, 4.6em); letter-spacing: 0.1em; text-indent: 0.1em; }
 .ph-title-rule { display: block; width: 4.5em; height: 1px; margin: 1.7em auto 1.35em; background: var(--ph-brass); opacity: 0.85; }
-.ph-title-sub { max-width: 34em; margin: 0 auto; font: italic 400 clamp(1.05em, 1.55vw, 1.8em)/1.45 var(--ph-serif); color: rgba(239, 233, 218, 0.9); text-wrap: balance; text-shadow: var(--ph-shadow); }
+.ph-title-sub { max-width: min(34em, 86vw); margin: 0 auto; font: italic 400 clamp(1.1em, 1.55vw, 1.8em)/1.45 var(--ph-serif); color: rgba(239, 233, 218, 0.9); text-wrap: balance; text-shadow: var(--ph-shadow); }
+/* a card that carries a paragraph (end_note, end_sources): a wider, slightly smaller measure */
+.ph-title-wordy .ph-title-sub { max-width: min(46em, 86vw); font-size: clamp(1.1em, 1.3vw, 1.5em); text-wrap: pretty; }
+/* compact variant, chosen by layout.js cardFit() when the card would not fit above the subtitle band / the transport bar */
+.ph-title-dense .ph-title-text { font-size: clamp(1.37em, 3.9vw, 4.46em); }
+.ph-title-dense.ph-title-long .ph-title-text { font-size: clamp(1.15em, 2.8vw, 3.3em); }
+.ph-title-dense .ph-title-kicker { margin-bottom: 0.5em; }
+.ph-title-dense .ph-title-rule { margin: 0.55em auto 0.5em; }
+.ph-title-dense .ph-title-sub { line-height: 1.36; }
 .ph-title-nokicker .ph-title-kicker, .ph-title-nosub .ph-title-sub, .ph-title-nosub .ph-title-rule { display: none; }
 
 /* ------------------------------------------------------------------ lower third */
 .ph-lower {
-  position: absolute; left: calc(var(--ph-edge) + var(--ph-pillar, 0px)); bottom: calc(var(--ph-subs-b) + 7.9em + var(--ph-safe-b)); max-width: min(88vw, 44em);
+  /* always above the band reserved for two subtitle lines: a subtitle can never cover it */
+  position: absolute; left: calc(var(--ph-edge) + var(--ph-pillar, 0px)); bottom: calc(var(--ph-subs-b) + var(--ph-subs-band) + 0.9em + var(--ph-safe-b)); max-width: min(88vw, 44em);
   display: flex; align-items: stretch; gap: 0.95em; opacity: 0; pointer-events: none;
-  transform: translate3d(-0.6em, 0, 0); transition: opacity 0.45s ease, transform 0.7s var(--ph-ease);
+  transform: translate3d(-0.6em, calc(-1 * var(--ph-subs-lift)), 0); transition: opacity 0.45s ease, transform 0.6s var(--ph-ease);
 }
-.ph-lower.ph-on { opacity: 1; transform: none; }
-.ph-chrome-on .ph-lower { transform: translate3d(-0.6em, calc(-1 * var(--ph-barh) + 2.2em), 0); }
-.ph-chrome-on .ph-lower.ph-on { transform: translate3d(0, calc(-1 * var(--ph-barh) + 2.2em), 0); }
+.ph-lower.ph-on { opacity: 1; transform: translate3d(0, calc(-1 * var(--ph-subs-lift)), 0); }
 .ph-lower::before { content: ""; position: absolute; inset: -1.8em -7em -1.8em -2.5em; z-index: -1; background: radial-gradient(ellipse 100% 100% at 14% 50%, rgba(5, 6, 8, 0.8), rgba(5, 6, 8, 0.5) 42%, rgba(5, 6, 8, 0) 74%); }
 .ph-lower-rule { flex: none; width: 2px; background: var(--ph-brass); }
 .ph-lower-a { font: 400 1.55em/1.2 var(--ph-serif); letter-spacing: 0.015em; text-shadow: var(--ph-shadow); }
@@ -114,11 +125,11 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 /* ------------------------------------------------------------------ subtitles */
 .ph-subs {
   position: absolute; left: 50%; bottom: calc(var(--ph-subs-b) + var(--ph-safe-b)); width: max-content; max-width: min(90vw, 35em); text-align: center; text-wrap: balance;
-  opacity: 0; pointer-events: none; transform: translate3d(-50%, 0, 0); transition: opacity 0.3s ease, transform 0.45s var(--ph-ease);
-  font-size: clamp(15px, 1.42em, 5vw);
+  opacity: 0; pointer-events: none; transform: translate3d(-50%, calc(-1 * var(--ph-subs-lift)), 0); transition: opacity 0.3s ease, transform 0.45s var(--ph-ease);
+  font-size: clamp(15px, 1.42em, 5vw);         /* never below 15 px (layout.js subtitleBudget) */
+  max-height: 3.5em; overflow: hidden;         /* two lines; the chunker (layout.js) keeps every chunk within them */
 }
 .ph-subs.ph-on { opacity: 1; }
-.ph-chrome-on .ph-subs { transform: translate3d(-50%, calc(-0.704 * (var(--ph-barh) - 2.2em)), 0); }
 .ph-subs-text {
   font: 400 1em/1.5 var(--ph-sans); letter-spacing: 0.01em; color: #f6f1e4; text-wrap: balance;
   padding: 0.14em 0.55em 0.18em; border-radius: 2px; background: rgba(5, 6, 8, 0.52);
@@ -376,6 +387,14 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 
 
 /* ------------------------------------------------------------------ transport extras */
+/* below 1180 px (hud.js data-w) the text buttons are icons, so the bar stays one row and the picture keeps its height */
+.ph-ui[data-w="mid"] .ph-transport .ph-btn-wide .ph-btn-text { display: none; }
+.ph-ui[data-w="mid"] .ph-transport .ph-btn-wide { padding: 0; }
+.ph-ui[data-w="mid"] .ph-chapter { max-width: 14em; }
+.ph-touch .ph-barbox .ph-btn { min-width: 44px; height: 44px; }
+.ph-linkbtn { -webkit-appearance: none; appearance: none; display: inline; margin: 0; padding: 0.25em 0; border: 0; border-bottom: 1px solid rgba(201, 178, 124, 0.4); background: none; cursor: pointer; pointer-events: auto;
+  font: 600 0.68em/1.6 var(--ph-sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ph-brass); white-space: nowrap; touch-action: manipulation; }
+.ph-linkbtn:hover { color: #ecdcae; border-color: var(--ph-brass); }
 .ph-skip { opacity: 0.7; }
 .ph-skip .ph-ico svg { width: 1.6em; height: 1.6em; }
 .ph-chapter:hover { color: #f1e3b9; }
@@ -449,26 +468,56 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 .ph-map-big { z-index: 3; box-shadow: 0 1.2em 4em rgba(0, 0, 0, 0.6); }
 .ph-map-large .ph-card { z-index: 4; }
 
-/* ------------------------------------------------------------------ end card */
+/* ------------------------------------------------------------------ end card (after the script's own closing cards) */
 .ph-end {
-  position: absolute; inset: 0; display: grid; place-items: center; overflow-x: hidden; overflow-y: auto; padding: 1.4em max(1.4em, env(safe-area-inset-right, 0px)) calc(var(--ph-barh) + 0.6em) max(1.4em, env(safe-area-inset-left, 0px));
+  position: absolute; inset: 0; display: grid; place-items: center; overflow-x: hidden; overflow-y: auto; padding: 1.2em max(1.4em, env(safe-area-inset-right, 0px)) calc(var(--ph-barh) + 2.6em) max(1.4em, env(safe-area-inset-left, 0px));
   background: rgba(4, 5, 6, 0.9); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 1.6s ease, visibility 0s linear 1.6s;
 }
 .ph-end.ph-on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 1.8s ease, visibility 0s; }
-.ph-end-inner { width: min(50em, 100%); text-align: center; }
-.ph-end-title { margin: 0; font: 600 clamp(1.5em, 3.4vw, 2.7em)/1.05 var(--ph-serif); letter-spacing: 0.3em; text-indent: 0.3em; white-space: nowrap; color: var(--ph-ink); }
-.ph-end-figures { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9em 2.4em; margin: 0 auto 1.5em; max-width: 44em; }
+.ph-end-inner { width: min(44em, 100%); text-align: center; }
+.ph-end-line { max-width: 30em; margin: 0 auto; font: italic 400 1.28em/1.45 var(--ph-serif); color: rgba(239, 233, 218, 0.92); text-wrap: balance; }
+.ph-end .ph-opening-rule { margin: 1.4em auto 1.6em; }
+.ph-end .ph-opening-cta { margin-bottom: 1.5em; }
+.ph-end-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em 2.2em; }
 .ph-end-fig { display: flex; flex-direction: column; align-items: center; min-width: 6em; }
-.ph-end-fig b { font: 300 1.9em/1.1 var(--ph-sans); letter-spacing: 0.04em; font-variant-numeric: tabular-nums lining-nums; color: var(--ph-ink); }
+.ph-end-fig b { font: 300 1.7em/1.1 var(--ph-sans); letter-spacing: 0.04em; font-variant-numeric: tabular-nums lining-nums; color: var(--ph-ink); }
 .ph-end-fig span { margin-top: 0.35em; font: 600 0.62em/1.4 var(--ph-sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ph-dim); }
-.ph-end-note { max-width: 40em; margin: 0 auto 1.5em; font: italic 400 1em/1.6 var(--ph-serif); color: rgba(239, 233, 218, 0.86); text-wrap: pretty; }
-.ph-end-cols { margin: 0 auto 1.7em; max-width: 44em; padding-top: 1.2em; border-top: 1px solid var(--ph-line); text-align: left; }
-.ph-end-sources { margin: 0.6em 0 0.5em; padding: 0; list-style: none; columns: 2; column-gap: 2.4em; }
-.ph-end-sources li { break-inside: avoid; margin: 0 0 0.45em; font: 400 0.78em/1.45 var(--ph-sans); color: var(--ph-dim); }
 .ph-end-link { font: 600 0.68em/1.6 var(--ph-sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ph-brass); text-decoration: none; border-bottom: 1px solid rgba(201, 178, 124, 0.4); pointer-events: auto; }
 .ph-end-link:hover { color: #ecdcae; border-color: var(--ph-brass); }
-.ph-end .ph-opening-cta { margin-bottom: 0; }
 .ph-ended .ph-transport { background: none; }
+
+/* ------------------------------------------------------------------ about: record and reconstruction */
+.ph-about { z-index: 6; }
+.ph-about .ph-help-sheet { width: min(60em, 100%); }
+.ph-about-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.3em 1.7em 1.4em; scrollbar-width: thin; scrollbar-color: rgba(239, 233, 218, 0.25) transparent; -webkit-user-select: text; user-select: text; }
+.ph-about-title { margin: 0 0 0.55em; font: 400 1.5em/1.2 var(--ph-serif); color: var(--ph-ink); text-wrap: balance; }
+.ph-about-lede { margin: 0 0 1.2em; max-width: 46em; font: italic 400 1.02em/1.6 var(--ph-serif); color: rgba(239, 233, 218, 0.9); text-wrap: pretty; }
+.ph-about-grades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1em 1.8em; margin-bottom: 1em; padding: 1em 0 0.3em; border-top: 1px solid var(--ph-line); }
+.ph-about-grade h3 { display: flex; align-items: center; gap: 0.6em; margin: 0 0 0.45em; font: 600 0.74em/1.4 var(--ph-sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ph-ink); }
+.ph-about-grade p { margin: 0; font: 400 0.86em/1.55 var(--ph-sans); color: var(--ph-dim); text-wrap: pretty; }
+.ph-grade-pip, .ph-card-provtag::before { flex: none; display: inline-block; width: 0.72em; height: 0.72em; border-radius: 50%; border: 1.5px solid var(--ph-brass); background: var(--ph-brass); }
+[data-k="mixed"] > h3 > .ph-grade-pip, .ph-card-provtag[data-k="mixed"]::before { background: linear-gradient(90deg, var(--ph-brass) 50%, transparent 50%); }
+[data-k="reconstructed"] > h3 > .ph-grade-pip, .ph-card-provtag[data-k="reconstructed"]::before { background: transparent; }
+.ph-about-note { margin: 0 0 1.3em; max-width: 50em; font: 400 0.84em/1.55 var(--ph-sans); color: var(--ph-faint); }
+.ph-about-figures { display: flex; flex-wrap: wrap; gap: 0.9em 2.2em; margin: 0.8em 0 0.8em; }
+.ph-about-figures .ph-end-fig { align-items: flex-start; min-width: 0; }
+.ph-about-sources { margin: 0.6em 0 0.7em; padding: 0; list-style: none; columns: 2; column-gap: 2.4em; }
+.ph-about-sources li { break-inside: avoid; margin: 0 0 0.45em; font: 400 0.8em/1.45 var(--ph-sans); color: var(--ph-dim); }
+.ph-help-note .ph-linkbtn { font-style: normal; }
+
+/* ------------------------------------------------------------------ info card: how we know */
+.ph-card-provtag { display: flex; align-items: center; gap: 0.55em; margin-top: 0.6em; font: 600 0.66em/1.5 var(--ph-sans); letter-spacing: 0.17em; text-transform: uppercase; color: #dcc68f; }
+.ph-card-provtag:empty { display: none; }
+.ph-card-provtag::before { content: ""; }
+.ph-card-prov { margin-top: 0.4em; padding-top: 0.1em; border-top: 1px solid var(--ph-line); }
+.ph-card-provtext p { margin: 0 0 0.45em; font: 400 0.84em/1.5 var(--ph-sans); color: var(--ph-dim); overflow-wrap: anywhere; }
+.ph-card-prov .ph-linkbtn { margin: 0.1em 0 0.3em; }
+
+/* ------------------------------------------------------------------ portrait phone: rotate hint on the title screen */
+.ph-rotate { display: none; align-items: center; gap: 0.9em; margin: 0 auto 1.6em; padding: 0.8em 1em; max-width: 24em; text-align: left; border: 1px solid rgba(201, 178, 124, 0.45); border-radius: 3px; background: rgba(201, 178, 124, 0.08); font: 400 0.9em/1.4 var(--ph-sans); color: var(--ph-dim); }
+.ph-rotate b { font-weight: 600; color: var(--ph-ink); }
+.ph-rotate-ico { flex: none; width: 2.4em; height: 2.4em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23c9b27c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='4' width='15' height='27' rx='2.5' opacity='.45'/%3E%3Crect x='15' y='28' width='29' height='16' rx='2.5'/%3E%3Cpath d='M27 9c7 0 12 4 13 11M40 20l-4.500-3.500M40 20l3-4.800'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ph-ui.ph-portrait .ph-rotate { display: flex; }
 
 /* ------------------------------------------------------------------ title screen extras */
 .ph-cta { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5em; }
@@ -498,8 +547,6 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 .ph-ui[data-shape="short"] .ph-card.ph-on { transform: none; }
 .ph-ui[data-shape="short"].ph-has-card .ph-map { display: none; }
 .ph-ui[data-shape="short"] .ph-goto { top: var(--ph-top); bottom: calc(0.6em + var(--ph-safe-b)); width: min(24em, 52vw); z-index: 3; }
-.ph-ui[data-shape="short"] { --ph-subs-b: max(1.1em, calc(var(--ph-lbx) + 0.6em)); }
-.ph-ui[data-shape="short"] .ph-lower { bottom: calc(var(--ph-subs-b) + 6.4em + var(--ph-safe-b)); }
 .ph-ui[data-shape="short"] .ph-opening { padding-top: max(0.8em, 5vh); }
 .ph-ui[data-shape="short"] .ph-opening-inner { width: min(52em, 100%); }
 .ph-ui[data-shape="short"] .ph-opening-date { margin-bottom: 0.6em; }
@@ -511,7 +558,7 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 .ph-ui[data-shape="short"] .ph-opening-cta { margin-bottom: 1em; }
 .ph-ui[data-shape="short"] .ph-cta { padding: 0.9em 1.5em; min-height: 42px; }
 .ph-ui[data-shape="short"] .ph-opening-settings { padding-top: 0.6em; }
-.ph-ui[data-shape="short"] .ph-title { padding: 6vh 6vw; }
+.ph-ui[data-shape="short"] .ph-title { padding: 0.5em 6vw; }
 .ph-ui[data-shape="short"] .ph-title-kicker { margin-bottom: 0.9em; }
 .ph-ui[data-shape="short"] .ph-title-rule { margin: 1em auto 0.8em; }
 .ph-ui[data-shape="short"] .ph-help-cols { padding-top: 0.8em; }
@@ -542,7 +589,6 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 .ph-ui[data-shape="narrow"] .ph-cta { flex: 1 1 100%; }
 .ph-ui[data-shape="narrow"] .ph-opening-settings { gap: 0.2em 1.4em; }
 .ph-ui[data-shape="narrow"] .ph-title-text { letter-spacing: 0.1em; text-indent: 0.1em; font-size: clamp(1.9em, 8.4vw, 3.4em); }
-.ph-ui[data-shape="narrow"] .ph-lower { bottom: calc(var(--ph-subs-b) + 9.6em + var(--ph-safe-b)); }
 .ph-ui[data-shape="narrow"] .ph-lower-a { font-size: 1.35em; }
 
 
@@ -554,11 +600,6 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 .ph-ui[data-shape="short"] .ph-barbox .ph-btn-wide.ph-toggle .ph-btn-text { display: none; }
 .ph-ui[data-shape="short"] .ph-barbox .ph-btn-wide.ph-toggle { padding: 0; }
 .ph-ui[data-shape="short"] .ph-opening-keys { margin-top: 0.6em; }
-.ph-ui[data-shape="short"] .ph-end-figures { margin-bottom: 0.8em; gap: 0.5em 1.8em; }
-.ph-ui[data-shape="short"] .ph-end-fig b { font-size: 1.4em; }
-.ph-ui[data-shape="short"] .ph-end-cols { display: none; }
-.ph-ui[data-shape="short"] .ph-end-note { margin-bottom: 0.9em; line-height: 1.45; font-size: 0.92em; }
-.ph-ui[data-shape="short"] .ph-end { padding-bottom: calc(var(--ph-barh) - 1em); }
 .ph-ui[data-shape="narrow"] .ph-ticker-row { margin-bottom: 0.3em; }
 .ph-ui[data-shape="narrow"] .ph-ticker { gap: 0.7em; padding: 0.4em 0.7em; }
 .ph-ui[data-shape="narrow"] .ph-barbox .ph-btn-wide.ph-toggle .ph-btn-text { display: none; }
@@ -566,13 +607,22 @@ html.ph-dev #director-dev > div:last-child { left: 50% !important; top: 6px !imp
 .ph-ui[data-shape="narrow"] .ph-transport .ph-opt { display: none; }   /* ten buttons do not fit 390 px: voice, map and help stay on the title screen / keyboard */
 .ph-ui[data-shape="narrow"] .ph-chapters { left: var(--ph-edge); right: var(--ph-edge-r); width: auto; }
 .ph-ui[data-shape="narrow"] .ph-popover { right: auto; left: -0.4em; }
-.ph-ui[data-shape="narrow"] .ph-end-sources { columns: 1; }
-.ph-ui[data-shape="narrow"] .ph-end-title { letter-spacing: 0.18em; text-indent: 0.18em; font-size: clamp(1.4em, 6.6vw, 2.6em); }
-.ph-ui[data-shape="narrow"] .ph-end-fig { min-width: 40%; }
 .ph-ui[data-shape="narrow"] .ph-map-big { left: var(--ph-edge); right: var(--ph-edge-r); }
 .ph-ui[data-shape="narrow"] .ph-opening-keys { gap: 0.4em 1.1em; }
 .ph-ui[data-shape="narrow"] .ph-skip { min-width: 34px; }
 .ph-ui[data-shape="narrow"] .ph-time { margin-left: 0.3em; }
+
+/* ---- second round: end card, about sheet, chapter menu on small screens ---- */
+.ph-ui[data-shape="short"] .ph-end { padding-top: 0.6em; padding-bottom: calc(var(--ph-barh) + 1.6em); }
+.ph-ui[data-shape="short"] .ph-end-line { font-size: 1.1em; }
+.ph-ui[data-shape="short"] .ph-end .ph-opening-rule { margin: 0.8em auto 0.9em; }
+.ph-ui[data-shape="short"] .ph-end .ph-opening-cta { margin-bottom: 0.9em; }
+.ph-ui[data-shape="short"] .ph-about-body { padding: 0.9em 1.2em 1em; }
+.ph-ui[data-shape="short"] .ph-about-grades { gap: 0.6em 1.3em; padding-top: 0.7em; }
+.ph-ui[data-shape="narrow"] .ph-about-grades { grid-template-columns: 1fr; }
+.ph-ui[data-shape="narrow"] .ph-about-sources { columns: 1; }
+.ph-ui[data-shape="narrow"] .ph-about-body { padding: 1em 1.1em 1.1em; }
+.ph-ui[data-shape="narrow"] .ph-end-links { gap: 0.4em 1.4em; }
 
 /* ====================================================================== capture + reduced motion */
 .ph-static, .ph-static *, .ph-static *::before, .ph-static *::after { transition: none !important; animation: none !important; }

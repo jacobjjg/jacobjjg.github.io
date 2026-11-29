@@ -16,7 +16,7 @@ const VIEWS = {
   seadown: { cam: [[-20000, 30000, 2000], [-20000, 29990, 0], 45] },
   island60k: { cam: [[-10000, 45000, 35000], [0, -12000, 0], 45] },
   // extra sea views (not part of the 9 x 8 matrix; ask for them by name)
-  reefdown: { cam: [[-1200, 6900, 1800], [-1200, 6890, 0], 50] },       // harbor entrance channel through the reef flats, straight down
+  reefdown: { cam: [[0, 7000, 2600], [0, 6990, 0], 50] },               // harbor entrance channel through the reef flats and the drop-off, straight down
   sea300: { cam: [[-16000, 26000, 300], [-14000, 22000, 0], 50] },      // open sea from 300 m, toward the island
   sea30k: { cam: [[-30000, 40000, 30000], [-30000, 39900, 0], 45] },    // open sea straight down from 30 km
   rowtop: { cam: [[250, 420, 900], [250, 410, 0], 50] },                // Battleship Row straight down from 900 m
@@ -30,7 +30,7 @@ const views = viewsArg && viewsArg !== '-' ? viewsArg.split(',') : ['harbor3k', 
 const AFTER = `const s=app.getSystem('sky'); const d=s&&s.debug?s.debug():{}; const e=app.env; const sys=app.stats.system||{};
   return { exposure:+e.exposure.toFixed(3), grade: app.getSystem('post')&&app.getSystem('post').gradeState||null, sunEl:d.sunElevation, moonEl:d.moonElevation, keyIsMoon:d.keyIsMoon, preExposure:d.preExposure,
     sun:d.sunColor, moon:d.moonColor, ambSky:d.ambientSky, ambGround:d.ambientGround, bounce:d.bounce, envIntensity:d.env&&d.env.intensity, shadow:d.shadow,
-    calls:app.stats.calls, tris:app.stats.triangles, ms:{sky:sys.sky, ocean:sys.ocean, post:sys.post, clouds:sys.clouds} };`;
+    oceanHooks:(app.getSystem('ocean')||{}).hooks, lift:e.shadowLift, calls:app.stats.calls, tris:app.stats.triangles, ms:{sky:sys.sky, ocean:sys.ocean, post:sys.post, clouds:sys.clouds} };`;
 const shots = [];
 for (const t of times) {
   for (const name of views) {

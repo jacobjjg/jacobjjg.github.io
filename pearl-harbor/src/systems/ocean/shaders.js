@@ -149,10 +149,14 @@ vec3 phOcSkyFallback(vec3 d, vec3 sunDir, vec3 sunCol, float disc) {
 // -----------------------------------------------------------------------------------------------------
 // Vertex shader
 // -----------------------------------------------------------------------------------------------------
-export function oceanVertex(levels) {
+export function oceanVertex(levels, shadows = false) {
   return /* glsl */`
 #define OC_LEVELS ${levels}
+${shadows ? '#define OC_SHADOWMAP' : ''}
 ${VERT_PARS}
+#ifdef OC_SHADOWMAP
+#include <shadowmap_pars_vertex>
+#endif
 ${GLSL_OCEAN_DISPLACE}
 uniform vec4 uOcLevel[OC_LEVELS];   // xy = lattice origin (ocean-local), z = cell, w = extra morph (level 0 only)
 uniform vec4 uOcHole[OC_LEVELS];    // footprint of the next finer level: minX, minZ, maxX, maxZ
@@ -195,6 +199,14 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(local, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   ${VERT_END}
+#ifdef OC_SHADOWMAP
+  {
+    // the sun's shadow map (ships, quays, hulls lying on the water): same coordinates built-in materials use
+    vec4 worldPosition = modelMatrix * vec4(local, 1.0);
+    vec3 transformedNormal = vec3(0.0);
+    #include <shadowmap_vertex>
+  }
+#endif
 }
 `;
 }
@@ -206,17 +218,22 @@ void main() {
  * @param {object} o
  * @param {number} o.cascades       number of detail cascades (1..4)
  * @param {string} [o.skyChunk]     GLSL defining vec3 phSkyRadiance(vec3 dir)
- * @param {string} [o.cloudChunk]   GLSL defining float phCloudShadow(vec3 globalPos)
+ * @param {string} [o.cloudChunk]   unused since round 2 (cloud shadows come from the core hook phCloudShadow(vFogViewPos))
+ * @param {boolean} [o.shadows]     sample the key light's shadow map (needs lights: true + UniformsLib.lights on the material)
  */
-export function oceanFragment({ cascades = CASCADES.length, skyChunk = '', cloudChunk = '' } = {}) {
+export function oceanFragment({ cascades = CASCADES.length, skyChunk = '', cloudChunk = '', shadows = false } = {}) {
   return /* glsl */`
 #define OC_NC ${cascades}
+${shadows ? '#define OC_SHADOWMAP' : ''}
 #define OC_MAX_OIL ${MAX_OIL}
 #define OC_MAX_DRY ${MAX_DRY}
 #define OC_SLOPE_RANGE ${DETAIL.slopeRange.toFixed(2)}
 ${skyChunk ? '#define OC_USE_SKY' : ''}
 ${cloudChunk ? '#define OC_USE_CLOUD_SHADOW' : ''}
 ${FRAG_PARS}
+#ifdef OC_SHADOWMAP
+#include <shadowmap_pars_fragment>
+#endif
 ${GLSL_LIGHTING}
 ${GLSL_NOISE}
 ${GLSL_OCEAN_DISPLACE}
@@ -246,6 +263,10 @@ uniform vec4 uOcOilBounds;          // xy = ocean-local centre, z = radius of ev
 uniform vec3 uOcBodyDeep;
 uniform vec3 uOcBodyCoast;
 uniform vec3 uOcBodyTurbid;
+uniform vec4 uOcBodyReef;           // rgb: clear water over reef flats and sand (turquoise), a: 1 / e-folding depth (1/m)
+uniform vec4 uOcBodyShoal;          // rgb: turbid water over harbor mud flats (pale olive), a: 1 / e-folding depth (1/m)
+uniform vec4 uOcCloud;              // x: optical depth scale of the cloud mask (0 = no cloud in the mirror), y: lit-side gain, z: base gain, w: sky-light gain
+uniform vec4 uOcKey;                // x: 1 when the key (shadow-casting) light is the sun, 0 when it is the moon; y: overhead texture gain
 uniform vec3 uOcExtClear;
 uniform vec3 uOcExtTurbid;
 uniform vec3 uOcBedAlbedo;
@@ -287,6 +308,23 @@ vec3 phOcSky(vec3 d) {
   return phOcSkyFallback(d, uSunDir, uSunColor * 3.14159265, 0.0);
 #endif
 }
+#ifdef PH_CLOUD_SHADOW
+// The cloud layer in the mirror of the sea: opacity of the cloud where a ray leaving render-space point wp toward r
+// (r.y > 0) crosses the middle of the layer.  Same two static textures as the core cloud-shadow hook (2 fetches).
+float phOcCloudMirror(vec3 wp, vec3 r) {
+  if (uOcCloud.x <= 0.0 || phCloudA.z <= 0.0) return 0.0;
+  float ry = max(r.y, 0.03);
+  vec2 q = wp.xz + r.xz * (max(phCloudB.z - wp.y, 0.0) / ry);
+  vec4 w = texture2D(phCloudWeather, (q - phCloudA.xy) * phCloudA.z);
+  float c = w.r;
+  c += phCloudC.z * (1.0 - c) * smoothstep(0.75, 0.3, c);
+  vec4 t = texture2D(phCloudTile, q * phCloudB.w - phCloudC.xy + (w.a - 0.5) * phCloudD.x);
+  float x = c * 5.0 - 1.0;
+  float tau = x < 0.0 ? t.r * (x + 1.0) : (x < 1.0 ? mix(t.r, t.g, x) : (x < 2.0 ? mix(t.g, t.b, x - 1.0) : mix(t.b, t.a, min(x - 2.0, 1.0))));
+  // toward the horizon the layer is seen edge-on (more cloud in the line of sight) and finally melts into the sky's own horizon
+  return (1.0 - exp(-tau * uOcCloud.x * min(0.3 / ry, 2.0))) * smoothstep(0.02, 0.10, r.y);
+}
+#endif
 // one octave of far-field whitecaps: a world-anchored cell holds a short-lived patch of foam with probability ~ coverage
 float phOcSpeck(vec2 g, float cell, float coverage, float t) {
   vec2 q = g / cell;
@@ -488,18 +526,49 @@ void main() {
   foam = clamp(foam, 0.0, 1.0);
 
   // ---- light ----------------------------------------------------------------------------------
-  float cshadow = 1.0;
-#ifdef OC_USE_CLOUD_SHADOW
-  cshadow = phCloudShadow(vec3(g.x, 0.0, g.y));
+  // shadow of the key light (sun, or the moon at night): the cloud layer (core hook) and the shadow map (ships, quays)
+  float kshadow = 1.0;
+#ifdef PH_CLOUD_SHADOW
+  kshadow = phCloudShadow(vFogViewPos);
 #endif
+#if defined(OC_SHADOWMAP) && defined(USE_SHADOWMAP)
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+  {
+    vec4 sc = vDirectionalShadowCoord[0];
+    sc.xyz /= sc.w;
+    #ifdef USE_REVERSED_DEPTH_BUFFER
+      sc.z -= directionalLightShadows[0].shadowBias;
+    #else
+      sc.z += directionalLightShadows[0].shadowBias;
+    #endif
+    if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0 && sc.z > 0.0 && sc.z < 1.0) {
+      #if defined(SHADOWMAP_TYPE_PCF)
+        float ms = texture(directionalShadowMap[0], sc.xyz);          // one hardware-filtered tap: soft enough on water
+        vec2 ed = min(sc.xy, 1.0 - sc.xy);
+        kshadow *= mix(1.0, ms, smoothstep(0.0, 0.03, min(ed.x, ed.y)));
+      #endif
+    }
+  }
+  #endif
+#endif
+  float cshadow = mix(1.0, kshadow, uOcKey.x);            // on the sun's light
+  float mshadow = mix(kshadow, 1.0, uOcKey.x);            // on the moon's light
   // downwelling irradiance / pi; the sun part follows the facet a little so waves read from above
   float sunUp = max(uSunDir.y, 0.0);
   float sunFacet = mix(sunUp, max(dot(N, uSunDir), 0.0), 0.65 * smoothstep(-0.02, 0.06, uSunDir.y));
-  vec3 Esun = uSunColor * (sunFacet * cshadow) + uMoonColor * max(uMoonDir.y, 0.0);
+  vec3 Esun = uSunColor * (sunFacet * cshadow) + uMoonColor * (max(uMoonDir.y, 0.0) * mshadow);
   vec3 E = Esun + uAmbientSky;
 
   // ---- water body: colour, transparency over the sea bed -----------------------------------------
   vec3 body = mix(mix(uOcBodyCoast, uOcBodyDeep, smoothstep(0.0, 1.0, depth * uOcOptics.x)), uOcBodyTurbid, turb);
+  // shallows: the bright bed lights the water from below - turquoise over reef flats and sand, pale olive over harbor mud
+  float dpos = max(depth, 0.0);
+  // patchiness of the bed (sand lanes, coral and weed) and of the water itself (plumes of silt in the harbor, the mottling
+  // of the open sea under the trade wind): what keeps the sea from being a flat tint when seen from straight above
+  float bedN = phNoise2(g / 85.0 + 7.3) * 0.6 + phNoise2(g / 23.0 + 1.9) * 0.4;
+  body = mix(body, uOcBodyReef.rgb * (0.72 + 0.56 * bedN), exp(-dpos * uOcBodyReef.a) * (1.0 - turb) * (0.62 + 0.38 * smoothstep(0.25, 0.7, bedN)));
+  body = mix(body, uOcBodyShoal.rgb, exp(-dpos * uOcBodyShoal.a) * turb);
+  body *= 1.0 + uOcKey.y * (mix(0.30 * broad + 0.10 * gr.z, 0.8 * (gn - 0.5) + 0.4 * broad + 0.3 * streak, turb));
   vec3 ext = mix(uOcExtClear, uOcExtTurbid, turb);
   body = mix(body, uOcOilBody, oil * 0.95);
   float cosT = sqrt(1.0 - (1.0 - V.y * V.y) / 1.7689);
@@ -520,7 +589,27 @@ void main() {
   Rv.y = abs(Rv.y);
   float graze = 1.0 - clamp(V.y, 0.0, 1.0);
   Rv = normalize(Rv + vec3(0.0, 1.8 * sigmaS * graze * graze, 0.0));             // rough water at grazing angles mirrors higher sky
-  vec3 refl = phOcSky(Rv) * uOcTune.x;
+  vec3 refl = phOcSky(Rv);
+#ifdef PH_CLOUD_SHADOW
+  {
+    // the morning's cumulus in the mirror: grey bases overhead, sunlit sides toward the horizon
+    // looked up along the mirror direction of a nearly flat sea: every ripple would throw the lookup kilometres across the
+    // layer (pixel noise); the real smear of the image by the waves is what the roughness lift below stands for
+    vec3 Nc = normalize(vec3(N.x * 0.12, 1.0, N.z * 0.12));
+    vec3 Rc = reflect(-V, Nc);
+    Rc.y = abs(Rc.y);
+    Rc = normalize(Rc + vec3(0.0, 1.8 * sigmaS * graze * graze, 0.0));
+    float cm = phOcCloudMirror(vec3(vLocal.x - uOcRender.x, vLocal.y, vLocal.z - uOcRender.y), Rc);
+    if (cm > 0.001) {
+      float side = 1.0 - Rc.y;
+      vec3 beam = uSunColor * smoothstep(-0.02, 0.1, uSunDir.y) + uMoonColor;
+      beam = mix(beam, vec3(dot(beam, vec3(0.2126, 0.7152, 0.0722))), 0.5);
+      vec3 cl = beam * mix(uOcCloud.z, uOcCloud.y, side * side) + uAmbientSky * uOcCloud.w;
+      refl = mix(refl, cl, cm);
+    }
+  }
+#endif
+  refl *= uOcTune.x;
   // thin-film sheen where the oil is thin
   float sheen = 4.0 * oil * (1.0 - oil);
   if (sheen > 0.01) {
@@ -531,14 +620,14 @@ void main() {
   float s2 = max(0.5 * mss, 1.5e-4);
   vec3 spec = vec3(0.0);
   if (uSunDir.y > -0.02) spec += uSunColor * (3.14159265 * cshadow * phOcGlitter(uSunDir, V, N, s2, f0));
-  if (uMoonDir.y > 0.0 && uMoonColor.g > 1e-5) spec += uMoonColor * (3.14159265 * phOcGlitter(uMoonDir, V, N, s2, f0));
+  if (uMoonDir.y > 0.0 && uMoonColor.g > 1e-5) spec += uMoonColor * (3.14159265 * mshadow * phOcGlitter(uMoonDir, V, N, s2, f0));
   spec = min(spec * uOcTune.y, vec3(uOcTune.z));
 
   vec3 col = refl * F + spec + (1.0 - F) * colBody;
 
   // ---- foam shading ------------------------------------------------------------------------------
   vec3 Nf = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.5));
-  vec3 foamCol = uOcFoamAlbedo * (uSunColor * (max(dot(Nf, uSunDir), 0.0) * cshadow) + uMoonColor * max(dot(Nf, uMoonDir), 0.0) + phAmbient(Nf));
+  vec3 foamCol = uOcFoamAlbedo * (uSunColor * (max(dot(Nf, uSunDir), 0.0) * cshadow) + uMoonColor * (max(dot(Nf, uMoonDir), 0.0) * mshadow) + phAmbient(Nf));
   col = mix(col, foamCol, foam);
 
   float aw = 1.0 - (1.0 - F) * Ta * (1.0 - foam);                                // opacity of the water over the sea bed

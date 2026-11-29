@@ -22,8 +22,11 @@ export const LOOK = {
   // (cubic through these points; it dips around civil dawn, x = -4.3, where the exposure is held down for the sky).  The key is what a cameraman would meter: the card facing the sun
   // or the moon (keyDirect) plus the light of the sky (keySky; in twilight there is nothing else to meter).
   // y = x would be a fixed exposure, y = 0 a full auto exposure.
-  adapt: [[-9, -1.40], [-7.25, -1.27], [-5.9, -0.91], [-5.62, -0.96], [-5.3, -1.005], [-4.3, -1.035], [-3.73, -0.965], [-3.2, -0.86],
-    [-2.72, -0.75], [-2.32, -0.657], [-1.79, -0.56], [-1.35, -0.40], [-1.13, -0.32], [-0.82, -0.23], [-0.54, -0.13], [-0.32, -0.085],
+  // Round 2: the night and twilight end was raised (by 0.10 at night, 0.07-0.03 through twilight; round 1 values: -1.40, -1.27,
+  // -0.91, -0.96, -1.005, -1.035, -0.965, -0.86, -0.75): a moonlit 18 % card now prints at about 58 / 255 through the film's tone
+  // curve (post/tone.js) - night, but readable - and the twilight foreground is a little less of a silhouette.
+  adapt: [[-9, -1.30], [-7.25, -1.17], [-5.9, -0.81], [-5.62, -0.87], [-5.3, -0.935], [-4.3, -0.975], [-3.73, -0.915], [-3.2, -0.82],
+    [-2.72, -0.72], [-2.32, -0.657], [-1.79, -0.56], [-1.35, -0.40], [-1.13, -0.32], [-0.82, -0.23], [-0.54, -0.13], [-0.32, -0.085],
     [-0.14, -0.025], [0, 0], [0.5, 0.2]],
   keySky: 1.5,
   // Weight of the direct sun in the key by sun elevation (deg): just after sunrise almost nothing is actually
@@ -37,7 +40,7 @@ export const LOOK = {
   // env.shadowLift by sun elevation (deg): strength S of the post system's shadow lift (post/tone.js).  Day: the shadow side
   // of things is opened by 1.75x; night and twilight are graded flatter still (the way film is printed for night), so that a
   // moonlit deck and the water under it hold detail.
-  shadowLiftKeys: [[-18, 2.6], [-9, 2.6], [-4, 2.2], [0, 1.6], [6, 1.25], [17.2, 1.0], [90, 1.0]],
+  shadowLiftKeys: [[-18, 3.0], [-9, 2.8], [-4, 2.3], [0, 1.6], [6, 1.25], [17.2, 1.0], [90, 1.0]],
   // Diffuse sky light relative to the pure clear-sky model.  > 1 stands in for what the model leaves out on a
   // trade-wind morning: sunlit cumulus all round the horizon and the bright sea reflecting into the air.
   skyGain: 1.25,

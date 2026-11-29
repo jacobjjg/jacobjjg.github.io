@@ -13,6 +13,7 @@
 // ocean.dryLevelAt(x, z, t) -> level | null.  The ships system supplies Dry Dock No. 1 and its flooding schedule.
 import * as THREE from 'three';
 import { RECT_ISLAND, RECT_HARBOR, DEG, vecToHeading } from '../../core/geo.js';
+import { cloudShadow } from '../../core/atmosphere.js';
 import { SEA, WAVES, N_SWELL, CASCADES, DETAIL, OPTICS, LOD, MAX_OIL, MAX_DRY, G } from './config.js';
 import { WaveField, seaVector } from './waves.js';
 import { SeaState, RECT_REGION } from './seastate.js';
@@ -37,6 +38,9 @@ const ocean = {
     glitterClamp: 48.0,    // HDR ceiling of the glitter (keeps fireflies under control; bloom takes it from there)
     bedTint: OPTICS.bedTint,
     debugView: 0,          // 1 exposure map, 2 depth/foam/oil, 3 normals, 4 roughness/Hs
+    cloudMirror: 1.0,      // the cloud layer in the mirror of the sea (0 = clear sky only)
+    bodyMottle: 1.0,       // patchiness of the water body colour (silt plumes in the harbor, mottling of the open sea); 0 = flat tint
+    cloudMirrorLit: OPTICS.cloudMirror.lit, cloudMirrorBase: OPTICS.cloudMirror.base, cloudMirrorSky: OPTICS.cloudMirror.sky, cloudMirrorDepth: OPTICS.cloudMirror.depth,
   },
   mesh: null,
   _oil: [],
@@ -127,6 +131,10 @@ const ocean = {
       uOcBodyDeep: { value: v3(OPTICS.bodyDeep) },
       uOcBodyCoast: { value: v3(OPTICS.bodyCoast) },
       uOcBodyTurbid: { value: v3(OPTICS.bodyTurbid) },
+      uOcBodyReef: { value: new THREE.Vector4(...OPTICS.bodyReef, 1 / OPTICS.reefDepth) },
+      uOcBodyShoal: { value: new THREE.Vector4(...OPTICS.bodyShoal, 1 / OPTICS.shoalDepth) },
+      uOcCloud: { value: new THREE.Vector4(0, OPTICS.cloudMirror.lit, OPTICS.cloudMirror.base, OPTICS.cloudMirror.sky) },
+      uOcKey: { value: new THREE.Vector4(1, 0, 0, 0) },
       uOcExtClear: { value: v3(OPTICS.extClear) },
       uOcExtTurbid: { value: v3(OPTICS.extTurbid) },
       uOcBedAlbedo: { value: v3(OPTICS.bedAlbedo) },
@@ -139,25 +147,31 @@ const ocean = {
       uOcDryBounds: { value: new THREE.Vector4(0, 0, 0, 0) },
     };
 
-    // ---- optional hooks: sky radiance, cloud shadows ----------------------------------------------------
-    const sky = app.getSystem('sky'), clouds = app.getSystem('clouds');
-    const hooks = [];
+    // ---- optional hooks: sky radiance (sky system), the key light's shadow map (three.js lights) ----------------
+    // Cloud shadows and the cloud layer in the mirror need no hook: they use the core's phCloudShadow uniforms, which
+    // every material built with app.makeUniforms() + FRAG_PARS + fog: true has (strength 0 without a clouds system).
+    const sky = app.getSystem('sky');
     const skyHook = sky && !sky.failed && typeof sky.GLSL_SKY === 'string' && /phSkyRadiance/.test(sky.GLSL_SKY)
       ? { chunk: sky.GLSL_SKY, uniforms: (sky.getSkyUniforms && sky.getSkyUniforms()) || {} } : null;
-    const cloudHook = clouds && !clouds.failed && typeof clouds.GLSL_CLOUD_SHADOW === 'string' && /phCloudShadow/.test(clouds.GLSL_CLOUD_SHADOW)
-      ? { chunk: clouds.GLSL_CLOUD_SHADOW, uniforms: (clouds.getCloudShadowUniforms && clouds.getCloudShadowUniforms()) || (clouds.getCloudUniforms && clouds.getCloudUniforms()) || {} } : null;
-    if (skyHook && cloudHook) hooks.push([skyHook, cloudHook]);
-    if (skyHook) hooks.push([skyHook, null]);
-    if (cloudHook) hooks.push([null, cloudHook]);
-    hooks.push([null, null]);
+    const wantShadows = !!(q.shadows && app.renderer.shadowMap.enabled) && !app.params.bool('oceannoshadow');
+    const hooks = [];
+    if (skyHook && wantShadows) hooks.push([skyHook, true]);
+    if (skyHook) hooks.push([skyHook, false]);
+    if (wantShadows) hooks.push([null, true]);
+    hooks.push([null, false]);
 
-    const vertexShader = oceanVertex(this.levels);
-    const makeMaterial = ([s, c]) => new THREE.ShaderMaterial({
+    // the core cloud-shadow uniforms by reference (makeUniforms clones the two textures; the clouds system may replace them later)
+    const cloudU = {
+      phCloudWeather: cloudShadow.weather, phCloudTile: cloudShadow.tile,
+      phCloudA: { value: cloudShadow.a }, phCloudB: { value: cloudShadow.b }, phCloudC: { value: cloudShadow.c }, phCloudD: { value: cloudShadow.d },
+    };
+    const makeMaterial = ([s, sh]) => new THREE.ShaderMaterial({
       name: 'ocean',
-      uniforms: app.makeUniforms({ ...(s ? s.uniforms : {}), ...(c ? c.uniforms : {}), ...this.shared, ...this.own }),
-      vertexShader,
-      fragmentShader: oceanFragment({ cascades: CASCADES.length, skyChunk: s ? s.chunk : '', cloudChunk: c ? c.chunk : '' }),
+      uniforms: app.makeUniforms({ ...(sh ? THREE.UniformsUtils.clone(THREE.UniformsLib.lights) : {}), ...cloudU, ...(s ? s.uniforms : {}), ...this.shared, ...this.own }),
+      vertexShader: oceanVertex(this.levels, sh),
+      fragmentShader: oceanFragment({ cascades: CASCADES.length, skyChunk: s ? s.chunk : '', shadows: sh }),
       fog: true,
+      lights: !!sh,                // only to receive the key light's shadow map (the shading itself is the ocean's own)
       transparent: true,           // shallow clear water lets the terrain's sea bed show through
       depthWrite: true,
       side: THREE.DoubleSide,
@@ -169,20 +183,21 @@ const ocean = {
     mesh.frustumCulled = false;
     mesh.renderOrder = -100;       // first of the transparent queue: later transparents (wakes, spray, smoke) depth-test against it
     mesh.castShadow = false;
-    mesh.receiveShadow = false;
+    mesh.receiveShadow = wantShadows;   // ships and quays shadow the water (one shadow-map tap in the fragment shader)
     app.world.add(mesh);
     this.mesh = mesh;
 
     // try the richest hook combination first; fall back if a foreign chunk does not compile
-    this.hooks = { sky: false, clouds: false };
+    this.hooks = { sky: false, clouds: true, shadows: false };
     this._prime(app);
     for (const combo of hooks) {
       const mat = makeMaterial(combo);
       mesh.material = mat;
+      mesh.receiveShadow = !!combo[1];
       let ok = true;
       if (combo[0] || combo[1]) ok = this._links(app, mesh, mat);
-      if (ok) { this.hooks.sky = !!combo[0]; this.hooks.clouds = !!combo[1]; break; }
-      console.warn(`[ocean] shader with ${combo[0] ? 'sky ' : ''}${combo[1] ? 'cloud-shadow ' : ''}hook failed to link - falling back`);
+      if (ok) { this.hooks.sky = !!combo[0]; this.hooks.shadows = !!combo[1]; break; }
+      console.warn(`[ocean] shader with ${combo[0] ? 'sky ' : ''}${combo[1] ? 'shadow-map ' : ''}hook failed to link - falling back`);
       mat.dispose();
     }
     this.material = mesh.material;
@@ -277,6 +292,13 @@ const ocean = {
     } else O.uOcDryBounds.value.w = 0;
 
     const P = this.params;
+    // cloud in the mirror: a soft opacity from the core's cloud mask (its channels hold column optical depth / shadowTauMax; the
+    // true optical depth would make every cloud a hard white cut-out, and ripples smear the image anyway)
+    const clouds = app.getSystem('clouds'), cl = clouds && !clouds.failed && clouds.enabled !== false ? (clouds.CLOUDS || null) : null;
+    O.uOcCloud.value.set(cl ? P.cloudMirrorDepth * P.cloudMirror : 0, P.cloudMirrorLit, P.cloudMirrorBase, P.cloudMirrorSky);
+    const skySys = app.getSystem('sky');
+    O.uOcKey.value.x = skySys && skySys.keyIsMoon ? 0 : 1;
+    O.uOcKey.value.y = P.bodyMottle;
     O.uOcTune.value.set(P.skyGain, P.glitterGain, P.glitterClamp, P.debugView);
     O.uOcOptics.value.y = P.bedTint;
   },

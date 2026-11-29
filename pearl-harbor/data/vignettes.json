@@ -1156,8 +1156,8 @@
    ],
    "camera": {
     "dist": 110,
-    "az": 150,
-    "el": 12,
+    "az": 70,
+    "el": 14,
     "fov": 32,
     "t": "07:52:00"
    },
@@ -1729,11 +1729,11 @@
     }
    ],
    "camera": {
-    "dist": 120,
-    "az": 150,
-    "el": 12,
+    "dist": 90,
+    "az": 100,
+    "el": 14,
     "fov": 32,
-    "t": "07:57:30"
+    "t": "08:00:30"
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -2770,11 +2770,14 @@
     }
    ],
    "camera": {
-    "dist": 45,
-    "az": 210,
-    "el": 15,
+    "dist": 30,
+    "az": 200,
+    "el": 20,
     "fov": 28,
-    "t": "09:30:00"
+    "t": "09:30:00",
+    "focus": {
+     "first": true
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -2990,7 +2993,7 @@
     "x": 1078.6,
     "z": -22.1
    },
-   "radius": 60,
+   "radius": 120,
    "cast": [
     {
      "name": "Samuel G. Fuqua",
@@ -3549,11 +3552,14 @@
     }
    ],
    "camera": {
-    "dist": 55,
+    "dist": 40,
     "az": 150,
     "el": 30,
     "fov": 30,
-    "t": "08:06:40"
+    "t": "08:06:40",
+    "focus": {
+     "role": "overboard"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -3990,9 +3996,9 @@
     }
    ],
    "camera": {
-    "dist": 17,
-    "az": 150,
-    "el": 22,
+    "dist": 15,
+    "az": 60,
+    "el": 32,
     "fov": 28,
     "t": "08:15:00",
     "focus": {
@@ -4521,11 +4527,14 @@
     }
    ],
    "camera": {
-    "dist": 60,
+    "dist": 26,
     "az": 140,
-    "el": 12,
+    "el": 7,
     "fov": 30,
-    "t": "08:35:00"
+    "t": "08:35:00",
+    "focus": {
+     "first": true
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -4767,7 +4776,7 @@
     "x": 1296.4,
     "z": -1051.9
    },
-   "radius": 60,
+   "radius": 1200,
    "cast": [
     {
      "name": "Benjamin Perlman",
@@ -4981,7 +4990,7 @@
     "az": 150,
     "el": 9,
     "fov": 30,
-    "t": "08:08:00",
+    "t": "08:12:00",
     "focus": {
      "boat": 0
     }
@@ -6062,8 +6071,8 @@
    ],
    "camera": {
     "dist": 70,
-    "az": 160,
-    "el": 12,
+    "az": 120,
+    "el": 20,
     "fov": 32,
     "t": "08:05:00"
    },
@@ -6256,11 +6265,14 @@
     }
    ],
    "camera": {
-    "dist": 55,
-    "az": 150,
-    "el": 12,
+    "dist": 32,
+    "az": 120,
+    "el": 22,
     "fov": 30,
-    "t": "08:40:00"
+    "t": "08:40:00",
+    "focus": {
+     "first": true
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -6316,8 +6328,8 @@
    "frame": {
     "world": {
      "obj": "makalapa_house_1",
-     "dx": -22,
-     "dz": 6
+     "dx": -27,
+     "dz": 13
     }
    },
    "anchor": {
@@ -6418,7 +6430,7 @@
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "Which Makalapa house was Kimmel's is not in the dossier: the lawn is placed 22 m west of the first modelled Makalapa quarters, facing Battleship Row (bearing about 262)."
+    "Which Makalapa house was Kimmel's is not in the dossier: the lawn is placed about 30 m west-south-west of the first modelled Makalapa quarters, facing Battleship Row (bearing about 262)."
    ]
   },
   {
@@ -7452,11 +7464,14 @@
     }
    ],
    "camera": {
-    "dist": 70,
+    "dist": 26,
     "az": 130,
-    "el": 12,
+    "el": 18,
     "fov": 32,
-    "t": "09:00:00"
+    "t": "09:00:00",
+    "focus": {
+     "first": true
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",

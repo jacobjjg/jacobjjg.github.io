@@ -229,6 +229,8 @@ export class BattlePlan {
   /** Sort and index everything.  After this the plan is read-only. */
   freeze() {
     if (this.frozen) return this;
+    // kinematic finish of every flight (flightkit_flight.js Flight.finalize): C1 formation joins, rate-limited bank
+    for (const f of this.flights) if (typeof f.finalize === 'function') f.finalize();
     this.flights.sort((a, b) => a.t0 - b.t0 || (a.id < b.id ? -1 : 1));
     this.ordnance.sort((a, b) => a.t0 - b.t0 || (a.id < b.id ? -1 : 1));
     this.impacts.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));

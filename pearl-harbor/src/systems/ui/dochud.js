@@ -3,14 +3,18 @@
 import { fmtClock, fmtDate, tokyo } from '../../core/timeutil.js';
 import { el, setText, setClass, setStyle } from './dom.js';
 import { ui } from './state.js';
+import { chunkNarration, subtitleBudget, filmLayout, cardFit } from './layout.js';
+
+export { chunkNarration };
 
 /** Keyed content with an "out, swap, in" fade driven by ui.clock (CSS does the actual fading). */
 class Swap {
   constructor(node, apply, outTime = 0.42) { this.node = node; this.apply = apply; this.outTime = outTime; this.key = ''; this.pending = null; this.at = 0; this.shown = false; }
-  set(key, data) {
-    if (key === this.key) { this._tick(); return; }
+  /** snap: the picture cut or the viewer seeked - the new content replaces the old at once (no cross-fade over a different shot). */
+  set(key, data, snap) {
+    if (key === this.key) { if (snap && this.pending) this.at = -1; this._tick(); return; }
     if (!key) { this.key = ''; this.pending = null; this._show(false); return; }
-    if (this.shown && !ui.instant) { this._show(false); this.pending = data; this.at = ui.clock + this.outTime; this.key = key; return; }
+    if (this.shown && !ui.instant && !snap) { this._show(false); this.pending = data; this.at = ui.clock + this.outTime; this.key = key; return; }
     this.key = key; this.pending = null; this.apply(data); this._show(true);
   }
   _tick() { if (this.pending && ui.clock >= this.at) { this.apply(this.pending); this.pending = null; this._show(true); } }
@@ -30,36 +34,10 @@ function parseCaption(c) {
   return null;
 }
 
-/** Split narration into chunks that fit two subtitle lines; returns [{ text, w (cumulative weight 0..1) }]. */
-export function chunkNarration(text, budget) {
-  const words = String(text).replace(/\s+/g, ' ').trim().split(' ');
-  const chunks = [];
-  let cur = '';
-  const push = () => { if (cur) chunks.push(cur); cur = ''; };
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    if (cur && cur.length + 1 + w.length > budget) push();
-    cur = cur ? `${cur} ${w}` : w;
-    // prefer to break after a sentence end once the chunk is reasonably full
-    if (/[.!?;:]["'”’)]?$/.test(w) && cur.length > budget * 0.55 && i < words.length - 1) push();
-  }
-  push();
-  // avoid a tiny orphan at the end: rebalance the last two chunks
-  if (chunks.length > 1 && chunks[chunks.length - 1].length < budget * 0.22) {
-    const all = `${chunks[chunks.length - 2]} ${chunks[chunks.length - 1]}`.split(' ');
-    const half = Math.ceil(all.join(' ').length / 2);
-    let a = '';
-    while (all.length && (a.length + all[0].length) < half) a = a ? `${a} ${all.shift()}` : all.shift();
-    if (a && all.length && a.length <= budget && all.join(' ').length <= budget) { chunks[chunks.length - 2] = a; chunks[chunks.length - 1] = all.join(' '); }
-  }
-  const total = chunks.reduce((s, c) => s + c.length + 12, 0);
-  let acc = 0;
-  return chunks.map((c) => { acc += (c.length + 12) / total; return { text: c, w: acc }; });
-}
-
 export class DocHud {
   constructor(app, root, settings, labelLayer) {
-    this.app = app; this.settings = settings; this.labelLayer = labelLayer;
+    this.app = app; this.settings = settings; this.labelLayer = labelLayer; this.root = root;
+    this.vars = {}; this.curTitle = null;
 
     // fallback letterbox + fade (only driven when no post system is loaded); labels sit above them
     this.fade = el('div.ph-fade');
@@ -74,6 +52,8 @@ export class DocHud {
       setText(this.tKicker, d.kicker || ''); setText(this.tText, d.text || ''); setText(this.tSub, d.sub || '');
       setClass(this.title, 'ph-title-nokicker', !d.kicker); setClass(this.title, 'ph-title-nosub', !d.sub);
       setClass(this.title, 'ph-title-long', String(d.text || '').length > 26);
+      setClass(this.title, 'ph-title-wordy', String(d.sub || '').length > 120);
+      this.curTitle = d;
     }, 0.6);
 
     // lower third
@@ -95,30 +75,52 @@ export class DocHud {
   }
 
   resize() {
-    // two lines of subtitle text: characters per line from the plate width and the subtitle font size
-    const font = Math.max(15, Math.min(ui.em * 1.42, ui.vw * 0.05));
-    const width = Math.min(ui.vw * 0.9, font * 34);
-    this.budget = Math.max(36, Math.floor((width / (font * 0.5)) * 2 * 0.88));
+    // two lines of subtitle text: the character budget of one chunk (layout.js, also asserted by tools/mu2-check.mjs)
+    this.budget = subtitleBudget(ui.vw, ui.vh).chars;
     this.narrKey = '';
   }
 
+  _var(name, px) {
+    const v = `${Math.round(px * 2) / 2}px`;
+    if (this.vars[name] !== v) { this.vars[name] = v; this.root.style.setProperty(name, v); }
+  }
+
   /**
-   * state: director.state or null.  flags: { mode, hasPost, tokyo (bool override for explore) }
+   * state: director.state or null.
+   * flags: { mode, hasPost, tokyo (bool override for explore), snap (sim time jumped this frame), lbx (letterbox bar px),
+   *          barPx (height of the transport bar box while it is up, else 0), forceSubs (no narration voice can play) }
    */
   update(app, state, flags) {
     const doc = flags.mode === 'doc' && !!state;
     const t = app.time.sim;
+    const snap = !!flags.snap;
 
     // ---- title card ----
     const title = doc && state.title && (state.title.text || state.title.kicker) ? state.title : null;
-    this.titleSwap.set(title ? `${title.kicker || ''}|${title.text || ''}|${title.sub || ''}` : '', title);
+    this.titleSwap.set(title ? `${title.kicker || ''}|${title.text || ''}|${title.sub || ''}` : '', title, snap);
 
     // ---- lower third ----
     const cap = doc ? parseCaption(state.caption) : null;
-    this.lowerSwap.set(cap && !title ? `${cap.a}|${cap.b}` : '', cap);
+    this.lowerSwap.set(cap && !title ? `${cap.a}|${cap.b}` : '', cap, snap);
+
+    // ---- where things go: the subtitle band sits above the letterbox bar and above the transport bar while that is up; the
+    //      lower third above the band; a title card is centred in what remains and gives way upwards (layout.js) ----
+    let narr = doc && (this.settings.get('subtitles') || flags.forceSubs) && state.narration && state.narration.text ? state.narration : null;
+    const lbx = flags.lbx || 0, barPx = flags.barPx || 0;
+    const shownTitle = title && this.titleSwap.shown ? (this.curTitle || title) : null;
+    let dense = false;
+    if (shownTitle) {
+      const fit = cardFit(ui.vw, ui.vh, String(shownTitle.sub || '').length, !!narr, barPx, String(shownTitle.text || '').length, doc ? +state.letterbox || 0 : 0);
+      dense = fit.cls === 'ph-title-dense';
+      if (fit.hideSubs) narr = null;                 // the card carries the words; subtitles return with the picture
+    }
+    const L = (this.L = filmLayout(ui.vw, ui.vh, { lbx, barPx, narr: !!narr }));
+    this.subsOn = !!narr; this.lowerOn = !!(cap && !title);
+    setClass(this.title, 'ph-title-dense', dense);
+    this._var('--ph-subs-b', L.subsBase); this._var('--ph-subs-lift', L.lift); this._var('--ph-subs-band', L.bandH);
+    this._var('--ph-card-shift', shownTitle ? Math.max(0, L.reserved - lbx) / 2 : 0);
 
     // ---- subtitles ----
-    const narr = doc && this.settings.get('subtitles') && state.narration && state.narration.text ? state.narration : null;
     if (narr) {
       const key = `${narr.id || ''}|${narr.text}|${this.budget}`;
       if (key !== this.narrKey) { this.narrKey = key; this.chunks = chunkNarration(narr.text, this.budget); }

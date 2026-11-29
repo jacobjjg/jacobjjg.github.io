@@ -289,6 +289,7 @@ export async function createPopulation(app, o = {}) {
         const named = d.names && d.names[i], pos = D.sample(C.rnd, { z0: d.z0, z1: d.z1, side });
         const tl = C.man({ t: Vg.t0 + C.rnd() * 20, pos, frame: 1, dress: named && d.nameDress ? d.nameDress : dressOfD(C, mix), name: named || null, steady: true });
         tl.hold(named ? 'direct' : C.pick([['idle', 2], ['hose', 1], ['look_up', 1], ['kneel', 1]]), tB + C.rnd() * 0.35);
+        tl.p.role = 'overboard';
         const w = E.localToWorld(tB, [side * (hb + 4 + C.rnd() * 11), 0, pos[2] + (C.rnd() - 0.5) * 8], V3());
         if (!C.isWater(w.x, w.z)) { tl.wait('collapse_back', 1.15); tl.wait('lie_dead', 30 + C.rnd() * 40); tl.wait('kneel', 3); tl.hold('idle', Vg.t1); continue; }
         tl.go('fall', [w.x, 0, w.z], { frame: 0, dur: 1.5 + C.rnd() * 0.5, arc: 2.2 + C.rnd() * 1.5, len: 6 });

@@ -126,7 +126,11 @@ for (const id of Object.keys(L.VIEWS)) {
 // ---- 5. land triangulation -----------------------------------------------------------------------------------
 console.log('\n== land mesh');
 const t0 = performance.now();
-const land = L.triangulateLand(ne.land, ne.q, 3);
+const coast = fs.existsSync(path.join(ROOT, 'data/coast1941.json')) ? rd('data/coast1941.json') : null;
+const swap = L.landWith1941(ne, coast);
+ok(coast && swap.replaced >= 1 && swap.added >= 2, `Oahu swapped for the 1941 coast: ${swap.replaced} Natural Earth polygons out, ${swap.added} in (Oahu, Ford Island, islets)`);
+console.log(`  1941 Oahu: ${swap.replaced} Natural Earth polygon(s) replaced by ${swap.added} from data/coast1941.json`);
+const land = L.triangulateLand(swap.land, ne.q, 3);
 const ms = performance.now() - t0;
 let maxE = 0;
 for (let i = 0; i < land.index.length; i += 3) for (let k = 0; k < 3; k++) {
@@ -138,6 +142,14 @@ ok(maxE < 3.6, 'no triangle edge longer than ~3 degrees (flat triangles hug the 
 const inPoly = (lon, lat) => { for (let i = 0; i < land.index.length; i += 3) { const [a, b, c] = [land.index[i], land.index[i + 1], land.index[i + 2]]; const x1 = land.ll[a * 2] - lon, y1 = land.ll[a * 2 + 1] - lat, x2 = land.ll[b * 2] - lon, y2 = land.ll[b * 2 + 1] - lat, x3 = land.ll[c * 2] - lon, y3 = land.ll[c * 2 + 1] - lat; const d1 = x1 * y2 - x2 * y1, d2 = x2 * y3 - x3 * y2, d3 = x3 * y1 - x1 * y3; if ((d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0)) return true; } return false; };
 ok(inPoly(139.7, 35.9) && inPoly(-157.95, 21.48) && inPoly(147.9, 45.1), 'land at Tokyo plain, central Oahu, Etorofu');
 ok(!inPoly(-157.96, 21.2) && !inPoly(170, 35) && !inPoly(-158, 25.4), 'sea south of Pearl Harbor, in mid-Pacific, at the launch point');
+// the 1941 harbor on the globe (world metres -> lon / lat with the core's own conversion)
+if (coast) {
+  const { toLatLon } = await import('../src/core/geo.js');
+  const at = (x, z) => { const p = toLatLon(x, z); return inPoly(p.lon, p.lat); };
+  ok(at(300, 300), 'Ford Island is land on the strategic map');
+  const wet = { 'channel off Battleship Row': [1250, 450], 'East Loch': [1500, -1500], 'entrance channel': [-750, 4200], 'Middle Loch': [-2400, -1800] };
+  for (const [name, [x, z]] of Object.entries(wet)) ok(!at(x, z), `${name} is water on the strategic map`);
+}
 
 // ---- 6. overlay routes (research fallback) ----------------------------------------------------------------------
 console.log('\n== tactical overlay routes (research fallback, no battle plan)');

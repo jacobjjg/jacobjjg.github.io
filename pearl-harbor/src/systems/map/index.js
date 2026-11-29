@@ -45,8 +45,9 @@ export default {
 
   async init(app) {
     this.app = app;
-    const [data, ne] = await Promise.all([app.loadJSON('data/map.json'), app.loadJSON('assets/geo/ne_land.json')]);
-    this.data = data;
+    const [data, ne, coast] = await Promise.all([app.loadJSON('data/map.json'), app.loadJSON('assets/geo/ne_land.json'),
+      app.loadJSON('data/coast1941.json').catch(() => null)]);          // Oahu as it was in 1941 (tools/map-oahu.mjs); optional
+    this.data = data; this.coast1941 = coast;
     this.voyage = L.buildVoyage(data.voyage);
     this.scene = new THREE.Scene();
     this.scene.background = col(MAP_STYLE.background);
@@ -119,7 +120,8 @@ export default {
     relief.minFilter = THREE.LinearMipmapLinearFilter; relief.magFilter = THREE.LinearFilter; relief.generateMipmaps = true;
     relief.anisotropy = Math.min(8, (app.quality && app.quality.anisotropy) || 1, app.renderer.capabilities.getMaxAnisotropy());
 
-    const land = L.triangulateLand(ne.land, ne.q, 3);
+    const swap = L.landWith1941(ne, this.coast1941);        // present-day Oahu out, the 1941 coast of the 3D world in
+    const land = L.triangulateLand(swap.land, ne.q, 3);
     const mask = this._buildMask(ne);
 
     const ramp = (stops) => ({ v: stops.map((s) => s[0]), c: stops.map((s) => col(s[1])) });
@@ -226,7 +228,7 @@ export default {
     this.grat1 = mkLines(grat(1, 0.5, [190, 14, 214, 32]), lineMat(MAP_STYLE.graticule, MAP_STYLE.graticuleAlpha * 0.8), 3);
     const dl = []; for (let lat = -60; lat < 72; lat += 2) { L.llToVec(lat, 180, R, v); dl.push(v.x, v.y, v.z); L.llToVec(lat + 1.1, 180, R, v); dl.push(v.x, v.y, v.z); }
     this.dateLine = mkLines(dl, lineMat(MAP_STYLE.graticule, 0.5), 3);
-    this.globeInfo = { landVertices: land.ll.length / 2, landTriangles: land.index.length / 3, coastSegments: seg.length / 6 };
+    this.globeInfo = { landVertices: land.ll.length / 2, landTriangles: land.index.length / 3, coastSegments: seg.length / 6, oahu1941: swap.added > 0, oahuReplaced: swap.replaced, oahuPolygons: swap.added };
   },
 
   /** 1941 territory mask drawn with Canvas2D in plate carree: lon 95..180 E, lat 8 S..56 N, 16 px per degree. */

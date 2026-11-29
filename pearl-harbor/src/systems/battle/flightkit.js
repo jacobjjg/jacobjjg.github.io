@@ -34,23 +34,6 @@ import { installAttack } from './flightkit_attack.js';
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const KT = geo.KT;
 
-/**
- * Velocity of a segment at one of its ends, taken from INSIDE the segment (side -1: just before t, +1: just after).
- * Formation segments have only numeric velocities; a central difference at an end reaches across it, where a stretching
- * delay stops stretching or a slot stops moving, and returned a speed several m/s off - which the path that follows (or
- * the join that leads in) then started from: a velocity step of up to 7 m/s in one frame.  One-sided, second order.
- */
-function _segVelocity(seg, t, side, out) {
-  if (seg.kind === 'path') return seg.velocity(t, out);
-  const h = 0.05 * side;
-  seg.position(t, out);
-  const x0 = out.x, y0 = out.y, z0 = out.z;
-  seg.position(t + h, out);
-  const x1 = out.x, y1 = out.y, z1 = out.z;
-  seg.position(t + 2 * h, out);
-  return out.set((-3 * x0 + 4 * x1 - out.x) / (2 * h), (-3 * y0 + 4 * y1 - out.y) / (2 * h), (-3 * z0 + 4 * z1 - out.z) / (2 * h));
-}
-
 // =============================================================================================================
 // Kit: shared context of one plan build (app, plan, wind, terrain access, point / entity resolution)
 // =============================================================================================================
@@ -243,7 +226,7 @@ export class FlightBuilder {
     const t = seg.t1;
     seg.position(t, _p);
     const px = _p.x, py = _p.y, pz = _p.z;
-    _segVelocity(seg, t, -1, _v);
+    seg.velocity(t - 1e-3, _v);
     const sp = Math.hypot(_v.x, _v.z);
     const prevH = this.c ? this.c.hdg : 0;
     this.c = { t, x: px, y: py, z: pz, hdg: sp > 0.5 ? geo.vecToHeading(_v.x, _v.z) : prevH, v: sp, vs: _v.y, on, ...(extra || {}) };
@@ -789,7 +772,7 @@ export class FlightBuilder {
     return [slot[0] || 0, slot[1] || 0, slot[2] || 0];
   }
   _joinState(seg, t) {
-    const p = seg.position(t, new THREE.Vector3()), v = _segVelocity(seg, t, 1, new THREE.Vector3());
+    const p = seg.position(t, new THREE.Vector3()), v = seg.velocity(t, new THREE.Vector3());
     const sp = Math.hypot(v.x, v.z);
     return { x: p.x, y: p.y, z: p.z, hdg: sp > 1 ? geo.vecToHeading(v.x, v.z) : undefined, v: sp, vs: v.y, t };
   }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { fmtClock } from '../../core/timeutil.js';
 import { KT, FT, toLatLon } from '../../core/geo.js';
 import { prettify } from './dom.js';
-import { SHIP_TYPES, SHIP_TYPE_ALIASES, HULL_CODES, AIRCRAFT_TYPES, SIDES, PHASE_TEXT, LOAD_TEXT, IMPACT_TEXT, INFO_LABELS, INFO_HIDDEN, PLACES } from './constants.js';
+import { SHIP_TYPES, SHIP_TYPE_ALIASES, HULL_CODES, AIRCRAFT_TYPES, SIDES, PHASE_TEXT, LOAD_TEXT, IMPACT_TEXT, SURFACE_TEXT, ROLE_TEXT, WAVE_TEXT, INFO_LABELS, INFO_HIDDEN, PLACES, aircraftTypeInfo } from './constants.js';
 import { entityHeading } from './state.js';
 import { displayName, stripReportingNames, isVignette, isAirUnit, unitMembers } from './titles.js';
 import { T } from '../../core/timeutil.js';
@@ -20,15 +20,20 @@ export function shipTypeKey(e) {
   if (SHIP_TYPE_ALIASES[t]) return SHIP_TYPE_ALIASES[t];
   const hull = String(e.hull || '').match(/^[A-Z]+/);
   if (hull && SHIP_TYPES[hull[0]]) return hull[0];
+  if (SHIP_TYPE_ALIASES[String(t).toLowerCase()]) return SHIP_TYPE_ALIASES[String(t).toLowerCase()];
   t = String(t).toUpperCase();
   return SHIP_TYPES[t] ? t : 'AUX';
 }
 export function shipTypeName(e) {
   const t = e.type || '';
-  const hull = String(e.hull || '').match(/^[A-Z]+/);
-  return HULL_CODES[t] || (hull && HULL_CODES[hull[0]]) || SHIP_TYPES[shipTypeKey(e)].one;
+  const hull = String(e.hull || '').match(/^[A-Za-z]+/);
+  return HULL_CODES[t] || HULL_CODES[String(t).toUpperCase()] || (hull && (HULL_CODES[hull[0]] || HULL_CODES[hull[0].toUpperCase()])) || SHIP_TYPES[shipTypeKey(e)].one;
 }
-export const aircraftType = (e) => AIRCRAFT_TYPES[String(e.type || '').toLowerCase()] || null;
+/** Display designation of an aircraft entity / flight: a table entry, or a generic one built from the type code (never null). */
+export const aircraftType = (e) => aircraftTypeInfo(e && e.type);
+/** 'Did not take off', 'Torpedo bomber' ... for a flight role; unknown roles are prettified. */
+export const roleText = (role) => (role == null || role === '' ? '' : ROLE_TEXT[role] || prettify(role));
+const waveOf = (e) => { const w = e.wave != null ? e.wave : (e.info && e.info.wave != null ? e.info.wave : (e.group && typeof e.group === 'object' ? e.group.wave : null)); return w == null ? null : w; };
 
 /** Label priority (higher wins the declutter). */
 export function labelPriority(e) {
@@ -89,7 +94,7 @@ export function subLine(e, app) {
   if (e.kind === 'group') {
     if (isVignette(e)) { const v = vignetteOf(app, e); return v && v.t0 ? `${fmtClock(T(v.t0))}${v.t1 ? ` – ${fmtClock(T(v.t1))}` : ''} · from the record` : 'Scene from the record'; }
     if (isAirUnit(e)) {
-      const u = unitSummary(app, e), a = AIRCRAFT_TYPES[String(u.type || '').toLowerCase()];
+      const u = unitSummary(app, e), a = u.type ? aircraftTypeInfo(u.type) : null;
       const wave = (e.group && e.group.wave) || info.wave;
       return [u.n ? `${u.n} × ${a ? a.short : 'aircraft'}` : null, WAVE[wave] || null].filter(Boolean).join(' · ');
     }
@@ -112,7 +117,7 @@ export function labelName(e) {
 export function kindLine(e) {
   let what = '';
   if (e.kind === 'ship') what = shipTypeName(e);
-  else if (e.kind === 'aircraft') { const a = aircraftType(e); what = a ? a.short : `Aircraft${e.type ? ' (' + String(e.type).toUpperCase() + ')' : ''}`; }
+  else if (e.kind === 'aircraft') what = aircraftType(e).short;
   else if (e.kind === 'place') { const k = (e.info && (e.info.kind || e.info.type)) || 'Place'; what = /^[a-z0-9_]+$/.test(k) ? prettify(k) : k; }
   else if (e.kind === 'person') what = (e.info && (e.info.rank || e.info.role)) || 'Person';
   else if (e.kind === 'group') what = isVignette(e) ? 'Scene from the record' : isAirUnit(e) ? 'Air unit' : ((e.info && e.info.type) ? prettify(e.info.type) : 'Formation');
@@ -129,7 +134,11 @@ export function classLine(e) {
     const cls = e.class || info.class;
     return [cls ? (/class/i.test(cls) ? cls : `${cls} class`) : null, e.hull || info.hull].filter(Boolean).join(' · ');
   }
-  if (e.kind === 'aircraft') return [e.unit || info.unit, e.group, e.tail ? `tail ${e.tail}` : null, e.wave ? `wave ${e.wave}` : null].filter(Boolean).join(' · ');
+  if (e.kind === 'aircraft') {
+    const unit = typeof e.unit === 'string' && /[\s-]/.test(e.unit) ? e.unit : (typeof info.unit === 'string' ? info.unit : (typeof info.carrier === 'string' ? prettify(info.carrier) : (typeof e.unit === 'string' ? prettify(e.unit) : null)));
+    const w = waveOf(e);
+    return [unit, e.tail != null && e.tail !== '' ? `tail ${e.tail}` : null, w != null && WAVE_TEXT[w] ? WAVE_TEXT[w] : null].filter(Boolean).join(' · ');
+  }
   return '';
 }
 
@@ -163,14 +172,15 @@ export function statusLines(app, e, t) {
     const kn = Number.isFinite(s.speed) ? s.speed : (speed != null ? speed / KT : null);
     if (active && !(s.capsized > 0.85)) {
       if ((s.underway || (kn != null && kn > 0.5)) && kn != null) out.push(`Under way at ${kn.toFixed(kn < 10 ? 1 : 0)} knots${hdg != null ? `, heading ${pad3(hdg)}° (${compass(hdg)})` : ''}.`);
-      else if (s.afloat !== false) out.push(`Moored${hdg != null ? `, bow to the ${compass(hdg)}` : ''}.`);
+      else if (s.afloat !== false) out.push(`${berthPhrase(e)}${hdg != null ? `, bow to the ${compass(hdg)}` : ''}.`);
     }
     if (Math.abs(s.list || 0) >= 0.5 && !(s.capsized > 0.02)) out.push(`Listing ${Math.abs(s.list).toFixed(Math.abs(s.list) < 10 ? 1 : 0)}° to ${s.list > 0 ? 'starboard' : 'port'}.`);
     if (Math.abs(s.trim || 0) >= 0.5) out.push(`Down by the ${s.trim > 0 ? 'bow' : 'stern'} ${Math.abs(s.trim).toFixed(1)}°.`);
     if ((s.sink || 0) >= 0.3 && s.afloat !== false) out.push(`Settled ${s.sink.toFixed(1)} m below her normal draught.`);
   } else if (e.kind === 'aircraft') {
     const s = st || {};
-    if (!active || s.phase === 'gone') out.push(e.fate && t >= e.fate.t ? fateText(e.fate) : 'Not in the air at this time.');
+    if (e.role === 'abort') out.push(`Did not take off${waveOf(e) != null && WAVE_TEXT[waveOf(e)] ? ` with the ${WAVE_TEXT[waveOf(e)]}` : ''}${abortReason(e)}.`);
+    else if (!active || s.phase === 'gone') out.push(e.fate && Number.isFinite(e.fate.t) && t >= e.fate.t ? fateText(e.fate) : 'Not in the air at this time.');
     else {
       const bits = [];
       if (s.phase) bits.push(PHASE_TEXT[s.phase] || prettify(s.phase));
@@ -223,10 +233,10 @@ export function statusLines(app, e, t) {
     if (hits.length) {
       const counts = {};
       for (const h of hits) counts[h.kind] = (counts[h.kind] || 0) + 1;
-      const parts = Object.keys(counts).map((k) => `${counts[k]} × ${(IMPACT_TEXT[k] || prettify(k)).toLowerCase()}`);
+      const parts = Object.keys(counts).map((k) => `${counts[k]} × ${impactWord(k).toLowerCase()}`);
       out.push(`So far: ${parts.join(', ')}.`);
       const last = hits[hits.length - 1];
-      out.push(`${fmtClock(last.t, true)} — ${IMPACT_TEXT[last.kind] || prettify(last.kind)}${last.note ? ': ' + last.note : ''}`);
+      out.push(`${fmtClock(last.t, true)} — ${impactWord(last.kind)}${last.note ? ': ' + last.note : ''}`);
     }
   }
   return out;
@@ -234,7 +244,76 @@ export function statusLines(app, e, t) {
 
 function fateText(f) {
   const map = { recovered: 'Recovered aboard its carrier', shot_down: 'Shot down', crashed: 'Crashed', landed: 'Landed', ditched: 'Ditched at sea' };
-  return `${map[f.kind] || prettify(f.kind)} at ${fmtClock(f.t)}.`;
+  const what = map[f.kind] || (f.kind ? prettify(f.kind) : 'Fate not recorded');
+  return Number.isFinite(f.t) ? `${what} at ${fmtClock(f.t)}.` : `${what}.`;
+}
+const impactWord = (kind) => IMPACT_TEXT[kind] || (kind ? prettify(kind) : 'Impact');
+/** "did not take off (engine trouble)" -> " (engine trouble)" from the flight's own name / notes; '' when the record gives no reason. */
+function abortReason(e) {
+  const m = /did not take off\s*\(([^)]+)\)/i.exec(String(e.name || '')) || /\(([^)]+)\)\s*$/.exec(String((e.info && e.info.note) || ''));
+  return m ? ` (${m[1]})` : '';
+}
+/** 'Moored at berth F-7 (inboard)' / 'In Drydock No. 1' / 'Moored' from the 1941 berth name the ships system carries. */
+function berthPhrase(e) {
+  const b = e.info && typeof e.info.berth === 'string' ? e.info.berth.trim() : '';
+  if (!b) return 'Moored';
+  if (/^(dry ?dock|YFD|marine railway)/i.test(b)) return `${/^marine/i.test(b) ? 'On the' : 'In'} ${b}`;
+  if (/^[A-Z]-?\d/.test(b)) return `Moored at berth ${b}`;
+  if (/^(alongside|near|moored|on |in |at |under way|arriving|off|channel|offshore|launch)/i.test(b)) return /^moored/i.test(b) ? b.charAt(0).toUpperCase() + b.slice(1) : 'Moored';
+  return `Moored at ${b}`;
+}
+
+/**
+ * One impact of the battle plan in words: { time, what, where, note, text }.  Every field is a string (never undefined),
+ * whatever kind / surface / target the plan holds.
+ */
+export function describeImpact(app, im) {
+  const tgt = im && im.targetId && app && app.registry ? app.registry.get(im.targetId) : null;
+  const what = impactWord(im && im.kind);
+  const where = tgt ? (tgt.kind === 'ship' || tgt.kind === 'aircraft' ? `on ${displayName(tgt)}` : `at ${labelName(tgt)}`) : (SURFACE_TEXT[im && im.surface] || '');
+  const time = im && Number.isFinite(im.t) ? fmtClock(im.t, true) : '';
+  const note = im && im.note != null && im.note !== '' ? String(im.note) : '';
+  return { time, what, where, note, text: `${time ? time + ' — ' : ''}${what}${where ? ' ' + where : ''}${note ? ': ' + note : ''}` };
+}
+
+const CONF_WORD = { high: 'high', medium: 'medium', low: 'low' };
+const confText = (c) => (c == null || c === '' ? '' : CONF_WORD[String(c).toLowerCase()] ? `${CONF_WORD[String(c).toLowerCase()]} confidence` : String(c));
+/**
+ * "How we know": what on this card is documented and what is reconstruction, the way the research states it.
+ * Returns { tag (short, upper-case on the card), kind: 'documented' | 'reconstructed' | 'mixed', lines: [strings] }.
+ */
+export function provenance(app, e) {
+  const info = e.info || {};
+  const conf = confText(info.confidence), basis = typeof info.basis === 'string' ? info.basis : (typeof info.positionBasis === 'string' ? info.positionBasis : '');
+  const lines = [];
+  let tag = 'Reconstruction', kind = 'reconstructed';
+  if (e.kind === 'ship') {
+    const moving = !!(e.moves || e.track);
+    if (e.side === 'jp') { tag = 'Documented force, reconstructed position'; kind = 'mixed'; lines.push('The ship, her unit and her aircraft are documented. Her station in the formation and the track of the force are reconstructed from the research (dead reckoning between recorded positions).'); }
+    else if (moving) { tag = 'Documented ship, reconstructed track'; kind = 'mixed'; lines.push('Her berth and the times she logged follow the record; the track between them is reconstructed.'); }
+    else { tag = 'Documented position'; kind = 'documented'; lines.push('Moored where the berthing record and the action reports place her at 07:55.'); }
+  } else if (e.kind === 'aircraft') {
+    tag = 'Reconstructed path'; kind = 'reconstructed';
+    lines.push('Unit, target, times and fate follow the record where it gives them. The exact path of this aircraft is interpolated between documented events.');
+  } else if (isVignette(e)) {
+    const v = vignetteOf(app, e), r = v && v.research;
+    tag = v && v.staged ? 'From the record, staged' : 'From the record'; kind = 'mixed';
+    lines.push(v && v.staged ? 'What happened is taken from the account below. The figures, their steps and gestures are staged.' : 'What happened is taken from the account below. No figures are staged: the marker shows where the record places it.');
+    if (r) { const c = [r.confidence ? `what happened: ${confText(r.confidence)}` : null, r.posConfidence ? `exactly where: ${confText(r.posConfidence)}` : null].filter(Boolean).join(' · '); if (c) lines.push(c.charAt(0).toUpperCase() + c.slice(1) + '.'); }
+    return { tag, kind, lines };
+  } else if (isAirUnit(e)) {
+    tag = 'Documented unit, reconstructed path'; kind = 'mixed';
+    lines.push('The unit, its strength, its target and its times follow the record. The route between recorded points and the place of each aircraft in the formation are reconstructed.');
+  } else if (e.kind === 'place') {
+    tag = 'Documented position'; kind = 'documented';
+    lines.push('A place on the 1941 map; what happened here is given with its times under Key moments.');
+  } else if (e.kind === 'person') {
+    tag = 'Reconstructed'; kind = 'reconstructed';
+    lines.push('A staged figure: the person and the act are from the record, the movements are not.');
+  } else lines.push('Placed from the research; see the record below.');
+  if (conf) lines.push(`Research: ${conf}.`);
+  if (basis) lines.push(`Basis: ${basis.charAt(0).toUpperCase()}${basis.slice(1)}${/[.!?]$/.test(basis) ? '' : '.'}`);
+  return { tag, kind, lines };
 }
 
 /** 'lat lon' of an entity at t, e.g. 21°21.9′N 157°57.0′W. */
@@ -276,21 +355,23 @@ export function infoRows(e) {
   const rows = [];
   const info = e.info;
   const add = (label, value) => { if (value !== '' && value != null) rows.push({ label, value: String(value), wide: String(value).length > 64 || String(value).includes('\n') }); };
+  const skip = new Set(['basis', 'confidence', 'positionBasis']);          // shown in the "How we know" block (provenance)
   if (e.kind === 'ship') {
+    if (info && typeof info.berth === 'string' && info.berth) { add('Berth, 7 December 1941', info.berth); skip.add('berth'); }
     if (Number.isFinite(e.length)) add('Length', `${Math.round(e.length)} m${Number.isFinite(e.beam) ? ` · beam ${Math.round(e.beam)} m` : ''}`);
   }
   if (e.kind === 'aircraft') {
-    const a = aircraftType(e);
-    if (a) add('Aircraft', a.name);
-    if (e.role) add('Role', prettify(e.role));
+    add('Aircraft', aircraftType(e).name);
+    if (e.role) add('Role', roleText(e.role));
     if (e.fate && e.fate.kind) add('Fate', fateText(e.fate));
+    skip.add('wave'); skip.add('abort');
   }
   if (info && typeof info === 'object') {
     for (const k in info) {
-      if (INFO_HIDDEN.has(k) || k.startsWith('_')) continue;
+      if (INFO_HIDDEN.has(k) || k.startsWith('_') || skip.has(k)) continue;
       const v = info[k];
       if (v == null || v === '' || typeof v === 'function') continue;
-      const text = flat(v);
+      const text = k === 'role' ? roleText(v) : flat(v);
       if (!text) continue;
       add(INFO_LABELS[k] || prettify(k), text);
       if (rows.length >= 24) break;
@@ -336,7 +417,7 @@ function shipMoments(app, e, out) {
     for (const im of app.plan.impacts) {
       if (im.targetId !== e.id || im.surface === 'water') continue;
       if (last && last.kind === im.kind && im.t - last.t < 240) continue;
-      last = im; out.push({ t: im.t, text: IMPACT_TEXT[im.kind] || prettify(im.kind), lead: 8 });
+      last = im; out.push({ t: im.t, text: impactWord(im.kind), lead: 8 });
     }
   }
   // changes of state: under way, capsized, on the bottom (30 s scan of the morning, once per selection)
@@ -382,7 +463,7 @@ function flightMoments(app, f, out) {
     try { for (let t = f.t0; t <= f.t1; t += 15) { const s = f.state(t); if (s && s.phase === 'attack') { out.push({ t, text: 'Begins its attack', lead: 6 }); break; } } } catch (err) { /* ignore */ }
   }
   if (f.fate && Number.isFinite(f.fate.t)) {
-    const w = { recovered: 'Recovered aboard its carrier', shot_down: 'Shot down', crashed: 'Crashes', landed: 'Lands', ditched: 'Ditches at sea' }[f.fate.kind];
+    const w = { recovered: 'Recovered aboard its carrier', shot_down: 'Shot down', crashed: 'Crashes', landed: 'Lands', ditched: 'Ditches at sea' }[f.fate.kind] || (f.fate.kind ? prettify(f.fate.kind) : null);
     if (w) out.push({ t: f.fate.t, text: w, lead: f.fate.kind === 'recovered' || f.fate.kind === 'landed' ? 40 : 12 });
   }
 }

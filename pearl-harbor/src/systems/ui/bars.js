@@ -194,6 +194,7 @@ export class ExploreBar {
       el('div.ph-bar-row', null,
         el('div.ph-bar-group', null, this.playBtn, this.rates, el('i.ph-sep'), this.gotoBtn),
         el('div.ph-bar-group.ph-bar-right', null, this.labelWrap, ...this.toggles, el('i.ph-sep'), this.docBtn,
+          button('', 'info', 'Record and reconstruction: what is documented, what is not (I)', () => hud.toggleAbout()),
           button('', 'help', 'Help (?)', () => hud.toggleHelp()),
           button('', 'fullscreen', 'Fullscreen (F)', () => hud.toggleFullscreen()))));
     this.moments = []; this.planKey = null; this.drawnW = 0;

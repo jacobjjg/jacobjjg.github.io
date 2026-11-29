@@ -345,11 +345,33 @@ export function projectLL(camera, lat, lon, R) {
 // ---------------------------------------------------------------------------------------------------------------
 /** [lon0, lat0, dlon, dlat, ...] integers -> Float32Array [lon, lat, lon, lat ...] in degrees. */
 export function decodeRing(enc, q) {
+  if (enc instanceof Float32Array) return enc;          // already decoded (landWith1941)
   const n = enc.length / 2, o = new Float32Array(n * 2);
   let x = 0, y = 0;
   for (let i = 0; i < n; i++) { x += enc[i * 2]; y += enc[i * 2 + 1]; o[i * 2] = x / q; o[i * 2 + 1] = y / q; }
   return o;
 }
+/**
+ * Natural Earth's land with its present-day Oahu (and Ford Island) swapped for the 1941 coast of data/coast1941.json
+ * (`coast.globe`: traced by tools/map-oahu.mjs from the corrected height field the 3D world uses).  The new polygons are
+ * returned decoded; decodeRing passes them through.  Without the file the Natural Earth outline stays.
+ * @returns {{ land: Array, replaced: number, added: number }}
+ */
+export function landWith1941(ne, coast) {
+  const g = coast && coast.globe;
+  if (!g || !Array.isArray(g.land) || !g.land.length || !Array.isArray(g.bbox)) return { land: ne.land, replaced: 0, added: 0 };
+  const [x0, y0, x1, y1] = g.bbox;
+  const keep = ne.land.filter((poly) => {
+    const r = decodeRing(poly[0], ne.q), n = r.length / 2;
+    let cx = 0, cy = 0;
+    for (let i = 0; i < n; i++) { cx += r[i * 2]; cy += r[i * 2 + 1]; }
+    cx /= n; cy /= n;
+    return !(cx > x0 && cx < x1 && cy > y0 && cy < y1);
+  });
+  const add = g.land.map((poly) => poly.map((r) => decodeRing(r, g.q)));
+  return { land: keep.concat(add), replaced: ne.land.length - keep.length, added: add.length };
+}
+
 /**
  * @param {Array} polys  [[ring, hole, ...], ...] encoded
  * @returns {{ ll: Float32Array (lon, lat per vertex), index: Uint32Array, rings: Float32Array[] (decoded outlines, holes included) }}
