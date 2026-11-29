@@ -265,7 +265,18 @@ dossier lists a ship's quads for December 1941.
 rendezvous are sampled from the entities at build time); `tools/bt2-jitter.mjs --from 05:45 --to 07:40 --match <carrier> --deck` for all six
 carriers: no deck jump left (the 25 g one-frame steps at 05:50:00 and 07:05:00 are gone).
 
-**Tools (bt3)**: `tools/bt3-midget.mjs`, `tools/bt3-hits.mjs` (the seven records against everything near them), `tools/bt3-fights.mjs`.
+**Checks (bt3, end of round)**: plan-check PLAN OK, 0 errors, 233 warnings (bt2: 243; no new warning class); wave1-check, wave2-check
+(now accepts a ground burst for a documented near miss on a dry dock's wall), usair-check (new: the rammed boat is the drawn i22_tou within
+6 m of the stem; both midget torpedoes run ashore), plan-report, ships-check, cat-check all pass; `bt2-snapshot --compare` against the bt2
+state: 155 hard differences, every one from items 1-6 (the midget action's rounds / depth charges / torpedoes, the five renamed and two
+aliased records, w1_akagi_fighter_09's Ewa passes, the Cubs, the three US bursts, the Soryu dive bombers at Dry Dock 1 and California).
+In the browser (`tools/shot.mjs`, all systems): battle initMs 1589 ms; `lightAA` adds 160 sites on 67 ships there (the models' anchors give
+the ships system more heavy guns than in node), Nevada 4 x 5in + 2 x 3in from the ships system + `aa_nevada_mg1..4` (.50, 0.53 at 08:02:30
+on `w1_kaga_torp_09`); the weapons buffer holds rounds leaving Nevada (7 in the window at 08:02:33), but light-AA tracers are hard to see in
+960 x 540 software renders at 110-300 m (weapons' streak width / rate - requestsForCore).
+
+**Tools (bt3)**: `tools/bt3-midget.mjs`, `tools/bt3-hits.mjs` (the seven records against everything near them), `tools/bt3-fights.mjs`,
+`tools/bt3-warncodes.mjs` (plan-check's warnings counted by code).
 
 **Reconstruction notes (bt3)**: the boat's in-harbour track, the seconds of fire and the torpedo launch times are interpolated (positions:
 us_ships.json crossFileNotes 08:30 / 08:40; us_ships.md section 4 ramming-point note; the ram on Monaghan's stem by construction); the first

@@ -243,7 +243,7 @@ const airfields = chapter('airfields', [
     ],
   },
   {
-    id: 'af_sbd', dur: 14.5, sim: { from: '08:29:20.1' },   // ends at 08:29:34.6, as the fighters' hit throws her into the fatal turn (08:29:35): a chase cannot follow that kink
+    id: 'af_sbd', dur: 14.5, sim: { from: '08:27:18' },   // healthy, then hit by the fighters at 08:27:30 (12 s, under 'About six are lost'); from 08:29:20 she was a ball of fire from the first frame, and the fatal turn (08:29:35) is a kink no chase can follow
     rig: chase('us_sbd_6s4_dickinson', [34, 26], [4, 2.5], [10, -8], { lookAhead: 60, lookUp: -15, lag: 0.7, bank: 0.35, fov: 44 }),
     caption: { place: 'SBD Dauntless, USS Enterprise', time: 'auto:s' }, labels: ['us_sbd_6s4_dickinson'],
     say: [

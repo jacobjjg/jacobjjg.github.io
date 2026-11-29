@@ -485,8 +485,9 @@ Second-half decisions of the third round (script_part2.js; ids, flight / impact 
   (Nevada's torpedo, hit at 12.0 s), n_123 (Monaghan's ram at 6.0 s);
 - sim times moved inside the documented windows so the hit lands under its words: br_california (+3 s), br_tenn
   (+3 s), sw_drydock (+3.5 s), sw_hickam (+2 s), fb_ram (+3 s), fb_taylor (Taylor's burst 08:45:41 instead of no
-  burst), br_kaga_shot (-1.2 s: the shot ends before the aircraft is gone), af_sbd (-5.9 s: ends as the fatal turn
-  starts; a chase cannot follow the crash path's kink);
+  burst), br_kaga_shot (-1.2 s: the shot ends before the aircraft is gone), af_sbd (08:27:18: Dickinson's SBD clean,
+  then hit by the fighters at 12 s under 'About six are lost'; later it is a ball of fire, and the fatal turn at
+  08:29:35 is a kink a chase cannot follow), am_return (Akagi's port beam, Murata trapping aboard at 10.5 s);
 - rigs: af_b17 is a tripod beside Hickam's runway at the touchdown (the chase inherited the touchdown's 6 g step),
   sw_nevada_aground orbits a fixed point of Nevada's track (lead keyframes) instead of slewing with a 22x time-lapse,
   br_level_high looks down less (the bomber sat under the top letterbox bar), fb_miller swung to West Virginia's port

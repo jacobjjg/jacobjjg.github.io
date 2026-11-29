@@ -61,7 +61,7 @@ function taylor(C, F) {
   if (tg) C.attackRun(b, tg, T(Q.tOff2) + 30, T(Q.tOff2) + 62, { burst: 4, note: 'Taylor takes off through the strafing run at Wheeler (research 09:21)' });
   b.damage({ t: T(Q.hit), smoke: 0.1, fire: 0, ramp: 3 });
   C.route(b, [C.wp({ lat: 21.44, lon: -158.03, alt: 800 })]);
-  b.orbit({ center: [C.wp({ lat: 21.425, lon: -158.035 }).x, C.wp({ lat: 21.425, lon: -158.035 }).z], radius: 1900, alt: 950, until: T(Q.ewa2.t) - 200 });
+  if (T(Q.ewa2.t) - 200 > b.cursor().t + 20) b.orbit({ center: [C.wp({ lat: 21.425, lon: -158.035 }).x, C.wp({ lat: 21.425, lon: -158.035 }).z], radius: 1900, alt: 950, until: T(Q.ewa2.t) - 200 });   // bt3: no time to circle before the 09:28 attack
   C.route(b, [C.wp(Q.ewa2)]);
   // bt3: his opponent named (data/usair.json tunables, ewa2.target): the last dive bomber over Ewa, inside the research window 09:20-09:35
   const t2 = Q.ewa2.target ? plan.flightById.get(Q.ewa2.target) : null, z2 = T(Q.bursts2[0][1]), note2 = 'Taylor: second sortie, a dive bomber over Ewa (research 09:20-09:35; one probable)';
