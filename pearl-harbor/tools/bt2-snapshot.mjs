@@ -73,7 +73,7 @@ for (const id in base.flights) {
   if (JSON.stringify(a.fate && [a.fate.kind]) !== JSON.stringify(b.fate && [b.fate.kind])) say('HARD', `flight ${id}: fate ${a.fate && a.fate.kind} -> ${b.fate && b.fate.kind}`);
   else if (a.fate && (Math.abs(a.fate.t - b.fate.t) > tol || d3(a.fate.pos, b.fate.pos) > tol)) say('HARD', `flight ${id}: fate moved ${(b.fate.t - a.fate.t).toFixed(2)} s, ${d3(a.fate.pos, b.fate.pos).toFixed(2)} m`);
   if (a.ord.join() !== b.ord.join()) say('HARD', `flight ${id}: ordnance list ${a.ord.join()} -> ${b.ord.join()}`);
-  const ea = a.ev.filter((e) => !/note/.test(e[1])), eb = b.ev.filter((e) => !/note/.test(e[1]));
+  const ea = a.ev.filter((e) => !/note|drop_tank/.test(e[1])), eb = b.ev.filter((e) => !/note|drop_tank/.test(e[1]));      // (drop_tank: additive, bt2 round)
   if (ea.length !== eb.length) say('HARD', `flight ${id}: ${ea.length} events -> ${eb.length}`);
   else for (let i = 0; i < ea.length; i++) if (ea[i][1] !== eb[i][1] || Math.abs(ea[i][0] - eb[i][0]) > tol) { say('HARD', `flight ${id}: event ${ea[i][1]} ${clock(ea[i][0])} -> ${eb[i][1]} ${clock(eb[i][0])}`); break; }
   if (a.at.length === b.at.length) for (let i = 0; i < a.at.length; i++) { const d = d3(a.at[i].slice(1), b.at[i].slice(1)); if (d > tol) { say('HARD', `flight ${id}: position at its event of ${clock(a.at[i][0])} moved ${d.toFixed(2)} m`); break; } }

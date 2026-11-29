@@ -186,7 +186,22 @@ function flyBack(W, g, gd, from) {
   let ap;
   if (E) { const p = E.getPosition(tArr, new THREE.Vector3()), h = kit.entityHeading(E, tArr); ap = { x: p.x - hdgX(h) * 3200 + hdgX(h - 90) * 1800, z: p.z - hdgZ(h) * 3200 + hdgZ(h - 90) * 1800 }; }
   else ap = W.xz(eg[last]);
-  W.flyWps(b, eg.slice(from, last), tOf, { holdRadius: cfg.rendezvous.radius + 260 * gd.k, altOff: 60 * (g.gi % 5) + 45 * gd.k, angle: g.gi * 0.9, exitTo: ap });
+  // A first egress leg too short for its (modelled, low-confidence) time was flown at the speed floor: Shokaku's Kaneohe
+  // divisions braked from 130 to 80 kn in six seconds after their runs, and the inside of each vee fell below the stall in
+  // the turn that followed.  The spare time is now flown off in a wide left-hand dog-leg at about cruise (the dossier: "turns
+  // left over Kailua Bay"), arriving on the waypoint at its time and on course for the next one.
+  let first = from;
+  const w0 = eg[from];
+  if (w0 && w0.t != null && !w0.hold && from + 1 < last && b.c && b.c.on === 'air') {
+    const c = b.cursor(), p = W.xz(w0), tW = tOf(w0, 0), vC = cruiseSpeed(g.type, null) * 0.9, d = Math.hypot(p.x - c.x, p.z - c.z);
+    if (tW - c.t > 60 && d / (tW - c.t) < 0.7 * vC) {
+      const nx = W.xz(eg[from + 1]), alt = W.alt(p.x, p.z, w0.alt + 60 * (g.gi % 5) + 45 * gd.k);
+      W.arrive(b, p.x, alt, p.z, tW, { v: 0.85 * vC, side: -1, heading: bearing(p.x, p.z, nx.x, nx.z) });
+      first = from + 1;
+      W.notes.push(`${b.id}: ${Math.round(tW - c.t - d / vC)} s to spare after the run, flown off in a left-hand dog-leg before ${fmtClock(tW, true)}`);
+    }
+  }
+  W.flyWps(b, eg.slice(first, last), (w, i) => tOf(w, i + first - from), { holdRadius: cfg.rendezvous.radius + 260 * gd.k, altOff: 60 * (g.gi % 5) + 45 * gd.k, angle: g.gi * 0.9, exitTo: ap });
   W.routeTo(b, [{ x: ap.x, z: ap.z, alt: holdAlt, t: tArr }]);
   gd.tArr = tArr; gd.holdAlt = holdAlt;
   return gd;

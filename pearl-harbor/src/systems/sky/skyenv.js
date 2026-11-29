@@ -41,6 +41,9 @@ export const LOOK = {
   // of things is opened by 1.75x; night and twilight are graded flatter still (the way film is printed for night), so that a
   // moonlit deck and the water under it hold detail.
   shadowLiftKeys: [[-18, 3.0], [-9, 2.8], [-4, 2.3], [0, 1.6], [6, 1.25], [17.2, 1.0], [90, 1.0]],
+  // env.nightGrade by sun elevation (deg): how far the post system takes the picture toward a day-for-night print
+  // (desaturated; post.tuning.nightSaturation).  1 in moonlight and deep twilight, 0 once the sun is up.
+  nightGradeKeys: [[-18, 1.0], [-10, 1.0], [-5, 0.8], [-1, 0.35], [3, 0.0]],
   // Diffuse sky light relative to the pure clear-sky model.  > 1 stands in for what the model leaves out on a
   // trade-wind morning: sunlit cumulus all round the horizon and the bright sea reflecting into the air.
   skyGain: 1.25,
@@ -118,7 +121,7 @@ export class SkyState {
     this.skyZenith = [0, 0, 0]; this.skyHorizon = [0, 0, 0];
     this.fogColor = [0, 0, 0]; this.fogSunColor = [0, 0, 0];
     this.fogDensity = 6e-5; this.fogHeightFalloff = LOOK.fogHeightFalloff; this.fogSunPower = 6;
-    this.exposure = 1; this.preExposure = 1; this.K = 1; this.shadowLift = 1;
+    this.exposure = 1; this.preExposure = 1; this.K = 1; this.shadowLift = 1; this.nightGrade = 0;
     this.sunLutScale = [0, 0, 0]; this.moonLutScale = [0, 0, 0]; this.floorRadiance = [0, 0, 0];
     this.sunMsGain = 1;
     this.horizonAngle = Math.PI / 2; this.altitudeKm = 0.01;
@@ -362,6 +365,7 @@ export class SkyState {
     // ---- exposure -----------------------------------------------------------------------------------------
     this.exposure = keyed(L.exposureKeys, sunEl);
     this.shadowLift = keyed(L.shadowLiftKeys, sunEl);
+    this.nightGrade = keyed(L.nightGradeKeys, sunEl);
     return this;
   }
 

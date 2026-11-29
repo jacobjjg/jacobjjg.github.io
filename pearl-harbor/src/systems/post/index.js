@@ -29,6 +29,10 @@ export const TUNING = {
   contrast: 1.035,        // around mid grey 0.45
   saturation: 0.93,       // 1 = untouched
   split: 0.018,           // warm highlights / cool shadows, per-channel offset at the extremes
+  splitShadow: 0.4,       // share of the split on the cool (shadow) side: round 2 lighting - at 1 it pushed every dark grey toward navy
+  // day-for-night: saturation is multiplied by this at full night (app.env.nightGrade 1, from the sky system: moonlight and deep
+  // twilight are seen and printed nearly colourless; 0 by day).  Without it the moonlit sea is a saturated royal blue.
+  nightSaturation: 0.55,
   vignette: 0.2,          // corner darkening (0..1), applied to scene light before tone mapping
   grain: 0.02,            // film grain amplitude at mid grey (sRGB units); 0 = off
   dither: 1.0,            // triangular dither in 8-bit LSBs
@@ -108,6 +112,7 @@ uniform vec2 uSceneTexel;    // 1 / HDR target size
 uniform float uExposure, uBloom, uFade, uFlash, uLetterbox, uNews, uSeed, uFilm, uGrainScale;
 uniform vec4 uGradeA;        // lift, shoulder, contrast, saturation
 uniform vec4 uGradeB;        // split, vignette, grain, dither
+uniform vec4 uGradeC;        // x: cool share of the split (shadows)
 uniform vec4 uNewsA;         // grain, flicker, weave, contrast
 uniform vec4 uNewsB;         // dust, scratch, vignette, -
 varying vec2 vUv;
@@ -159,7 +164,7 @@ void main() {
   col = (col - 0.45) * uGradeA.z + 0.45;                                // contrast around mid grey
   vec3 warm = vec3(1.0, 0.25, -0.9), cool = vec3(-0.85, 0.0, 1.0);
   // highlights lean warm, shadows lean cool; the shadow tint fades out again toward pure black so blacks stay neutral
-  col += uGradeB.x * (warm * smoothstep(0.45, 1.0, l) + cool * (1.0 - smoothstep(0.05, 0.45, l)) * smoothstep(0.0, 0.07, l)) * (1.0 - news);
+  col += uGradeB.x * (warm * smoothstep(0.45, 1.0, l) + cool * uGradeC.x * (1.0 - smoothstep(0.05, 0.45, l)) * smoothstep(0.0, 0.07, l)) * (1.0 - news);
   col = max(col, vec3(0.0));
   col = col - uGradeA.y * 0.5 * col * col * col;                        // gentle shoulder
   col = col * (1.0 - uGradeA.x) + uGradeA.x;                            // lifted blacks
@@ -286,7 +291,7 @@ export default {
         uOutRes: { value: new THREE.Vector2(1, 1) }, uSceneTexel: { value: new THREE.Vector2(1, 1) },
         uExposure: { value: 1 }, uBloom: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uLetterbox: { value: 0 }, uNews: { value: 0 },
         uSeed: { value: 0 }, uFilm: { value: 0 }, uGrainScale: { value: 1 }, uTone: { value: new THREE.Vector3(0, TONE.pivot, 1) },
-        uGradeA: { value: new THREE.Vector4() }, uGradeB: { value: new THREE.Vector4() }, uNewsA: { value: new THREE.Vector4() }, uNewsB: { value: new THREE.Vector4() },
+        uGradeA: { value: new THREE.Vector4() }, uGradeB: { value: new THREE.Vector4() }, uGradeC: { value: new THREE.Vector4(1, 0, 0, 0) }, uNewsA: { value: new THREE.Vector4() }, uNewsB: { value: new THREE.Vector4() },
       }, this.bloomOn ? { USE_BLOOM: 1 } : {});
 
       this._alloc();
@@ -438,7 +443,10 @@ export default {
     st.exposure = exposure; st.shadowLift = lift;
     u.uFade.value = fade; u.uFlash.value = flash; u.uLetterbox.value = letterbox; u.uNews.value = this._news;
     u.uSeed.value = seed % 4093; u.uFilm.value = film % 8191;
-    u.uGradeA.value.set(T.lift, T.shoulder, T.contrast, T.saturation);
+    const night = Math.min(1, Math.max(0, (app.env && app.env.nightGrade) || 0));
+    u.uGradeA.value.set(T.lift, T.shoulder, T.contrast, T.saturation * (1 + (T.nightSaturation - 1) * night));
+    u.uGradeC.value.x = T.splitShadow;
+    st.nightGrade = night;
     u.uGradeB.value.set(T.split, T.vignette, T.grain, T.dither);
     u.uNewsA.value.set(T.newsGrain, T.newsFlicker, T.newsWeave, T.newsContrast);
     u.uNewsB.value.set(T.newsDust, T.newsScratch, T.newsVignette, 0);

@@ -118,31 +118,36 @@ function addCorr(seg, t, out) {
 // chunks of 8 s that are cached per path segment (a cache of a pure function: any order of seeking gives the same values).
 // The angle of attack (pitch of the body on the flight path, which follows the load factor) goes through the same box + spline.
 const CH_DS = 0.125, CH_N = 64, CH_STRIDE = CH_N + 3, CH_MAX = 4096;
-const _chPool = new Array(CH_MAX).fill(null);
+const _chPool = new Array(CH_MAX).fill(null), _chFree = [];      // ring of cached chunks (oldest evicted first) and recycled arrays
 let _chNext = 0;
-let _w1 = new Float64Array(512), _w2 = new Float64Array(512), _w3 = new Float64Array(512), _w4 = new Float64Array(512);
+let _w1 = new Float64Array(512), _w2 = new Float64Array(512), _w3 = new Float64Array(512), _w4 = new Float64Array(512), _wv = new Float64Array(1536);
 const _bk = { bank: 0, aoa: 0 };
 const _rv = V(), _ra = V(), _rr = { bank: 0, n: 1, aoa: 0, airspeed: 0 };
-/** Raw (kinematic) bank and angle of attack at t: the quantities airAttitude() works out, without building a quaternion. */
-function rawBank(seg, F, t, res) {
-  const vel = seg.path.velocity(t, _rv), wind = F.wind;
-  let fx = vel.x, fy = vel.y, fz = vel.z;
+/** Bank and angle of attack from a ground velocity and an acceleration (the quantities airAttitude() works out, without a quaternion). */
+function bankFromVA(F, vx, vy, vz, ax, ay, az, res) {
+  const wind = F.wind;
+  let fx = vx, fy = vy, fz = vz;
   if (wind) { fx -= wind.x; fy -= wind.y; fz -= wind.z; }
-  const V0 = Math.hypot(fx, fy, fz);
+  const V0 = Math.sqrt(fx * fx + fy * fy + fz * fz);      // (not Math.hypot: this runs ~100 times per chunk)
   if (V0 < 1) { fx = 0; fy = 0; fz = -1; } else { fx /= V0; fy /= V0; fz /= V0; }
   let rx = -fz, rz = fx;
-  const rl = Math.hypot(rx, rz);
+  const rl = Math.sqrt(rx * rx + rz * rz);
   if (rl < 1e-4) { rx = 1; rz = 0; } else { rx /= rl; rz /= rl; }
   // u = r x f  (r has no y component)
   const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
-  const acc = seg.path.acceleration(t, _ra, F.bankLag);
-  const sfR = acc.x * rx + acc.z * rz, sfU = acc.x * ux + (acc.y + G) * uy + acc.z * uz;
+  const sfR = ax * rx + az * rz, sfU = ax * ux + (ay + G) * uy + az * uz;
   let bank = Math.atan2(sfR, Math.max(sfU, 0.35 * G - 0.8 * Math.abs(sfR)));
   const bmax = F.bankLimit * DEG;
   bank = clamp(bank, -bmax, bmax);
-  const n = Math.hypot(sfR, sfU) / G;
+  const n = Math.sqrt(sfR * sfR + sfU * sfU) / G;
   res.bank = bank / DEG; res.n = n; res.aoa = angleOfAttack(F.perf, V0, n, F.vStallNow || F.perf.vStall); res.airspeed = V0;
   return res;
+}
+/** Raw (kinematic) bank and angle of attack at t, exactly as airAttitude() has them (what the checkers are given). */
+function rawBank(seg, F, t, res) {
+  const vel = seg.path.velocity(t, _rv), vx = vel.x, vy = vel.y, vz = vel.z;
+  const acc = seg.path.acceleration(t, _ra, F.bankLag);
+  return bankFromVA(F, vx, vy, vz, acc.x, acc.y, acc.z, res);
 }
 /** (lower L-Lipschitz envelope + upper L-Lipschitz envelope) / 2 of x[0..n), step = L * ds; result in out. */
 function lipMid(x, n, step, out, tmp) {
@@ -176,7 +181,17 @@ function fillChunk(seg, F, c) {
   const m = Math.ceil((3 * F.bankLimit / p) / CH_DS) + nb + 1, n = CH_STRIDE + 2 * m;
   if (n > _w1.length) { _w1 = new Float64Array(n * 2); _w2 = new Float64Array(n * 2); _w3 = new Float64Array(n * 2); _w4 = new Float64Array(n * 2); }
   const raw = _w1, aoa = _w2, a = _w3, b = _w4, t0 = seg.path.start + (c * CH_N - 1 - m) * CH_DS;
-  for (let i = 0; i < n; i++) { rawBank(seg, F, t0 + i * CH_DS, _rr); raw[i] = _rr.bank; aoa[i] = _rr.aoa; }
+  // one velocity per sample; the acceleration is the central difference over +-kv samples (the attitude's lag, F.bankLag,
+  // rounded to the sample spacing): a third of the path evaluations of rawBank() per sample
+  const kv = Math.max(1, Math.round(F.bankLag / CH_DS)), nv = n + 2 * kv;
+  if (3 * nv > _wv.length) _wv = new Float64Array(6 * nv);
+  const Wv = _wv, path = seg.path, inv = 1 / (2 * kv * CH_DS);
+  for (let i = 0; i < nv; i++) { path.velocity(t0 + (i - kv) * CH_DS, _rv); Wv[3 * i] = _rv.x; Wv[3 * i + 1] = _rv.y; Wv[3 * i + 2] = _rv.z; }
+  for (let i = 0; i < n; i++) {
+    const j = 3 * (i + kv), jm = 3 * i, jp = 3 * (i + 2 * kv);
+    bankFromVA(F, Wv[j], Wv[j + 1], Wv[j + 2], (Wv[jp] - Wv[jm]) * inv, (Wv[jp + 1] - Wv[jm + 1]) * inv, (Wv[jp + 2] - Wv[jm + 2]) * inv, _rr);
+    raw[i] = _rr.bank; aoa[i] = _rr.aoa;
+  }
   lipMid(raw, n, 2 * p * CH_DS, a, b);
   lipMid(a, n, p * CH_DS, raw, b);
   const b0 = seg._b0, b1 = seg._b1;
@@ -191,7 +206,7 @@ function fillChunk(seg, F, c) {
       raw[i] = v;
     }
   }
-  const out = new Float32Array(2 * CH_STRIDE), k = 1 / (2 * nb + 1);
+  const out = _chFree.length ? _chFree.pop() : new Float32Array(2 * CH_STRIDE), k = 1 / (2 * nb + 1);
   for (let j = 0; j < CH_STRIDE; j++) {
     let sb = 0, sa = 0;
     for (let q = m + j - nb; q <= m + j + nb; q++) { sb += raw[q]; sa += aoa[q]; }
@@ -230,10 +245,10 @@ function bankChunk(seg, F, t) {
       const nearEnd = (seg._b0 !== null && Math.abs(seg._b0) > 0.3 && ta - m < seg.path.start) || (seg._b1 !== null && Math.abs(seg._b1) > 0.3 && tb + m > seg.path.end);
       if (!nearEnd && straight(seg.path, ta - m - F.bankLag, tb + m + F.bankLag)) ch = null;
       else {
-        ch = fillChunk(seg, F, c);
         const old = _chPool[_chNext];
-        if (old !== null) { old.map.delete(old.c); if (old.seg._bcK === old.c) old.seg._bcK = NaN; }
+        if (old !== null) { const arr = old.map.get(old.c); old.map.delete(old.c); if (old.seg._bcK === old.c) { old.seg._bcK = NaN; old.seg._bcA = null; } if (arr) _chFree.push(arr); }
         _chPool[_chNext] = { map, c, seg }; _chNext = (_chNext + 1) % CH_MAX;
+        ch = fillChunk(seg, F, c);
       }
       map.set(c, ch);
       if (ch === null && map.size > 4096) { for (const [key, val] of map) if (val === null) map.delete(key); }

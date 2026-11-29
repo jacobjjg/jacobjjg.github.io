@@ -15,6 +15,7 @@ import { BattlePlan } from './plan.js';
 import * as THREE from 'three';
 import { createKit } from './flightkit.js';
 import { summarise } from './summary.js';
+import { finishCrews } from './crews.js';
 
 export const BUILDERS = ['ground', 'fleetops', 'wave1', 'wave2', 'usair'];
 const isNode = typeof window === 'undefined';
@@ -118,6 +119,7 @@ export async function buildPlan(app, o = {}) {
   const tc = now();
   plan.merged = mergeShips(app, plan);
   plan.freeze();
+  try { plan.crews = finishCrews(plan); for (const m of plan.crews.problems) plan.problems.push({ severity: 'warning', code: 'crews', id: null, t: null, msg: m }); } catch (e) { plan.problems.push({ severity: 'warning', code: 'crews', id: null, t: null, msg: `drop tanks / command titles failed: ${e.message}` }); }
   plan.registerEntities(app.registry);
   try { summarise(app, plan); } catch (e) { plan.problems.push({ severity: 'warning', code: 'summary', id: null, t: null, msg: `plan summary failed: ${e.message}` }); }
   plan.timing.close = Math.round(now() - tc);

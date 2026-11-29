@@ -14,6 +14,7 @@ const _v3 = new THREE.Vector3();
 const _v3b = new THREE.Vector3();
 const toV3 = (v, out) => (Array.isArray(v) ? out.set(v[0], v[1], v[2]) : out.copy(v));
 const PERF_KEY = 'ph.perf.v1';   // what the governor learnt about this GPU (localStorage; read at the next boot)
+const DOC_CATCHUP_S = 4;         // a live frame gap up to this long is caught up by the documentary clock (see _tick)
 
 /** Let the browser paint (loader animation) before the next block of init work.  Never stalls in a hidden tab. */
 function yieldToPaint() {
@@ -228,8 +229,9 @@ export class App {
     this.quality.dyn = { tier: this.quality.tier, scale: 1, particles: 1, crowd: 1, foliage: 1, cloud: 1 };
     this.qualityChoice = { ...choice, forced, gpu: name };
     const explicitRes = P.has('pr') || P.has('scale');
-    this.governor = new Governor({ tier: this.quality.tier, lockTier: forced, k: this.manual || explicitRes ? 1 : choice.k,
-      enabled: !this.manual && !explicitRes && P.bool('gov', true) });
+    const govOn = !this.manual && !explicitRes && P.bool('gov', true);
+    // ?gov=0 / tool-stepped / explicit resolution: full resolution of the tier, nothing adaptive
+    this.governor = new Governor({ tier: this.quality.tier, lockTier: forced, k: govOn ? choice.k : 1, enabled: govOn });
   }
 
   /** Apply what the governor decided.  Resolution is live; a tier step is live for the pixel ceilings and quality.dyn only. */
@@ -538,7 +540,13 @@ export class App {
     this._lastNow = now;
     if (this._resizeDirty) { this._resizeDirty = false; this._resize(false); this.governor.note('resize', now); }
     this._live = true;
-    try { this.frame(clamp(raw / 1000, 0, 0.1)); } finally { this._live = false; }
+    // time.dt (smoothing, UI fades) is clamped to 0.1 s, but the documentary clock follows the wall clock through slow
+    // frames and hitches of up to DOC_CATCHUP_S: narration plays on the audio clock in real time, so a film clock that
+    // lost 0.1 s at every slow cut (or ran at 0.8x on an 8 fps machine) would drift away from it.  Longer gaps are a
+    // suspension (debugger, system sleep; a hidden tab stops rAF and audio together) and are not caught up.
+    const real = Math.max(0, raw / 1000), dt = Math.min(real, 0.1);
+    this._docExtra = real <= DOC_CATCHUP_S ? real - dt : 0;
+    try { this.frame(dt); } finally { this._live = false; this._docExtra = 0; }
     if (this.governor.enabled) this._govern(now, raw);
   }
 
@@ -548,8 +556,10 @@ export class App {
     const time = this.time;
     time.dt = dt;
     time.frame++;
+    // live loop only: wall time beyond the 0.1 s dt clamp that the documentary clock still has to cover (see _tick)
+    const docDt = time.mode === 'doc' ? dt + (this._docExtra || 0) : dt;
     if (time.playing) {
-      if (time.mode === 'doc') time.doc += dt * time.rate;
+      if (time.mode === 'doc') time.doc += docDt * time.rate;
       else {
         time.sim += dt * time.simRate;
         time.visual += dt * clamp(Math.abs(time.simRate), 0, 2);
@@ -564,7 +574,7 @@ export class App {
 
     // bookkeeping between the phases
     time.dSim = time.sim - time.prevSim;
-    time.jumped = this._seekFlag || time.dSim < 0 || Math.abs(time.dSim) > Math.max(2, Math.abs(time.scale) * dt * 4 + 1);
+    time.jumped = this._seekFlag || time.dSim < 0 || Math.abs(time.dSim) > Math.max(2, Math.abs(time.scale) * docDt * 4 + 1);
     this._seekFlag = false;
     time.prevSim = time.sim;
     this._updateOrigin();

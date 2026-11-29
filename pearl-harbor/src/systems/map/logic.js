@@ -200,7 +200,10 @@ export const VIEWS = {
   },
   hawaii_approach: {
     title: 'Two waves fly south to Oahu, 06:00 - 09:00',
-    camera: [[0, 23.55, 201.7, 0.27, 0], [1, 23.3, 201.75, 0.25, 0]],
+    // framed for the film's 2.39:1 letterbox with two subtitle lines: Oahu sits about a fifth of the picture above the bottom
+    // bar (clear of the subtitle band), the 05:55 launch point stays inside the top edge (mu2; was 23.55 / 0.27 -> 23.3 / 0.25,
+    // which put Oahu under the subtitles)
+    camera: [[0, 23.0, 201.75, 0.34, 0], [1, 22.85, 201.8, 0.32, 0]],
     layers: {
       graticule: { step: 1 }, places: { sets: ['hawaii'] },
       track: { run: [0.08, 0.95], from: '1941-12-07 05:55', to: '1941-12-07 09:00', ticks: false, marker: true, strike: true },   // same clock as `waves`

@@ -28,7 +28,7 @@ export function serve(overrides = {}) {
       const rel = p.replace(/^\/+/, '');
       const file = overrides[rel] ? path.resolve(overrides[rel]) : path.join(ROOT, p);
       if ((!overrides[rel] && !file.startsWith(ROOT)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(p).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       if (req.method === 'HEAD') { res.end(); return; }
       fs.createReadStream(file).pipe(res);
     } catch (e) { res.writeHead(500); res.end(String(e)); }

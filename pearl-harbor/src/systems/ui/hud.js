@@ -139,8 +139,7 @@ const hud = {
     this.root.dataset.w = w < 1180 ? 'mid' : 'full';                 // below 1180 px the transport's text buttons become icons (one row)
     this.root.classList.toggle('ph-portrait', isPortraitPhone(w, h));  // title screen: "rotate your phone"
 
-    this.doc.resize(); this.map.resize(); this.explore.resize();
-    this.root.style.setProperty('--ph-map-ch', `${this.map.H}px`);
+    this.doc.resize(); this.explore.resize();
     // the explore bar's real height (it wraps on small screens): one layout read per resize, never per frame
     let xbar = 0;
     try { xbar = this.explore.node.offsetHeight || 0; } catch (e) { xbar = 0; }
@@ -151,6 +150,9 @@ const hud = {
     try { tbar = this.transport.node.offsetHeight || 0; } catch (e) { tbar = 0; }
     this.tbarPx = tbar > 40 ? tbar : Math.round(ui.em * (w < 560 ? 10.2 : 7.1) + ui.em * 2.2);
     this.root.style.setProperty('--ph-barh', `${Math.round(this.tbarPx - ui.em * 2.2)}px`);
+    // the chart last: the expanded chart keeps clear of the bars just measured
+    this.map.resize();
+    this.root.style.setProperty('--ph-map-ch', `${this.map.H}px`);
     this._keepKey = '';
   },
 

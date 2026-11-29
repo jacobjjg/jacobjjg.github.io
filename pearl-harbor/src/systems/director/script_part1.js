@@ -41,7 +41,7 @@ const coldOpen = chapter('cold_open', [
     id: 'co_arizona_band', dur: 8.5, sim: { from: '07:53:40' },
     rig: vig('arizona_band_last_colors', [70, 52], [44, 60], [13, 10], 30),
     caption: { place: 'USS Arizona', time: 'auto' }, labels: ['arizona'],
-    say: 'On their fantails, bands and colour guards are forming up. The flag is raised at eight.',
+    say: 'On their fantails, bands and color guards are forming up. The flag is raised at eight.',
   },
   {
     id: 'co_nevada_band', dur: 6, sim: { from: '07:54:20' },
@@ -77,7 +77,7 @@ const road = chapter('road', [
       [3.6, 'The road to this morning begins in China.'],
       'Japan seized Manchuria in 1931. Since 1937 it has been at war with China itself, a war it cannot end.',
       'In 1940 its troops move into northern Indochina, and Tokyo signs a pact with Germany and Italy.',
-      'In July 1941 they take the south, within bombing range of Malaya and the Philippines.',
+      'In July 1941 Japan takes southern Indochina, within bombing range of Malaya and the Philippines.',
     ],
   },
   {
@@ -110,10 +110,10 @@ const road = chapter('road', [
     id: 'rd_shallow', dur: 14.8, sim: { from: '07:41:00' }, clock: false,
     rig: { type: 'dolly', frame: 'west_virginia', path: [[-990, 14, -140], [-520, 6, -70]], lookAt: { centroid: ROW, world: [0, 10, 0] }, fov: 34 },   // down the axis of Southeast Loch (bearing about 150 from the Row)
     transitionIn: { dissolve: 1.2 },
-    caption: { place: 'Southeast Loch, Pearl Harbor', time: 'Depth about 12 metres' },
+    caption: { place: 'Southeast Loch, Pearl Harbor', time: 'Depth about 40 feet' },
     say: [
-      'The harbor is only twelve metres deep. Torpedoes are fitted with wooden fins to keep them out of the mud, weeks before the fleet sails.',
-      'Battleship shells are machined into armour-piercing bombs.',
+      'The harbor is only forty feet deep. Torpedoes are fitted with wooden fins to keep them out of the mud, weeks before the fleet sails.',
+      'Battleship shells are machined into armor-piercing bombs.',
     ],
     transitionOut: { fade: 1.5 },
   },
@@ -130,7 +130,7 @@ const kido = chapter('kido', [
     say: [
       [3.6, 'The twenty-sixth of November, Tokyo time. The strike force, the Kido Butai, leaves Hitokappu Bay in the Kuril Islands.'],
       'Six carriers, two battleships, three cruisers and nine destroyers, with tankers to fuel them.',
-      'It keeps radio silence, and crosses three and a half thousand miles of empty ocean.',
+      'The force keeps radio silence, and crosses thirty-five hundred miles of empty ocean.',
       'In Washington the talks go on. The fleet can still be recalled.',
     ],
   },
@@ -138,21 +138,21 @@ const kido = chapter('kido', [
     id: 'kb_niitaka', dur: 11.8, sim: ['1941-12-06 15:40', '1941-12-06 15:41'], clock: false,
     rig: orbit({ entity: 'akagi', offset: [0, 10, 0] }, [1500, 1150], [24, 34], [3.2, 2.6], 38, { relative: true }),
     transitionIn: { dissolve: 1.2 },
-    caption: { place: 'North Pacific', time: '6 December 1941' }, labels: ['akagi'],
-    say: 'On the second of December, Tokyo time, a signal from the flagship of the Combined Fleet: "Climb Mount Niitaka, 1208." The attack is on.',
+    caption: { place: 'Kido Butai, North Pacific', time: null }, labels: ['akagi'],
+    say: 'On the second of December, Tokyo time, the Combined Fleet\'s flagship signals: "Climb Mount Niitaka, 1208." Attack on the eighth: the seventh in Hawaii.',
   },
   {
     id: 'kb_akagi', dur: 10.2, sim: { from: '1941-12-06 15:41' }, clock: false,
     rig: orbit({ entity: 'akagi', offset: [0, 12, 0] }, [520, 380], [-42, -64], [5, 8], 30, { relative: true }),
     caption: { place: 'Carrier Akagi, flagship of the strike force', time: '6 December 1941' }, labels: ['akagi'],
-    say: 'On the sixth the tankers are sent away. The force turns south and works up to twenty-four knots for the final run.',
+    say: 'On the sixth, Hawaii time, the last tankers leave. The force turns south and works up to twenty-four knots for the final run.',
   },
   {
     id: 'kb_carriers', dur: 12.5, sim: { at: '07:00' }, clock: false,
     map: { view: 'pacific_overview', show: ['us_carriers'], layers: { territory: false }, camera: [[0, 22, 196, 1.2, 0], [1, 25, 190, 1.75, 0]] },
     transitionIn: { dissolve: 1.2 },
     say: [
-      'At Pearl Harbor, no aircraft carrier is in port. Enterprise and Lexington are at sea, ferrying aircraft to Wake and Midway.',
+      'At Pearl Harbor, no carrier is in port. Enterprise is returning from Wake, and Lexington is carrying aircraft to Midway.',
       'Saratoga is on the West Coast.',
     ],
   },
@@ -162,7 +162,7 @@ const kido = chapter('kido', [
     transitionIn: { dissolve: 1.2 }, transitionOut: { fade: 1.5 },
     caption: { place: 'Pearl Harbor', time: 'Saturday 6 December, sunset' }, clock: false,
     say: [
-      'Saturday evening. Washington expects war within days, and expects it in South-East Asia.',
+      { text: 'Saturday evening. Washington expects war within days, and expects it in Southeast Asia.', dur: 5.8 },
       'A war warning has gone to the Pacific commands. It does not name Hawaii.',
     ],
   },
@@ -192,9 +192,9 @@ const firstShots = chapter('first_shots', [
     say: 'The anti-torpedo net across the entrance channel is opened for the returning minesweepers. It will stay open for nearly four hours.',
   },
   {
-    id: 'fs_antares', dur: 10, sim: ['06:33:00', '06:33:40'],
+    id: 'fs_antares', dur: 10, sim: ['06:30:00', '06:30:40'],
     rig: orbit({ entity: 'antares', offset: [0, 8, 60] }, [380, 290], [150, 168], [7, 5], 30, { relative: true }),
-    caption: { place: 'USS Antares, with a lighter in tow', time: 'auto' }, labels: ['antares'],
+    caption: { place: 'USS Antares, with a barge in tow', time: 'auto' }, labels: ['antares'],
     say: 'At 06:30 the stores ship Antares, towing a barge toward the entrance, reports a small conning tower in her wake.',
   },
   {
@@ -219,12 +219,12 @@ const firstShots = chapter('first_shots', [
   {
     id: 'fs_depth', dur: 8, sim: { from: '06:45:22' },
     rig: orbit({ entity: 'ward', offset: [0, 4, 30] }, [330, 380], [160, 150], [7, 9], 30, { relative: true }),
-    say: 'Depth charges follow. The submarine sinks in four hundred metres of water.',
+    say: 'Depth charges follow. The submarine sinks in twelve hundred feet of water.',
   },
   {
     id: 'fs_first', dur: 10.6, sim: ['06:46:30', '06:47:30'], music: 'tension',
     rig: orbit('ward', [800, 1250], [176, 184], [3.5, 4.5], 28),
-    caption: { place: 'Two miles off Pearl Harbor', time: 'auto' },
+    caption: { place: 'Off the entrance to Pearl Harbor', time: 'auto' },
     say: 'These are the first American shots of the Pacific war. The first bomb on Pearl Harbor is still an hour and ten minutes away.',
   },
   {
@@ -238,7 +238,7 @@ const firstShots = chapter('first_shots', [
     rig: orbit('navy_yard', [1500, 1250], [205, 190], [20, 17], 32),
     caption: { place: 'Fourteenth Naval District, Navy Yard', time: 'auto' },
     say: [
-      'The message is delayed in decoding. After months of false submarine alarms, the duty officers wait for confirmation.',
+      'The message is delayed in decoding. After months of false submarine alarms, senior officers ashore wait for confirmation.',
       'It reaches the fleet\'s commander, Admiral Husband Kimmel, at about 07:40.',
     ],
     transitionOut: { fade: 1.5 },
@@ -275,7 +275,7 @@ const launch = chapter('launch', [
     id: 'ln_stream', dur: 10.8, sim: ['06:03:00', '06:10:00'],
     rig: orbit({ entity: 'akagi', offset: [0, 10, 0] }, [700, 560], [205, 225], [22, 16], 32, { relative: true }),
     labels: ['akagi'],
-    say: 'In fifteen minutes 183 aircraft are in the air: 49 level bombers, 40 torpedo bombers, 51 dive bombers and 43 fighters.',
+    say: { text: 'In fifteen minutes 183 aircraft are in the air: 49 level bombers, 40 torpedo bombers, 51 dive bombers and 43 fighters.', dur: 10.8 },
   },
   {
     id: 'ln_formup', dur: 9, sim: { from: '06:19:40' },
@@ -349,7 +349,7 @@ const opana = chapter('opana', [
     id: 'op_map', dur: 21, sim: { at: '07:20' }, clock: false,
     map: { view: 'hawaii_approach', from: '06:55', to: '07:40', layers: { carriers: false } },
     say: [
-      'He knows that a flight of B-17 bombers is due from California, on almost the same bearing.',
+      'He believes a flight of B-17 bombers is due from California, and takes the echo for them.',
       'At about 07:20 he tells Opana: "Well, don\'t worry about it."',
       'He has no way to tell friend from foe, and no one to pass a report to.',
     ],
@@ -386,13 +386,13 @@ const tora = chapter('tora', [
     rig: chase(FUCHIDA, [52, 38], [4, 2.5], [14, -9], { lookAhead: 60, lookUp: -15, lag: 0.9, bank: 0.3, fov: 42 }),
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Off Kahuku Point', time: 'auto', at: 3.6 },
-    say: [[3.6, '07:40. The first wave makes its landfall off Kahuku Point, the northern tip of Oahu.']],
+    say: [[3.6, '07:40. The first wave is closing on Kahuku Point, the northern tip of Oahu.']],
   },
   {
     id: 'tr_flare', dur: 10, sim: ['07:39:58', '07:40:13'],
     rig: orbit(FUCHIDA, [44, 34], [50, 96], [4, 9], 40, { relative: true }),
     caption: { place: 'Fuchida\'s aircraft', time: 'auto:s' }, labels: [FUCHIDA],
-    say: 'Fuchida fires one flare: surprise achieved, torpedo planes first. The fighters do not respond. He fires again.',
+    say: 'Fuchida fires one flare: surprise achieved, torpedo planes first. By his account, the fighters do not respond. He fires again.',
   },
   {
     id: 'tr_dive_lead', dur: 10.3, sim: { from: '07:41:20' },
@@ -421,14 +421,14 @@ const tora = chapter('tora', [
   {
     id: 'tr_tora', dur: 10.8, sim: { from: '07:52:55' },
     rig: chase(MURATA, [44, 30], [4, 2.5], [-14, 10], { lookAhead: 70, lookUp: -16, lag: 0.8, bank: 0.35, fov: 46 }),
-    caption: { place: 'Torpedo bombers, south of Oahu', time: 'auto:s' },
+    caption: { place: 'Torpedo bombers, over the Ewa plain', time: 'auto:s' },
     say: [[0.8, '07:53. The harbor is in sight, and nothing is stirring. Fuchida sends the code for surprise achieved: "Tora, tora, tora."']],
   },
   {
     id: 'tr_church', dur: 9, sim: { from: '07:53:20' },
     rig: vig('church_parties_and_liberty_boats', [230, 180], [196, 214], [9, 7], 30),
     caption: { place: 'Pearl Harbor', time: 'auto' },
-    say: 'In the harbor, boats are carrying church parties ashore. At 07:55 the blue "prep" flag will go up, for morning colours.',
+    say: 'In the harbor, boats are carrying church parties ashore. At 07:55 the blue "prep" flag will go up, for morning colors.',
   },
   {
     id: 'tr_kaneohe', dur: 10, sim: { from: '07:49:30' },

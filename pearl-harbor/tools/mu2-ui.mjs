@@ -76,7 +76,7 @@ const MEASURE = () => {
     subs, subsLines: lines, subsFont: subsText ? parseFloat(getComputedStyle(subsText).fontSize) : 0,
     lower: vis(q('.ph-lower.ph-on .ph-lower-text')), card: inner ? vis(inner) : null, cardDense: !!q('.ph-title.ph-title-dense.ph-on'),
     clock: vis(q('.ph-clock.ph-on')), bar: bar ? vis(bar) : null, scrub,
-    barRows: new Set(btns.map((r) => Math.round(r.top / 8))).size, barRight: btns.reduce((m, r) => Math.max(m, r.right), 0), barLeft: btns.reduce((m, r) => Math.min(m, r.left), 1e9),
+    barRows: btns.map((r) => (r.top + r.bottom) / 2).sort((a, b) => a - b).reduce((n, c, i, a) => n + (i > 0 && c - a[i - 1] > 12 ? 1 : 0), btns.length ? 1 : 0), barRight: btns.reduce((m, r) => Math.max(m, r.right), 0), barLeft: btns.reduce((m, r) => Math.min(m, r.left), 1e9),
     labels: [...document.querySelectorAll('.ph-label')].filter((n) => +n.style.opacity > 0.5).map((n) => { const r = n.querySelector('.ph-label-text').getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, name: n.querySelector('.ph-label-name').textContent }; }),
     endCard: vis(q('.ph-end.ph-on .ph-end-inner')), devBanner: !!(q('#director-dev') && getComputedStyle(q('#director-dev')).display !== 'none'),
   };

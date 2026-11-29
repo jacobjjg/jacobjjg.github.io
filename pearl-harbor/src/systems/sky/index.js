@@ -146,6 +146,7 @@ const sky = {
     env.fogSunPower = st.fogSunPower;
     env.exposure = st.exposure;
     env.shadowLift = st.shadowLift;            // strength of the post system's shadow lift (post/tone.js)
+    env.nightGrade = st.nightGrade;            // 0 day .. 1 night: the post system's day-for-night desaturation
     env.preExposure = st.preExposure;          // extra, for the curious: natural light = physical x this
     env.horizontalIrradiance = st.horizontalIrradiance;
     // wind: the Oahu trade wind near the island, the fresher easterly of the launch area far to the north

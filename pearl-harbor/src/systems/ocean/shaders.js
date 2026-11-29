@@ -266,7 +266,7 @@ uniform vec3 uOcBodyTurbid;
 uniform vec4 uOcBodyReef;           // rgb: clear water over reef flats and sand (turquoise), a: 1 / e-folding depth (1/m)
 uniform vec4 uOcBodyShoal;          // rgb: turbid water over harbor mud flats (pale olive), a: 1 / e-folding depth (1/m)
 uniform vec4 uOcCloud;              // x: optical depth scale of the cloud mask (0 = no cloud in the mirror), y: lit-side gain, z: base gain, w: sky-light gain
-uniform vec4 uOcKey;                // x: 1 when the key (shadow-casting) light is the sun, 0 when it is the moon; y: overhead texture gain
+uniform vec4 uOcKey;                // x: 1 when the key (shadow-casting) light is the sun, 0 when it is the moon; y: overhead texture gain; z: max cloud-mirror opacity
 uniform vec3 uOcExtClear;
 uniform vec3 uOcExtTurbid;
 uniform vec3 uOcBedAlbedo;
@@ -599,7 +599,12 @@ void main() {
     vec3 Rc = reflect(-V, Nc);
     Rc.y = abs(Rc.y);
     Rc = normalize(Rc + vec3(0.0, 1.8 * sigmaS * graze * graze, 0.0));
-    float cm = phOcCloudMirror(vec3(vLocal.x - uOcRender.x, vLocal.y, vLocal.z - uOcRender.y), Rc);
+    // the waves smear the image along the line of sight (two lookups spread in elevation by the slope spread), and a
+    // ruffled sea never mirrors a cloud as a white cut-out: the opacity is capped (uOcKey.z)
+    vec3 wpr = vec3(vLocal.x - uOcRender.x, vLocal.y, vLocal.z - uOcRender.y);
+    float sp = clamp(1.4 * sigmaS, 0.015, 0.2);
+    float cm = 0.5 * (phOcCloudMirror(wpr, normalize(Rc + vec3(0.0, sp, 0.0))) + phOcCloudMirror(wpr, normalize(vec3(Rc.x, max(Rc.y - sp, 0.0), Rc.z))));
+    cm *= uOcKey.z;
     if (cm > 0.001) {
       float side = 1.0 - Rc.y;
       vec3 beam = uSunColor * smoothstep(-0.02, 0.1, uSunDir.y) + uMoonColor;

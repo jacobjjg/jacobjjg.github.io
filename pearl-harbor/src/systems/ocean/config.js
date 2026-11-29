@@ -117,7 +117,9 @@ export const OPTICS = {
   shoalDepth: 3.2,                       // m
   // Cloud in the mirror of the sea (round 2): radiance of the reflected cumulus = sun x mix(base, lit, grazing^2) + sky light x sky
   // (the sun term is pulled half-way to neutral: cloud is white); depth = opacity scale of the cloud mask (soft on purpose)
-  cloudMirror: { lit: 0.40, base: 0.15, sky: 0.9, depth: 1.1 },
+  // max = cap of the mirrored cloud's opacity (a ruffled sea smears and dims the image; round-2 lighting review: at 1 the
+  // harbor showed hard white "ice floes" from every low camera)
+  cloudMirror: { lit: 0.30, base: 0.12, sky: 0.9, depth: 0.9, max: 0.55 },
   // extinction per metre used for the transparency of shallow water (RGB)
   extClear: [0.30, 0.060, 0.040],
   extTurbid: [1.7, 1.25, 1.6],

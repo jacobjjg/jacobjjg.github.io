@@ -244,7 +244,7 @@ const terrain = {
     Object.assign(this.regions.harbor, { color: harborColor, builtTex: builtTex(hc), cls: hc });
     const on41 = app.params.str('gnd41') !== '0';
     const shared = {
-      uShadowTex: { value: this.shadowTex }, uAlbedoGain: { value: 0.78 }, uUse41: { value: ground.zoneTex }, ...ground.uniforms,
+      uShadowTex: { value: this.shadowTex }, uAlbedoGain: { value: 0.86 },   /* lighting round 2: back from 0.78 (that offset the old x1.6 sky light) */ uUse41: { value: ground.zoneTex }, ...ground.uniforms,
       uGndTune: { value: new THREE.Vector4(1, 1, on41 ? 1 : 0, on41 ? 1 : 0) },      // albedo detail, normal detail, 1941 base ground, roads
       // sky-light scale, sky-light desaturation, specular environment scale.  Round 2 (lighting): the sky system now supplies the
       // cloud light and bounce the old local compensation (1.6, 0.75) stood in for, so the ground takes the same ambient as everything else.

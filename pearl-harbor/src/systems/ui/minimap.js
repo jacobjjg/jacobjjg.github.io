@@ -66,7 +66,9 @@ export class Minimap {
   resize() {
     let w;
     if (this.big) {
-      const side = ui.vw - 2 * Math.max(16, ui.em * 1.5), room = ui.vh - ui.em * (ui.vw < 560 ? 19 : 17);
+      // the expanded chart ends above the explore bar's event tags / the transport bar (their measured heights, hud.resize)
+      const hud = this.hud, reserve = Math.max((hud && hud.xbarPx) || 0, (hud && hud.tbarPx) || 0) || ui.em * 12;
+      const side = ui.vw - 2 * Math.max(16, ui.em * 1.5), room = Math.min(ui.vh - ui.em * (ui.vw < 560 ? 19 : 17), ui.vh - reserve - ui.em * (ui.vw < 560 ? 6.8 : 6.2));
       w = Math.round(Math.max(200, Math.min(side, room / 0.8, ui.em * 52)));
     } else {
       w = Math.min(ui.vw * 0.36, ui.em * 21);
@@ -95,7 +97,7 @@ export class Minimap {
   _buildBase(vi) {
     const view = CHART_VIEWS[vi], rect = view.rect, W = this.canvas.width, H = this.canvas.height, dpr = this.dpr;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d');
+    let g = c.getContext('2d');
     const island = sampler(this.app.height.raster('island')), harbor = sampler(this.app.height.raster('harbor'));
     const fine = view.raster === 'harbor' && harbor ? harbor : null;
     const mx = (rect.x1 - rect.x0) / W, mz = (rect.z1 - rect.z0) / H;
@@ -186,8 +188,12 @@ export class Minimap {
     for (let lon = Math.ceil(ll0.lon / stepDeg - 1e-6) * stepDeg; lon <= ll1.lon; lon += stepDeg) { const x = Math.round(X((lon - LON0) * M_PER_DEG_LON)) + 0.5; g.moveTo(x, 0); g.lineTo(x, H); g.fillText(fmt(lon, 'E', 'W'), x + 3 * dpr, H - 5 * dpr); }
     g.stroke();
 
-    // place names (ranked, no overlaps)
+    // place names (ranked, no overlaps) on a layer of their own, drawn over the ship and aircraft marks (_draw): a hull moored
+    // next to a name must not eat its first letters ("BATTLESHIP ROW" sits right on the Row)
     // names by rank: the island chart shows the major places, the harbor chart adds the working areas; minor points only on the expanded chart
+    const nc = (c.names = document.createElement('canvas')); nc.width = W; nc.height = H;
+    const bg = g;
+    g = nc.getContext('2d');
     const maxRank = view.id === 'island' ? (this.big ? 2 : 1) : view.id === 'row' ? 3 : (this.big ? 3 : 2);
     const names = this._places().filter((p) => p.rank <= maxRank && p.x > rect.x0 && p.x < rect.x1 && p.z > rect.z0 && p.z < rect.z1).sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
     const boxes = [];
@@ -219,6 +225,7 @@ export class Minimap {
       g.strokeStyle = CHART.nameHalo; g.lineWidth = 3 * dpr;
       g.strokeText('OAHU', X(8000), Z(-52000)); g.fillText('OAHU', X(8000), Z(-52000));
     }
+    g = bg;
 
     // scale bar + north tick
     const barPx = (view.scaleBar / (rect.x1 - rect.x0)) * W, bx = W - barPx - 8 * dpr, by = 12 * dpr;
@@ -416,6 +423,9 @@ export class Minimap {
         chevron(k.x / k.n, k.y / k.n, a, k.n, k.col);
       }
     }
+
+    // ---- place names over the marks ----
+    if (base.names) g.drawImage(base.names, 0, 0);
 
     // ---- selection ring ----
     const sel = ui.selectedId ? app.registry.get(ui.selectedId) : null;

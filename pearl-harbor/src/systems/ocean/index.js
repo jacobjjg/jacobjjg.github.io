@@ -40,7 +40,7 @@ const ocean = {
     debugView: 0,          // 1 exposure map, 2 depth/foam/oil, 3 normals, 4 roughness/Hs
     cloudMirror: 1.0,      // the cloud layer in the mirror of the sea (0 = clear sky only)
     bodyMottle: 1.0,       // patchiness of the water body colour (silt plumes in the harbor, mottling of the open sea); 0 = flat tint
-    cloudMirrorLit: OPTICS.cloudMirror.lit, cloudMirrorBase: OPTICS.cloudMirror.base, cloudMirrorSky: OPTICS.cloudMirror.sky, cloudMirrorDepth: OPTICS.cloudMirror.depth,
+    cloudMirrorMax: OPTICS.cloudMirror.max, cloudMirrorLit: OPTICS.cloudMirror.lit, cloudMirrorBase: OPTICS.cloudMirror.base, cloudMirrorSky: OPTICS.cloudMirror.sky, cloudMirrorDepth: OPTICS.cloudMirror.depth,
   },
   mesh: null,
   _oil: [],
@@ -299,6 +299,7 @@ const ocean = {
     const skySys = app.getSystem('sky');
     O.uOcKey.value.x = skySys && skySys.keyIsMoon ? 0 : 1;
     O.uOcKey.value.y = P.bodyMottle;
+    O.uOcKey.value.z = P.cloudMirrorMax;
     O.uOcTune.value.set(P.skyGain, P.glitterGain, P.glitterClamp, P.debugView);
     O.uOcOptics.value.y = P.bedTint;
   },
