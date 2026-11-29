@@ -25,7 +25,7 @@ export const EXPLOSION_TUNING = {
   shockSpeed: 340,           // m/s, pressure wave across the water (magazine explosions)
   magazineHeroSize: 28,      // size >= this: "Arizona" choreography; below: "Shaw" fan of streamers
   magazineFanSize: 10,       // size below this: a secondary explosion (large bomb-hit recipe)
-  linger: { bomb_hit: 75, bomb_ground: 45, bomb_water: 26, shell_splash: 20, torpedo_hit: 60, depth_charge: 40, aircraft_crash: 130, magazine_explosion: 320 },
+  linger: { bomb_hit: 75, bomb_ground: 45, bomb_water: 26, shell_splash: 20, torpedo_hit: 60, depth_charge: 40, aircraft_crash: 130, magazine_explosion: 320, ramming: 40 },
 };
 
 /**
@@ -214,14 +214,16 @@ const RECIPES = {
 
   bomb_water(imp, c) {
     const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.waterColumnH * k;
-    return { emitters: waterColumn(T, H, 2.3 * k, { dirty: 0.18, floorY: 0, count: 64 }),
-      decals: [foamRing(T, imp.pos, 17 * k, 40, c.seed)], light: null };
+    const wy = c.waterY || 0;
+    return { emitters: waterColumn(T, H, 2.3 * k, { dirty: 0.18, floorY: wy, count: 64 }).map((d) => (wy ? { ...d, offset: [0, wy - imp.pos[1], 0] } : d)),
+      decals: [foamRing(T, imp.pos, 17 * k, 40, c.seed, { y: wy })], light: null };
   },
 
   shell_splash(imp, c) {
     const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.shellSplashH * k;
-    return { emitters: waterColumn(T, H, 2.0 * k, { dirty: 0.1, floorY: 0, count: 32 }),
-      decals: [foamRing(T, imp.pos, 14 * k, 26, c.seed)], light: null };
+    const wy = c.waterY || 0;
+    return { emitters: waterColumn(T, H, 2.0 * k, { dirty: 0.1, floorY: wy, count: 32 }).map((d) => (wy ? { ...d, offset: [0, wy - imp.pos[1], 0] } : d)),
+      decals: [foamRing(T, imp.pos, 14 * k, 26, c.seed, { y: wy })], light: null };
   },
 
   torpedo_hit(imp, c) {
@@ -275,6 +277,29 @@ const RECIPES = {
     } else if (imp.surface === 'ground') decals.push(scorch(T, imp.pos, 12 * k, c.seed, 0.85));
     return { emitters: e, decals,
       light: { ...fire.light, color: FIRE_LIGHT, flash: { t0: T, power: 1.2e4 * k * k, tau: 0.4 } } };
+  },
+
+  // a hull collision (Monaghan rams the midget submarine, hit_monaghan_1): no explosion, no fire - the bow drives into the water
+  // over the submarine: a burst of white water thrown up and out to both sides of the stem, a churned patch of foam, spray
+  // hanging for a few seconds.  imp.pos is the bow (deck height); everything starts at the waterline.
+  ramming(imp, c) {
+    const T = imp.t, k = Math.max(0.4, imp.size != null ? imp.size : 0.4) / 0.4, wy = c.waterY || 0, off = [0, wy + 0.4 - imp.pos[1], 0];
+    const base = { mode: MODE.BURST, t0: T, offset: off, floorY: wy, gravity: 9.8, wind: 0.5, windTau: 2.5, betaH: 0, betaX: 0.05,
+      colA: COLOR.waterWhite, colB: mix3(COLOR.waterWhite, COLOR.waterGrey, 0.4), colTau: 2, shadow: 0.45, lod: 0.5 };
+    return { emitters: [
+      // the bow wave burst: white water thrown out to both sides, low and fast
+      { ...base, count: 96, life: 3.2, delay: 0.5, radius: 3.5 * k, srcHeight: 0.6, dir: UP, cone: 1.35, coneMin: 0.75, speed: [3 * k, 11 * k], drag: 0.7,
+        size: 0.6 * k, sizeGrow: 2.2 * k, sizeTau: 0.9, sizeVar: 0.4, stretch: 1.8, alpha: 0.85, fadeIn: 0.04, fadeOut: 0.55, densRef: 3 * k, erode: 0.5, tile0: TILE.SPRAY, tiles: 1, roll: 0.4 },
+      // a thicker sheet straight up the stem as she rides over the hull
+      { ...base, count: 48, life: 2.6, delay: 0.35, radius: 1.5 * k, srcHeight: 0.4, dir: UP, cone: 0.45, speed: [4 * k, 9 * k], drag: 0.9,
+        size: 0.8 * k, sizeGrow: 2.0 * k, sizeTau: 0.8, sizeVar: 0.35, stretch: 1.6, alpha: 0.8, fadeIn: 0.04, fadeOut: 0.5, densRef: 3 * k, erode: 0.5, tile0: TILE.SPRAY, tiles: 1, roll: 0.3 },
+      // spray mist drifting off
+      { ...base, t0: T + 0.6, count: 32, life: 9, delay: 1.5, radius: 5 * k, srcHeight: 2, dir: UP, cone: HALF_PI, coneMin: 1.0, speed: [0.5, 2], gravity: 0.4, drag: 0.8,
+        rise: 2, riseTau: 5, wind: 1, windTau: 3, size: 2.5 * k, sizeGrow: 4 * k, sizeTau: 4, sizeVar: 0.3, alpha: 0.3, fadeIn: 0.8, fadeOut: 0.6, densRef: 6 * k, erode: 0.6,
+        tile0: TILE.WISP, tiles: TILE.WISPS, shadow: 0.25 },
+    ],
+    decals: [foamRing(T, imp.pos, 16 * k, 45, c.seed, { y: wy, tau: 1.6, patch: 0.9, alpha: 0.8 })],
+    light: null };
   },
 
   magazine_explosion(imp, c) {
@@ -422,7 +447,7 @@ export function impactLinger(imp) { return EXPLOSION_TUNING.linger[imp.kind] || 
 /**
  * Build the effect of one Impact.
  * @param {object} imp   Impact (ARCHITECTURE section 7); `style: 'arizona' | 'shaw'` optionally forces the magazine choreography
- * @param {object} ctx   { floorY, seed, soil }
+ * @param {object} ctx   { floorY, seed, soil, waterY (surface level for water effects, default 0: a flooding dry dock) }
  * @returns {{ emitters: object[], decals: object[], light: object|null } | null}
  */
 export function buildImpact(imp, ctx) {

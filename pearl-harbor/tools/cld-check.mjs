@@ -50,7 +50,8 @@ ok(c('kahuku_break') < 0.25, 'a break in the deck over Kahuku Point');
 const g = CLOUDS.tiers ? WEATHER.growMax : 0;
 const ph = wx.sample(0, 0), ph2 = wx.sample(0, 0, g);
 console.log(`  Pearl Harbor 07:55 cover ${ph.cover.toFixed(2)}  ->  second wave (growth ${g}) ${ph2.cover.toFixed(2)}   (dossier 0.25 -> 0.5)`);
-ok(Math.abs(ph2.cover - 0.5) < 0.1, 'lowland cumulus grows to about 0.5 over the harbor for the second wave');
+// round 2: the dossier's 0.5 for the second wave is low confidence and the film keeps the harbor largely clear (clouds2 brief): 0.33-0.6
+  ok(ph2.cover > 0.33 && ph2.cover < 0.6, 'lowland cumulus grows toward the dossier\'s 0.5 over the harbor for the second wave');
 ok(Math.abs(grownCover(0.8, g) - 0.8) < 0.02, 'the growth leaves the deck alone');
 
 // rays stop at the terrain: the encoded height must never exceed the real mean (no fat mountains)

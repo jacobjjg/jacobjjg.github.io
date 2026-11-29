@@ -7,13 +7,18 @@
 //   R  cover     fraction of the sky covered at this place (the shape noise is equalised, so this is an area fraction)
 //   G  base      cloud base altitude: 700 m + G * 600 m
 //   B  terrain   mean ground height / 1280 m (rays stop there; it is deliberately a little low - never fat)
-//   A  warp      slow static noise that displaces the shape-noise lookup (breaks the 24 km tiling)
+//   A  warp      slow static noise that displaces the shape-noise lookup (breaks the 10 km tiling)
+// Round 2: the map is 512 km square (it now holds the launch area, 420 km north, instead of clamping the northern
+// edge into streaks) and is sampled with MIRRORED REPEAT beyond its edges (open sea on every side); the film's
+// ground scenes are kept mostly sunlit by KEEP_CLEAR (thin cloud where the sun's ray from the site crosses the layer).
 import { fbm2 } from '../../core/noise.js';
+import { sunPosition } from '../../core/geo.js';
+import { T } from '../../core/timeutil.js';
 
 export const WEATHER = {
-  size: 512,                       // texels (500 m each)
-  x0: -128000, z0: -176000,        // north-west corner (world metres); the map is clamped beyond its edges
-  span: 256000,
+  size: 1024,                      // texels (500 m each)
+  x0: -256000, z0: -432000,        // north-west corner (world metres); mirrored repeat beyond the edges
+  span: 512000,
   baseMin: 700, baseRange: 600,    // encoding of G
   terrainScale: 1280,              // encoding of B
   topLow: 1800, topHigh: 2100,     // cloud tops: scattered cumulus .. banked / decked cloud (by cover, see cloudTop)
@@ -21,7 +26,8 @@ export const WEATHER = {
   windKn: 15,
   // growth of the lowland cumulus through the morning: +grow x (1 - cover) on low-cover areas
   // (dossier: Pearl Harbor 0.25 at 07:55 -> 0.5 during the second wave, 08:54-09:45; low confidence)
-  growStart: '08:10', growEnd: '08:55', growMax: 0.33,
+  growStart: '08:10', growEnd: '08:55', growMax: 0.2,
+  jitter: 0.11,                    // non-periodic cover variation at 2.5-6 km (families of cumulus; hides the tile's repeat)
 };
 
 // Researched areas (research/environment.json weather.oahu.clouds) and where the check samples them.
@@ -39,6 +45,32 @@ export const REGIONS = [
   { id: 'kahuku_break', at: [-2000, -39500], r: 1500, cover: 0.1, baseM: 1000, topM: 2000, tol: 0.12, basis: 'dossier: a break over the surf line (position / size interpolated)' },
   { id: 'sea_south_of_oahu', at: [-5000, 30000], r: 6000, cover: 0.3, baseM: 1070, topM: 1800, tol: 0.1, basis: 'interpolated (leeward sea)' },
 ];
+
+// The film's ground scenes (README "Keep-clear areas"): around the point where the sun's ray from the site crosses the
+// middle of the layer, sampled every 5 minutes through the window, the cover is cut by `depth` (gaussian, sigma `r`).
+// The drifting field still carries small clouds through, so shadows pass nearby; the site is not parked in shadow.
+export const KEEP_CLEAR = [
+  { id: 'opana', at: [-5130, -35460], ground: 160, from: '06:55', to: '07:42', r: 1500, depth: 0.8 },
+  { id: 'wheeler', at: [-8300, -12840], ground: 255, from: '07:45', to: '08:05', r: 1600, depth: 0.7 },
+  { id: 'hickam', at: [900, 3600], ground: 5, from: '07:50', to: '08:20', r: 1400, depth: 0.6 },
+  { id: 'hickam_second', at: [900, 3600], ground: 5, from: '08:55', to: '09:15', r: 1300, depth: 0.9 },
+  { id: 'battleship_row', at: [200, 100], ground: 0, from: '07:45', to: '08:30', r: 1500, depth: 0.65 },
+  { id: 'kaneohe', at: [19970, -8580], ground: 5, from: '07:45', to: '08:20', r: 1500, depth: 0.82 },
+  { id: 'ewa', at: [-8800, 4270], ground: 15, from: '07:55', to: '08:10', r: 1500, depth: 0.7 },
+  { id: 'navy_yard', at: [560, 1300], ground: 0, from: '08:55', to: '09:35', r: 1300, depth: 0.9 },
+];
+export const SHADOW_MID_ALT = 1350;     // m: where the cloud-shadow lookup crosses the layer (clouds.js CLOUDS.shadowMidAlt)
+
+/** Where the sun's ray from a ground point crosses the middle of the layer at sim time t ([x, z]), or null at a low sun. */
+export function shadowPoint(x, z, ground, t) {
+  const s = sunPosition(t), el = s.elevation * Math.PI / 180, az = s.azimuth * Math.PI / 180;
+  if (s.elevation < 2) return null;
+  const run = (SHADOW_MID_ALT - ground) / Math.tan(Math.max(el, 2.5 * Math.PI / 180));
+  return [x + Math.sin(az) * run, z - Math.cos(az) * run];
+}
+
+/** Map coordinate (0..1 inside the map) folded like GL's MIRRORED_REPEAT. */
+export function mirror(u) { const f = ((u % 2) + 2) % 2; return f <= 1 ? f : 2 - f; }
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -84,6 +116,36 @@ export function buildWeather(height, opts = {}) {
   const ridgeOf = (h) => sstep(170, 430, h);
 
   const cover = new Float32Array(N * N), base = new Float32Array(N * N), data = new Uint8Array(N * N * 4);
+  // the two slow noises (14 km mesoscale cover, 45 km lookup warp) are smooth: evaluate them on a 4x coarser grid
+  const NQ = (N >> 2) + 2, mq = new Float32Array(NQ * NQ), aq = new Float32Array(NQ * NQ);
+  for (let j = 0; j < NQ; j++) for (let i = 0; i < NQ; i++) {
+    const x = W.x0 + (i * 4 - 1.5) * cell, z = W.z0 + (j * 4 - 1.5) * cell;
+    mq[j * NQ + i] = fbm2(x / 14000 + 3.1, z / 14000 + 7.9, 3, 2, 0.5, 11);
+    aq[j * NQ + i] = fbm2(x / 45000 + 9.1, z / 45000 + 3.7, 3, 2, 0.5, 5);
+  }
+  // cover jitter at 2.5-6 km (non-periodic): the 10 km cumulus tile's puffs come and go differently in every repeat,
+  // so the tile cannot be seen repeating from the overhead plates; it also clumps the cumulus into families
+  const NJ = (N >> 1) + 2, jq = new Float32Array(NJ * NJ);
+  for (let j = 0; j < NJ; j++) for (let i = 0; i < NJ; i++) {
+    const x = W.x0 + (i * 2 - 0.5) * cell, z = W.z0 + (j * 2 - 0.5) * cell;
+    jq[j * NJ + i] = fbm2(x / 5200 + 1.7, z / 5200 + 8.3, 2, 2.3, 0.5, 23);
+  }
+  const q2 = (i, j) => {
+    const fx = (i + 0.5 + 0.5) / 2, fz = (j + 0.5 + 0.5) / 2, ii = Math.min(Math.floor(fx), NJ - 2), jj = Math.min(Math.floor(fz), NJ - 2), u = fx - ii, v = fz - jj, o = jj * NJ + ii;
+    return (jq[o] * (1 - u) + jq[o + 1] * u) * (1 - v) + (jq[o + NJ] * (1 - u) + jq[o + NJ + 1] * u) * v;
+  };
+  const q4 = (f, i, j) => {
+    const fx = (i + 0.5 + 1.5) / 4, fz = (j + 0.5 + 1.5) / 4, ii = Math.min(Math.floor(fx), NQ - 2), jj = Math.min(Math.floor(fz), NQ - 2), u = fx - ii, v = fz - jj, o = jj * NQ + ii;
+    return (f[o] * (1 - u) + f[o + 1] * u) * (1 - v) + (f[o + NQ] * (1 - u) + f[o + NQ + 1] * u) * v;
+  };
+  // keep-clear points (shadow space) of the film's ground scenes
+  const clearPts = [];
+  for (const k of (opts.keepClear || KEEP_CLEAR)) {
+    for (let t = T(k.from); t <= T(k.to) + 1; t += 300) {
+      const q = shadowPoint(k.at[0], k.at[1], k.ground, t);
+      if (q) clearPts.push([q[0], q[1], k.r, k.depth]);
+    }
+  }
   const CX = -8000, CZ = -13000;                           // middle of the island
   const KX = -33000, KZ = -23400, NX = -0.436, NZ = -0.9;  // Kaena Point and the seaward normal of the north shore (Kaena - Kahuku line)
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -104,15 +166,25 @@ export function buildWeather(height, opts = {}) {
     let reg = Math.max(0.30 + 0.38 * windward, 0.30 + 0.42 * sstep(-3, 12, nK) + 0.08 * north) - 0.20 * lee;
     if (nearIsland) reg += 0.07 * sstep(120, 300, B(x, z));   // the high central plateau warms first: a little more cumulus than the coastal plain (interpolated)
     reg -= 0.10 * sstep(60, 110, nK);
-    reg -= 0.07 * Math.exp(-(x * x + z * z) / (2 * 6000 * 6000));   // the harbor basin: photographs of about 08:00 show clear air over the ships, cumulus beyond                      // launch area: "broken to overcast", 0.7 (low confidence)
+    reg -= 0.02 * Math.exp(-(x * x + z * z) / (2 * 6000 * 6000));   // the harbor basin: photographs of about 08:00 show clear air over the ships, cumulus beyond                      // launch area: "broken to overcast", 0.7 (low confidence)
     // static mesoscale variation: open patches and solid patches the drifting field passes through; it also keeps the
     // 12 km shape tile from repeating visibly.  Damped near the harbor, where the dossier's figure is the best supported.
-    reg += 0.16 * (fbm2(x / 14000 + 3.1, z / 14000 + 7.9, 3, 2, 0.5, 11) - 0.5) * 2 * (1 - ridge) * (0.45 + 0.55 * sstep(12000, 40000, Math.hypot(x, z)));
+    reg += 0.16 * (q4(mq, i, j) - 0.5) * 2 * (1 - ridge) * (0.45 + 0.55 * sstep(12000, 40000, Math.hypot(x, z)));
     const wKoolau = sstep(-15, -11, x / 1000);             // 0 on the Waianae range, 1 on the Koolau range
     let c = Math.max(reg, ridge * lerp(0.5, 0.72, wKoolau));
     // the documented break near Kahuku Point (Fuchida saw the surf line through it about 07:30-07:40)
     const bx = x + 2000, bz = z + 39500;
     c *= 1 - 0.92 * Math.exp(-(bx * bx + bz * bz) / (2 * 3000 * 3000));
+    c += WEATHER.jitter * (q2(i, j) - 0.5) * 2 * (1 - 0.6 * ridge) * Math.min(1, c / 0.15);
+    // keep-clear areas of the film's ground scenes (the strongest cut of the nearby points)
+    if (nearIsland) {
+      let cut = 0;
+      for (const p of clearPts) {
+        const dx = x - p[0], dz = z - p[1], d2 = dx * dx + dz * dz;
+        if (d2 < 9 * p[2] * p[2]) cut = Math.max(cut, p[3] * Math.exp(-d2 / (2 * p[2] * p[2])));
+      }
+      c *= 1 - cut;
+    }
     c = clamp(c, 0.03, 0.9);
     let b = 1070 + 130 * north - 170 * windward * (1 - north);
     b = lerp(b, lerp(1000, 800, wKoolau), ridge);
@@ -120,20 +192,21 @@ export function buildWeather(height, opts = {}) {
     data[o * 4] = Math.round(255 * c);
     data[o * 4 + 1] = Math.round(255 * clamp((b - W.baseMin) / W.baseRange, 0, 1));
     data[o * 4 + 2] = Math.round(255 * clamp((ter[o] - 25) / W.terrainScale, 0, 1));
-    data[o * 4 + 3] = Math.round(255 * clamp(fbm2(x / 45000 + 9.1, z / 45000 + 3.7, 3, 2, 0.5, 5), 0, 1));
+    data[o * 4 + 3] = Math.round(255 * clamp(q4(aq, i, j), 0, 1));
   }
 
   const bil = (f, x, z) => {
-    const fx = clamp((x - W.x0) / cell - 0.5, 0, N - 1.001), fz = clamp((z - W.z0) / cell - 0.5, 0, N - 1.001);
+    const fx = clamp(mirror((x - W.x0) / W.span) * N - 0.5, 0, N - 1.001), fz = clamp(mirror((z - W.z0) / W.span) * N - 0.5, 0, N - 1.001);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * N + i;
     return (f[o] * (1 - u) + f[o + 1] * u) * (1 - v) + (f[o + N] * (1 - u) + f[o + N + 1] * u) * v;
   };
   return {
-    size: N, data, cover, base, terrain: ter,
+    size: N, data, cover, base, terrain: ter, clearPts,
     /** What the map says at a world position: { cover, baseM, topM, terrainM } (grow = lowland growth 0..growMax). */
     sample(x, z, grow = 0) {
       const c = grownCover(bil(cover, x, z), grow);
-      return { cover: c, baseM: bil(base, x, z), topM: cloudTop(c), terrainM: bil(ter, x, z) };
+      const inside = x >= W.x0 && x <= W.x0 + W.span && z >= W.z0 && z <= W.z0 + W.span;
+      return { cover: c, baseM: bil(base, x, z), topM: cloudTop(c), terrainM: inside ? bil(ter, x, z) : 0 };
     },
   };
 }

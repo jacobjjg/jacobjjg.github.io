@@ -124,10 +124,10 @@ const STAGING = {
     camera: { dist: 80, az: 120, el: 10, fov: 32, t: '08:01:00' },
   },
   hickam_hunt_guns_in_bomb_craters: {
-    frame: { world: { obj: 'hickam_flagpole', dx: 140, dz: 60 } }, radius: 120, window: ['08:20:00', '09:45:00'],
+    frame: { world: { obj: 'hickam_hangar_3_5', dx: 32, dz: 51 } }, radius: 120, window: ['08:20:00', '09:45:00'],
     stage: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => ({ gen: 'gun', at: { anchor: true, dx: Math.round(Math.cos(k * 2.4) * (18 + k * 7)), dz: Math.round(Math.sin(k * 2.4) * (18 + k * 7)) }, face: (k * 97) % 360, crew: 3, gunnerClip: 'gunner', dress: 'army_helmet', arriveFrom: { anchor: true, dx: 60, dz: -40 }, from: '08:22:00', fire: `08:${26 + k}:00`, until: '09:45:00' })),
     camera: { dist: 26, az: 130, el: 18, fov: 32, t: '09:00:00', focus: { first: true } },
-    notes: ['Ten gun positions of three men each (research: about a dozen guns, about 30 men); crater positions are a schematic spiral.'],
+    notes: ['Ten gun positions of three men each (research: about a dozen guns, about 30 men); crater positions are a schematic spiral centred 60 m in front of Hangars 3/5 (research: "between the hangars; a sandbagged gun in front of Hangar 5"), moved clear of building footprints; the first staging centred it among the barracks.'],
   },
   wheeler_dive_bombing_and_tent_city: {
     frame: { world: { obj: 'wheeler_tent_8' } }, radius: 260, window: ['07:50:00', '08:25:00'],

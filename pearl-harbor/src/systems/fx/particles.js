@@ -17,6 +17,7 @@
 // far-to-near blending between crossing plumes, fires and explosions with no per-particle CPU work.
 import * as THREE from 'three';
 import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END, GLSL_LIGHTING } from '../../core/atmosphere.js';
+import { GLSL_SMOKE_SHADOW, smokeShadowUniforms } from './smokeshadow.js';
 
 export const ROW_W = 24;        // texels per emitter row
 export const BLOCK = 16;        // particles per block
@@ -359,6 +360,7 @@ void main() {
 const FRAG = /* glsl */`
 ${FRAG_PARS}
 ${GLSL_LIGHTING}
+${GLSL_SMOKE_SHADOW}
 uniform sampler2D uAtlas;
 varying vec2 vUv;
 varying vec4 vTile;
@@ -407,6 +409,16 @@ void main() {
     // light scattered inside the smoke is nearly isotropic: the underside of a pall is dark, not a black lid
     vec3 amb = mix(amb0, 0.5 * (uAmbientSky + uAmbientGround), 0.45);
     vec3 direct = phIrradianceWrap(N, 0.4) - amb0;
+    // the light that reaches this puff: cloud shadow, and the smoke ABOVE it (the pall over a column's base; its own slice of the
+    // column is the self-shadow term below)
+#ifdef USE_FOG
+  #ifdef PH_CLOUD_SHADOW_HAS_SMOKE
+    direct *= mix(1.0, phCloudShadowOnly(vFogViewPos), 0.8);     // a plume is hundreds of metres across: softened (light from the sunlit
+  #else                                                            // surroundings reaches into a cloud-shadowed column)
+    direct *= mix(1.0, phCloudShadow(vFogViewPos), 0.8);
+  #endif
+    direct *= pow(phSmokeShadowAbove(cameraPosition + vFogViewPos * mat3(viewMatrix), 220.0), 0.75);
+#endif
     float ao = 1.0 - 0.5 * tx.b;
     col = vCol * (direct * vLit.x * (0.75 + 0.25 * ao) + amb * ao * (0.55 + 0.45 * vLit.x));
     col += (vCol + 0.05) * vGlow * (0.6 - 0.4 * N.y);     // fire light from below
@@ -492,7 +504,7 @@ export class ParticleField {
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
     this.uniforms = app.makeUniforms({
       uEmitTex: { value: this.emitTex }, uBlockTex: { value: this.blockTex }, uPathTex: { value: this.pathTex },
-      uAtlas: { value: atlas }, uKeyDir: { value: this.keyDir }, uVeer: { value: o.veer != null ? o.veer : 0.22 },
+      uAtlas: { value: atlas }, uKeyDir: { value: this.keyDir }, uVeer: { value: o.veer != null ? o.veer : 0.22 }, ...smokeShadowUniforms(),
     });
     this.material = new THREE.ShaderMaterial({
       name: 'fx-particles', uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG,

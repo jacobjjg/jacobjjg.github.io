@@ -16,6 +16,7 @@ near, evaluated from scratch every frame. No per-frame state, no `Math.random`.
 | `tools/people-check.mjs` | node checks (continuity, positions, counts, cost). `tools/ppl-plot.py` draws the 2D QA plot. |
 | `dev/scenes/ppl_dev.js` | fixture: `case=sheet | formation | deck | apron | carrier | swim | far`. |
 | `dev/scenes/ppq_look.js` | close-up fixture: `case=lineup` (every dress at 10 m, action clips with props, a wall throwing its shadow over half of them), `case=list` (contact shadows on a deck listing 24 deg). |
+| `tools/pp2-shotlist.mjs` | prints the film's shot list (doc start, duration, id, sim, rig target) to pick `--doc` times of people shots. `tools/pp2-welch.mjs`: where the plan parks Welch's and Taylor's P-40s. `tools/pp2-vegcost.mjs`: cost of the vegetation field per cell near the vignettes. |
 | `tools/ppq-who.mjs` | node helper: who is where in a vignette at a sim time (`<vignette id> <HH:MM:SS> [--all] [--decks]`). In node the ships carry one fallback deck rectangle; the real deck rectangles exist only in the browser (dump `entity.anchors.decks` with `shot.mjs --eval`). |
 
 ```
@@ -171,6 +172,20 @@ Measured in the polish round on a shared 4-core box under heavy load (load avera
 | triangles | 0.8-82 k (worst: Arizona's fantail at colours, 66 hero + 97 mid + 968 far figures) |
 | build | all 167 groups, 6,289 people, 218 k segments: about 770 ms in node under load (200-235 ms on an idle machine before the round, with 5,750 people); worst single group 74 ms (Oklahoma) |
 | fragment cost | one 5-tap PCF shadow lookup + the cloud-shadow lookup per figure / decal fragment (figures cover little of the screen) |
+
+Second round (pp2), same loaded box (load average 10-12, three headless browsers at once), full application, all systems:
+
+| | |
+|---|---|
+| evaluation, node (`people-check`) | 4,009 people in 95 groups: best 0.9-1.4 ms; cost ratio to the calibration workload 0.35-0.54 (asserted < 1.6) |
+| `people.update`, 8 consecutive frames, `--q medium` | Arizona's fantail 07:54:30, 1,106 drawn: 1.4-6.0 ms (median 3.2); fb_miller_gun, 299 drawn: 0.8-1.6 ms; Oklahoma 08:03:30, 732 drawn: 0.8-8.9 ms (first two frames 8.9 / 3.9) |
+| `people.update`, 8 consecutive frames, `--q high` | Arizona's fantail 1,106 drawn: 0.9-3.2 ms (median 1.45); Oklahoma 732 drawn: 0.7-2.0 ms; fb_miller_gun 299 drawn: 0.6-1.3 ms, with 5.1 / 8.6 ms on the two frames that built a group of the next shot (look-ahead) |
+| draw calls / triangles | 1-5 (+1 while the Buick is in range); 0.5-82 k triangles in 60 vignette and film frames |
+| ground following | one `app.height.at` per walking / running man on land per frame; deck figures unaffected |
+| look-ahead | one group build per frame in the last 8 s before a documentary cut (`stats.prebuilt`) |
+
+The 1.5 ms target holds as a median at `high` for the heaviest crowd (1,100 figures) and in scenes up to about 500 figures; single
+frames on this loaded box reach 2-6 ms, and a look-ahead group build costs one 5-9 ms frame before a cut (instead of the cut frame).
 
 Group shells cost nothing until the camera is within 1.5 km and the clock inside the window; a cut to a new place builds a few
 groups in that frame.

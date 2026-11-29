@@ -46,6 +46,32 @@ export const FLAK_ERR = { along: [40, 0.035], lateral: [18, 0.014], vertical: [1
  *   lobes         billboards per burst (1 core + n - 1 lobes; draw.js) - a burst is a small 3D cluster, not one disc
  */
 export const FLAK_TUNING = { rateScale: 0.08, minTargetAlt: 150, minBurstAlt: 180, minBurstVar: 120, salvoShare: 0.7, lobes: 4 };
+/**
+ * Aiming at the aircraft the plan says a site is tracking (plan.aaAim): the gunners of 7 December under-led their targets,
+ * worst in the first half hour (no director solutions, fuzes cut by hand, crews firing in local control), so the bursts sit
+ * BEHIND and BELOW the aircraft early and close up later.  Linear blend between `early` (until tEarly) and `late` (from tLate).
+ *   lag    s of the target's flight the burst trails it (range per window)     low   m below it (mean)
+ *   err    scale on FLAK_ERR (aiming at the real aircraft is tighter than the old linear predictor)
+ *   lead   light AA: share of the correct lead held in a burst (range)
+ * basis: interpolated (dossier: "near misses", Fuchida's "sky clouded with near misses"; the under-lead is the usual account
+ * of untrained crews, not a measurement)
+ */
+export const AA_AIM = {
+  tEarly: 30600, tLate: 32400,                // 08:30, 09:00
+  early: { lag: [1.0, 2.8], low: 55, err: 0.75, lead: [0.2, 0.85] },
+  late:  { lag: [0.2, 1.2], low: 15, err: 0.6,  lead: [0.45, 1.05] },
+};
+const aimMix = (t, k) => { const A = AA_AIM, u = clamp((t - A.tEarly) / (A.tLate - A.tEarly), 0, 1), e = A.early[k], l = A.late[k];
+  return Array.isArray(e) ? [e[0] + (l[0] - e[0]) * u, e[1] + (l[1] - e[1]) * u] : e + (l - e) * u; };
+const _aimOut = {};
+/** The plan's choice of target for a site at t (plan.aaAim, a pure function of floor(t)), or null. */
+function planAim(ctx, site, t) {
+  const plan = ctx.plan;
+  if (!plan || typeof plan.aaAim !== 'function') return undefined;          // undefined: no aaAim in this plan, use the fallback
+  let a = null;
+  try { a = plan.aaAim(site, t, { out: _aimOut, registry: ctx.app && ctx.app.registry }); } catch (e) { a = null; }
+  return a && a.flight ? a.flight : null;
+}
 
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _sp = new THREE.Vector3(), _a = new THREE.Vector3();
 const EMPTY = Object.freeze([]);
@@ -172,7 +198,46 @@ export function flakWindow(ctx, S, w) {
   list = EMPTY;
   const site = S.site, gun = S.gun, tw = w * WIN;
   const act = tw + WIN < S.tOn || tw > S.tOff ? 0 : keyAt(site.activity, tw + WIN * 0.5);
-  if (act > 0.004 && gun.heavy) {
+  const aimF = act > 0.004 && gun.heavy ? planAim(ctx, site, tw) : undefined;
+  if (aimF) {
+    // aimed at the aircraft the plan says this gun is tracking: the burst is placed at the aircraft's TRUE position at burst
+    // time, minus the under-lead (behind and below it, AA_AIM), plus fuze and laying errors
+    const p = sitePosition(ctx.app, S, tw, _sp);
+    if (p) {
+      const FT = FLAK_TUNING, rate = S.rate * FT.rateScale;
+      const slots = Math.max(1, Math.ceil(rate * WIN)), prob = Math.min(1, (rate * WIN) / slots) * act;
+      const px = p.x, py = p.y, pz = p.z, E = FLAK_ERR;
+      const salvo = gauss(S.seed, w, 21), lagR = aimMix(tw, 'lag'), low = aimMix(tw, 'low'), es = aimMix(tw, 'err');
+      for (let s = 0; s < slots; s++) {
+        if (hash3(S.seed, w, s) >= prob) continue;
+        const tFire = tw + ((s + hash3(S.seed + 1, w, s)) / slots) * WIN;
+        if (tFire < aimF.t0 || tFire > aimF.t1) continue;
+        aimF.getPosition(tFire, _p);
+        let tof = Math.hypot(_p.x - px, _p.y - py, _p.z - pz) / gun.vAvg;
+        const tb0 = Math.min(aimF.t1, tFire + tof);
+        aimF.getPosition(tb0, _p);
+        tof = Math.hypot(_p.x - px, _p.y - py, _p.z - pz) / gun.vAvg;
+        const tb = tFire + tof;
+        if (tb > aimF.t1) continue;
+        aimF.getPosition(tb, _p);
+        if (aimF.getVelocity) aimF.getVelocity(tb, _v); else _v.set(0, 0, 0);
+        const d = Math.hypot(_p.x - px, _p.y - py, _p.z - pz);
+        if (d < 150) continue;
+        const lx = (_p.x - px) / d, ly = (_p.y - py) / d, lz = (_p.z - pz) / d;
+        let rx = -lz, rz = lx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+        const k = w * 31 + s;
+        const along = (salvo * FT.salvoShare + gauss(S.seed, k, 1) * (1 - FT.salvoShare)) * es * (E.along[0] + E.along[1] * d);
+        const lat = gauss(S.seed, k, 2) * es * (E.lateral[0] + E.lateral[1] * d), vert = gauss(S.seed, k, 3) * es * (E.vertical[0] + E.vertical[1] * d);
+        const lag = lagR[0] + (lagR[1] - lagR[0]) * hash3(S.seed, k, 4);
+        const bx = _p.x - _v.x * lag + lx * along + rx * lat, bz = _p.z - _v.z * lag + lz * along + rz * lat;
+        let by = _p.y - _v.y * lag + ly * along + vert - low * (0.4 + 1.2 * hash3(S.seed, k, 7));
+        const floor = (ctx.app.height ? Math.max(0, ctx.app.height.at(bx, bz)) : 0) + Math.max(E.minAlt, FT.minBurstAlt) + FT.minBurstVar * hash3(S.seed, k, 5);
+        if (by < floor) by = floor;
+        if (list === EMPTY) list = [];
+        list.push({ x: bx, y: by, z: bz, t: tb, tFire, size: gun.puff * (0.8 + 0.4 * hash3(S.seed, k, 6)), seed: hash3(S.seed, k, 8), mx: px, my: py, mz: pz, dud: hash3(S.seed, k, 9) < E.dud, target: aimF.id });
+      }
+    }
+  } else if (aimF === undefined && act > 0.004 && gun.heavy) {
     const p = sitePosition(ctx.app, S, tw, _sp);
     const snap = p ? ctx.targets.snapshot(w) : null;
     const j = p ? ctx.targets.nearest(snap, p.x, p.y, p.z, gun.range, site.side || 'us', FLAK_TUNING.minTargetAlt) : -1;
@@ -245,10 +310,40 @@ export function aaChunk(ctx, S, c, out) {
   }
   const p = sitePosition(ctx.app, S, c + 0.5 * CHUNK, _sp);
   if (!p || !inRange(ctx.cull, p.x, p.y, p.z)) return;
+  const bi = Math.floor(c / 2.5);
+  const aimF = planAim(ctx, site, c);
+  if (aimF === null) return;                                         // the plan says this gun has nothing in reach
+  if (aimF) {
+    // tracer streams on the aircraft the plan says this gun tracks: aimed at its TRUE position a share of the time of flight
+    // ahead (under-leading early, AA_AIM.lead), so the streams of several guns converge just behind a real aircraft
+    if (hash3(S.seed, bi, 77) > 0.25 + 0.7 * act) return;           // guns fire in bursts with pauses
+    const rate = gun.tracer > 0 ? gun.tracer * clamp(S.rate / gun.nominal, 0.4, 3) : Math.max(0.5, S.rate);
+    const n = Math.max(1, Math.round(rate * CHUNK)), prob = 0.35 + 0.65 * act;
+    const lr = aimMix(c, 'lead'), lead = lr[0] + (lr[1] - lr[0]) * hash3(S.seed, bi, 5);
+    const cone = Math.tan((gun.cone * Math.PI) / 180);
+    const ox = gauss(S.seed, bi, 11) * cone * 0.8, oy = gauss(S.seed, bi, 12) * cone * 0.8;
+    const px = p.x, py = p.y, pz = p.z, ci = Math.round(c / CHUNK);
+    for (let s = 0; s < n; s++) {
+      if (hash3(S.seed, ci, s) > prob) continue;
+      const tFire = c + ((s + hash3(S.seed, ci, s + 100)) / n) * CHUNK;
+      if (tFire < aimF.t0 || tFire > aimF.t1) continue;
+      aimF.getPosition(tFire, _a);
+      const tof = (Math.hypot(_a.x - px, _a.y - py, _a.z - pz) / (gun.v0 * 0.8)) * lead;
+      aimF.getPosition(Math.min(aimF.t1, tFire + tof), _a);
+      let dx = _a.x - px, dy = _a.y - py, dz = _a.z - pz; const d = Math.hypot(dx, dy, dz) || 1; dx /= d; dy /= d; dz /= d;
+      let rx = -dz, rz = dx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+      const e1 = ox + gauss(S.seed, ci * 64 + s, 1) * cone * 0.35, e2 = oy + gauss(S.seed, ci * 64 + s, 2) * cone * 0.35;
+      dx += rx * e1; dz += rz * e1; dy += e2;
+      if (dy < 0.03) dy = 0.03;
+      const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+      if (gun.tracer > 0) round(out, px, py, pz, tFire, dx * gun.v0, dy * gun.v0, dz * gun.v0, gun.life * (0.85 + 0.3 * hash3(S.seed, ci, s + 200)), gun.k, gun.color, gun.width);
+      flash(out, px + dx * 1.2, py + dy * 1.2, pz + dz * 1.2, tFire, 0.05, gun.flash);
+    }
+    return;
+  }
   const snap = ctx.targets.snapshot(w);
   const j = ctx.targets.nearest(snap, p.x, p.y, p.z, gun.range, site.side || 'us');
   if (j < 0) return;
-  const bi = Math.floor(c / 2.5);
   if (hash3(S.seed, bi, 77) > 0.25 + 0.7 * act) return;             // guns fire in bursts with pauses
   const rate = gun.tracer > 0 ? gun.tracer * clamp(S.rate / gun.nominal, 0.4, 3) : Math.max(0.5, S.rate);
   const n = Math.max(1, Math.round(rate * CHUNK)), prob = 0.35 + 0.65 * act;
@@ -351,12 +446,26 @@ export function strafeStrikes(app, s) {
   for (let j = 0; j < N; j++) {
     const u = (j + hash3(seed, j, 1)) / N, lane = (j % 2 ? 1 : -1) * 1.2 + (hash3(seed, j, 2) - 0.5) * 1.6;
     const x = s.p0[0] + dx * u + (-dz / ll) * lane, z = s.p0[2] + dz * u + (dx / ll) * lane;
-    const water = H && H.isWater ? H.isWater(x, z) : false;
-    const y = water ? 0 : (H && H.at ? H.at(x, z) : s.p0[1] + (s.p1[1] - s.p0[1]) * u);
-    list.push({ x, y, z, t: s.t0 + u * (s.t1 - s.t0) + 0.04, kind: water ? 2 : 1, size: water ? 0.8 + 0.5 * hash3(seed, j, 3) : 1.3 + 0.9 * hash3(seed, j, 3), seed: hash3(seed, j, 4) });
+    const t = s.t0 + u * (s.t1 - s.t0) + 0.04, dd = dryDockAt(app, x, z, t);
+    const water = dd ? dd.wet : (H && H.isWater ? H.isWater(x, z) : false);
+    const y = dd ? (dd.wet ? dd.level : dd.floor) : water ? 0 : (H && H.at ? H.at(x, z) : s.p0[1] + (s.p1[1] - s.p0[1]) * u);
+    list.push({ x, y, z, t, kind: water ? 2 : 1, size: water ? 0.8 + 0.5 * hash3(seed, j, 3) : 1.3 + 0.9 * hash3(seed, j, 3), seed: hash3(seed, j, 4) });
   }
   strikeCache.set(s, list);
   return list;
+}
+
+/**
+ * Inside a dry rectangle of the ocean (Dry Dock No. 1, dry until it floods about 09:20)?  -> { level, floor, wet } | null.
+ * Uses only ocean.dryLevelAt (public): the level long before any flooding is the floor.  A pure function of (x, z, t).
+ */
+export function dryDockAt(app, x, z, t) {
+  const oc = app && app.getSystem ? app.getSystem('ocean') : null;
+  if (!oc || typeof oc.dryLevelAt !== 'function') return null;
+  const level = oc.dryLevelAt(x, z, t);
+  if (level == null) return null;
+  const floor = Math.min(level, oc.dryLevelAt(x, z, -1e9));
+  return { level, floor, wet: level > floor + 0.3 };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

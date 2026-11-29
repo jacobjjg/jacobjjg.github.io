@@ -28,6 +28,8 @@ export const TUNING = {
   depthCharge: [0.45, 0.70],
   entrySplash: 7,          // m: torpedo entry splash size
   prewarmFrames: 24,       // the next tracer chunk / flak window is generated over this many frames ahead of its second
+  lookAhead: 8,            // s before a documentary cut: the flak windows of the next shot's first frame are generated (look-ahead)
+  lookAheadSites: 24,      // heavy sites per frame for the look-ahead
 };
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _anchor = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -50,10 +52,10 @@ function completeOrdnance(o) {
 const system = {
   id: 'weapons',
   tuning: TUNING,
-  GUNS: L.GUNS, AIR_GUN: L.AIR_GUN, FLAK_ERR: L.FLAK_ERR, FLAK_TUNING: L.FLAK_TUNING, STREAK_TUNING, PUFF_TUNING, WAKE_TUNING, STREAK_COLORS, ORD_COLORS, PUFF, COLOR: L.COLOR, logic: L,
+  GUNS: L.GUNS, AIR_GUN: L.AIR_GUN, FLAK_ERR: L.FLAK_ERR, FLAK_TUNING: L.FLAK_TUNING, AA_AIM: L.AA_AIM, STREAK_TUNING, PUFF_TUNING, WAKE_TUNING, STREAK_COLORS, ORD_COLORS, PUFF, COLOR: L.COLOR, logic: L,
   plan: null,
   /** per frame: ordnance drawn, tracers (rounds + flashes in the buffer), puffs in the buffer (flak / other), wake ribbons, wake triangles, cpuMs */
-  stats: { ordnance: 0, tracers: 0, puffs: 0, flak: 0, wakes: 0, wakeTris: 0, sites: 0, cpuMs: 0, rebuildMs: 0 },
+  stats: { ordnance: 0, tracers: 0, puffs: 0, flak: 0, wakes: 0, wakeTris: 0, sites: 0, cpuMs: 0, rebuildMs: 0, peakMs: 0, lookAhead: 0 },
 
   async init(app) {
     this._app = app;
@@ -243,7 +245,33 @@ const system = {
     }
     D.end();
     st.wakes = D.ribbons; st.wakeTris = D.ni / 3;
+    this._lookAhead(app);
     st.cpuMs = performance.now() - t0;
+    if (st.cpuMs > st.peakMs) st.peakMs = st.cpuMs;           // the worst frame since a tool last reset it (cut / seek costs)
+  },
+
+  /**
+   * Documentary look-ahead: in the last seconds of a shot, generate the flak windows the NEXT shot shows on its first frame
+   * (every burst alive then was fired in the 71 s before), a window at a time for a slice of the heavy sites per frame, so a
+   * cut does not pay for them.  Pure memoisation: the bursts are the same whenever they are computed.
+   */
+  _lookAhead(app) {
+    const dir = app.getSystem && app.getSystem('director'), ds = dir && dir.state;
+    if (!ds || ds.mode !== 'doc' || !dir.shots || !this.sites.length) return;
+    const nx = dir.shots[ds.shotIndex + 1];
+    if (!nx || !nx.sim || !Number.isFinite(nx.sim.t0) || nx.start - ds.t > this.tuning.lookAhead || nx.start - ds.t < 0) return;
+    let J = this._la;
+    if (!J || J.id !== nx.id) {
+      const ts = nx.sim.t0;
+      J = this._la = { id: nx.id, w: Math.floor((ts - L.FLAK_LIFE - 16) / L.WIN), w1: Math.floor((ts + L.WIN + 0.5) / L.WIN), i: 0 };
+    }
+    let n = this.tuning.lookAheadSites;
+    while (n > 0 && J.w <= J.w1) {
+      if (J.i >= this.sites.length) { J.i = 0; J.w++; continue; }
+      const S = this.sites[J.i++];
+      if (!S.gun.heavy || J.w * L.WIN + L.WIN < S.tOn || J.w * L.WIN > S.tOff) continue;
+      L.flakWindow(this.ctx, S, J.w); n--; this.stats.lookAhead++;
+    }
   },
 
   /** Generate up to `nSites` more AA sites of a tracer-chunk job { cc, ch, i }; the aircraft, shells and extra rounds follow the last site.  True when complete. */

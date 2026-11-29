@@ -194,6 +194,44 @@ export const EMITTER_PRESETS = {
       densRef: r * 3 + 2, erode: 0.6, tile0: TILE.PUFF, tiles: TILE.PUFFS + TILE.WISPS, roll: 0.8, shadow: 0.25,
     }];
   },
+  // --- ship presets (the ships system registers these: ids ships_steam_*, ships_funnel_*) -----------------------------------
+  // wind-indicator steam jet at the bow of a carrier's flight deck steaming into the wind: a thin white wisp that the 30-40 kn
+  // of wind over the deck lays flat and tears off aft within a few seconds (the ship moves; the puffs stay in the air).
+  // radius = nozzle (m), `strength` 0..1 = how much steam
+  deck_steam: (o) => {
+    const r = o.radius || 0.3, k = o.strength != null ? o.strength : 0.6, H = o.rise != null ? o.rise : 1.5;
+    return [{
+      mode: MODE.PLUME, life: 3.4, octaves: 2, count: 48, radius: r, dir: [0, 1, 0], cone: 0.35, speed: [0.6, 1.8], drag: 1.6,
+      rise: H, riseTau: 1.6, wind: 1, windTau: 0.45, betaH: 0.35, betaX: 0.11, flat: 0.55, turb: 0.35,
+      size: 0.28 + 0.4 * r, sizeK: 0.55, sizeGrow: 1.6 + 1.2 * k, sizeTau: 1.5, sizeVar: 0.35, colA: COLOR.steam, colB: COLOR.steam,
+      alpha: 0.22 + 0.3 * k, fadeIn: 0.06, fadeOut: 0.72, densRef: 1.4 + 1.2 * k, erode: 0.8, tile0: TILE.PUFF, tiles: TILE.PUFFS + TILE.WISPS,
+      roll: 0.5, shadow: 0.08, lod: 0.6,
+    }];
+  },
+  // funnel haze of a ship steaming at a steady high power on oil: a faint grey-brown veil, not a plume (the Kido Butai at 24 kn).
+  // radius = funnel mouth, `strength` 0..1 (0.5 ~ a carrier, 1 ~ a battleship working up), rise = m
+  funnel_haze: (o) => {
+    const r = o.radius || 2.2, k = o.strength != null ? o.strength : 0.5, H = o.rise || 20;
+    return [{
+      mode: MODE.PLUME, life: 55, octaves: 5, count: 32, radius: r, dir: [0, 1, 0], speed: [3, 6], drag: 0.9,
+      rise: H, riseTau: H / 2.6, wInf: 0.05, wind: 1, windTau: 1.6, betaH: 0.32, betaX: 0.1, flat: 0.55, turb: 0.4,
+      size: r * 1.2, sizeK: 0.7, sizeGrow: 2.5, sizeTau: 6, sizeVar: 0.3, colA: lin(0x5f5a54), colB: lin(0x7d7974), colTau: 25,
+      alpha: 0.035 + 0.06 * k, fadeIn: 0.5, fadeOut: 0.6, densRef: r * 3, erode: 0.7, tile0: TILE.PUFF, tiles: TILE.PUFFS + TILE.WISPS,
+      roll: 0.4, shadow: 0.15, lod: 1.2,
+    }];
+  },
+  // funnel smoke of a ship raising steam and getting under way (Nevada's sortie, the destroyers): brown-grey, denser while the
+  // boilers are forced, leaning down-wind and trailing behind the moving ship.  `strength` 0..1
+  funnel_smoke_underway: (o) => {
+    const r = o.radius || 2.0, k = o.strength != null ? o.strength : 0.5, H = o.rise || 45;
+    return [{
+      mode: MODE.PLUME, life: 110, octaves: 6, count: 32, radius: r, dir: [0, 1, 0], speed: [4, 8], drag: 0.8,
+      rise: H, riseTau: H / 3.4, wInf: 0.08, wind: 1, windTau: 2.0, betaH: 0.3, betaX: 0.09, flat: 0.6, turb: 0.45,
+      size: r * 1.25, sizeK: 0.65, sizeVar: 0.3, colA: mix3(lin(0x6a645c), COLOR.funnel, k), colB: COLOR.funnelOld, colTau: 35,
+      alpha: 0.08 + 0.28 * k, fadeIn: 0.4, fadeOut: 0.55, densRef: r * (2.5 + 4 * k), erode: 0.55, tile0: TILE.PUFF, tiles: TILE.PUFFS,
+      roll: 0.6, shadow: 0.3 + 0.25 * k,
+    }];
+  },
   // dust kicked up from coral / earth (taxiing aircraft, vehicles, collapsing structures)
   dust: (o) => {
     const r = o.radius || 4, H = o.rise || 10;

@@ -7240,9 +7240,9 @@
    },
    "frame": {
     "world": {
-     "obj": "hickam_flagpole",
-     "dx": 140,
-     "dz": 60
+     "obj": "hickam_hangar_3_5",
+     "dx": 32,
+     "dz": 51
     }
    },
    "anchor": {
@@ -7489,7 +7489,7 @@
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "Ten gun positions of three men each (research: about a dozen guns, about 30 men); crater positions are a schematic spiral."
+    "Ten gun positions of three men each (research: about a dozen guns, about 30 men); crater positions are a schematic spiral centred 60 m in front of Hangars 3/5 (research: \"between the hangars; a sandbagged gun in front of Hangar 5\"), moved clear of building footprints; the first staging centred it among the barracks."
    ]
   },
   {

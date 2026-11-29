@@ -59,6 +59,9 @@ export function impactSound(kind, size = 1, surface = null, id = '') {
     case 'shell_splash': buffer = 'shell_splash'; break;
     case 'depth_charge': buffer = 'depth_charge'; break;
     case 'aircraft_crash': buffer = surface === 'water' ? 'crash_water' : 'crash'; break;
+    // a hull collision (Monaghan rams the midget submarine): tearing, grinding metal and the rush of water - the crash-on-water
+    // voice played slower and lower (a destroyer's stem, not an aircraft), no explosion
+    case 'ramming': return { buffer: 'crash_water', gain: 0.75, rate: 0.6 * (0.97 + 0.06 * hash3(hashString(String(id)), 17, 3)), d0: 320 };
     case 'bomb_ground': buffer = big ? 'bomb_ground_l' : 'bomb_ground_s'; break;
     case 'bomb_hit': default:
       buffer = surface === 'ground' || surface === 'building' ? (big ? 'bomb_ground_l' : 'bomb_ground_s') : surface === 'water' ? 'bomb_water' : (big ? 'bomb_ship_l' : 'bomb_ship_s');
@@ -87,7 +90,7 @@ export const GUNS = {
   cannon20:{ loop: 'cannon20_loop', rate: 1.0, gain: 0.85, d0: 200 }, // Type 99 20 mm, ~8.5 rounds/s
 };
 /** Which automatic weapon a strafing aircraft type sounds like. */
-export const strafeGun = (type) => (type === 'a6m' ? 'cannon20' : type === 'p40' || type === 'p36' || type === 'f4f' || type === 'sbd' || type === 'b17' ? '.50' : 'mg77');
+export const strafeGun = (type) => (type === 'a6m' ? 'cannon20' : type === 'p40' || type === 'p36' || type === 'f4f' || type === 'sbd' || /^b17/.test(type || '') ? '.50' : 'mg77');
 
 /**
  * Deterministic shot times of a heavy gun in (t0, t1].  rate = rounds/s at activity 1, activity(t) -> 0..1.
@@ -171,7 +174,20 @@ export const ENGINES = {
   f4f:  { cyl: 14, rpm: 2400, red: 0.5625, blades: 3, n: 1, gain: 1.0 },
   sbd:  { cyl: 9, rpm: 2100, red: 0.5625, blades: 3, n: 1, gain: 1.0 },    // Wright R-1820
   b17:  { cyl: 9, rpm: 2100, red: 0.5625, blades: 3, n: 4, gain: 1.5 },
+  b17d: { cyl: 9, rpm: 2100, red: 0.5625, blades: 3, n: 4, gain: 1.5 },    // Wright R-1820-65 x 4
+  b17e: { cyl: 9, rpm: 2100, red: 0.5625, blades: 3, n: 4, gain: 1.5 },    // Wright R-1820-65 x 4 (the eight arriving B-17Es)
   pby:  { cyl: 14, rpm: 2200, red: 0.5625, blades: 3, n: 2, gain: 1.25 },
+  // types the plan has only on the ground (parked) - listed so any future flight of them has a voice
+  b18:  { cyl: 9, rpm: 2100, red: 0.5625, blades: 3, n: 2, gain: 1.3 },    // B-18 Bolo: Wright R-1820 x 2
+  a20:  { cyl: 14, rpm: 2300, red: 0.5625, blades: 3, n: 2, gain: 1.3 },   // A-20A: Wright R-2600 x 2
+  j2f:  { cyl: 9, rpm: 2100, red: 0.5625, blades: 3, n: 1, gain: 1.0 },    // J2F Duck: Wright R-1820
+  sb2u: { cyl: 14, rpm: 2400, red: 0.5625, blades: 3, n: 1, gain: 1.0 },   // SB2U Vindicator: P&W R-1535
+  os2u: { cyl: 9, rpm: 2200, red: 0.6667, blades: 2, n: 1, gain: 0.85 },   // OS2U Kingfisher: P&W R-985
+  soc:  { cyl: 9, rpm: 2200, red: 0.6667, blades: 2, n: 1, gain: 0.85 },   // SOC Seagull: P&W R-1340
+  // the civil light aircraft (Piper Cub class: Continental A-65, a direct-drive flat four).  A four fires at about 75 Hz, below the
+  // range the engine voice is built for (pa-audio-check: 100-320 Hz), so it is voiced as a six - the thin buzz is the blade pass
+  civil: { cyl: 6, rpm: 2350, red: 1, blades: 2, n: 1, gain: 0.45 },
+  cub:  { cyl: 6, rpm: 2350, red: 1, blades: 2, n: 1, gain: 0.45 },
   default: { cyl: 14, rpm: 2250, red: 0.6667, blades: 3, n: 1, gain: 1.0 },
 };
 const PHASE_POWER = { deck: 0.42, takeoff: 1.08, cruise: 0.92, attack: 1.04, egress: 1.0, landing: 0.68, crashing: 1.1, gone: 0 };

@@ -7,6 +7,7 @@ import { DecalField, DECAL } from './decals.js';
 import { FireLights } from './lights.js';
 import { buildFire, EMITTER_PRESETS, COLOR, FIRE_KIND, FIRE_TUNING, FIRE_LIGHT, lin } from './presets.js';
 import { buildImpact, impactLinger, EXPLOSION_TUNING, MAGAZINE_TIMELINE, IMPACT_KINDS } from './explosions.js';
+import { SmokeShadowMap, SMOKE_SHADOW, SMOKE_SHADOW_TUNING, GLSL_SMOKE_SHADOW, smokeShadowUniforms } from './smokeshadow.js';
 
 // =====================================================================================================
 // TUNING: budgets
@@ -42,13 +43,34 @@ const SIGNAL_FLARE = {
   smokeLife: 50,                   // s the trail hangs in the air
 };
 
+/**
+ * Burning oil drifting down the Row (plan fires of kind 'oil' have fixed positions; the record has the burning oil pushed
+ * south-west along the Ford Island shore by the ebb and the breeze, engulfing the sterns of West Virginia and Tennessee and
+ * drifting down on California about 10:00 - research/environment.md sections 2-3, chronology 10:02).  Patches let go from the
+ * source fire one after the other follow a path through open water outboard of the Row (checked against app.height.isWater:
+ * it keeps 40-60 m off every hull) at a constant speed that brings the first one to California's berth at `arrive`, thinning
+ * as they go, and keep burning where they stop.  basis: interpolated (path, release times, sizes).
+ */
+const OIL_DRIFT = {
+  on: true,
+  source: 'oil_arizona_wv',                       // plan Fire id the patches come from (between and off the bows of West Virginia / Tennessee)
+  path: [[821, 268], [741, 357], [671, 412], [499, 457], [238, 613]],   // WV's bow (outboard) -> outboard of Oklahoma -> off the F-4 wharf -> California (F-3)
+  arrive: 36000,                                  // 10:00:00: the lead patch reaches the end of the path
+  release: [300, 1200, 2400, 3600],               // s after the source fire's t0
+  lateral: [0, 16, -14, 8],                       // m across the path, per patch
+  radius: 15, plume: 380, hold: 2700,             // m patch radius; rise height (m); s a patch keeps burning once it has stopped
+  thin: 0.55,                                     // intensity on arrival (1 at release)
+};
+
 const fx = {
   id: 'fx',
   order: 50,
   // re-exported for other systems / tests
-  MODE, TILE, DECAL, COLOR, FIRE_KIND, FIRE_TUNING, EXPLOSION_TUNING, MAGAZINE_TIMELINE, EMITTER_DEFAULTS, IMPACT_KINDS, BUDGET, OIL_SLICK, SIGNAL_FLARE,
+  MODE, TILE, DECAL, COLOR, FIRE_KIND, FIRE_TUNING, EXPLOSION_TUNING, MAGAZINE_TIMELINE, EMITTER_DEFAULTS, IMPACT_KINDS, BUDGET, OIL_SLICK, SIGNAL_FLARE, OIL_DRIFT,
+  /** smoke shadow on the world (see README "Smoke shadow"): shared uniforms, GLSL chunk, tunables */
+  SMOKE_SHADOW, SMOKE_SHADOW_TUNING, GLSL_SMOKE_SHADOW, smokeShadowUniforms,
   /** live counters: { particles, blocks, emitters, groups, lights, decals, dropped, cpuMs } */
-  stats: { particles: 0, blocks: 0, emitters: 0, groups: 0, lights: 0, decals: 0, dropped: 0, cpuMs: 0 },
+  stats: { particles: 0, blocks: 0, emitters: 0, groups: 0, lights: 0, decals: 0, dropped: 0, cpuMs: 0, shadowMs: 0, shadowBlobs: 0, peakMs: 0 },
   /** set false before a plan is bound to disable the automatic effects derived from plan.parked / plan.flights */
   autoParkedFires: true,
   autoFlightTrails: true,
@@ -63,6 +85,7 @@ const fx = {
       lodPx: BUDGET.lodPx * (qp < 0.5 ? 1.5 : qp < 0.8 ? 1.2 : 1), qScale: qp,
     });
     this.decals = new DecalField(app, BUDGET.decals);
+    this.smokeShadow = new SmokeShadowMap(app, this.field);
     this.lights = new FireLights(app, BUDGET.lights);
     this._plan = null; this._planFires = []; this._planImpacts = new Map(); this._scorch = []; this._slicks = []; this._planExtra = [];
     this._impKey = NaN; this._decalsDirty = true; this._uid = 0; this._retry = 0;
@@ -137,6 +160,11 @@ const fx = {
     return app.registry.get(id) || (app.plan && app.plan.flightById && app.plan.flightById.get(id)) || null;
   },
   _anchor(g, spec) {
+    if (spec.path && spec.path.length) {        // a fire / emitter that moves over the water: [[t, x, z], ...] (pure function of t)
+      g.attachId = null; g.entity = pathEntity(spec.path, spec.pos ? spec.pos[1] : 0); g.missing = false;
+      if (spec.pos) g.pos.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+      return;
+    }
     g.attachId = spec.attach || null;
     if (spec.local) g.local = [spec.local[0] || 0, spec.local[1] || 0, spec.local[2] || 0];
     if (spec.pos) g.pos.set(spec.pos[0], spec.pos[1], spec.pos[2]);
@@ -177,18 +205,55 @@ const fx = {
     g.light = built.light ? { ...built.light } : null;
     return this._finish(g);
   },
-  _createImpact(imp, gid, planDriven) {
+  /**
+   * Water level / dock floor where an impact falls: { dry: {level, floor} | null, water: bool }.  Inside a dry rectangle of
+   * the ocean (Dry Dock No. 1 until it floods about 09:20) there is no sea; a "water" impact on land is a ground burst.
+   */
+  _surfaceAt(x, z, t) {
+    const oc = this.app.getSystem && this.app.getSystem('ocean');
+    if (oc && typeof oc.dryLevelAt === 'function') {
+      const level = oc.dryLevelAt(x, z, t);
+      if (level != null) { const floor = Math.min(level, oc.dryLevelAt(x, z, -1e9)); return { dry: { level, floor, wet: level > floor + 0.3 }, water: level > floor + 0.3 }; }
+    }
+    const H = this.app.height;
+    return { dry: null, water: H && H.isWater ? H.isWater(x, z) : true };
+  },
+  /** An impact as it must be drawn where it falls (dry dock floor, land under a "water" record, ground below the terrain). */
+  _placeImpact(imp) {
+    const WATERY = imp.kind === 'bomb_water' || imp.kind === 'shell_splash' || imp.kind === 'depth_charge' || (imp.kind === 'aircraft_crash' && imp.surface === 'water');
+    const x = imp.pos[0], z = imp.pos[2], H = this.app.height;
+    const S = this._surfaceAt(x, z, imp.t);
+    if (S.dry) {
+      if (!S.dry.wet) {                         // dry dock: dust, debris and fire on the floor instead of a water column
+        if (WATERY || imp.surface === 'ground' || imp.surface === 'water') return { ...imp, kind: imp.kind === 'aircraft_crash' ? 'aircraft_crash' : 'bomb_ground', surface: 'ground', pos: [x, S.dry.floor, z], soil: 'concrete', _waterY: null };
+        return imp;
+      }
+      return WATERY || imp.surface === 'water' ? { ...imp, pos: [x, S.dry.level, z], _waterY: S.dry.level } : imp;     // flooding: the water is lower than the sea
+    }
+    if (WATERY && !S.water && H && H.at) {      // a "water" record on land (the dock coping, a quay): a ground burst at the surface
+      const y = Math.max(imp.pos[1] || 0, H.at(x, z));
+      return { ...imp, kind: imp.kind === 'aircraft_crash' ? 'aircraft_crash' : 'bomb_ground', surface: 'ground', pos: [x, y, z] };
+    }
+    if (imp.surface === 'ground' && H && H.at && !S.water) {
+      const y = H.at(x, z);
+      if (Number.isFinite(y) && y > (imp.pos[1] || 0)) return { ...imp, pos: [x, y, z] };      // never under the ground
+    }
+    return imp;
+  },
+  _createImpact(imp0, gid, planDriven) {
     const app = this.app;
+    const imp = this._placeImpact(imp0);
     const g = new FxGroup(gid, 'impact');
     g.spec = imp;
     g.pos.set(imp.pos[0], imp.pos[1], imp.pos[2]);
     let floorY = 0;
     if (imp.surface === 'ground' || imp.surface === 'building') {
       floorY = imp.surface === 'ground' ? imp.pos[1] : Math.min(imp.pos[1], app.height && app.height.at ? app.height.at(imp.pos[0], imp.pos[2]) : imp.pos[1]);
+    } else if (imp._waterY) { floorY = imp._waterY;
       if (!Number.isFinite(floorY)) floorY = imp.pos[1];
     }
     g.floorY = floorY;
-    const built = buildImpact(imp, { floorY, seed: (hashStr(gid) % 1000) * 0.37, soil: imp.soil });
+    const built = buildImpact(imp, { floorY, seed: (hashStr(gid) % 1000) * 0.37, soil: imp.soil, waterY: imp._waterY || 0 });
     if (!built) return null;
     if (this.field.freeRows.length < built.emitters.length) return null;
     for (const d of built.emitters) this.field.addEmitter(g, d);
@@ -233,6 +298,7 @@ const fx = {
         fires.push({ id: `auto_trail_${fl.id}`, t0: tOn, t1: tEnd, attach: fl.id, local: [0, 0, 0.5], kind: 'aircraft', radius: 2, intensity: keys, smoke: 0.9, plume: 12, trail: true, auto: true });
       }
     }
+    if (OIL_DRIFT.on) for (const f of buildOilDrift(plan, fires, this.app)) fires.push(f);
     for (const f of fires) {
       if (!(f.t0 > -Infinity)) continue;
       const b = buildFireWindow(f);
@@ -240,7 +306,8 @@ const fx = {
     }
     // permanent scorch marks of every ground burst
     const sc = [];
-    for (const imp of plan.impacts || []) {
+    for (const imp0 of plan.impacts || []) {
+      const imp = this._placeImpact(imp0);
       if (imp.surface !== 'ground') continue;
       if (imp.kind !== 'bomb_ground' && imp.kind !== 'bomb_hit' && imp.kind !== 'aircraft_crash') continue;
       const k = Math.pow(Math.max(0.05, imp.size != null ? imp.size : 1), EXPLOSION_TUNING.sizeExp);
@@ -340,6 +407,7 @@ const fx = {
       }
     }
     this.field.update(t);
+    this.smokeShadow.update(t);
 
     const L = this.lights, groups = this.field.groups;
     L.begin();
@@ -360,7 +428,9 @@ const fx = {
     const s = this.stats, fs = this.field.stats;
     s.particles = fs.particles; s.blocks = fs.blocks; s.emitters = fs.emitters; s.groups = fs.groups; s.dropped = fs.dropped * BLOCK;
     s.lights = L.active; s.decals = this.decals.count;
+    s.shadowMs = this.smokeShadow.stats.ms; s.shadowBlobs = this.smokeShadow.stats.blobs;
     s.cpuMs = performance.now() - t0;
+    if (s.cpuMs > s.peakMs) s.peakMs = s.cpuMs;          // the worst frame since a tool last reset it
   },
 
   dispose() {
@@ -393,6 +463,52 @@ function buildSlicks(plan) {
       out.push({ type: DECAL.SLICK, pos: [x, 0, z], radius: R * (1 + 0.13 * k), t0: r.t + 20 + S.release[k], life: 0, seed: seed0 + k * 3.1,
         params: [S.growTime, dx, dz, S.driftTime], color: S.color, alpha: S.alpha });
     }
+  }
+  return out;
+}
+
+/** A pseudo-entity moving along [[t, x, z], ...] (linear between keys, clamped): the anchor of a drifting fire. */
+function pathEntity(path, y = 0) {
+  const k = path.slice().sort((a, b) => a[0] - b[0]);
+  return {
+    kind: 'drift',
+    getPosition(t, out) {
+      let i = 0;
+      if (t <= k[0][0]) return out.set(k[0][1], y, k[0][2]);
+      while (i < k.length - 1 && k[i + 1][0] < t) i++;
+      if (i >= k.length - 1) return out.set(k[k.length - 1][1], y, k[k.length - 1][2]);
+      const a = k[i], b = k[i + 1], u = (t - a[0]) / Math.max(b[0] - a[0], 1e-6);
+      return out.set(a[1] + (b[1] - a[1]) * u, y, a[2] + (b[2] - a[2]) * u);
+    },
+  };
+}
+
+/** Burning oil patches drifting from the OIL_DRIFT source fire down the Row (see OIL_DRIFT). */
+function buildOilDrift(plan, fires, app) {
+  const D = OIL_DRIFT, src = fires.find((f) => f.id === D.source && f.kind === 'oil');
+  if (!src || !(src.t0 > -Infinity)) return [];
+  const P = D.path;
+  let L = 0; const seg = [];
+  for (let i = 0; i < P.length - 1; i++) { const l = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); seg.push(l); L += l; }
+  const tLead = src.t0 + D.release[0], v = L / Math.max(600, D.arrive - tLead);
+  const H = app && app.height;
+  const out = [];
+  for (let n = 0; n < D.release.length; n++) {
+    const tr = src.t0 + D.release[n], tA = tr + L / v, lat = D.lateral[n] || 0;
+    // key points at the path corners, offset across the path (the offset fades in over the first leg)
+    const keys = [];
+    let acc = 0;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], dl = Math.hypot(dx, dz) || 1;
+      const off = lat * Math.min(1, acc / 80);
+      let x = P[i][0] + (-dz / dl) * off, z = P[i][1] + (dx / dl) * off;
+      if (H && H.isWater && !H.isWater(x, z)) { x = P[i][0]; z = P[i][1]; }
+      keys.push([tr + acc / v, x, z]);
+      if (i < seg.length) acc += seg[i];
+    }
+    const tEnd = tA + D.hold, id = `oil_drift_${n}`;
+    out.push({ id, t0: tr, t1: tEnd, kind: 'oil', radius: D.radius * (1 - 0.12 * n), plume: D.plume, smoke: 1, path: keys, pos: [P[0][0], 0, P[0][1]],
+      intensity: [[tr, 0], [tr + 150, 1], [tA, D.thin], [tA + D.hold * 0.6, D.thin * 0.7], [tEnd, 0]], auto: true, drift: true });
   }
   return out;
 }
