@@ -12,7 +12,7 @@ near, evaluated from scratch every frame. No per-frame state, no `Math.random`.
 | `vignettes.js` | the population: ambient groups per ship / base / carrier / town and the staged vignettes of `data/vignettes.json`. Renderer-free. |
 | `crowd.js` | the renderer: three figure LODs, ground decals (sun-shadow blobs, water ripples), boats; one custom shader each. |
 | `index.js` | the system: picks groups by time window and camera distance, builds lazily, evaluates, fills the instance buffers. |
-| `data/vignettes.json` | all 88 research vignettes; 41 of them staged. **Generated** by `tools/ppl-build.mjs` (research facts + the staging table in that tool). |
+| `data/vignettes.json` | all 88 research vignettes; 42 of them staged. **Generated** by `tools/ppl-build.mjs` (research facts + the staging table in that tool). |
 | `tools/people-check.mjs` | node checks (continuity, positions, counts, cost). `tools/ppl-plot.py` draws the 2D QA plot. |
 | `dev/scenes/ppl_dev.js` | fixture: `case=sheet | formation | deck | apron | carrier | swim | far`. |
 | `dev/scenes/ppq_look.js` | close-up fixture: `case=lineup` (every dress at 10 m, action clips with props, a wall throwing its shadow over half of them), `case=list` (contact shadows on a deck listing 24 deg). |
@@ -30,7 +30,7 @@ node tools/shot.mjs --out b.png --sys sky,terrain,ocean,installations,ships,peop
 
 | member | meaning |
 |---|---|
-| `listVignettes()` | `[{ id, entityId, title, t0, t1 (sim s), staged, present, confidence, camera, people }]` - all 88; `present` = staged and its ship / place exists in this session; `people` = figure count once built. |
+| `listVignettes()` | `[{ id, entityId, title, t0, t1 (sim s), staged, present, confidence, camera, people }]` - all 88; `title` is the proper title ("Nevada’s band plays the anthem"); `present` = staged and its ship / place exists in this session; `people` = figure count once built. |
 | `getVignette(id)` | the full record of `data/vignettes.json` plus `{ group, entityId, present, standIn, skipped }`. |
 | `lookAtVignette(id)` | dev helper: seeks to the vignette's `camera.t` and orbits its entity with the camera hint. |
 | `listPeople()` | `[{ id, name, vignettes }]` - the named people (Miller, Fuqua, Finn, Kimmel, Bennion, Young ...); each is a registry entity of kind `person`. |
@@ -39,17 +39,17 @@ node tools/shot.mjs --out b.png --sys sky,terrain,ocean,installations,ships,peop
 | `addGroup(spec)` | add a group at run time. Scripted: `{ id, anchor: shipEntityId | [x, y, z], local?, radius, t0, t1, build(C, G) }` (`build` uses the generators below; `C` = build context). Posted (what the radar system uses for the Opana operators): `{ id, anchor, dress, members: [{ id, pos, headingDeg, pose }], isActive(t), posts(t) -> [{ pos, headingDeg, pose: 'sit_scope' | 'sit_plot' | 'phone' | 'stand' | 'away' }] }`. Re-adding an id replaces the group. |
 | `getGroup(id)` | a `Group` (`people`, `boats`, `events`, `t0`, `t1`, `radius`, `getCenter(t)`), ids `vig_<vignette>`, `amb_<ship>`, `amb_<base>`, `amb_town_<id>`. |
 | `gen` | the `behaviours.js` module (generators, `Tl`, `deckOf`, `DRESS`, `HAT`, `PROP`); `clips` = clip table. |
-| `stats` | `{ groups, active, near, people (evaluated), drawn, hero, mid, far, calls, triangles, cap, built, buildMs }` |
+| `stats` | `{ groups, active, near, people (evaluated), drawn, hero, mid, far, calls, triangles, cap, built, buildMs, prebuilt }` (`prebuilt`: groups built ahead of a cut by the look-ahead) |
 | `lod` | `{ hero: 46, mid: 190, far: 1500 }` metres at a 35 deg lens (scaled by focal length); tunable. |
 
 Entities: one per vignette, `kind: 'group'`, id `vig_<id>` (e.g. `vig_nevada_band_national_anthem`), `getPosition(t)` = the group's
 anchor (riding the ship when it is on one) **or its subject** when the camera hint names one (`camera.focus: { person: name } | { boat: i }`:
-the entity then follows Miller, Finn, the rescue launch ...), `isActive(t)` = the staged window, `info: { vignette, staged, confidence,
-posConfidence, count, text, camera }`. Unstaged vignettes are registered too, at their research position.
+the entity then follows Miller, Finn, the rescue launch ...), `isActive(t)` = the staged window, `name` and `info.title` = the proper title (baked into `data/vignettes.json` from the
+interface's editorial table `src/systems/ui/titles.js`), `info: { vignette, title, staged, confidence, posConfidence, count, text, camera }`. Unstaged vignettes are registered too, at their research position.
 Named people: `kind: 'person'`, id `person_<name>` (`person_doris_miller`, `person_samuel_g_fuqua`, `person_john_w_finn`,
 `person_husband_e_kimmel`, `person_mervyn_s_bennion`, `person_cassin_young`, `person_leslie_v_short`, `person_kermit_a_tyler` ...;
 `listPeople()` gives them all), `getPosition(t)` = the man himself (falls back to his vignette's anchor while he is off stage),
-`isActive(t)`, `info.vignettes`. Camera hints are sun-side (`az` 60-200 in the morning): the first hints looked into the glitter and
+`isActive(t)`, `info.vignettes`, `info.title` (= the name). Camera hints are sun-side (`az` 60-200 in the morning): the first hints looked into the glitter and
 lost the figures. No events are emitted.
 
 ## Timelines and frames (`behaviours.js`)
@@ -60,8 +60,10 @@ tl.hold(clip, untilT, faceDeg?)   tl.wait(clip, seconds)   tl.go(clip, [x, y, z]
 tl.path(clip, points)             tl.oilAt(t, amount)
 evalPerson(person, t, group, out) -> bool     // out: x y z, quaternion, clipA/phaseA, clipB/phaseB, blend, hat, prop, oil, water
 ```
-- Segment `{ t0, t1, c, f0, f1, x0..z1, h, len, k, arc }`: frame 0 = global world metres (y from `app.height`, +0.21 m on aprons and
-  paved runways to clear the installation decals), frame 1 = model space of the group's ship, resolved every frame with
+- Segment `{ t0, t1, c, f0, f1, x0..z1, h, len, k, arc, g, g0, g1 }`: frame 0 = global world metres (y from `app.height`, the 1941
+  field; +0.03 m on open ground and on the terrain's painted aprons, +0.21 m on aprons only while the installations' raised decals are
+  drawn, `?gnddecals=1`). A walk or run across open ground follows the height field between its end points (`g = 1`: ground under
+  the man + the end points' clearance, interpolated); a wading or stepping segment never goes below the ground (`g = 2`), frame 1 = model space of the group's ship, resolved every frame with
   `entity.localToWorld(t, ...)`, frames 2.. = the group's boats. A segment whose ends are in different frames (a jump from the rail
   into the water, stepping into a boat) blends the two world positions; `fall` makes the drop quadratic.
 - Clip phase: loops (idling, working, playing, cheering) run on `app.time.visual`, so a time-lapse does not make men fidget at
@@ -74,7 +76,8 @@ evalPerson(person, t, group, out) -> bool     // out: x y z, quaternion, clipA/p
   `r` who is standing or walking ducks 0.25-1.15 s later (hashed): standing men crouch or go prone, runners switch to the crouched
   sprint, then recover. Gun crews, bandsmen marked `steady`, swimmers and the wounded do not react.
 
-Generators (all deterministic from `rng(hash(group id))`): `formation`, `scatter`, `walkAbout`, `crowdLookUp`, `runOnDeck` (rail
+Generators (all deterministic from `rng(hash(group id))`; `GEN.car` - a motor car on a timed track with seated riders who get out
+and run to their own destinations - is the one vehicle): `formation`, `scatter`, `walkAbout`, `crowdLookUp`, `runOnDeck` (rail
 route round turrets and deckhouses), `band` / `colourGuard`, `manStations` (crews at `anchors.aa`), `abandonShip` (`mode: 'jump'`
 or `'capsize'` driven by the ship's list history: early jumpers from the high side, sliders off the low side, men over the high
 rail who walk the side plating round onto the bottom), `swimAshore` / `findShore`, `swimmers`, `boatCrew` (hull + coxswain + rowers
@@ -104,19 +107,21 @@ clip), handset, desk (table + seat for a seated figure). Oil-blackened swimmers 
 `research { t, tEnd, shipId, baseId, detail, count, countNote, actions, dress, who, outcome, confidence, posConfidence, source }`
 (copied from the dossier), `frame` (`{ entity, spot }` or `{ world: anchor }`), `anchor { lat, lon, x, z }`, `fallback` (research
 berth pose used as a stand-in deck when the ship entity is absent), `radius`, `cast`, `directives`, `camera { dist, az, el, fov, t }`,
-`staged`, `basis`, `notes`. `camera.focus` (`{ person }` / `{ boat }`) names the subject the vignette's entity follows. Directives
+`staged`, `basis`, `notes`. `camera.focus` (`{ person }` / `{ boat }` / `{ role }` / `{ first: true }` / `{ entity }` - another system's entity, e.g. the Opana
+set) names the subject the vignette's entity follows. Directives
 (`gen`): `men` (n, at, r, dress, steps, name, skin), `band`, `gun` (a crew at an improvised machine gun: the gunner gets the `mg` prop),
-`abandon`, `swimmers`, `boat`, `cheer`, `stretcher`, `carry`, `overboard`, `pushCrews`, `line`, `baseRush`, `operators`. Steps: `{ hold, until, jitter, face }`, `{ go: anchor | { away: m } | { row: base }, r, clip }`,
+`abandon`, `swimmers`, `boat`, `cheer`, `stretcher`, `carry`, `overboard`, `pushCrews`, `line`, `baseRush`, `operators`, `car`
+(`{ path: [[anchor, 'HH:MM:SS'], ...], riders: { name, dress, go: [anchor per rider], climb, face, steps } }`). Steps: `{ hold, until, jitter, face }`, `{ go: anchor | { away: m } | { row: base }, r, clip }`,
 `{ lookUp }`, `{ wander, until, rest, pause }`, `{ pace, until }`, `{ abandon }`, `{ end }`. Anchors: `{ spot: 'fantail' | 'quarterdeck' | 'forecastle' |
 'bow' | 'midships' | 'bridge', dx, dz }`, `{ local }`, `{ hull }` (dry spot on a capsized bottom), `{ obj }` / `{ place }` / `{ apron, u, v }` /
 `{ row }` (installations), `{ ship, local, t }`, `{ anchor: true, dx, dz }`. Ship-frame anchors are snapped onto the deck rectangle or
 platform of their level (`onDeck`), so nobody stands in the air beside a bridge wing or inside a bulkhead. `ambient`: figures per metre of ship by type, carrier
 crews and launch windows, per-base counts and alarm times, town clusters.
 
-Staged (41): Kido Butai deck crews and aircrews manning their aircraft (Akagi; the other five carriers ambient), Ward's gun crews,
+Staged (42): Kido Butai deck crews and aircrews manning their aircraft (Akagi; the other five carriers ambient), Ward's gun crews,
 Opana operators, Tyler and McDonald (cutaway), Kaneohe ramp and John Finn, church and liberty boats, Ford Island seaplane ramp,
 morning colours (ambient on every ship), Nevada's band, Arizona's band, Leslie Short, Oklahoma's hull, Utah capsizing and the Vaessen
-rescue party, Fuqua on Arizona's quarterdeck, Shapley's Marines, Vestal's men blown overboard and Cassin Young swimming back, Bennion
+rescue party, DeCastro's cutting parties on Oklahoma's bottom, Fuqua on Arizona's quarterdeck, Shapley's Marines, Vestal's men blown overboard and Cassin Young swimming back, Bennion
 carried by Miller and White, Doris Miller at the machine gun, Tennessee's hose parties, California's ammunition line, Nevada's line
 handlers, Solace's launches, boats in the oil fires, New Orleans / Forgy, Marine Barracks parade ground, Hospital Point nurses, Kimmel at
 Makalapa, Hickam flight line / mess hall / parade ground / Hunt's guns / station hospital (Annie Fox), Wheeler tent city and the crews
@@ -140,10 +145,17 @@ rolling aircraft clear, Welch and Taylor at Haleiwa, Schofield, Ewa, Bellows, Tr
   projected along the sun direction, or a low blob for sitting / kneeling / lying figures. The plane is the ground, the deck (the
   decal carries the deck's normal: shadows stay on a listing deck and stretch or shrink as it heels), the side plating or the bottom
   of a capsized hull. Its darkness is the direct share of the light on that surface (from `env.sunColor` / `env.ambientSky`), and it
-  fades where the shadow map or a cloud already shades the spot. Swimmers are clipped at the water line and get ripple rings.
+  fades where the shadow map or a cloud already shades the spot. Swimmers are clipped at the water line and get faint, broken ripple rings (weaker on oil).
 - The far LOD thickens figures by up to x2.1 beyond 220 m so a distant crowd does not sparkle away.
-- Draw calls: hero, mid, far, decals (contact shadows within 130 m, ripple rings round swimmers within 320 m), boats = **5**; no
-  shadow-pass draws. Instance cap `4000 x app.quality.crowd` (low 1,200, high 4,000); nearest groups first, vignettes before ambient.
+- Draw calls: hero, mid, far, decals (contact shadows within 130 m, ripple rings round swimmers within 320 m), boats = **5**, plus
+  **1 for cars** while one is in range (only Welch and Taylor's Buick at Haleiwa, 08:21:36-08:32); no shadow-pass draws. Boats and
+  the car are lit like the figures: the sun term is shaded by the shadow map and the cloud shadows (`phDirect()`).
+- Car: a late-1930s sedan in boxes (body, bonnet, glass cabin with painted roof, wings, bumpers, octagonal wheels), 140 triangles,
+  same shader as the boats (`PH_CAR` define); it stands on `app.height` (no pitch on slopes, wheels do not turn).
+- Live relief: `app.quality.dyn.crowd` (frame-time governor, <= 1) scales the figure cap every frame.
+- Look-ahead (documentary playback): in the last 8 s of a shot the groups around the next shot's rig target at its first sim time are
+  built, one group per frame (a group build is 1-25 ms), so the cut does not stall on a crowd build (builds are deterministic: when one happens never changes
+  the picture). Instance cap `4000 x app.quality.crowd` (low 1,200, high 4,000); nearest groups first, vignettes before ambient.
 - On tiers without shadows (`low`) the shadow lookups compile away and figures are lit as before.
 
 ## Performance (measured)
@@ -178,9 +190,9 @@ groups in that frame.
 - Cap-waving on the carriers is not synchronised with individual take-offs. Reactions need `app.plan` at build time.
 - Deck figures follow `anchors.decks`; where a kit model has clutter the rectangles do not know about (awnings, boats on chocks)
   men may stand under or against it. Hull walkers assume a box section amidships (they are kept within +-27 % of the length).
+- The car is the only vehicle: no trucks, fire engines or tractors (Kaneohe, Hickam); Kimmel's car and the Opana truck are not drawn.
 - Quay tops are not walkable (Hill's party on the F-8 quays is shown as line handlers on Nevada's own deck).
-- No ladders: men change deck level (and Vestal's swimmers climb her side) along straight lines. No vehicles: Welch and Taylor arrive
-  on foot, Kimmel's car and the Opana breakfast truck are not drawn.
+- No ladders: men change deck level (and Vestal's swimmers climb her side) along straight lines.
 - Interiors are not modelled. The Information Center (Tyler) is a cutaway in the open; other indoor scenes are not staged.
 
 ## Reconstruction notes (assumptions to review)
@@ -208,7 +220,7 @@ groups in that frame.
   `notes`; all positions marked `posConfidence: low` in the dossier are schematic. Kimmel's lawn, the nurses' quarters, the Marine
   barracks side, Hunt's crater positions, Finn's place on the ramp and the Haleiwa car arrival are interpolated.
 - Honolulu is sparse by design: two clusters of 16-18 civilians, the church-goers vignette (26) and 24 men on Ford Island's shore.
-- Not staged (47 of 88): indoor scenes, airborne scenes (Fuchida over the harbor, the Enterprise SBDs), Niihau, events after noon,
+- Not staged (46 of 88): indoor scenes, airborne scenes (Fuchida over the harbor, the Enterprise SBDs), Niihau, events after noon,
   and vignettes that would need props this system does not have (Hoga, Monaghan, the Curtiss crane, fire engines, cars, trucks).
 - **Added in the polish round (all interpolated in detail):**
   - *Bennion and Miller*: Bennion falls at 08:08 on the open bridge platform; at 08:10:20 Miller and Lt Cdr White carry him on a
@@ -232,3 +244,23 @@ groups in that frame.
   - *Wheeler and the other fields*: crews of 4-5 heave at parked aircraft that the battle plan leaves undestroyed (Wheeler six
     crews from 07:59, ambient fields 1-3 crews from 2.5 minutes after their alarm); lone men pushing nothing were removed.
   - *Litters*: every loaded trip of a stretcher party carries a casualty (no wound drawn) who stays lying where he is set down.
+- **Added in the second round (pp2; interpolated in detail):**
+  - *Welch and Taylor*: a dark late-1930s sedan stands for the Buick of the research ("drive a Buick 16 km"; model, colour and who
+    drove are not in the dossier, Taylor is put at the wheel). It comes up behind the Haleiwa P-40 row from the south-west end of the
+    strip 08:21:36-08:22:08 and stops 16 m behind the last two aircraft, the ones the battle plan flies as `us_p40_welch` /
+    `us_p40_taylor`; the pilots, in dinner-dress trousers and white shirts, get out, run to the port wing roots and climb in by 08:22:22.
+  - *Doris Miller*: the two .50-calibre pedestal guns are on the outboard platforms of the superstructure deck (port: Miller and
+    Delano; starboard: White) between the 5-inch mounts, 12 m abaft the conning tower; the first staging put them on the centreline
+    deck where the boats on chocks hid them.
+  - *Forgy*: the hand line (34 men) runs along New Orleans' port main-deck walkway to the forward port 5-inch mount, with Forgy
+    pacing beside it; the first staging ran it through the boat stowage.
+  - *Feet*: walks over open ground follow the 1941 height field; on the terrain-painted aprons men stand on the surface.
+  - *DeCastro's cutting parties* (newly staged): three parties of yard workers and sailors (14 figures for about 20) kneel at their
+    cuts on Oklahoma's upturned bottom from 09:30 / 10:05 / 11:20 to 18:30 (start times of the second and third interpolated); the
+    hoses, compressors on Maryland and chipping hammers are not drawn. Hull-spot men now stay on the plating (they were snapped onto
+    the submerged deck and trod water).
+  - *Airfield rushes* (Ford Island ramp, Hickam flight line, Kaneohe, Ewa): a vignette's men go to the parking rows within its radius
+    + 60 m of its anchor (`rowsWithin`), not to every row of the base (Ford Island's spread over 950 m).
+  - *Gun pits ashore* (Hunt's guns, the Marine barracks gun, Finn) are moved to the nearest spot clear of building footprints.
+  - *Akagi's deck crews* bunch in knots along the deck edge (a hashed wave on the spacing, up to three deep) instead of an even file.
+  - *Opana*: the vignette entity follows the radar system's `opana_radar` (the research anchor is 140 m off the modelled set).

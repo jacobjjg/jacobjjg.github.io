@@ -242,30 +242,36 @@ function crownCards(B, N, R, placeA, placeB, sprA, sprB, tintA, tintB, flutter =
 }
 
 // ---- broad crown: monkeypod (A) | banyan (B) ---------------------------------------------------------------------
+// The crown is not one dome of leaves but a dozen and a half leaf clumps carried at the ends of the boughs and their
+// forks, with sky between them: a broken, lumpy umbrella whose limbs show from below and from the side.
 function buildBroad() {
   const B = new Builder(), R = lcg(202);
-  const barkA = srgb(92, 82, 70), barkB = srgb(120, 114, 104);
-  const RA = 12.5, RB = 11.5, HA = 15, HB = 17.5;
-  const domeA = (r) => HA - 0.6 - 4.6 * Math.pow(r / RA, 2.2), domeB = (r) => HB - 0.8 - 9.5 * Math.pow(r / RB, 2.4);
+  const barkA = srgb(88, 78, 66), barkB = srgb(120, 114, 104);
+  const RA = 12.5, RB = 11.0, HA = 15, HB = 17.5;
+  const domeA = (r) => HA - 1.4 - 4.2 * Math.pow(r / RA, 2.2), domeB = (r) => HB - 1.6 - 8.5 * Math.pow(r / RB, 2.4);
   // trunk
-  B.tube([{ p: [0, 0, 0], r: 0.75, col: mul(barkA, 0.8) }, { p: [0.1, 1.6, 0], r: 0.52, col: barkA }, { p: [0.15, 3.6, 0.1], r: 0.5, col: barkA }],
+  B.tube([{ p: [0, 0, 0], r: 0.75, col: mul(barkA, 0.8) }, { p: [0.1, 1.6, 0], r: 0.52, col: barkA }, { p: [0.15, 3.4, 0.1], r: 0.5, col: barkA }],
     [{ p: [0, 0, 0], r: 1.7, col: mul(barkB, 0.75) }, { p: [0, 2.2, 0], r: 1.25, col: barkB }, { p: [0, 4.6, 0], r: 1.15, col: barkB }], 7, () => 0.02);
-  // limbs: five forking boughs that carry the umbrella
-  const NL = 5;
+  const clA = [], clB = [];      // leaf clumps: [x, y, z, radius]
+  const NL = 6;
   for (let l = 0; l < NL; l++) {
-    const az = l / NL * TAU + 0.4 + R() * 0.5, ca = Math.cos(az), sa = Math.sin(az), reach = 0.52 + 0.2 * R();
+    const az = l / NL * TAU + 0.4 + R() * 0.5, ca = Math.cos(az), sa = Math.sin(az), reach = 0.5 + 0.18 * R();
     const limb = (R0, y0, dome, rad, rise) => {
       const S = [];
-      for (let k = 0; k < 4; k++) { const t = k / 3, r = R0 * reach * Math.pow(t, 0.85); S.push({ p: [ca * r + (k === 2 ? sa * 0.5 : 0), lerp(y0, dome(r) - 1.6, Math.pow(t, rise)), sa * r - (k === 2 ? ca * 0.5 : 0)], r: rad * (1 - 0.72 * t) }); }
+      for (let k = 0; k < 4; k++) { const t = k / 3, r = R0 * reach * Math.pow(t, 0.85); S.push({ p: [ca * r + (k === 2 ? sa * 0.6 : 0), lerp(y0, dome(r) - 2.2, Math.pow(t, rise)), sa * r - (k === 2 ? ca * 0.6 : 0)], r: rad * (1 - 0.72 * t) }); }
       return S;
     };
-    const LA = limb(RA, 3.4, domeA, 0.3, 0.75).map((s) => ({ ...s, col: barkA })), LB = limb(RB, 4.4, domeB, 0.5, 0.5).map((s) => ({ ...s, col: barkB }));
+    const LA = limb(RA, 3.2, domeA, 0.32, 0.7).map((q) => ({ ...q, col: barkA })), LB = limb(RB, 4.4, domeB, 0.5, 0.5).map((q) => ({ ...q, col: barkB }));
     B.tube(LA, LB, 5, (t) => 0.05 + 0.25 * t, l);
+    // a clump over the bough's own end, two over its forks
+    { const a = LA[3].p, b = LB[3].p; clA.push([a[0], a[1] + 1.6, a[2], 3.0 + 0.5 * R()]); clB.push([b[0], b[1] + 1.4, b[2], 2.9 + 0.5 * R()]); }
     for (const sgn of [1, -1]) {
-      const az2 = az + sgn * (0.42 + 0.2 * R()), c2 = Math.cos(az2), s2 = Math.sin(az2);
-      const sub = (L, R0, dome, rad) => { const p0 = L[2].p, r1 = R0 * (0.78 + 0.14 * R()), p1 = [c2 * r1, dome(r1) - 1.2, s2 * r1]; return [{ p: p0, r: rad }, { p: [lerp(p0[0], p1[0], 0.55), lerp(p0[1], p1[1], 0.7), lerp(p0[2], p1[2], 0.55)], r: rad * 0.7 }, { p: p1, r: rad * 0.3 }]; };
-      const TA = sub(LA, RA, domeA, 0.13).map((s) => ({ ...s, col: barkA })), TB = sub(LB, RB, domeB, 0.2).map((s) => ({ ...s, col: barkB }));
+      const az2 = az + sgn * (0.42 + 0.22 * R()), c2 = Math.cos(az2), s2 = Math.sin(az2);
+      const sub = (L, R0, dome, rad) => { const p0 = L[2].p, r1 = R0 * (0.8 + 0.12 * R()), p1 = [c2 * r1, dome(r1) - 1.9, s2 * r1]; return [{ p: p0, r: rad }, { p: [lerp(p0[0], p1[0], 0.55), lerp(p0[1], p1[1], 0.7), lerp(p0[2], p1[2], 0.55)], r: rad * 0.7 }, { p: p1, r: rad * 0.3 }]; };
+      const TA = sub(LA, RA, domeA, 0.14).map((q) => ({ ...q, col: barkA })), TB = sub(LB, RB, domeB, 0.2).map((q) => ({ ...q, col: barkB }));
       B.tube(TA, TB, 4, (t) => 0.3 + 0.3 * t, l + sgn);
+      const a = TA[2].p, b = TB[2].p;
+      clA.push([a[0], a[1] + 1.3, a[2], 2.6 + 0.6 * R()]); clB.push([b[0], b[1] + 1.2, b[2], 2.5 + 0.5 * R()]);
     }
     // banyan aerial roots (collapsed inside the bough for the monkeypod)
     for (let k = 0; k < 2; k++) {
@@ -274,43 +280,58 @@ function buildBroad() {
         [{ p: [pb[0] + off[0], pb[1] - 0.2, pb[2] + off[2]], r: 0.11, col: barkB }, { p: [pb[0] + off[0] * 1.3, pb[1] * 0.5, pb[2] + off[2] * 1.3], r: 0.09, col: barkB }, { p: [pb[0] + off[0] * 1.6, 0, pb[2] + off[2] * 1.6], r: 0.14, col: mul(barkB, 0.8) }], 4, () => 0.02);
     }
   }
+  // the top of the umbrella: a few clumps over the centre, so that it is not a ring from above
+  for (let k = 0; k < 4; k++) {
+    const a = k / 4 * TAU + 0.9, rA = RA * (0.22 + 0.16 * R()), rB = RB * (0.2 + 0.16 * R());
+    clA.push([Math.cos(a) * rA, domeA(rA) - 1.0, Math.sin(a) * rA, 3.0]); clB.push([Math.cos(a) * rB, domeB(rB) - 1.2, Math.sin(a) * rB, 2.8]);
+  }
+  const NC = clA.length, yLo = Math.min(...clA.map((c) => c[1])), yHi = Math.max(...clA.map((c) => c[1]));
   const tA = [1.0, 1.0, 1.0], tB = [0.86, 0.9, 0.86];
-  // the dome skin
-  const NSKIN = 64;
-  crownCards(B, NSKIN, R,
-    (i, u1, u2) => { const r = RA * Math.sqrt((i + 0.5) / NSKIN) * 0.96, a = i * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r; return { c: [x, domeA(r) - 0.5 * u1, z], o: norm([x * 0.045, 1, z * 0.045]), s: 2.9 + 0.9 * u2, tilt: 0.28 }; },
-    (i, u1, u2) => { const r = RB * Math.sqrt((i + 0.5) / NSKIN) * 0.97, a = i * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r; return { c: [x, domeB(r) - 0.8 * u1, z], o: norm([x * 0.11, 1, z * 0.11]), s: 3.0 + 0.9 * u2, tilt: 0.34 }; },
-    SPR.fine, SPR.broad, tA, tB);
-  // body: upright cards through the thickness of the canopy, and a drooping skirt round the rim
-  const NBODY = 44;
-  crownCards(B, NBODY, R,
-    (i, u1, u2, u3) => { const rim = i < 20, r = rim ? RA * (0.9 + 0.08 * u1) : RA * Math.sqrt(u1) * 0.85, a = i * 2.39996 + u2, x = Math.cos(a) * r, z = Math.sin(a) * r; return { c: [x, domeA(r) - (rim ? 1.3 : 1.7), z], o: rim ? norm([x, 0.15, z]) : norm([Math.cos(u3 * TAU), 0.1, Math.sin(u3 * TAU)]), s: rim ? 2.3 : 2.5, tilt: 0.2, ao: rim ? 0.95 : 0.7 }; },
-    (i, u1, u2, u3) => { const rim = i < 20, r = rim ? RB * (0.88 + 0.1 * u1) : RB * Math.sqrt(u1) * 0.85, a = i * 2.39996 + u2, x = Math.cos(a) * r, z = Math.sin(a) * r; return { c: [x, domeB(r) - (rim ? 1.5 : 2.8 + 2 * u3), z], o: rim ? norm([x, 0.1, z]) : norm([Math.cos(u3 * TAU), 0.1, Math.sin(u3 * TAU)]), s: rim ? 3.2 : 3.4, tilt: 0.25, ao: rim ? 0.9 : 0.62 }; },
-    SPR.fine, SPR.broad, tA, tB);
+  // cards on the upper side of each clump (a lumpy cushion), the clump's underside darker; a few looser cards round it
+  const onClump = (C, dome, flat) => (i, u1, u2, u3) => {
+    const c = C[i % NC], j = Math.floor(i / NC), a = j * 2.39996 + i * 0.7 + u1 * 1.2, el = -0.35 + 1.45 * ((j + 0.5 * u2) / 7);
+    const o = [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)], k = c[3] * (0.72 + 0.3 * u3);
+    const lowness = (c[1] - yLo) / Math.max(1, yHi - yLo);
+    return { c: [c[0] + o[0] * k, c[1] + o[1] * k * flat, c[2] + o[2] * k], o: norm([o[0], o[1] + 0.35, o[2]]), s: c[3] * 0.62 + 0.4 * u2, tilt: 0.3,
+      ao: (0.72 + 0.28 * lowness) * (o[1] < -0.1 ? 0.78 : 1) };
+  };
+  crownCards(B, NC * 7, R, onClump(clA, domeA, 0.62), onClump(clB, domeB, 0.8), SPR.fine, SPR.broad, tA, tB);
   return B;
 }
 
 // ---- kiawe ----------------------------------------------------------------------------------------------------------
+// Prosopis: several crooked stems leaning out from a low fork, limbs that spread and droop, and the thin grey-green
+// foliage in flat, see-through pads at the limb ends: a wide, flat-topped, ragged crown, never a ball.
 function buildKiawe() {
-  const B = new Builder(), R = lcg(303), bark = srgb(74, 64, 54);
-  const tips = [];
-  for (let s = 0; s < 3; s++) {
-    const az = s / 3 * TAU + R(), ca = Math.cos(az), sa = Math.sin(az), S = [];
-    let p = [ca * 0.12, 0, sa * 0.12];
-    for (let k = 0; k < 4; k++) {
-      const t = k / 3;
-      S.push({ p: [p[0], p[1], p[2]], r: 0.2 * (1 - 0.7 * t), col: mul(bark, 0.8 + 0.2 * t) });
-      p = [p[0] + ca * (0.5 + 0.7 * R()) + (R() - 0.5) * 0.9, p[1] + 1.25 + 0.4 * R(), p[2] + sa * (0.5 + 0.7 * R()) + (R() - 0.5) * 0.9];
+  const B = new Builder(), R = lcg(303), bark = srgb(70, 60, 50);
+  const pads = [];
+  const NT = 4;
+  for (let s = 0; s < NT; s++) {
+    const az = s / NT * TAU + (R() - 0.5) * 0.9, ca = Math.cos(az), sa = Math.sin(az), lean = 0.3 + 0.28 * R();
+    let p = [ca * 0.12, 0, sa * 0.12], dir = [ca * Math.sin(lean), Math.cos(lean), sa * Math.sin(lean)];
+    const S = [], len0 = 1.55 + 0.45 * R();
+    for (let k = 0; k <= 4; k++) {
+      S.push({ p: p.slice(), r: 0.16 * (1 - 0.75 * k / 4) + 0.025, col: mul(bark, 0.78 + 0.22 * k / 4) });
+      dir = norm([dir[0] + (R() - 0.5) * 0.5 + ca * 0.1, dir[1] - (k < 2 ? 0.0 : 0.12), dir[2] + (R() - 0.5) * 0.5 + sa * 0.1]);
+      p = add(p, dir, len0 * (1 - 0.1 * k));
     }
-    tips.push(S[3].p);
-    B.tube(S, S, 5, (t) => 0.15 * t, s);
+    B.tube(S, S, 5, (t) => 0.12 * t, s);
+    pads.push([S[4].p[0], S[4].p[1] + 0.25, S[4].p[2], 1.9 + 0.5 * R()], [S[3].p[0] * 0.8, S[3].p[1] + 0.55, S[3].p[2] * 0.8, 1.5 + 0.4 * R()]);
+    // a side limb from the second station, spreading flat and drooping at the tip
+    const a2 = az + (R() < 0.5 ? 1 : -1) * (0.7 + 0.4 * R()), c2 = Math.cos(a2), s2 = Math.sin(a2), q0 = S[2].p;
+    const q1 = [q0[0] + c2 * 1.3, q0[1] + 0.5, q0[2] + s2 * 1.3], q2 = [q0[0] + c2 * 2.4, q0[1] + 0.35, q0[2] + s2 * 2.4];
+    B.tube([{ p: q0, r: 0.08, col: bark }, { p: q1, r: 0.055, col: bark }, { p: q2, r: 0.03, col: bark }], [{ p: q0, r: 0.08, col: bark }, { p: q1, r: 0.055, col: bark }, { p: q2, r: 0.03, col: bark }], 4, (t) => 0.2 + 0.3 * t, s + 4);
+    pads.push([q2[0], q2[1] + 0.2, q2[2], 1.6 + 0.4 * R()]);
   }
+  const NP = pads.length, yLo = Math.min(...pads.map((c) => c[1]));
+  // per pad: flat cards facing the sky, a couple tilted outward and hanging under the pad's rim
   const place = (i, u1, u2, u3) => {
-    const a = u1 * TAU, el = (u2 - 0.25) * 1.9, r = 0.55 + 0.45 * Math.sqrt(u3);
-    const o = norm([Math.cos(a) * Math.cos(el), Math.sin(el) * 0.9 + 0.25, Math.sin(a) * Math.cos(el)]);
-    return { c: [o[0] * 4.3 * r, 4.5 + o[1] * 1.9 * r, o[2] * 4.3 * r], o, s: 1.6 + 0.6 * u2, tilt: 0.55, sway: 0.8 };
+    const c = pads[i % NP], j = Math.floor(i / NP), rim = j >= 2, a = u1 * TAU, rr = c[3] * (rim ? 0.85 + 0.2 * u3 : 0.55 * Math.sqrt(u3));
+    const o = rim ? norm([Math.cos(a), -0.25, Math.sin(a)]) : norm([Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35]);
+    return { c: [c[0] + Math.cos(a) * rr, c[1] + (rim ? -0.45 - 0.3 * u2 : (u2 - 0.5) * 0.5), c[2] + Math.sin(a) * rr], o, s: rim ? 0.9 + 0.35 * u2 : 1.15 + 0.45 * u2, tilt: rim ? 0.3 : 0.45, sway: 0.8,
+      ao: (0.8 + 0.2 * Math.min(1, (c[1] - yLo) / 2)) * (rim ? 0.85 : 1) };
   };
-  crownCards(B, 34, R, place, place, SPR.sparse, SPR.sparse, [1, 1, 1], [1, 1, 1], 0.16);
+  crownCards(B, NP * 5, R, place, place, SPR.sparse, SPR.sparse, [1, 1, 1], [1, 1, 1], 0.16);
   return B;
 }
 
@@ -336,7 +357,7 @@ function buildIronwood() {
 // ---- forest tree: koa / ohia (A) | eucalyptus (B) --------------------------------------------------------------------
 function buildForest() {
   const B = new Builder(), R = lcg(505);
-  const barkA = srgb(88, 78, 68), barkB = srgb(176, 168, 150);
+  const barkA = srgb(88, 78, 68), barkB = srgb(122, 104, 88);   // eucalyptus: the dark fibrous bark of the swamp mahogany (E. robusta) planted in Hawaii
   B.tube([{ p: [0, 0, 0], r: 0.42, col: mul(barkA, 0.8) }, { p: [0.1, 2.4, 0.05], r: 0.3, col: barkA }, { p: [0.25, 5.2, 0.1], r: 0.26, col: barkA }, { p: [0.3, 8.2, 0.1], r: 0.12, col: barkA }],
     [{ p: [0, 0, 0], r: 0.5, col: mul(barkB, 0.8) }, { p: [0.05, 5, 0], r: 0.38, col: barkB }, { p: [0.2, 11.5, 0.1], r: 0.3, col: barkB }, { p: [0.3, 18.5, 0.2], r: 0.12, col: barkB }], 6, (t) => t * t * 0.6);
   for (let l = 0; l < 4; l++) {
@@ -398,20 +419,39 @@ function paintedKinds() {
       },
       top(g) { const R = lcg(82); g.lineCap = 'round'; for (let l = 0; l < 14; l++) { const a = l / 14 * TAU + R() * 0.3, L = 0.3 + 0.14 * R(), k = 0.8 + 0.4 * R(); g.strokeStyle = `rgb(${70 * k | 0},${100 * k | 0},${46 * k | 0})`; g.lineWidth = 0.085; g.beginPath(); g.moveTo(0.5 + Math.cos(a) * 0.05, 0.5 + Math.sin(a) * 0.05); g.lineTo(0.5 + Math.cos(a) * L, 0.5 + Math.sin(a) * L); g.stroke(); } },
     },
-    9: {  // sugar cane: a piece of the standing crop, wide enough to overlap its neighbours into a wall
-      H0: 3.3, S: 6.2, T: 5.2, crownY: 2.6,
+    9: {  // sugar cane in December (12-20 months old): jointed stalks, dry trash leaves hanging down the lower stalk, arching
+          // green leaf crowns on top; wide enough to overlap its neighbours into a wall
+      H0: 3.5, S: 6.2, T: 5.2, crownY: 2.7,
       side(g) {
         const R = lcg(91); g.lineCap = 'round';
-        const top = (x) => 0.5 + 0.07 * Math.sin(x * 23) + 0.04 * Math.sin(x * 61 + 1);
-        for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 520; i++) {
-          const bx = 0.06 + R() * 0.88, edge = Math.min(1, Math.min(bx, 1 - bx) / 0.22), tall = R() < 0.12 ? 1.18 : 1;
-          const h = Math.min(0.97, (1 - top(bx)) * (0.4 + 0.6 * R()) * (0.5 + 0.5 * edge) * tall);
-          const lean = (R() - 0.5) * 0.14 + (bx - 0.5) * 0.22 * (1 - edge), k = (pass ? 0.9 : 0.62) * (0.8 + 0.4 * R()), dry = R() < 0.1;
-          g.strokeStyle = dry ? `rgb(${128 * k | 0},${118 * k | 0},${74 * k | 0})` : `rgb(${78 * k | 0},${104 * k | 0},${48 * k | 0})`; g.lineWidth = 0.008 + 0.009 * R();
-          g.beginPath(); g.moveTo(bx, 0.995); g.quadraticCurveTo(bx + lean * 0.2, 1 - h * 0.7, bx + lean * (1 + R()), 1 - h + 0.03 * R()); g.stroke();
+        const top0 = 1 - 3.5 / 6.2;                         // ground at y = 1, the crop's top about 3.5 m up
+        const stalks = [];
+        for (let i = 0; i < 70; i++) {
+          const bx = 0.05 + R() * 0.9, edge = Math.min(1, Math.min(bx, 1 - bx) / 0.2);
+          const ty = 1 - (1 - top0) * (0.62 + 0.38 * R()) * (0.45 + 0.55 * edge), lean = (R() - 0.5) * 0.06 + (bx - 0.5) * 0.12 * (1 - edge);
+          stalks.push([bx, ty, lean]);
+        }
+        // 1. stalks, darker toward the ground
+        for (const [bx, ty, lean] of stalks) {
+          const k = (0.7 + 0.4 * R()) * 0.55, purple = R() < 0.35;   // the inside of a dense crop is in shade
+          g.strokeStyle = purple ? `rgb(${112 * k | 0},${86 * k | 0},${70 * k | 0})` : `rgb(${150 * k | 0},${146 * k | 0},${82 * k | 0})`; g.lineWidth = 0.006 + 0.003 * R();
+          g.beginPath(); g.moveTo(bx, 0.997); g.lineTo(bx + lean, ty + 0.04); g.stroke();
+        }
+        // 2. dry trash leaves hanging from the lower stalk
+        for (const [bx, ty, lean] of stalks) for (let l = 0; l < 3; l++) {
+          const t = 0.45 + R() * 0.45, y0 = ty + (1 - ty) * t * 0.85, x0 = bx + lean * (1 - t), dx = (R() < 0.5 ? -1 : 1) * (0.03 + 0.05 * R()), k = (0.6 + 0.5 * R()) * 0.62;
+          g.strokeStyle = `rgb(${142 * k | 0},${124 * k | 0},${84 * k | 0})`; g.lineWidth = 0.007 + 0.005 * R();
+          g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + dx, y0 - 0.02, x0 + dx * 1.4, y0 + 0.08 + 0.06 * R()); g.stroke();
+        }
+        // 3. green leaf crowns: leaves rise from the top joints, arch out and droop at the tips
+        for (let pass = 0; pass < 2; pass++) for (const [bx, ty, lean] of stalks) for (let l = 0; l < 6; l++) {
+          const x0 = bx + lean * (1 - l * 0.08), y0 = ty + 0.03 + R() * (1 - ty) * (0.12 + 0.3 * l / 6), side = R() < 0.5 ? -1 : 1, reach = 0.05 + 0.1 * R(), rise = 0.07 + 0.14 * R();
+          const k = (pass ? 0.95 : 0.65) * (0.8 + 0.4 * R()), dry = R() < 0.08;
+          g.strokeStyle = dry ? `rgb(${140 * k | 0},${128 * k | 0},${78 * k | 0})` : `rgb(${74 * k | 0},${108 * k | 0},${44 * k | 0})`; g.lineWidth = 0.008 + 0.006 * R();
+          g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + side * reach * 0.4, y0 - rise, x0 + side * reach, y0 - rise * 0.45 + 0.05 * R()); g.stroke();
         }
       },
-      top(g) { const R = lcg(92); g.lineCap = 'round'; for (let i = 0; i < 260; i++) { const a = R() * TAU, r0 = Math.sqrt(R()) * 0.36, L = 0.05 + 0.1 * R(), k = 0.7 + 0.5 * R(); g.strokeStyle = `rgb(${78 * k | 0},${104 * k | 0},${48 * k | 0})`; g.lineWidth = 0.016; const x = 0.5 + Math.cos(a) * r0, y = 0.5 + Math.sin(a) * r0, b2 = R() * TAU; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b2) * L, y + Math.sin(b2) * L); g.stroke(); } },
+      top(g) { const R = lcg(92); g.lineCap = 'round'; for (let i = 0; i < 300; i++) { const a = R() * TAU, r0 = Math.sqrt(R()) * 0.38, L = 0.05 + 0.1 * R(), k = 0.7 + 0.5 * R(), dry = R() < 0.1; g.strokeStyle = dry ? `rgb(${140 * k | 0},${128 * k | 0},${78 * k | 0})` : `rgb(${76 * k | 0},${106 * k | 0},${46 * k | 0})`; g.lineWidth = 0.016; const x = 0.5 + Math.cos(a) * r0, y = 0.5 + Math.sin(a) * r0, b2 = R() * TAU; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b2) * L, y + Math.sin(b2) * L); g.stroke(); } },
     },
     10: { // wild scrub bush (koa haole, lantana): twiggy, grey-green, no flowers
       H0: 2.6, S: 3.4, T: 3.2, crownY: 1.7,
@@ -424,6 +464,9 @@ function paintedKinds() {
     },
   };
 }
+
+/** the model builders (renderer-free geometry; for tools: metrics of each shape) */
+export const BUILDERS = { buildPalm, buildBroad, buildKiawe, buildIronwood, buildForest };
 
 // ---- impostor atlas ------------------------------------------------------------------------------------------------
 // 2048 x 1024: side view A tiles (256 px) in columns 0-3, side view B in columns 4-7, three rows; top views (128 px)

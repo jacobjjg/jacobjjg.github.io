@@ -15,6 +15,7 @@ src/systems/installations/
   index.js           the system: loads data/installations.json, builds meshes, culling, damage
 data/installations.json     baked placement + exports (generated - do not edit by hand)
 tools/ins-check.mjs         bake + invariants      tools/ins-overlay.py   2D placement QA plots
+tools/wd2-quarters.mjs      quarters versus the terrain's inferred streets (cut / not fronting a street)
 dev/scenes/ins_damage.js    fixture: fake plan with bomb hits on buildings
 ```
 
@@ -32,23 +33,30 @@ python3 tools/ins-overlay.py OUTDIR [ford yard tanks hickam wheeler kaneohe ewa 
 ```
 
 The runtime only reads the JSON, so the file is exactly what is drawn and what other systems place things on.
-After editing a site module, re-bake.
+After editing a site module, re-bake (order: `tools/h41-build.mjs --check` -> `tools/ins-check.mjs --write` ->
+`tools/shp-build.mjs`). `sites/airfields.js` imports `buildGround41` from terrain/layout41.js at bake time (quarters
+against the inferred streets); after a change of the terrain's street inference, re-bake and run
+`node --import ./tools/node-three.mjs tools/wd2-quarters.mjs` (houses cut by a street / not fronting one).
 
 ## Public API - `app.getSystem('installations')`
 
 | member | description |
 | --- | --- |
 | `data` | the parsed `data/installations.json` (see below) |
-| `getSite(id)` | `{ id, name, x, z, radius, info, group, main, decal, detail, objects, ranges }` or null. Site ids: `ford yard subbase hickam wheeler kaneohe ewa bellows haleiwa honolulu waikiki shafter` |
+| `getSite(id)` | `{ id, name, x, z, radius, info, group, main, decal, detail, objects, ranges }` or null (`decal` is null unless decals are built, see Rendering). Site ids: `ford yard subbase hickam wheeler kaneohe ewa bellows haleiwa honolulu waikiki shafter` (site ids are not registry ids) |
+| `decals` | true when this session built the draped runway / apron meshes (no terrain ground plan, or `?gnddecals=1`) |
 | `getObject(id)` | layout record of one object |
 | `objectAt(x, z, margin = 0)` | the building whose footprint contains the point, or null |
 | `hitTime(id)` | sim time at which the object burns out (from `app.plan`), `Infinity` if never |
 | `stats` | `{ initMs, objects, triangles, sites }` |
 
-Place entities registered in `app.registry` (kind `place`, `info.text`, `info.lat/lon`, only if the id is free):
+Place entities registered in `app.registry` (kind `place`, `info.text`, `info.lat/lon`, `info.rank`, only if the id is free):
 `ford_island_nas, hickam_field, wheeler_field, ewa_mcas, kaneohe_nas, bellows_field, haleiwa_field, battleship_row,
 navy_yard, dry_dock_1, ten_ten_dock, submarine_base, hospital_point, fuel_farm_upper, fuel_farm_lower,
-harbor_entrance, aloha_tower, honolulu, fort_shafter, schofield_barracks`.
+harbor_entrance, aloha_tower, honolulu_city, fort_shafter, schofield_barracks`.
+`info.rank` (`PLACE_RANK` in layout.js): 1 major (labelled from afar), 2 in the area, 3 close up - the scale the interface uses.
+The city of Honolulu is `honolulu_city`: the id `honolulu` belongs to the cruiser USS Honolulu (CL-48) of the ships system.
+Only real places are registered; survey reference points (channel points, island tips) are not.
 
 No events are emitted. The system tolerates `app.plan === null` and picks a plan up when the battle system sets it.
 
@@ -59,7 +67,7 @@ World frame (metres, +x east, +z south, origin Ford Island), headings degrees tr
 ```js
 {
   meta, sites: [{ id, name, x, z, radius, info, count }],
-  places:  [{ id, name, x, y, z, lat, lon, radius, info }],
+  places:  [{ id, name, x, y, z, lat, lon, radius, rank, info }],
   objects: [{ id, site, name?, kind, type, x, z, y, y0?, h, L, W, H, lat, lon, src, basis, ...kit options }],
   quays:   [{ id, x, z, headingDeg, blocks: [objectId], onQuayLine, shipSideBearingDeg?, confidence, note }],
   dryDocks:[{ id, x, z, headingDeg, length, width, floorY, copingY, note }],
@@ -90,10 +98,14 @@ World frame (metres, +x east, +z south, origin Ford Island), headings degrees tr
 
 ## Rendering
 
-- Per site three merged meshes on one material family: `main` (buildings, tanks, piers, cranes; casts and receives
-  shadows), `decal` (runways / aprons draped on `app.height` at 16 m (harbor) or 28 m steps, +0.16-0.2 m, depth-biased by
-  0.1 % of the view distance in the log-depth fragment stage because `polygonOffset` has no effect on `gl_FragDepth`),
-  `detail` (bollards, fenders, flagpoles, vehicles, crane cables; hidden beyond 2.6 km).
+- Per site up to three merged meshes on one material family: `main` (buildings, tanks, piers, cranes; casts and receives
+  shadows), `detail` (bollards, fenders, flagpoles, vehicles, crane cables; hidden beyond 2.6 km) and, only when the
+  terrain system has no 1941 ground plan (a dev sandbox without it) or with `?gnddecals=1`, `decal` (runways / aprons
+  draped on `app.height` at 16 m (harbor) or 28 m steps, +0.16-0.2 m, depth-biased by 0.1 % of the view distance in the
+  log-depth fragment stage). In the full application the terrain paints runways, aprons, hardstands and base streets
+  into the ground itself (`terrain.ground`, from this file's `aprons` / `runways` / objects), so no decal mesh is built.
+- Tank-farm berms are earth of the terrain's unpaved colour at that elevation (`bermColour` in buildkit.js: the
+  terrain's crushed coral below 25 m, red dirt above 110 m), so the berm meets the painted ground under it in one colour.
 - Surfaces: one procedurally generated `DataArrayTexture` (10 layers of 256 x 256: painted concrete, corrugated iron,
   window wall, industrial glazing, roofing, concrete paving, asphalt, lattice truss (alpha-tested), 48-star flag, earth).
   Layer = vertex attribute `aL`, tint = vertex colour, roughness = texture alpha. UVs are in metres / tile size.
@@ -132,7 +144,10 @@ of airfields.json (John Rodgers not built), every one on dry ground and clear of
   shores between the dock walls and the hulls. The altars are three generic steps, not the dock's real section.
 - The heads of the repair-basin slips and most of the yard waterfront are terrain banks, not built quay walls.
 - The terrain shows blurred modern satellite imagery under and between the 1941 buildings; nothing here hides it.
-- No roads, railway, fences, trees or vegetation; no interiors; hangar doors are closed.
+- Roads, the railway and base streets are painted by the terrain system; trees, palms, hedges and cane are the
+  vegetation system's (it keeps building footprints, aprons, runways, parking rows, quays and docks clear). Not built
+  here: fences, interiors (hangar doors are closed), gangways / brows to ships alongside (the ships system does not
+  expose a time-dependent brow anchor; ships at quays have hawsers only).
 - Flags are static (shaped to stream down the trade wind, no animation). Lattice structures thin out with distance
   (alpha-tested mip-maps) and cast solid shadows.
 - Shadows of burnt-out roofs are still cast (the depth pass does not know the damage state).
@@ -178,10 +193,16 @@ Everything below is recorded per object in `basis` / `src`.
 - **Hickam.** Hangar line from airfields.json (geography.json spaces it differently). Hale Makai is a spine, a central
   mess hall and ten wings (plan interpolated inside the researched footprint). The water tower stands on the barracks
   mall axis 290 m north-west of the barracks because the two dossier positions are estimates 480 m apart. Apron
-  lengthened 240 m to front all six flight-line buildings. Runways are the 1953 triangle (low confidence). Quarters
-  and the Fort Kamehameha bungalows are scattered deterministically.
-- **Wheeler / Schofield.** Four hangars, three barracks, tents and club per airfields.json (low confidence); quarters
-  scattered; four Schofield quadrangles read off the Sentinel-2 island raster (about 30 m).
+  lengthened 240 m to front all six flight-line buildings. Runways are the 1953 triangle (low confidence). The 70
+  quarters stand on a street grid (`layout.grid`: streets 60 m apart along the base axis 057, houses on both sides
+  with their long side to the street, centre 20 m from the street centre line, lots 24 m wide in blocks of five with a
+  22 m cross-street gap); the grid is laid out against the street inference of the terrain (terrain/layout41.js, run at
+  bake time) so that every house fronts an inferred street and none is cut by one (tools/wd2-quarters.mjs). The real
+  1941 plan (curving officers' streets, NCO rows) is not in the research. The Fort Kamehameha bungalows are scattered
+  deterministically along the beach.
+- **Wheeler / Schofield.** Four hangars, three barracks, tents and club per airfields.json (low confidence); the 44
+  quarters on a straight street grid behind the barracks like Hickam's (the research says "curving streets": curves not
+  drawn); four Schofield quadrangles read off the Sentinel-2 island raster (about 30 m).
 - **Kaneohe.** Three hangars, the third as a bare steel frame; ramps moved along 207/027 to the raster shoreline; apron
   enlarged to reach hangars and shore; the landplane runway is drawn although its completion on 7 December is not
   verified; barracks interpolated.

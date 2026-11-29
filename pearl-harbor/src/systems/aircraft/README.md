@@ -147,7 +147,9 @@ r.stats; r.lodPx; r.root /* Group in app.world, re-anchored near the camera ever
   highlights) with opaque frames of true width (4 cm); at mid / far LOD the glass is an opaque dark reflective
   surface with the same frame lines, so the tone does not change at the LOD switch. Canopy line field: 1 at a frame
   that begins a panel, 2 at a frame that ends it, 1.5 elsewhere; a field that is constant over a panel draws nothing.
-- Under surfaces receive a fill of 0.34 x the sky ambient (bounce from the sunlit ground / sea and the horizon band).
+- Under surfaces: the local fill (0.34 x the sky ambient) is set to 0 since lighting round 2 (`planekit_shader.js`, the factor in
+  `FRAG_ENV_FALLBACK`): the sky system's environment cube now holds the ground / sea bounce and the cloud light, so undersides get
+  the same ambient as every other material (down-facing irradiance about 0.08 of the sun's at 07:55, slightly warm).
 - Specks are double-sided (seen from below their screen-space basis is mirrored).
 - One `InstancedMesh` per (type, LOD) with per-instance attributes `iA..iD`, one for all propeller discs, one for
   all specks. Instance matrices are written relative to `r.root.position` (camera snapped to 1024 m).

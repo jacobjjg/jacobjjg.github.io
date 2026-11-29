@@ -45,11 +45,11 @@ const STAGING = {
   west_virginia_doris_miller: {
     frame: { entity: 'west_virginia', spot: 'bridge' }, radius: 30, window: ['08:09:00', '08:40:00'],
     stage: [
-      { gen: 'gun', at: { local: [-3.6, 10.1, -16.4] }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], skin: [0.93, 0.2], dress: 'navy_whites', arriveFrom: { local: [-1.5, 10.1, -21] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [-1.5, 10.1, -21] }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
-      { gen: 'gun', at: { local: [2.6, 10.1, -16.4] }, face: 90, crew: 1, name: ['Frederic H. White'], skin: [0.25], dress: 'navy_khaki', arriveFrom: { local: [1, 10.1, -21] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [1, 10.1, -21] }, clip: 'run' }, { end: true }] },
+      { gen: 'gun', at: { local: [-10.0, 10.1, -17.0] }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], skin: [0.93, 0.2], dress: 'navy_whites', arriveFrom: { local: [-1.5, 10.1, -21] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [-1.5, 10.1, -21] }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
+      { gen: 'gun', at: { local: [10.0, 10.1, -17.0] }, face: 90, crew: 1, name: ['Frederic H. White'], skin: [0.25], dress: 'navy_khaki', arriveFrom: { local: [1, 10.1, -21] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [1, 10.1, -21] }, clip: 'run' }, { end: true }] },
     ],
     camera: { dist: 15, az: 60, el: 32, fov: 28, t: '08:15:00', focus: { person: 'Doris Miller' } },
-    notes: ['Gun positions "just aft of the conning tower" placed on the superstructure deck abaft the foremast, one each side (the model carries no .50-calibre mounts of its own; the pedestal guns are drawn by the people system); firing 08:12-08:27 (about 15 minutes, start time interpolated).'],
+    notes: ['Gun positions "just aft of the conning tower" placed on the superstructure deck abaft the foremast, one each side, on the outboard platforms between the 5-inch mounts (the centreline spot of the first staging was hidden by the boats on chocks); the model carries no .50-calibre mounts of its own; the pedestal guns are drawn by the people system; firing 08:12-08:27 (about 15 minutes, start time interpolated).'],
   },
   arizona_fuqua_on_the_quarterdeck: {
     frame: { entity: 'arizona', spot: 'quarterdeck' }, radius: 120, window: ['07:56:00', '09:15:00'],
@@ -77,6 +77,13 @@ const STAGING = {
       { gen: 'abandon', n: 70, mode: 'capsize', from: '08:01:30', to: '08:08:00', oil: 0.4, toward: { place: 'ford_island_nas' } },
     ],
     camera: { dist: 90, az: 200, el: 9, fov: 32, t: '08:11:00' },
+  },
+  oklahoma_decastro_cutting_parties: {
+    frame: { entity: 'oklahoma', spot: 'midships' }, radius: 90, window: ['09:30:00', '18:30:00'],
+    stage: [-0.2, 0.0, 0.22].map((h, k) => ({ gen: 'men', n: k === 2 ? 4 : 5, at: { hull: h }, r: 3, dress: [['coveralls', 3], ['dungarees', 2], ['civilian_m', 1]], from: `${['09:30', '10:05', '11:20'][k]}:00`,
+      steps: [{ hold: [['kneel', 4], ['crouch', 2], ['idle', 1]], until: '18:30:00', jitter: 40 }] })),
+    camera: { dist: 40, az: 200, el: 18, fov: 30, t: '16:30:00', focus: { first: true } },
+    notes: ['Three working parties of yard workers and sailors (14 figures for about 20) kneel at their cuts on the upturned bottom from 09:30 (first party; the others at 10:05 and 11:20, interpolated) to 18:30 (the work went on through the night; the staged window ends after the film\'s last shot). Air hoses, compressors on Maryland and the chipping hammers are not drawn.'],
   },
   utah_vaessen_cut_from_hull: {
     frame: { entity: 'utah', spot: 'midships' }, radius: 60, window: ['08:40:00', '12:00:00'],
@@ -133,11 +140,16 @@ const STAGING = {
   welch_and_taylor_drive_to_haleiwa: {
     frame: { world: { row: 'haleiwa_field' } }, radius: 90, window: ['08:10:00', '08:32:00'],
     stage: [
-      { gen: 'men', n: 2, name: ['George S. Welch', 'Kenneth M. Taylor'], at: { row: 'haleiwa_field', dx: 70, dz: 45 }, r: 2, dress: 'evening', from: '08:22:00', steps: [{ go: { row: 'haleiwa_field', dx: 3 }, r: 7, clip: 'run' }, { hold: 'climb', until: '+5' }, { end: true }] },
+      // Taylor's Buick (research: "drive a Buick 16 km"): up the west side of the strip from its south-west end, slowing, and stops
+      // 22 m behind the P-40 row (row axis 035, aircraft facing 125); the two pilots get out and run to their aircraft
+      // the pilots run to the port wing roots of the two P-40s the battle plan has them take off in (us_p40_taylor / us_p40_welch,
+      // the last two of the row at its north-east end) and climb in
+      { gen: 'car', path: [[{ row: 'haleiwa_field', dx: -167, dz: 200 }, '08:21:36'], [{ row: 'haleiwa_field', dx: -8, dz: -24 }, '08:22:02'], [{ row: 'haleiwa_field', dx: 11, dz: -43.6 }, '08:22:08']],
+        riders: { name: ['Kenneth M. Taylor', 'George S. Welch'], dress: 'evening', go: [{ row: 'haleiwa_field', dx: 21.0, dz: -30.7 }, { row: 'haleiwa_field', dx: 29.0, dz: -42.1 }], climb: 6, face: 215 } },
       { gen: 'men', n: 8, at: { row: 'haleiwa_field' }, r: 14, dress: [['coveralls', 3], ['army_khaki', 2]], steps: [{ hold: [['kneel', 2], ['idle', 2], ['carry_box', 0]], until: '08:27:00' }, { go: { away: 14 }, clip: 'walk' }, { hold: [['wave_cap', 1], ['idle', 2], ['look_up', 1]], until: '08:32:00' }] },
     ],
     camera: { dist: 28, az: 140, el: 9, fov: 30, t: '08:22:12', focus: { person: 'George S. Welch' } },
-    notes: ['Arrival by car at 08:22 and climbing in at about 08:24 are interpolated from "take off about 08:30"; the car is not drawn.'],
+    notes: ['Arrival by car at 08:22:09 and climbing in at about 08:22:40 are interpolated from "take off about 08:30". The car is a generic dark late-1930s sedan standing for the Buick of the research (model, colour and who drove are not in the dossier; Taylor is put at the wheel); it comes up behind the parked aircraft from the south-west end of the strip and stops 16 m behind the last two P-40s, which are the ones the battle plan flies as Welch\'s and Taylor\'s (route interpolated).'],
   },
   kimmel_on_the_lawn_at_makalapa: {
     frame: { world: { obj: 'makalapa_house_1', dx: -27, dz: 13 } }, radius: 30, window: ['07:55:30', '08:03:00'],
@@ -162,7 +174,7 @@ const STAGING = {
   opana_radar_detection: {
     frame: { world: { ll: true } }, radius: 25, window: ['06:45:00', '07:42:00'],
     stage: [{ gen: 'operators' }],
-    camera: { dist: 28, az: 150, el: 10, fov: 30, t: '07:03:00' },
+    camera: { dist: 28, az: 150, el: 10, fov: 30, t: '07:03:00', focus: { entity: 'opana_radar' } },
     notes: ['Drawn through the radar system\'s operatorPosts(t) when it is loaded (group "opana_operators"); otherwise two seated men at the research position.'],
   },
   kido_butai_launch_deck_crews: {
@@ -227,11 +239,13 @@ const STAGING = {
   new_orleans_forgy_pass_the_ammunition: {
     frame: { entity: 'new_orleans', spot: 'midships' }, radius: 70, window: ['07:57:00', '09:45:00'],
     stage: [
-      { gen: 'line', n: 36, a: { spot: 'midships', dx: 3, dz: 22 }, b: { spot: 'midships', dx: 5, dz: -20 }, dress: [['skivvies', 3], ['dungarees', 3]], from: '08:00:00', until: '09:45:00' },
-      { gen: 'men', n: 1, name: ['Howell M. Forgy'], at: { spot: 'midships', dx: 4.5, dz: 20 }, dress: 'navy_khaki', steady: true, from: '08:02:00', steps: [{ pace: { spot: 'midships', dx: 6.5, dz: -18 }, until: '09:45:00' }] },
+      // the hand line runs aft along the port main-deck walkway to the forward port 5-inch mount (the hoists had no power)
+      { gen: 'line', n: 34, a: { local: [-6.7, 7.5, -50] }, b: { local: [-6.7, 7.5, -21.5] }, dress: [['skivvies', 3], ['dungarees', 3]], from: '08:00:00', until: '09:45:00' },
+      { gen: 'men', n: 1, name: ['Howell M. Forgy'], at: { local: [-5.9, 7.5, -23] }, dress: 'navy_khaki', steady: true, from: '08:02:00', steps: [{ pace: { local: [-5.9, 7.5, -46] }, until: '09:45:00' }] },
       { gen: 'men', n: 4, at: { spot: 'midships', dz: -30 }, r: 6, dress: 'dungarees', prop: 'rifle', steps: [{ hold: 'fire_rifle', until: '08:15:00' }, { end: true }] },
     ],
     camera: { dist: 45, az: 110, el: 20, fov: 30, t: '08:20:00', focus: { person: 'Howell M. Forgy' } },
+    notes: ['The hand line (34 men) is placed on the port main-deck walkway from abreast the bridge aft to the forward port 5-inch mount, with Forgy pacing beside it; which deck and which guns the line served is not in the dossier (interpolated). The first staging ran it through the boat stowage.'],
   },
   church_parties_and_liberty_boats: {
     frame: { world: { place: 'battleship_row', dx: 420, dz: 380 } }, radius: 900, window: ['07:20:00', '08:00:00'],
@@ -373,7 +387,7 @@ const AMBIENT = {
     { id: 'haleiwa_field', n: 10, alarm: null, dress: ARMY, window: ['07:30:00', '10:00:00'] },
   ],
   honolulu: [
-    { id: 'aloha_tower', place: 'aloha_tower', n: 16, lookAt: '08:06:00' }, { id: 'honolulu', place: 'honolulu', n: 18, lookAt: '08:08:00' },
+    { id: 'aloha_tower', place: 'aloha_tower', n: 16, lookAt: '08:06:00' }, { id: 'honolulu', place: 'honolulu_city', n: 18, lookAt: '08:08:00' },
     { id: 'ford_shore', place: 'ford_island_nas', dx: 560, dz: 60, n: 24, lookAt: '07:56:30', dress: NAS, note: 'men on Ford Island\'s south-east shore opposite Battleship Row' },
   ],
 };

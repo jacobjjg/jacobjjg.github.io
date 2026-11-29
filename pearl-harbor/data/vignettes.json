@@ -4,7 +4,7 @@
   "fields": "id, researchId, title (proper title, from src/systems/ui/titles.js), t0, t1 (HST clock strings; staged window), research { t, tEnd, place, count, countNote, actions, dress, who, outcome, confidence, posConfidence, source }, frame { entity + spot | world }, anchor { lat, lon, x, z }, radius, cast, directives, camera { dist, az, el, fov, t }, staged, basis, notes",
   "counts": {
    "research": 88,
-   "staged": 41
+   "staged": 42
   }
  },
  "ambient": {
@@ -246,7 +246,7 @@
    },
    {
     "id": "honolulu",
-    "place": "honolulu",
+    "place": "honolulu_city",
     "n": 18,
     "lookAt": "08:08:00"
    },
@@ -719,7 +719,10 @@
     "az": 150,
     "el": 10,
     "fov": 30,
-    "t": "07:03:00"
+    "t": "07:03:00",
+    "focus": {
+     "entity": "opana_radar"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -3904,9 +3907,9 @@
      "gen": "gun",
      "at": {
       "local": [
-       -3.6,
+       -10,
        10.1,
-       -16.4
+       -17
       ]
      },
      "face": 270,
@@ -3954,9 +3957,9 @@
      "gen": "gun",
      "at": {
       "local": [
-       2.6,
+       10,
        10.1,
-       -16.4
+       -17
       ]
      },
      "face": 90,
@@ -4008,7 +4011,7 @@
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "Gun positions \"just aft of the conning tower\" placed on the superstructure deck abaft the foremast, one each side (the model carries no .50-calibre mounts of its own; the pedestal guns are drawn by the people system); firing 08:12-08:27 (about 15 minutes, start time interpolated)."
+    "Gun positions \"just aft of the conning tower\" placed on the superstructure deck abaft the foremast, one each side, on the outboard platforms between the 5-inch mounts (the centreline spot of the first staging was hidden by the boats on chocks); the model carries no .50-calibre mounts of its own; the pedestal guns are drawn by the people system; firing 08:12-08:27 (about 15 minutes, start time interpolated)."
    ],
    "fallback": {
     "x": 871.2,
@@ -5755,16 +5758,20 @@
    "directives": [
     {
      "gen": "line",
-     "n": 36,
+     "n": 34,
      "a": {
-      "spot": "midships",
-      "dx": 3,
-      "dz": 22
+      "local": [
+       -6.7,
+       7.5,
+       -50
+      ]
      },
      "b": {
-      "spot": "midships",
-      "dx": 5,
-      "dz": -20
+      "local": [
+       -6.7,
+       7.5,
+       -21.5
+      ]
      },
      "dress": [
       [
@@ -5786,9 +5793,11 @@
       "Howell M. Forgy"
      ],
      "at": {
-      "spot": "midships",
-      "dx": 4.5,
-      "dz": 20
+      "local": [
+       -5.9,
+       7.5,
+       -23
+      ]
      },
      "dress": "navy_khaki",
      "steady": true,
@@ -5796,9 +5805,11 @@
      "steps": [
       {
        "pace": {
-        "spot": "midships",
-        "dx": 6.5,
-        "dz": -18
+        "local": [
+         -5.9,
+         7.5,
+         -46
+        ]
        },
        "until": "09:45:00"
       }
@@ -5837,7 +5848,9 @@
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
-   "notes": [],
+   "notes": [
+    "The hand line (34 men) is placed on the port main-deck walkway from abreast the bridge aft to the forward port 5-inch mount, with Forgy pacing beside it; which deck and which guns the line served is not in the dossier (interpolated). The first staging ran it through the boat stowage."
+   ],
    "fallback": {
     "x": 750.9,
     "z": 1190.3,
@@ -8212,37 +8225,54 @@
    ],
    "directives": [
     {
-     "gen": "men",
-     "n": 2,
-     "name": [
-      "George S. Welch",
-      "Kenneth M. Taylor"
-     ],
-     "at": {
-      "row": "haleiwa_field",
-      "dx": 70,
-      "dz": 45
-     },
-     "r": 2,
-     "dress": "evening",
-     "from": "08:22:00",
-     "steps": [
-      {
-       "go": {
+     "gen": "car",
+     "path": [
+      [
+       {
         "row": "haleiwa_field",
-        "dx": 3
+        "dx": -167,
+        "dz": 200
        },
-       "r": 7,
-       "clip": "run"
-      },
-      {
-       "hold": "climb",
-       "until": "+5"
-      },
-      {
-       "end": true
-      }
-     ]
+       "08:21:36"
+      ],
+      [
+       {
+        "row": "haleiwa_field",
+        "dx": -8,
+        "dz": -24
+       },
+       "08:22:02"
+      ],
+      [
+       {
+        "row": "haleiwa_field",
+        "dx": 11,
+        "dz": -43.6
+       },
+       "08:22:08"
+      ]
+     ],
+     "riders": {
+      "name": [
+       "Kenneth M. Taylor",
+       "George S. Welch"
+      ],
+      "dress": "evening",
+      "go": [
+       {
+        "row": "haleiwa_field",
+        "dx": 21,
+        "dz": -30.7
+       },
+       {
+        "row": "haleiwa_field",
+        "dx": 29,
+        "dz": -42.1
+       }
+      ],
+      "climb": 6,
+      "face": 215
+     }
     },
     {
      "gen": "men",
@@ -8318,7 +8348,7 @@
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "Arrival by car at 08:22 and climbing in at about 08:24 are interpolated from \"take off about 08:30\"; the car is not drawn."
+    "Arrival by car at 08:22:09 and climbing in at about 08:22:40 are interpolated from \"take off about 08:30\". The car is a generic dark late-1930s sedan standing for the Buick of the research (model, colour and who drove are not in the dossier; Taylor is put at the wheel); it comes up behind the parked aircraft from the south-west end of the strip and stops 16 m behind the last two P-40s, which are the ones the battle plan flies as Welch's and Taylor's (route interpolated)."
    ]
   },
   {
@@ -10649,7 +10679,7 @@
    "researchId": "oklahoma_decastro_cutting_parties",
    "title": "DeCastro’s cutting parties on Oklahoma",
    "t0": "09:30:00",
-   "t1": "02:30:00",
+   "t1": "18:30:00",
    "research": {
     "t": "09:30",
     "tEnd": "02:30",
@@ -10691,7 +10721,8 @@
     "source": "Smithsonian, 'The Civilian Worker Who Spearheaded Pearl Harbor's Most Successful Rescue Mission'; Warfare History Network, 'The USS Oklahoma Rescue Mission'; Wallin, ch. XI; NAVSEA"
    },
    "frame": {
-    "entity": "oklahoma"
+    "entity": "oklahoma",
+    "spot": "midships"
    },
    "anchor": {
     "lat": 21.362,
@@ -10699,7 +10730,7 @@
     "x": 705.3,
     "z": 332.2
    },
-   "radius": 60,
+   "radius": 90,
    "cast": [
     {
      "name": "Julio DeCastro",
@@ -10717,12 +10748,151 @@
      "role": "One of eleven men freed from a single compartment after about 25 hours"
     }
    ],
-   "directives": [],
-   "camera": null,
-   "staged": false,
-   "basis": "research",
+   "directives": [
+    {
+     "gen": "men",
+     "n": 5,
+     "at": {
+      "hull": -0.2
+     },
+     "r": 3,
+     "dress": [
+      [
+       "coveralls",
+       3
+      ],
+      [
+       "dungarees",
+       2
+      ],
+      [
+       "civilian_m",
+       1
+      ]
+     ],
+     "from": "09:30:00",
+     "steps": [
+      {
+       "hold": [
+        [
+         "kneel",
+         4
+        ],
+        [
+         "crouch",
+         2
+        ],
+        [
+         "idle",
+         1
+        ]
+       ],
+       "until": "18:30:00",
+       "jitter": 40
+      }
+     ]
+    },
+    {
+     "gen": "men",
+     "n": 5,
+     "at": {
+      "hull": 0
+     },
+     "r": 3,
+     "dress": [
+      [
+       "coveralls",
+       3
+      ],
+      [
+       "dungarees",
+       2
+      ],
+      [
+       "civilian_m",
+       1
+      ]
+     ],
+     "from": "10:05:00",
+     "steps": [
+      {
+       "hold": [
+        [
+         "kneel",
+         4
+        ],
+        [
+         "crouch",
+         2
+        ],
+        [
+         "idle",
+         1
+        ]
+       ],
+       "until": "18:30:00",
+       "jitter": 40
+      }
+     ]
+    },
+    {
+     "gen": "men",
+     "n": 4,
+     "at": {
+      "hull": 0.22
+     },
+     "r": 3,
+     "dress": [
+      [
+       "coveralls",
+       3
+      ],
+      [
+       "dungarees",
+       2
+      ],
+      [
+       "civilian_m",
+       1
+      ]
+     ],
+     "from": "11:20:00",
+     "steps": [
+      {
+       "hold": [
+        [
+         "kneel",
+         4
+        ],
+        [
+         "crouch",
+         2
+        ],
+        [
+         "idle",
+         1
+        ]
+       ],
+       "until": "18:30:00",
+       "jitter": 40
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "dist": 40,
+    "az": 200,
+    "el": 18,
+    "fov": 30,
+    "t": "16:30:00",
+    "focus": {
+     "first": true
+    }
+   },
+   "staged": true,
+   "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "Not staged: indoors, airborne, off the map, or outside the people system's scope."
+    "Three working parties of yard workers and sailors (14 figures for about 20) kneel at their cuts on the upturned bottom from 09:30 (first party; the others at 10:05 and 11:20, interpolated) to 18:30 (the work went on through the night; the staged window ends after the film's last shot). Air hoses, compressors on Maryland and the chipping hammers are not drawn."
    ],
    "fallback": {
     "x": 707.3,

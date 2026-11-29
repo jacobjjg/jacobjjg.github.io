@@ -21,7 +21,9 @@ export const TUNE = {
   margin: 40,          // m of slack on every range test done on the CPU (must exceed `step`)
   cardCap: 22000,      // card instances at foliage 1.0 ('high'); scaled by app.quality.foliage
   modelCap: 700,       // instances per model group
-  maxCells: 1500,      // cached cells (LRU)
+  maxCells: 4000,      // cached cells (LRU; about 2 kB each: the film's dozen vegetated places stay cached)
+  cutNear: 700,        // m: after a cut (live playback) cells nearer than this are generated at once, the rest over the next frames
+  cutBudget: 3,        // ms of cell generation per live frame while cells are missing
   prefetch: 150,       // m beyond the drawing radius in which cells are generated ahead of need
   farScale: { low: 0.4, medium: 0.75, high: 1.0, ultra: 1.0 },
   nearScale: { low: 0.55, medium: 0.8, high: 1.0, ultra: 1.2 },
@@ -37,7 +39,7 @@ const ign = /* glsl */`float vegIgn(vec2 p) { return fract(52.9829189 * fract(do
 const VERT_COMMON = /* glsl */`
 attribute vec4 iPos; attribute vec4 iPar; attribute vec4 iLod;
 uniform vec3 uCamPos; uniform vec2 uLodScale; uniform vec4 uKA[${NK}]; uniform vec4 uKB[${NK}]; uniform vec4 uKC[${NK}];
-uniform float uTime; uniform vec3 uWind; uniform vec3 uOrigin; uniform float uWindK;
+uniform float uVegT; uniform vec3 uWind; uniform vec3 uOrigin; uniform float uWindK;
 uniform sampler2D uColI; uniform sampler2D uColH; uniform vec4 uIslandRect; uniform vec4 uHarborRect; uniform float uTintK;
 uniform sampler2D uTerrShadow;
 vec3 vegGround(vec2 g) {
@@ -96,9 +98,9 @@ void main() {
   p.xz = vegRot(p.xz, iPar.x);
   float wsp = length(uWind.xz) * uWindK; vec2 wd = uWind.xz / max(length(uWind.xz), 0.01);
   float ph = iPar.y * 31.0;
-  float gust = 0.6 * sin(uTime * 0.83 + ph) + 0.4 * sin(uTime * 1.31 + ph * 1.7 + iPos.x * 0.05);
+  float gust = 0.6 * sin(uVegT * 0.83078 + ph) + 0.4 * sin(uVegT * 1.31074 + ph * 1.7 + iPos.x * 0.05);
   p.xz += wd * (aW.x * iPos.w * wsp * (0.0035 + 0.003 * gust));
-  p += vec3(sin(uTime * 2.3 + aW.z + ph), 0.6 * cos(uTime * 1.9 + aW.z * 1.3 + ph), sin(uTime * 2.7 + aW.z * 0.7 + ph)) * (aW.y * s * wsp * 0.16);
+  p += vec3(sin(uVegT * 2.30034 + aW.z + ph), 0.6 * cos(uVegT * 1.90066 + aW.z * 1.3 + ph), sin(uVegT * 2.69991 + aW.z * 0.7 + ph)) * (aW.y * s * wsp * 0.16);
   vec3 basePos = (modelMatrix * vec4(iPos.xyz, 1.0)).xyz;
   vec3 wpos = basePos + p;
   float dist = distance(uCamPos, basePos + vec3(0.0, iPos.w * 0.5, 0.0));
@@ -185,7 +187,7 @@ void main() {
   p.xz = vegRot(p.xz, iPar.x); right.xz = vegRot(right.xz, iPar.x); face.xz = vegRot(face.xz, iPar.x);
   float wsp = length(uWind.xz) * uWindK; vec2 wd = uWind.xz / max(length(uWind.xz), 0.01);
   float ph = iPar.y * 31.0;
-  float gust = 0.6 * sin(uTime * 0.83 + ph) + 0.4 * sin(uTime * 1.31 + ph * 1.7 + iPos.x * 0.05);
+  float gust = 0.6 * sin(uVegT * 0.83078 + ph) + 0.4 * sin(uVegT * 1.31074 + ph * 1.7 + iPos.x * 0.05);
   float hy = clamp(p.y / max(H, 0.1), 0.0, 1.0);
   p.xz += wd * (hy * hy * H * wsp * (0.0035 + 0.003 * gust));
   vec3 wpos = basePos + p; vWp = wpos;
@@ -376,7 +378,7 @@ const sys = {
     this.minimal = minimal;
     this.farScale = TUNE.farScale[tier] || 1; this.nearScale = TUNE.nearScale[tier] || 1;
     const opt = async (rel) => { try { return await app.loadJSON(rel); } catch (e) { return null; } };
-    const [geography, installations, radar, vignettes, ground] = await Promise.all([opt('research/geography.json'), opt('data/installations.json'), opt('data/radar.json'), opt('data/vignettes.json'), opt('data/ground.json')]);
+    const [geography, installations, radar, vignettes, ground, ships] = await Promise.all([opt('research/geography.json'), opt('data/installations.json'), opt('data/radar.json'), opt('data/vignettes.json'), opt('data/ground.json'), opt('data/ships.json')]);
     const terrain = app.getSystem('terrain');
     let classRasters = null;
     if (terrain && terrain.regions && terrain.regions.island && terrain.regions.island.cls) {
@@ -384,7 +386,7 @@ const sys = {
     } else {
       try { const [island, harbor] = await Promise.all([loadClassRaster(app, 'island_class.png', RECT_ISLAND), loadClassRaster(app, 'harbor_class.png', RECT_HARBOR)]); classRasters = { island, harbor }; } catch (e) { classRasters = null; }
     }
-    this.field = createField({ height: app.height, classRasters, classAt: terrain && terrain.getClassAt ? (x, z) => terrain.getClassAt(x, z) : null, geography, installations, radar, vignettes, ground, minimal,
+    this.field = createField({ height: app.height, classRasters, classAt: terrain && terrain.getClassAt ? (x, z) => terrain.getClassAt(x, z) : null, geography, installations, radar, vignettes, ground, ships, minimal,
       ground41: (terrain && terrain.ground && terrain.ground.layout) || null });
 
     const kit = (this.kit = buildKit(app));
@@ -398,7 +400,7 @@ const sys = {
     const U = (this.U = {
       uCamPos: { value: new THREE.Vector3() }, uLodScale: { value: new THREE.Vector2(this.nearScale, this.farScale) },
       uKA: { value: vec4s(kit.KA) }, uKB: { value: vec4s(kit.KB) }, uKC: { value: vec4s(KC) },
-      uWindK: { value: TUNE.wind }, uTintK: { value: colI && colH ? TUNE.tint : 0 },
+      uWindK: { value: TUNE.wind }, uVegT: { value: 0 }, uTintK: { value: colI && colH ? TUNE.tint : 0 },
       uColI: { value: colI || pixel(70, 95, 60) }, uColH: { value: colH || pixel(70, 95, 60) },
       uIslandRect: { value: new THREE.Vector4(RECT_ISLAND.x0, RECT_ISLAND.z0, 1 / (RECT_ISLAND.x1 - RECT_ISLAND.x0), 1 / (RECT_ISLAND.z1 - RECT_ISLAND.z0)) },
       uHarborRect: { value: new THREE.Vector4(RECT_HARBOR.x0, RECT_HARBOR.z0, RECT_HARBOR.x1, RECT_HARBOR.z1) },
@@ -437,6 +439,7 @@ const sys = {
     this.need = [];
     this._last = new THREE.Vector3(1e9, 1e9, 1e9);
     this._stamp = 0; this._dirty = true; this._pending = 0; this._sinceBuild = 0; this._hEff = 0; this._rh0 = 0; this._rh1 = 0;
+    this._planBound = null; this._probe = new Map();
     this.stats.initMs = Math.round(performance.now() - t0);
   },
 
@@ -469,17 +472,23 @@ const sys = {
     need.sort((a, b) => a.d - b.d || a.cx - b.cx || a.cz - b.cz);
   },
 
-  /** generate missing cells: everything at once after a cut, otherwise one per tier per frame */
+  /**
+   * generate missing cells, nearest first.  sync === true (screenshots, first frames): everything at once; a live cut
+   * (sync === 'cut'): the cells within TUNE.cutNear at once, the rest within the per-frame time budget; otherwise one cell.
+   */
   _generate(sync) {
-    let budget = sync ? 1e9 : 1, pending = 0, made = 0;
+    const all = sync === true, cut = sync === 'cut';
+    let budget = 1e9, pending = 0, made = 0;
     const t0 = performance.now(), wantDetail = this._rh1 > 0;
     for (const c of this.need) {          // near to far: the cells around the camera come first
+      // (performance.now only decides how many cells this frame makes, never what a cell holds)
+      if (!all && budget > 0 && made > 0 && !(cut && c.d <= TUNE.cutNear) && performance.now() - t0 > TUNE.cutBudget) budget = 0;
       if (!c.t0) { if (budget > 0) { c.t0 = this.field.generate(c.cx, c.cz, 0); budget--; made++; } else pending++; }
       if (wantDetail && !c.t1 && c.d < this._rh1 + TUNE.prefetch) { if (budget > 0) { c.t1 = this.field.generate(c.cx, c.cz, 1); budget--; made++; } else pending++; }
-      if (!sync && budget <= 0 && pending) break;
+      if (!all && budget <= 0 && pending) break;
     }
     const s = this.stats;
-    if (made) { this._dirty = true; s.generated += made; s.genMs = performance.now() - t0; if (!sync && s.genMs > s.maxGenMs) s.maxGenMs = s.genMs; }
+    if (made) { this._dirty = true; s.generated += made; s.genMs = performance.now() - t0; if (!all && s.genMs > s.maxGenMs) s.maxGenMs = s.genMs; }
     this._pending = pending;
     return made;
   },
@@ -490,7 +499,8 @@ const sys = {
     const ax = Math.round(cam.x / 1024) * 1024, az = Math.round(cam.z / 1024) * 1024;
     this.root.position.set(ax, 0, az); this.root.updateMatrix();
     for (const m of this.models) { m.n = 0; m.mesh.position.set(0, 0, 0); }
-    const A = this.cards.arr, cap = this.cardCap, hEff = this._hEff, rh0 = this._rh0, rh1 = this._rh1;
+    const dyn = this.app.quality && this.app.quality.dyn, A = this.cards.arr, hEff = this._hEff, rh0 = this._rh0, rh1 = this._rh1;
+    const cap = Math.max(1, Math.round(this.cardCap * (dyn && dyn.foliage > 0 ? Math.min(1, dyn.foliage) : 1)));   // the live frame-time governor
     let n = 0;
     const nearR = NEAR_MAX * ns + M;
     for (const c of this.need) {
@@ -548,14 +558,21 @@ const sys = {
 
   update(app) {
     if (!this.root) return;
+    if (app.plan !== this._planBound) this._bindPlan(app.plan || null);
     if (app.worldVisible === false) { this.root.visible = false; return; }
     const cam = app.camera.position, U = this.U;
     U.uCamPos.value.copy(cam).sub(app.origin);
+    // wind sway: a pure function of sim time (one-hour period; the shader's frequencies are whole cycles per hour), damped
+    // in time-lapse so a fast shot does not look frantic (a function of the playback rate, not of history)
+    const sim = app.time.sim || 0, rate = Math.abs(app.time.scale != null ? app.time.scale : 1);
+    U.uVegT.value = ((sim % 3600) + 3600) % 3600;
+    U.uWindK.value = TUNE.wind / Math.max(1, rate / 2);
     const moved = _v.copy(cam).sub(this._last).lengthSq(), first = app.time.frame < 4 || this._stamp === 0;
     // screenshot / capture mode (manual frames): exact for every camera position; live: re-survey every `step` metres
     const stepped = moved > (this._manual ? 0.01 : TUNE.step * TUNE.step) || first;
-    const sync = app.time.jumped || first || this._manual || moved > 160 * 160;
-    // live, a frame does at most ONE of: survey, generate a cell, re-fill the buffers (after a cut: all three at once)
+    const sync = first || this._manual ? true : (app.time.jumped || moved > 160 * 160) ? 'cut' : false;
+    // live, a frame does survey or generation (within TUNE.cutBudget) or a buffer re-fill; after a cut all of it at once
+    // for the cells within TUNE.cutNear
     let busy = false;
     if (stepped || (app.time.jumped && moved > 0)) {
       const t0 = performance.now();
@@ -564,9 +581,11 @@ const sys = {
     }
     this.root.visible = this.need.length > 0;
     if (!this.root.visible) { const st = this.stats; if (st.cards || st.models || st.triangles) { st.cards = 0; st.models = 0; st.triangles = 0; st.drawCalls = 0; st.modelsByGroup = [0, 0, 0, 0, 0]; } return; }
-    if (this._pending && !busy) busy = this._generate(sync) > 0 && !sync;
+    // while cells are still coming (after a live cut or a fast move), every 5th frame shows what has arrived
+    const showNow = this._dirty && this._pending && this._sinceBuild > 4;
+    if (this._pending && !busy && !showNow) busy = this._generate(sync) > 0 && !sync;
     this._sinceBuild++;
-    if (this._dirty && (sync || (!busy && (!this._pending || this._sinceBuild > 8)))) { this._rebuild(cam); if (!sync && this.stats.rebuildMs > this.stats.maxRebuildMs) this.stats.maxRebuildMs = this.stats.rebuildMs; }
+    if (this._dirty && (sync || (!busy && (!this._pending || this._sinceBuild > 4)))) { this._rebuild(cam); if (!sync && this.stats.rebuildMs > this.stats.maxRebuildMs) this.stats.maxRebuildMs = this.stats.rebuildMs; }
 
     // fake ground shadows: strength of the direct light on level ground, and where the real shadow map takes over
     const env = app.env, sky = app.getSystem('sky');
@@ -579,6 +598,67 @@ const sys = {
       cov.set(sky.shadow.center.x - app.origin.x, sky.shadow.center.z - app.origin.z, sky.shadow.radius || 250, 1);
       U.uSunShadowMap.value = sm.depthTexture; U.uSunShadowMatrix.value = key.shadow.matrix; U.uSunShadowOn.value.x = 1;
     } else { cov.w = 0; U.uSunShadowOn.value.x = 0; }
+  },
+
+  /** the battle plan's own ground gun sites (plan.aa, not attached to a ship) are kept clear of plants; cached cells are dropped */
+  _bindPlan(plan) {
+    this._planBound = plan;
+    if (!plan || !Array.isArray(plan.aa) || !this.field) return;
+    const discs = [];
+    for (const a of plan.aa) if (!a.attach && Array.isArray(a.pos)) discs.push([a.pos[0], a.pos[2], a.caliber === '5in' || a.caliber === '3in' ? 14 : 8]);
+    if (this.field.addKeepClear(discs) > 0) { this.cells.clear(); this._probe.clear(); this._stamp = 0; this._dirty = true; }
+  },
+
+  /** pure: the instances of one cell (both tiers) for queries, independent of what the renderer has cached */
+  _probeCell(cx, cz) {
+    const k = (cx + 2048) * 4096 + (cz + 2048);
+    let c = this._probe.get(k);
+    if (!c) {
+      const r = this.cells && this.cells.get(k);
+      c = { t0: (r && r.t0) || this.field.generate(cx, cz, 0), t1: (r && r.t1) || (this.minimal ? null : this.field.generate(cx, cz, 1)) };
+      if (this._probe.size > 96) this._probe.delete(this._probe.keys().next().value);
+      this._probe.set(k, c);
+    }
+    return c;
+  },
+
+  /**
+   * For the film's cameras: true when a sphere of `radius` metres round the global point `pos` is clear of every trunk
+   * and crown (crowns as ellipsoids: radius KINDS.cr x height x width, from KINDS.cb x height to the top; cane, shrubs and
+   * scrub as their card boxes).  With `out` (Vector3) it also writes the nearest clear position: pushed sideways out of
+   * the crown, or lifted over it when that is shorter.  A pure function of the position (cells are generated on demand).
+   */
+  clearOf(pos, radius = 1.5, out = null) {
+    if (out) out.copy(pos);
+    if (!this.field) return true;
+    const R = 22 + radius;
+    let clear = true;
+    const px = pos.x, py = pos.y, pz = pos.z;
+    const cur = out ? out : { x: px, y: py, z: pz };
+    for (let cz = Math.floor((pz - R) / CELL); cz <= Math.floor((pz + R) / CELL); cz++) for (let cx = Math.floor((px - R) / CELL); cx <= Math.floor((px + R) / CELL); cx++) {
+      const c = this._probeCell(cx, cz);
+      for (const D of [c.t0, c.t1]) if (D) for (let i = 0; i < D.length; i += STRIDE) {
+        const tx = D[i] + cx * CELL, tz = D[i + 2] + cz * CELL, dx = cur.x - tx, dz = cur.z - tz;
+        if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+        const K = KINDS[D[i + 6] | 0], h = D[i + 3], w = D[i + 7], ty = D[i + 1];
+        const cr = K.cr * h * w + radius, c0 = ty + K.cb * h, top = ty + h + radius;
+        const hd = Math.hypot(dx, dz);
+        let inside = false, push = 0, lift = 0;
+        if (K.group < 0) { inside = hd < cr && cur.y < top; push = cr - hd; lift = top - cur.y; }
+        else {
+          // trunk (0.5 m) below the crown, ellipsoid crown above
+          if (cur.y < c0 && cur.y > ty - radius && hd < 0.5 + radius) { inside = true; push = 0.5 + radius - hd; lift = top - cur.y; }
+          const cy = (c0 + ty + h) / 2, ry = (ty + h - c0) / 2 + radius, e = (hd / cr) * (hd / cr) + ((cur.y - cy) / ry) * ((cur.y - cy) / ry);
+          if (e < 1) { inside = true; push = Math.max(push, cr * Math.sqrt(Math.max(0, 1 - ((cur.y - cy) / ry) ** 2)) - hd); lift = Math.max(lift, cy + ry - cur.y); }
+        }
+        if (!inside) continue;
+        clear = false;
+        if (!out) return false;
+        if (push <= lift && hd > 1e-3) { cur.x += dx / hd * (push + 0.05); cur.z += dz / hd * (push + 0.05); }
+        else cur.y += lift + 0.05;
+      }
+    }
+    return clear;
   },
 
   /** plants of the generated cells within r metres of (x, z): [{ x, y, z, h, kind }] (kind = index into field KINDS) */

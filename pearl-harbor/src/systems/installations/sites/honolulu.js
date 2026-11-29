@@ -10,7 +10,8 @@ export function buildHonolulu(L, R) {
   L.site(Hn, 'Honolulu harbor and downtown', tx + 200, tz - 200, 2600, { text: 'City of about 180,000; nothing taller than Aloha Tower.' });
   const tower = L.add({ site: Hn, id: 'aloha_tower', name: G.aloha_tower.name, kind: 'tower', type: 'tower', style: 'aloha', x: tx, z: tz, h: 40, L: 12, W: 12, H: G.aloha_tower.heightM, col: 'white', src: 'geography:aloha_tower', basis: G.aloha_tower.basis });
   if (tower) L.place('aloha_tower', 'Aloha Tower', tower.x, tower.z, 'Ten-storey clock tower of 1926 at Piers 9-11, the tallest building in the Territory.', 250);
-  L.place('honolulu', 'Honolulu', tx + 600, tz - 500, 'Low-rise city between the mountains and the sea. Some 40 explosions in the city that morning were almost all American anti-aircraft shells.', 3000);
+  L.place('honolulu_city', 'Honolulu', tx + 600, tz - 500, 'Low-rise city between the mountains and the sea. Some 40 explosions in the city that morning were almost all American anti-aircraft shells.', 3000);
+  L.alias('honolulu', 'honolulu_city');   // data baked against the old place id (people's ambient town crowd); 'honolulu' is USS Honolulu in the registry
 
   // waterfront transit sheds: long corrugated sheds parallel to the quay edge on the city side of the harbor
   { const [cx, cz] = at('honolulu_harbor'), n = [0.643, -0.766];

@@ -28,7 +28,8 @@ export const cloudShadow = {
   a: new Float32Array([0, 0, 0, 0]),       // xy: cover-map origin in render space (m), z: 1 / cover-map span, w: strength (0 = off)
   b: new Float32Array([0, 0, 1350, 0]),    // xy: horizontal run of the light ray per metre of height, z: mid-cloud altitude (m), w: 1 / tile size
   c: new Float32Array([0, 0, 0, 0]),       // xy: tile offset (origin + drift, in tiles), z: lowland growth, w: darkness (optical depth scale)
-  d: new Float32Array([0, 300, 0, 0]),     // x: warp of the tile lookup by the cover map's alpha, y: fade height below the layer (m)
+  d: new Float32Array([0, 300, 0, 0]),     // x: warp of the tile lookup by the cover map's alpha, y: fade height below the layer (m),
+                                           // w: distance (m) beyond which no shadow is drawn (0 = 190 km, how far the clouds are marched)
 };
 
 let installed = false;
@@ -104,6 +105,11 @@ export function installAtmosphere() {
   uniform vec4 phCloudD;
   float phCloudShadow( vec3 vp ) {
     if ( phCloudA.w <= 0.0 ) return 1.0;
+    // no shadow of a cloud that is not drawn: the clouds are marched to 190 km, so far views (the island from 100-300 km, the
+    // sea under the tactical plates) showed the repeating shadow mask without any cloud above it
+    float phFar = phCloudD.w > 0.0 ? phCloudD.w : 190000.0;
+    float phFade = 1.0 - smoothstep( 0.6 * phFar, phFar, length( vp ) );
+    if ( phFade <= 0.0 ) return 1.0;
     vec3 wp = cameraPosition + vp * mat3( viewMatrix );
     float rise = phCloudB.z - wp.y;
     vec2 q = wp.xz + phCloudB.xy * max( rise, 0.0 );          // where the ray toward the light crosses the middle of the cloud layer
@@ -113,7 +119,7 @@ export function installAtmosphere() {
     vec4 t = texture2D( phCloudTile, q * phCloudB.w - phCloudC.xy + ( w.a - 0.5 ) * phCloudD.x );
     float x = c * 5.0 - 1.0;                                    // the mask's channels hold cover 0.2, 0.4, 0.6, 0.8
     float tau = x < 0.0 ? t.r * ( x + 1.0 ) : ( x < 1.0 ? mix( t.r, t.g, x ) : ( x < 2.0 ? mix( t.g, t.b, x - 1.0 ) : mix( t.b, t.a, min( x - 2.0, 1.0 ) ) ) );
-    return mix( 1.0, exp( - tau * phCloudC.w ), phCloudA.w * smoothstep( 0.0, phCloudD.y, rise ) );
+    return mix( 1.0, exp( - tau * phCloudC.w ), phCloudA.w * smoothstep( 0.0, phCloudD.y, rise ) * phFade );
   }
 #endif`;
 

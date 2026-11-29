@@ -231,7 +231,7 @@ void main() {
   } else if (part == 7 && uDressFlags[dress].x > 0.5) {
     float cx = sign(position.x) * 0.195; rest = vec3(cx + (position.x - cx) * 1.2, position.y, position.z * 1.2);       // sleeve
   } else if (part == 8 && uDressFlags[dress].y > 0.5 && uDressFlags[dress].y < 1.5) {
-    float cx = sign(position.x) * 0.085, k = mix(1.12, 1.6, smoothstep(0.5, 0.1, position.y)); rest = vec3(cx + (position.x - cx) * k, position.y, position.z * k);   // trouser leg (bell-bottomed)
+    float cx = sign(position.x) * 0.085, k = mix(1.1, 1.3, smoothstep(0.45, 0.08, position.y)); rest = vec3(cx + (position.x - cx) * k, position.y, position.z * k);   // trouser leg (bell-bottomed; a modest flare: more reads as flapping hems at hero range)
   } else if (part == 2 && uDressFlags[dress].y > 1.5 && position.y < 0.96) {
     float cx = sign(position.x) * 0.085, k = mix(1.5, 2.3, smoothstep(0.95, 0.5, position.y)); rest = vec3(cx + (position.x - cx) * k, position.y, position.z * k * 0.92);   // skirt
   } else if (part == 6) {
@@ -327,10 +327,12 @@ void main() {
     a = smoothstep(hw + soft, hw - 0.5 * soft, x) * smoothstep(-0.1, 0.03, vUv.x) * step(s, 1.01);
     a *= vK.y * phDirect();
   } else if (vK.x < 1.5) {
-    float r = length(vUv.xy) * 2.0 / vUv.w;
-    float wv = 0.5 + 0.5 * sin(r * 11.0 - uTime * 3.2 + vK.z * 40.0);
-    a = r > 1.0 ? 0.0 : vK.y * wv * wv * smoothstep(1.0, 0.55, r) * smoothstep(0.12, 0.4, r);
-    col = vec3(0.75) * phIrradiance(vec3(0.0, 1.0, 0.0));
+    // a swimmer's disturbance of the surface: broken, uneven rings (angular wobble), faint - not a target painted on the sea
+    float r = length(vUv.xy) * 2.0 / vUv.w, an = atan(vUv.y, vUv.x);
+    float rw = r * (1.0 + 0.16 * sin(an * 3.0 + vK.z * 17.0) + 0.09 * sin(an * 7.0 - uTime * 0.7 + vK.z * 5.0));
+    float wv = 0.5 + 0.5 * sin(rw * 13.0 - uTime * 2.6 + vK.z * 40.0), br = 0.55 + 0.45 * sin(an * 5.0 + rw * 4.0 + vK.z * 9.0);
+    a = r > 1.0 ? 0.0 : vK.y * wv * wv * br * smoothstep(1.0, 0.45, r) * smoothstep(0.1, 0.35, r);
+    col = vec3(0.6) * phIrradiance(vec3(0.0, 1.0, 0.0));
   } else {
     float r = length(vec2((vUv.x - 0.5 * vUv.z) / (0.5 * vUv.z + 0.3), vUv.y * 2.0 / vUv.w));
     a = vK.y * (1.0 - smoothstep(0.5, 1.0, r)) * phDirect();
@@ -342,26 +344,35 @@ void main() {
 
 const BOAT_VERT = /* glsl */`
 ${VERT_PARS}
+${SHADOW_VERT_PARS}
 attribute vec3 color;
 attribute vec4 iB0; attribute vec4 iB1;
 varying vec3 vNormal; varying vec3 vColor;
 void main() {
   float c = cos(iB1.x), s = sin(iB1.x), L = iB0.w;
+#ifdef PH_CAR
+  vec3 p = position;          // a car: modelled in metres
+#else
   vec3 p = vec3(position.x * L, position.y * (0.6 + L * 0.035), position.z * L);
+#endif
   vec3 w = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) + iB0.xyz;
   vNormal = vec3(normal.x * c - normal.z * s, normal.y, normal.x * s + normal.z * c); vColor = color;
-  vec4 mvPosition = modelViewMatrix * vec4(w, 1.0);
+  vec4 worldPosition = modelMatrix * vec4(w, 1.0);
+  vec4 mvPosition = viewMatrix * worldPosition;
   gl_Position = projectionMatrix * mvPosition;
+  ${SHADOW_VERT}
   ${VERT_END}
 }`;
 const BOAT_FRAG = /* glsl */`
 ${FRAG_PARS}
-${GLSL_LIGHTING}
+${SHADOW_FRAG_PARS}
 varying vec3 vNormal; varying vec3 vColor;
 void main() {
   ${FRAG_BEGIN}
   vec3 n = normalize(vNormal);
-  gl_FragColor = vec4(vColor * phIrradianceWrap(n, 0.5), 1.0);
+  // wrap-lit like phIrradianceWrap(n, 0.5), with the key light shaded by the shadow map (a boat under a hull) and the clouds
+  float sN = max((dot(n, uSunDir) + 0.5) / 1.5, 0.0), mN = max((dot(n, uMoonDir) + 0.5) / 1.5, 0.0);
+  gl_FragColor = vec4(vColor * ((uSunColor * sN + uMoonColor * mN) * phDirect() + phAmbient(n)), 1.0);
   ${FRAG_END}
 }`;
 
@@ -378,6 +389,42 @@ function boatGeometry() {
   for (const z of [-0.3, -0.16, -0.02, 0.12, 0.26]) { const hb = 0.118, a = v(-hb, 0.56, z - 0.012, 0, 1, 0, wood), b = v(hb, 0.56, z - 0.012, 0, 1, 0, wood), c = v(-hb, 0.56, z + 0.012, 0, 1, 0, wood), d = v(hb, 0.56, z + 0.012, 0, 1, 0, wood); idx.push(a, c, b, b, c, d); }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+  g.setIndex(idx); g.userData.triangles = idx.length / 3;
+  return g;
+}
+
+/**
+ * A late-1930s four-door sedan in metres, model frame (nose -Z): Welch and Taylor's Buick.  Boxes and octagonal wheels,
+ * per-vertex colours (dark paint, glass, black tyres, bright bumpers): it is seen from 30-90 m, in passing.
+ */
+function carGeometry() {
+  const P = [], N = [], Cc = [], idx = [];
+  const paint = lin(0x23262b), glass = lin(0x161a1e), tyre = lin(0x0d0d0d), chrome = lin(0x9a9a96), grille = lin(0x55534f);
+  const quad = (a, b, c, d, n, col) => { const i = P.length / 3; for (const v of [a, b, c, d]) { P.push(...v); N.push(...n); Cc.push(...col); } idx.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+  // box with optional taper of the top face (dxT, dzT0, dzT1 shrink the top in x and at each end)
+  const box = (x0, x1, y0, y1, z0, z1, col, o = {}) => {
+    const tx = o.tx || 0, tz0 = o.tz0 || 0, tz1 = o.tz1 || 0, top = o.top || col, side = o.side || col;
+    const A = [x0, y0, z0], B = [x1, y0, z0], C2 = [x1, y0, z1], D = [x0, y0, z1];
+    const E = [x0 + tx, y1, z0 + tz0], F = [x1 - tx, y1, z0 + tz0], G = [x1 - tx, y1, z1 - tz1], H = [x0 + tx, y1, z1 - tz1];
+    quad(E, H, G, F, [0, 1, 0], top);
+    quad(A, E, F, B, [0, 0.35, -1], o.front || side); quad(C2, G, H, D, [0, 0.35, 1], o.back || side);
+    quad(D, H, E, A, [-1, 0.2, 0], side); quad(B, F, G, C2, [1, 0.2, 0], side);
+  };
+  box(-0.9, 0.9, 0.34, 0.98, -2.42, 2.38, paint, { tz0: 0.12, tz1: 0.25, front: grille });          // body
+  box(-0.47, 0.47, 0.98, 1.06, -2.3, -0.75, paint, { tx: 0.06, tz0: 0.1 });                         // bonnet crown
+  box(-0.84, 0.84, 0.98, 1.56, -0.62, 1.42, glass, { tx: 0.1, tz0: 0.32, tz1: 0.38, top: paint });  // cabin: glass sides, painted roof
+  box(-0.96, -0.66, 0.3, 0.86, -2.2, -1.12, paint, { tx: 0.04, tz0: 0.18, tz1: 0.1 }); box(0.66, 0.96, 0.3, 0.86, -2.2, -1.12, paint, { tx: 0.04, tz0: 0.18, tz1: 0.1 });   // front wings
+  box(-0.97, -0.7, 0.3, 0.84, 1.1, 2.12, paint, { tx: 0.04, tz0: 0.1, tz1: 0.2 }); box(0.7, 0.97, 0.3, 0.84, 1.1, 2.12, paint, { tx: 0.04, tz0: 0.1, tz1: 0.2 });       // rear wings
+  box(-0.95, 0.95, 0.3, 0.42, -2.6, -2.44, chrome); box(-0.95, 0.95, 0.3, 0.42, 2.4, 2.56, chrome);                                              // bumpers
+  for (const [wx, wz] of [[-0.8, -1.62], [0.8, -1.62], [-0.8, 1.6], [0.8, 1.6]]) {                                                               // wheels
+    const r = 0.36, hw = 0.11, n = 8, sx = Math.sign(wx), ring = [];
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; ring.push([Math.sin(a) * r, 0.36 + Math.cos(a) * r]); }
+    for (let k = 0; k < n; k++) { const [z0, y0] = ring[k], [z1, y1] = ring[(k + 1) % n], a = ((k + 0.5) / n) * Math.PI * 2; quad([wx - hw, y0, wz + z0], [wx - hw, y1, wz + z1], [wx + hw, y1, wz + z1], [wx + hw, y0, wz + z0], [0, Math.cos(a), Math.sin(a)], tyre); }
+    const i0 = P.length / 3; for (const [z, y] of ring) { P.push(wx + sx * hw, y, wz + z); N.push(sx, 0, 0); Cc.push(...tyre); }
+    for (let k = 1; k < n - 1; k++) idx.push(i0, i0 + k, i0 + k + 1);
+  }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N.map((v, i) => v), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
   g.setIndex(idx); g.userData.triangles = idx.length / 3;
   return g;
 }
@@ -420,14 +467,18 @@ export function createCrowd(app, o = {}) {
   const decals = new THREE.Mesh(dg, dmat); decals.frustumCulled = false; decals.receiveShadow = true; decals.renderOrder = 3; decals.name = 'people-decals'; dg.instanceCount = 0; root.add(decals);
   // boats
   const bg = boatGeometry(), bcap = 64, b0 = inst(bg, 'iB0', bcap), b1 = inst(bg, 'iB1', bcap);
-  const bmat = new THREE.ShaderMaterial({ name: 'ph-crowd-boat', uniforms: app.makeUniforms({}), vertexShader: BOAT_VERT, fragmentShader: BOAT_FRAG, fog: true, side: THREE.DoubleSide });
-  const boats = new THREE.Mesh(bg, bmat); boats.frustumCulled = false; boats.name = 'people-boats'; bg.instanceCount = 0; root.add(boats);
+  const bmat = new THREE.ShaderMaterial({ name: 'ph-crowd-boat', uniforms: lit({}), vertexShader: BOAT_VERT, fragmentShader: BOAT_FRAG, fog: true, lights: true, side: THREE.DoubleSide });
+  const boats = new THREE.Mesh(bg, bmat); boats.frustumCulled = false; boats.receiveShadow = true; boats.name = 'people-boats'; bg.instanceCount = 0; root.add(boats);
+  // cars (a vehicle prop: Welch and Taylor's Buick); same shader as the boats, modelled in metres
+  const cg = carGeometry(), ccap = 8, c0 = inst(cg, 'iB0', ccap), c1 = inst(cg, 'iB1', ccap);
+  const cmat = new THREE.ShaderMaterial({ name: 'ph-crowd-car', defines: { PH_CAR: 1 }, uniforms: lit({}), vertexShader: BOAT_VERT, fragmentShader: BOAT_FRAG, fog: true, lights: true, side: THREE.DoubleSide });
+  const cars = new THREE.Mesh(cg, cmat); cars.frustumCulled = false; cars.receiveShadow = true; cars.name = 'people-cars'; cg.instanceCount = 0; root.add(cars);
   app.world.add(root);
 
-  let ax = 0, ay = 0, az = 0, nd = 0, nb = 0;
+  let ax = 0, ay = 0, az = 0, nd = 0, nb = 0, nc = 0;
   const crowd = {
-    root, levels, cap, caps, material: mat, materialFar: matFar, texture: tex, triangles: [0, 1, 2].map((i) => levels[i].tris), stats: { hero: 0, mid: 0, far: 0, decals: 0, boats: 0, triangles: 0, calls: 0 },
-    begin(anchor) { ax = anchor.x; ay = anchor.y; az = anchor.z; root.position.set(ax, ay, az); levels[0].n = levels[1].n = levels[2].n = 0; nd = 0; nb = 0; },
+    root, levels, cap, caps, material: mat, materialFar: matFar, texture: tex, triangles: [0, 1, 2].map((i) => levels[i].tris), stats: { hero: 0, mid: 0, far: 0, decals: 0, boats: 0, cars: 0, triangles: 0, calls: 0 },
+    begin(anchor) { ax = anchor.x; ay = anchor.y; az = anchor.z; root.position.set(ax, ay, az); levels[0].n = levels[1].n = levels[2].n = 0; nd = 0; nb = 0; nc = 0; },
     /** true when the level (or a coarser one) still has room */
     add(level, O, p) {
       let L = levels[level];
@@ -450,6 +501,11 @@ export function createCrowd(app, o = {}) {
       if (nb >= bcap) return; const i = nb++ * 4;
       b0.array[i] = x - ax; b0.array[i + 1] = y - ay; b0.array[i + 2] = z - az; b0.array[i + 3] = length; b1.array[i] = heading;
     },
+    /** a car standing on the ground at (x, y, z), nose along headingRad (same convention as boat) */
+    car(x, y, z, heading) {
+      if (nc >= ccap) return; const i = nc++ * 4;
+      c0.array[i] = x - ax; c0.array[i + 1] = y - ay; c0.array[i + 2] = z - az; c0.array[i + 3] = 1; c1.array[i] = heading;
+    },
     end() {
       let tris = 0, calls = 0;
       for (const L of levels) {
@@ -458,9 +514,10 @@ export function createCrowd(app, o = {}) {
       }
       dg.instanceCount = nd; decals.visible = nd > 0; if (nd) { for (const at of [d0, d1, d2, d3]) { at.clearUpdateRanges(); at.addUpdateRange(0, nd * 4); at.needsUpdate = true; } calls++; tris += nd * 2; }
       bg.instanceCount = nb; boats.visible = nb > 0; if (nb) { for (const at of [b0, b1]) { at.clearUpdateRanges(); at.addUpdateRange(0, nb * 4); at.needsUpdate = true; } calls++; tris += nb * bg.userData.triangles; }
-      const s = crowd.stats; s.hero = levels[0].n; s.mid = levels[1].n; s.far = levels[2].n; s.decals = nd; s.boats = nb; s.triangles = tris; s.calls = calls;
+      cg.instanceCount = nc; cars.visible = nc > 0; if (nc) { for (const at of [c0, c1]) { at.clearUpdateRanges(); at.addUpdateRange(0, nc * 4); at.needsUpdate = true; } calls++; tris += nc * cg.userData.triangles; }
+      const s = crowd.stats; s.hero = levels[0].n; s.mid = levels[1].n; s.far = levels[2].n; s.decals = nd; s.boats = nb; s.cars = nc; s.triangles = tris; s.calls = calls;
     },
-    dispose() { app.world.remove(root); for (const L of levels) L.g.dispose(); dg.dispose(); bg.dispose(); mat.dispose(); matFar.dispose(); dmat.dispose(); bmat.dispose(); tex.dispose(); },
+    dispose() { app.world.remove(root); for (const L of levels) L.g.dispose(); dg.dispose(); bg.dispose(); cg.dispose(); mat.dispose(); matFar.dispose(); dmat.dispose(); bmat.dispose(); cmat.dispose(); tex.dispose(); },
   };
   void NBONES; void NCLIPS;
   return crowd;

@@ -50,10 +50,18 @@ export const SOLID = new Set(['hangar', 'hangar2', 'shed', 'saw', 'block', 'hipb
 export const DECAL = new Set(['apron', 'runway', 'field']);
 const TARGET_KINDS = new Set(['hangar', 'barracks', 'tank', 'shop', 'warehouse', 'hospital', 'tower', 'building', 'hq']);
 
+/** label / chart rank of the places (1 major: labelled from afar; 2 in the area; 3 close up) - carried as info.rank */
+export const PLACE_RANK = {
+  ford_island_nas: 1, battleship_row: 1, navy_yard: 1, hickam_field: 1, wheeler_field: 1, schofield_barracks: 1, kaneohe_nas: 1,
+  ewa_mcas: 1, bellows_field: 1, haleiwa_field: 1, honolulu_city: 1,
+  dry_dock_1: 2, ten_ten_dock: 2, submarine_base: 2, hospital_point: 2, fuel_farm_upper: 2, harbor_entrance: 2, aloha_tower: 2, fort_shafter: 2,
+  fuel_farm_lower: 3,
+};
+
 export function createLayout(app) {
   const Hf = app.height;
   const L = {
-    objects: [], sites: [], quays: [], dryDocks: [], aprons: [], parkingRows: [], runways: [], places: [], warnings: [], notes: [],
+    objects: [], sites: [], quays: [], dryDocks: [], aprons: [], parkingRows: [], runways: [], places: [], aliases: [], warnings: [], notes: [],
     ll(lat, lon) { const p = toWorld(lat, lon); return [p.x, p.z]; },
     isWater: (x, z) => Hf.isWater(x, z),
     hAt: (x, z) => Hf.at(x, z),
@@ -77,7 +85,7 @@ export function createLayout(app) {
     },
     place(id, name, x, z, info = '', radius = 300, y = null) {
       const ll = toLatLon(x, z);
-      L.places.push({ id, name, x: r1(x), y: r1(y == null ? Math.max(0, Hf.at(x, z)) : y), z: r1(z), lat: +ll.lat.toFixed(5), lon: +ll.lon.toFixed(5), radius, info });
+      L.places.push({ id, name, x: r1(x), y: r1(y == null ? Math.max(0, Hf.at(x, z)) : y), z: r1(z), lat: +ll.lat.toFixed(5), lon: +ll.lon.toFixed(5), radius, rank: PLACE_RANK[id] || 3, info });
     },
 
     /**
@@ -134,6 +142,63 @@ export function createLayout(app) {
         const o = L.add({ ...base, id: `${base.id}_${made + 1}`, x, z, h: hh, L: s[0], W: s[1], H: s[2], optional: true, gap: base.gap == null ? 6 : base.gap, v: Math.floor(hash(seed, i, 8) * 8) });
         if (o) made++;
       }
+      return made;
+    },
+
+    /**
+     * A former id of a place, kept in data/installations.json as a record { id, aliasOf, ... } with the place's position so
+     * that data baked against the old id still resolves; never registered as an entity (the id may belong to something
+     * else in the registry).
+     */
+    alias(id, ofId) { L.aliases.push([id, ofId]); },
+
+    /**
+     * Quarters on a street grid (deterministic): streets every `S` m across the area (constant v, running along `hdg`),
+     * houses on both sides fronting them at a regular setback (centre `d` m from the street centre line), lots `lot` m wide in
+     * blocks of `perBlock` with a `gap` for the cross streets.  Exactly `n` houses (ids base.id_1..n), nearest lots to
+     * the centre first; lots in water, on steep ground or on other buildings are skipped.  The spacing is chosen so that
+     * the terrain's street inference (terrain/layout41.js: lanes at least 56 m apart, in the emptiest lane) finds these
+     * streets: back yards are narrow and occupied, streets are the only empty lanes.
+     */
+    grid(base, n, cx, cz, Lr, Wr, hdg, { seed = 1, S = 60, d = 20, lot = 24, perBlock = 5, gap = 22, sizes = [[16, 11, 3.6]], streetsOf = null } = {}) {
+      const [ax, az] = dirOf(hdg), [bx, bz] = rightOf(hdg);
+      const blockL = lot * perBlock + gap, lots = [];
+      const nb = Math.max(1, Math.round(Lr / blockL)), ns = Math.max(1, Math.round(Wr / S));
+      const u0 = -nb * blockL / 2, v0 = -ns * S / 2;
+      for (let k = 0; k < ns; k++) for (const side of [1, -1]) {
+        // street k + 1 lies at v0 + (k + 1) S; the row facing street k sits at +d, the row facing street k + 1 at -d
+        const v = side > 0 ? v0 + k * S + d : v0 + (k + 1) * S - d;
+        for (let b = 0; b < nb; b++) for (let i = 0; i < perBlock; i++) {
+          const u = u0 + b * blockL + gap / 2 + (i + 0.5) * lot;
+          lots.push({ u, v, side, r: Math.hypot(u / Lr, v / Wr) });
+        }
+      }
+      lots.sort((p, q) => p.r - q.r || p.u - q.u || p.v - q.v);
+      // streetsOf(objects) -> [{ a, b, w }]: the street inference the terrain will run (terrain/layout41.js).  Lots a street
+      // would run through are given up and the house moves to the next free lot (ids are kept), until the streets settle.
+      const segD = (px, pz, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez; const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - a[0]) * ex + (pz - a[1]) * ez) / l2)) : 0; return Math.hypot(px - a[0] - ex * t, pz - a[1] - ez * t); };
+      const clipped = (o, streets) => { const P = [[o.x, o.z], ...corners(o.x, o.z, o.L + 2, o.W + 2, o.h)]; for (const st of streets) for (const p of P) if (segD(p[0], p[1], st.a, st.b) < st.w / 2 + 0.5) return true; return false; };
+      const bad = new Set();
+      let made = 0;
+      for (let pass = 0; pass < 6; pass++) {
+        for (let k = L.objects.length - 1; k >= 0; k--) if (L.objects[k].site === base.site && L.objects[k].id.startsWith(base.id + '_')) L.objects.splice(k, 1);
+        made = 0;
+        for (let i = 0; i < lots.length && made < n; i++) {
+          if (bad.has(i)) continue;
+          const q = lots[i], s = sizes[Math.floor(hash(seed, i, 5) * sizes.length)];
+          const x = cx + ax * q.u + bx * q.v, z = cz + az * q.u + bz * q.v;
+          const o = L.add({ ...base, id: `${base.id}_${made + 1}`, x, z, h: hdg, L: s[0], W: s[1], H: s[2], front: q.side > 0 ? 'left' : 'right', optional: true, maxRelief: 3, gap: 2, v: Math.floor(hash(seed, i, 8) * 8) });
+          if (o) { o._lot = i; made++; }
+        }
+        if (!streetsOf) break;
+        const streets = streetsOf(L.objects.filter((o) => o.site === base.site));
+        let moved = 0;
+        for (const o of L.objects) if (o._lot != null && o.id.startsWith(base.id + '_') && clipped(o, streets)) { bad.add(o._lot); moved++; }
+        if (!moved) break;
+        L.notes.push(`${base.id}: pass ${pass + 1}, ${moved} lots given up to the inferred streets`);
+      }
+      for (const o of L.objects) delete o._lot;
+      if (made < n) L.warnings.push(`${base.id}: only ${made} of ${n} lots on dry free ground`);
       return made;
     },
 
@@ -216,7 +281,8 @@ export function createLayout(app) {
       const targets = L.objects.filter((o) => SOLID.has(o.type) && TARGET_KINDS.has(o.kind) && o.type !== 'house' && o.type !== 'tent')
         .map((o) => ({ id: o.id, base: o.site, kind: o.kind, x: o.x, y: o.y, z: o.z, headingDeg: o.h, length: o.L, width: o.W, height: o.H, name: o.name }));
       const siteOut = L.sites.map((s) => ({ ...s, count: L.objects.filter((o) => o.site === s.id).length }));
-      return { meta, sites: siteOut, places: L.places, quays: L.quays, dryDocks: L.dryDocks, aprons: L.aprons, parkingRows: L.parkingRows, runways: L.runways, targets, objects: L.objects };
+      const aliasOut = L.aliases.map(([id, of]) => { const p = L.places.find((q) => q.id === of); return p ? { ...p, id, aliasOf: of, info: `Former id of ${of} (not registered).` } : null; }).filter(Boolean);
+      return { meta, sites: siteOut, places: [...L.places, ...aliasOut], quays: L.quays, dryDocks: L.dryDocks, aprons: L.aprons, parkingRows: L.parkingRows, runways: L.runways, targets, objects: L.objects };
     },
   };
   return L;

@@ -22,7 +22,7 @@ dev/scenes/veg_lineup.js     fixture: every kind as full model and as card, side
 | koa / ohia forest tree, eucalyptus | `forest` (morph pair) | mountain forest, gulches, Schofield / Wheeler avenues (eucalyptus also stands in for Norfolk pine) |
 | hibiscus shrub / hedge, banana clump | cards only | house foundations and barracks walls, back yards |
 | wild scrub bush (koa haole, lantana) | cards only | dry and mesic open country, kiawe scrub |
-| sugar cane (a piece of the standing crop) | cards only | cane land within about 150 m of the camera |
+| sugar cane (a piece of the standing crop: jointed stalks, dry trash below, arching leaf crowns, 3-4.2 m) | cards only | cane land within about 150 m of the camera, in the terrain's blocks, off its haul roads |
 
 The **mountain forest canopy** is not a separate layer: within 440 m of the camera the forest class is filled with
 close-set trees (one per 9 m or so; cards, a hashed few of them full models) whose crowns close over the forest-green
@@ -49,7 +49,9 @@ light through the leaves toward the sun, baked occlusion in the vertex colours, 
 alpha-to-coverage where the tier has MSAA (alpha test otherwise). Foliage reads the scene's sun shadow map by hand
 (one hardware-PCF tap pushed 0.8 m toward the sun: crowns shade themselves and stand in building shadows), the
 terrain's baked mountain shadow per instance, and the cloud-shadow hook. Wind: trunk bend with slow gusts and leaf
-flutter in the vertex shader from `uTime` (ambient clock) and `uWind` (`app.env.wind`; trade wind from about 040).
+flutter in the vertex shader from `uVegT` = sim time modulo one hour (all sway frequencies are whole cycles per hour,
+so the wrap is seamless: a pure function of sim time, the same frame after any seek) and `uWind` (`app.env.wind`; trade
+wind from about 040); the amplitude is divided by max(1, |time.scale| / 2) so time-lapse shots do not look frantic.
 
 ## Placement (field.js)
 
@@ -65,7 +67,8 @@ flutter in the vertex shader from `uTime` (ambient clock) and `uWind` (`app.env.
   plantings derived from the buildings - a yard tree, foundation shrubs and now and then a banana clump per house;
   rows of palms and a hedge line along barracks, wards and quadrangles; a shade tree off their ends;
 - the terrain's 1941 ground plan (`terrain.ground.layout`, optional): avenue trees along the inferred base streets
-  (one species per street), roadside trees along the cross-country roads through field and open country;
+  (one species per street, set back so that a full-grown crown stays off the asphalt), roadside trees along the
+  cross-country roads through field and open country (likewise set back);
 - the plantings the research names (`GROVES` and the blocks below it in field.js).
 
 Rules in short: no trees in cane or pineapple except along roads, in the gulches (forest class) and ironwood /
@@ -76,11 +79,27 @@ get no belt (mud flat, fishpond and cane in 1941 - today's mangrove is modern); 
 and coconut, leeward shores kiawe and coconut.
 
 Every instance is rejected if it stands in water or below +0.75 m, on a slope too steep for it, within its clearance
-of a building footprint, on an apron, inside a runway's flight strip (55 m either side, 130 m beyond the ends; 70 m for
-grass fields), in a parking row, at a dry dock, quay or radar site (58 m), on a paved skirt, street, road or railway of
-the ground plan, at a vignette anchor or a ground-defence cluster, or closer than 2.6 m to another trunk (8 m when one
-of the two has a wide crown). `tools/veg-check.mjs` asserts all of it against the data, independently of the spatial
-hash, at 23 viewpoints.
+of a building footprint, or closer than 2.6 m to another trunk (8 m when one of the two has a wide crown). Against
+paved and working ground the test counts the plant's **visible extent** (`KINDS[k].cr` x height x width: the crown
+radius of a tree, the card half-width + 2 m of cane, + 0.5 m of other cards): no crown or cane card reaches onto a road
+or the railway (drawn half-width + 0.6 m), a base street, an apron, a runway's flight strip (55 m either side, 130 m
+beyond the ends; 70 m for grass fields), a parking row, a dry dock, quay, ship berth (`data/ships.json`), radar site
+(58 m) or the terrain's hardstands, ramps, berms and yard paving; a crown may shade a building's paved skirt (20 % of
+it counts). Kept clear for **people and guns**: every point a vignette's crowd stands at, gathers at or runs to (its
+directives' `at` / `go` / stretcher ends / gun positions, each with its radius + 4 m, resolved from installation
+objects, places, aprons and parking rows), the anchors of ship vignettes, the ambient town crowds, the small ground AA
+clusters of `data/ground.json` whole and, at run time, every ground gun site of the battle plan (`plan.aa`, 8 m;
+14 m for 3 and 5 inch). `tools/veg-check.mjs` asserts all of it independently of the spatial hash at 23 viewpoints,
+including eight points round every plant within 500 m tested with the terrain's `surfaceAt` (no crown or card on
+road, rail or asphalt) and the keep-clear discs.
+
+**Cane blocks**: the terrain paints the 1941 cane as 330 x 250 m blocks (rotated 20 deg, warped by noise) with haul
+roads along the block edges and about one block in eight cut to red soil. field.js evaluates the same function in
+float32 (`caneBlockAt`, a copy of the shader's `phHash12` / `phNoise2`), so the standing cane stays 2 m (card edge) off
+the painted haul roads and cut blocks stay bare.
+
+**Open pasture**: around Opana (research: "pasture on a spur ... with an open view north") natural trees thin to 5 %
+within 900 m of a point 250 m north of the radar, back to normal over the outer quarter (`OPEN`, `openAt`).
 
 ```
 node --import ./tools/node-three.mjs tools/veg-check.mjs                                   # tables + invariants
@@ -93,24 +112,32 @@ kind (+0.5 = may tint toward the terrain), width multiplier, near range, far ran
 ## Runtime (index.js)
 
 - Cells are generated lazily around the camera: tier 0 (trees) out to the far range, tier 1 (close detail) out to
-  440 m, with a 150 m prefetch ring; one cell per frame at most (measured 0.1-0.6 ms for a tree cell,
-  0.6-2.5 ms for a detail cell, node), everything at once on the first frames, after `time.jumped`, after a camera jump
-  of more than 160 m and in screenshot mode (`manual=1`). Cells sort their instances by far range, so "what is visible
+  440 m, with a 150 m prefetch ring, nearest first. Everything at once on the first frames and in screenshot mode
+  (`manual=1`). After a live cut (`time.jumped`) or a camera jump of more than 160 m: the cells within `cutNear` (700 m)
+  at once, the rest within `cutBudget` (3 ms) per frame, the buffers re-filled every fifth frame meanwhile, so far trees
+  arrive nearest first over a few frames instead of stalling the cut frame (perf round: 100-780 ms cut frames). Live
+  otherwise: cells within the same 3 ms budget per frame (at least one). Cells sort their instances by far range, so "what is visible
   from distance d" is a prefix. Cached cells are bounded (`TUNE.maxCells`, least recently needed dropped first).
 - The instance buffers (one interleaved buffer for cards + shadows, one per model group) are re-filled when the camera
   has moved 24 m or a cell arrived; positions are written relative to an anchor snapped to 1024 m (floating-origin
   rule). Nothing else happens per frame except a dozen uniform updates.
-- Stateless: nothing depends on the history of frames; sim time enters only through the sun and `uTime`.
+- Stateless: what a cell holds is a pure function of position (and of the battle plan's gun sites); sim time enters
+  through the sun and `uVegT`. Only how many cells a live frame makes depends on the clock (never their content).
 
 ### Public API - `app.getSystem('vegetation')`
 
 | member | description |
 | --- | --- |
 | `stats` | `{ initMs, kitMs, cards, models, modelsByGroup[5], cells, cached, generated, rebuilds, rebuildMs, genMs, triangles, drawCalls, maxSurveyMs, maxGenMs, maxRebuildMs }` |
-| `field` | the placement field: `generate(cx, cz, tier)`, `blockedAt(x, z, pad)`, `wetAt(x, z)`, `maskAt(x, z)`, `classAt(x, z)`, `siteAt`, `groveAt`, `stats` |
+| `field` | the placement field: `generate(cx, cz, tier)`, `blockedAt(x, z, pad, ext)`, `addKeepClear([[x, z, r]..])`, `keepClear` (the people / gun discs), `openAt(x, z)`, `wetAt(x, z)`, `maskAt(x, z)`, `classAt(x, z)`, `siteAt`, `groveAt`, `stats` |
 | `treesNear(x, z, r)` | plants of the generated cells within `r` metres: `[{ x, y, z, h, kind }]` (kind = index into `KINDS` of field.js) |
+| `clearOf(pos, radius = 1.5, out?)` | for the film's cameras: true when a sphere round the global point is clear of every trunk and crown (crown ellipsoids from `KINDS.cr` / `cb`, cards as boxes). With `out` (Vector3) it also writes the nearest clear position (pushed sideways out of the crown, or lifted over it when that is shorter). Pure function of the position: missing cells are generated on demand, whatever the renderer has cached |
 | `kit` | `{ groups, leafTex, atlas, KA, KB }` |
 | `TUNE` | tunables (below) |
+
+Module exports for tools: field.js `createField`, `caneBlockAt(x, z)` (the terrain's cane block: `{ tone, edge }`),
+`KINDS` (with `cr` crown radius / height and `cb` crown bottom / height), `KIND`, `CELL`, `STRIDE`, `NEAR_MAX`,
+`FAR_MAX`, `DETAIL_MAX`, `hash`; kit.js `buildKit`, `BUILDERS` (the five geometry builders: `metrics()` of each shape).
 
 No events. Tolerates a missing terrain system (loads the class rasters itself; no ground plan, no terrain tint, no
 mountain shadow), missing installations (no authored plantings, no exclusions), a missing sky (no shadow-map lookups).
@@ -119,8 +146,9 @@ avoid decoding them twice), `shadowTex` (the baked mountain shadow) and `ground.
 
 ### Tunables
 
-`TUNE` in index.js: `step`, `margin`, `cardCap` (x `quality.foliage`), `modelCap`, `maxCells`, `prefetch`,
-`farScale` / `nearScale` per tier, `wind`, `tint`, `shadowOpacity`. field.js: `CELL`, `NEAR_MAX`, `FAR_MAX`,
+`TUNE` in index.js: `step`, `margin`, `cardCap` (x `quality.foliage`, x the live governor's `quality.dyn.foliage`),
+`modelCap`, `maxCells` (4000), `cutNear` (700 m) / `cutBudget` (3 ms), `prefetch`, `farScale` / `nearScale` per tier,
+`wind`, `tint`, `shadowOpacity`. field.js: `CELL`, `NEAR_MAX`, `FAR_MAX`,
 `DETAIL_MAX`, `KINDS` (heights, widths, clearances), the species tables `T`, the site table `SITE`, `GROVES`, the
 densities in `generate`. kit.js: the builders (`buildPalm`, `buildBroad`, ...), sprite painters, `SHADOW` (crown
 bottom, opacity, contact occlusion per kind).
@@ -173,6 +201,19 @@ Nothing here is surveyed: there is no 1941 tree map of Oahu in the research. Wha
   flagpole - low confidence, it overlaps the barracks as placed) gets a border of young palms where there is room;
   the groves in `GROVES` (Pearl City peninsula, Fort Kamehameha, Haleiwa, Fort DeRussy, Royal Hawaiian, Moana, Iolani
   grounds, Naval Hospital lawns, Ford Island "Nob Hill") use the research positions with interpolated radii.
+- **Hickam and Kaneohe** were new (1935-41): plantings at 0.5 of mature height, today's woods inside the base at 12 %
+  (Hickam) / 20 % (Kaneohe), street trees are young coconut and royal palms (research: "tree-lined boulevards"), no
+  monkeypod avenues on the flight line.
+- **Haleiwa Field** ("grass strip behind the beach"): the woods within 1.1 km are north-shore strand - ironwood, coconut,
+  kiawe - instead of the forest class of today's raster (grove `haleiwa_field_strand`, `woodsOnly`: open ground stays
+  open; interpolated).
+- **Opana** stands in pasture with an open view north (research): today's forest round it is thinned to 5 % within 900 m.
+- **Sugar cane** in December is 12-20 months old: 3-4.2 m, stalks with dry trash, arching green crowns; the field blocks
+  and haul roads are the terrain's (interpolated there).
+- **Eucalyptus** is drawn with the dark fibrous bark of the swamp mahogany (E. robusta), the common plantation species.
+- **Crowns**: monkeypod / banyan crowns are leaf clumps over the boughs with sky between them; kiawe is a multi-stem,
+  crooked, flat-topped tree with see-through foliage pads (both from photographs in general knowledge of the species,
+  not from the research).
 - **Norfolk Island pine** has no model of its own: eucalyptus and ironwood stand in for it. Mango, kukui, hala,
   plumeria, breadfruit, taro and rice are not modelled; the koa / ohia tree stands in for garden and gulch trees.
 - **Windbreak rows** across the pineapple are a hashed pattern (rows 430 m apart at right angles to the trade wind,
@@ -189,8 +230,9 @@ Nothing here is surveyed: there is no 1941 tree map of Oahu in the research. Wha
   not fall on walls, decks or other trees and is one quad (it cuts through bumps shorter than itself). On the `low`
   tier (no shadow maps) palms have only these soft shadows; at eye level they are faint.
 - Trunk spacing is enforced inside a cell only; crowns of big trees in neighbouring cells can interpenetrate.
-- Plantings do not know about people, vehicles or parked aircraft placed at run time by other systems beyond the
-  static data listed above; `blockedAt` / `treesNear` are there for those systems to query.
+- `clearOf` knows the plants, not the cards' exact silhouettes: crowns are ellipsoids, cards boxes.
+- Plantings know the people only through data/vignettes.json (directive points) and the battle plan's gun sites;
+  crowds placed by other rules at run time can still meet a tree; `blockedAt` / `treesNear` / `clearOf` are there to query.
 - Trees are not damaged, burnt or blown by blast; palms do not react to explosions.
 - Cane is cards near the camera only (crossed planes: fine from eye level across the field, weak when the camera
   stands inside the crop); pineapple rows, taro, lawns and hedgerows are left to the terrain texture.

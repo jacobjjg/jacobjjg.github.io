@@ -44,7 +44,7 @@ export default {
     const slug = (n) => 'person_' + n.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
     for (const v of this.pop.vignettes) {
       if (!v.group) continue;
-      for (const d of v.directives || []) for (const n of [...(d.name || []), ...(d.names || []), ...(d.casualty && d.casualty.name ? [d.casualty.name] : [])]) {
+      for (const d of v.directives || []) for (const n of [...(d.name || []), ...(d.names || []), ...(d.casualty && d.casualty.name ? [d.casualty.name] : []), ...(d.riders && d.riders.name ? d.riders.name : [])]) {
         if (!n) continue;
         const id = slug(n); let P = this.persons.get(id);
         if (!P) {
@@ -73,10 +73,11 @@ export default {
     return G;
   },
   getGroup(id) { return this.pop.byId.get(id) || null; },
-  /** the subject of a vignette (camera.focus: { person: name } | { boat: index } | { role: 'push' | 'overboard' | ... } | { first: true }) at sim time t, or null: what its entity reports as its position */
+  /** the subject of a vignette (camera.focus: { person: name } | { boat: index } | { role: 'push' | 'overboard' | ... } | { first: true } | { entity: id }) at sim time t, or null: what its entity reports as its position */
   _focus(v, G, t, out) {
     const f = v.camera.focus;
     if (f.person) return this.personPosition(f.person, t, out);
+    if (f.entity) { const e = this.app.registry.get(f.entity); return e && e.getPosition ? e.getPosition(t, out) : null; }   // another system's entity (the Opana set)
     if (f.role || f.first) { if (!G.built) this.pop.ensureBuilt(G); G.prepare(t, null); for (const p of G.people) if ((f.first || p.role === f.role) && evalPerson(p, t, G, this.out2)) return out.set(this.out2.x, this.out2.y + 1.0, this.out2.z); return null; }
     if (f.boat != null) { if (!G.built) this.pop.ensureBuilt(G); const b = G.boats[f.boat]; if (!b) return null; const F = frameFromBoat(this._bf || (this._bf = makeFrame()), b, t); return out.set(F.ox, 1.0, F.oz); }
     return null;
@@ -155,7 +156,7 @@ export default {
         if (!vis) continue;
         if (!crowd.add(d < heroD ? 0 : d < midD ? 1 : 2, out, p)) break;
         drawn++;
-        if (out.water > 0) { if (d < ripD) { const a = p.seed * 6.28; crowd.decal(1, out.x, 0.06, out.z, 2.4 * out.water, 0.55 * (1 - d / ripD), 1 + 0.25 * p.seed, 0, Math.cos(a), 0, Math.sin(a), 0, 1, 0); } }
+        if (out.water > 0) { if (d < ripD) { const a = p.seed * 6.28; crowd.decal(1, out.x, 0.06, out.z, 2.6 * out.water, 0.26 * (1 - d / ripD) * (1 - 0.6 * out.oil), 1 + 0.25 * p.seed, 0, Math.cos(a), 0, Math.sin(a), 0, 1, 0); } }
         else if (shOn && d < shD && out.seg.f0 === out.seg.f1 && (out.seg.f0 === 0 || out.frame)) {
           // the surface the man stands on: the ground, a deck (which may list), the side plating or the bottom of a capsized hull
           let nx = 0, ny = 1, nz = 0, lift = 0.07;
@@ -177,6 +178,7 @@ export default {
           }
         }
       }
+      for (let i = 0; i < G.cars.length; i++) this._car(G.cars[i], t, cp, maxD);
       for (let i = 0; i < G.boats.length; i++) { const F = G.frames[2 + i], b = G.boats[i]; if (t < b.knots[0][0] - 600 || t > b.knots[b.knots.length - 1][0] + 600) continue; if (_v.set(F.ox, 0, F.oz).distanceTo(cp) < maxD * 2) crowd.boat(F.ox, F.oy, F.oz, b.length, F.heading * DEG); }
     }
     crowd.end();
@@ -187,7 +189,7 @@ export default {
 
   /**
    * Look-ahead build (documentary playback): in the last 8 s of a shot, build the groups the NEXT shot will show (around
-   * its rig's target entity at its first sim time), about 3 ms per frame, so the cut does not stall on a crowd build.
+   * its rig's target entity at its first sim time), one group per frame, so the cut does not stall on a crowd build.
    * Builds are deterministic, so when one happens never changes what is drawn.
    */
   _prebuild(app) {
@@ -197,8 +199,7 @@ export default {
     if (!nx || nx.start - st.t > 8) return;
     if (this._pbShot !== nx.id) { this._pbShot = nx.id; this._pbList = null; try { this._pbList = this._prebuildList(app, nx); } catch (e) { this._pbList = null; } }
     const L = this._pbList; if (!L || !L.length) return;
-    const t0 = performance.now();
-    while (L.length && performance.now() - t0 < 3) { const G = L.shift(); if (!G.built) { this.pop.ensureBuilt(G); this.stats.prebuilt = (this.stats.prebuilt || 0) + 1; } }
+    while (L.length) { const G = L.shift(); if (!G.built) { this.pop.ensureBuilt(G); this.stats.prebuilt = (this.stats.prebuilt || 0) + 1; break; } }   // one group per frame
   },
   _prebuildList(app, nx) {
     const spec = nx.rigSpec || {}, tg = spec.target != null ? spec.target : spec.entity;
@@ -208,6 +209,17 @@ export default {
     const p = e.getPosition(ts, new THREE.Vector3()), out = [];
     for (const G of this.pop.groups) { if (G.built || !G.isActive(ts)) continue; const d = G.getCenter(ts, _c).distanceTo(p) - G.radius; if (d < 700) { G._pd = d; out.push(G); } }
     return out.sort((a, b) => a._pd - b._pd);
+  },
+
+  /** a car of a group at sim time t: piecewise linear along its knots, parked at the last one until the group ends */
+  _car(car, t, cp, maxD) {
+    const K = car.knots, n = K.length; if (t < K[0][0] || t > car.until) return;
+    let k = 0; while (k < n - 2 && t >= K[k + 1][0]) k++;
+    const a = K[k], b = K[k + 1], u = Math.min(1, Math.max(0, (t - a[0]) / Math.max(1e-3, b[0] - a[0])));
+    const x = a[1] + (b[1] - a[1]) * u, z = a[2] + (b[2] - a[2]) * u;
+    if (Math.hypot(x - cp.x, z - cp.z) > maxD) return;
+    const H = this.app.height, y = H ? Math.max(0, H.at(x, z)) : 0;
+    this.crowd.car(x, y, z, Math.atan2(b[1] - a[1], -(b[2] - a[2])));
   },
 
   /** groups whose members are posted by another system every frame (radar operators) */

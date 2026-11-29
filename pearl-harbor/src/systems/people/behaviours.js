@@ -71,7 +71,7 @@ export class Group {
   constructor(o) {
     this.id = o.id; this.kind = o.kind || 'ambient'; this.entityId = o.entityId || null; this.entity = o.entity || null;
     this.t0 = o.t0; this.t1 = o.t1; this.radius = o.radius || 60; this.center = o.center || null; this.local = o.local || null;
-    this.people = []; this.boats = []; this.events = []; this.frames = [null, makeFrame()]; this.built = false; this.buildFn = o.build || null;
+    this.people = []; this.boats = []; this.cars = []; this.events = []; this.frames = [null, makeFrame()]; this.built = false; this.buildFn = o.build || null;
     this.priority = o.priority || 0; this.posts = o.posts || null; this.isActiveFn = o.isActive || null; this.note = o.note || '';
   }
   /** world position of the group's centre at t. */
@@ -624,9 +624,12 @@ export function deckCrewCheer(C, o) {
   const D = C.deck, an = C.E.anchors || {}, fd = an.flightDeck || D.rects[0], out = [];
   const zA = fd.zMin + (fd.zMax - fd.zMin) * 0.05, zB = fd.zMin + (fd.zMax - fd.zMin) * 0.62, n = o.n || 120, isl = an.island || an.bridge;
   for (let i = 0; i < n; i++) {
-    const side = i % 2 ? 1 : -1, z = zA + (zB - zA) * ((Math.floor(i / 2) + C.rnd() * 0.7) / (n / 2)), row = C.rnd() < 0.25 ? 1 : 0;
+    // men bunch in knots along the edge (photographs of the launch), not in an even file: the even spacing is warped by a hashed wave
+    const side = i % 2 ? 1 : -1;
+    let u = (Math.floor(i / 2) + C.rnd() * 0.7) / (n / 2); u = Math.min(1, Math.max(0, u + 0.022 * Math.sin(u * 59 + side * 1.7) + 0.012 * Math.sin(u * 151 + side)));
+    const z = zA + (zB - zA) * u, row = C.rnd() < 0.35 ? 1 + (C.rnd() < 0.3 ? 1 : 0) : 0;
     if (isl && Math.sign(isl[0]) === side && Math.abs(z - isl[2]) < 16) continue;
-    const x = side * (D.edgeX(z, side) - 0.7 - row * 0.9 - C.rnd() * 0.3), face = (side > 0 ? 270 : 90) + (C.rnd() - 0.5) * 30 + 25 * -side;
+    const x = side * (D.edgeX(z, side) - 0.7 - row * 0.9 - C.rnd() * 0.5), face = (side > 0 ? 270 : 90) + (C.rnd() - 0.5) * 30 + 25 * -side;
     const tl = C.man({ t: o.t0, pos: [x, fd.y, z], frame: 1, dress: C.pick(o.dress || [['jp_deck', 5], ['navy_khaki', 1]]), face });
     for (const w of o.windows) {
       tl.hold(C.pick([['stand_ease', 2], ['idle', 2], ['attention', 1]]), w[0] + C.rnd() * 20, face);
@@ -715,7 +718,7 @@ export function validateGroup(G) {
       if (!(s.t1 > s.t0)) bad.push(`${G.id}#${i} seg ${k}: t1 <= t0`);
       for (const v of [s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, s.t0, s.t1]) if (!Number.isFinite(v)) { bad.push(`${G.id}#${i} seg ${k}: non-finite`); break; }
       if (k > 0) { const q = p.segs[k - 1]; if (Math.abs(q.t1 - s.t0) > 1e-6) bad.push(`${G.id}#${i} seg ${k}: time gap ${(s.t0 - q.t1).toFixed(3)}`); if (q.f1 !== s.f0 || Math.hypot(q.x1 - s.x0, q.y1 - s.y0, q.z1 - s.z0) > 1e-6) bad.push(`${G.id}#${i} seg ${k}: position jump`); }
-      if (s.f0 === s.f1 && s.len > 0.5) { const v = s.len / (s.t1 - s.t0); if (v > 9) bad.push(`${G.id}#${i} seg ${k}: speed ${v.toFixed(1)} m/s (${CLIP_LIST[s.c].name})`); }
+      if (s.f0 === s.f1 && s.len > 0.5) { const v = s.len / (s.t1 - s.t0); if (v > (s.f0 === 0 && CLIP_LIST[s.c].name === 'sit' ? 25 : 9)) bad.push(`${G.id}#${i} seg ${k}: speed ${v.toFixed(1)} m/s (${CLIP_LIST[s.c].name})`); }
     }
   });
   return bad;

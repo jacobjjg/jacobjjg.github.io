@@ -112,6 +112,7 @@ export async function createPopulation(app, o = {}) {
       const R = levelRect(C, a.p);
       if (R && !C.deck.rects.includes(R)) { const an = C.rnd() * 6.283, d = Math.sqrt(C.rnd()) * r; return onDeck(C, [Math.max(R.xMin, Math.min(R.xMax, a.p[0] + Math.cos(an) * d)), R.y, Math.max(R.zMin, Math.min(R.zMax, a.p[2] + Math.sin(an) * d))]); }   // a platform above the weather deck: stay on it
     }
+    if (a.f === 1 && C.deck && a.p[1] < C.deck.mainY - 3) return [a.p[0] + (C.rnd() - 0.5) * Math.min(r, 1.2), a.p[1], a.p[2] + (C.rnd() - 0.5) * 2 * r];   // a hull spot (capsized bottom): stay on the plating, spread along the keel
     if (a.f === 1) {
       for (let k = 0; k < 12; k++) { const an = C.rnd() * 6.283, d = Math.sqrt(C.rnd()) * r, x = a.p[0] + Math.cos(an) * d, z = a.p[2] + Math.sin(an) * d; if (C.deck.contains(x, z, -0.3)) return [x, C.deck.yAt(x, z, a.p[1]), z]; }
       return a.p[1] < C.deck.mainY - 3 ? [a.p[0] + (C.rnd() - 0.5), a.p[1], a.p[2] + (C.rnd() - 0.5)] : C.deck.clamp(a.p[0] + (C.rnd() - 0.5), a.p[2] + (C.rnd() - 0.5));
@@ -170,6 +171,31 @@ export async function createPopulation(app, o = {}) {
 
   // ---- directive generators ---------------------------------------------------------------------------------
   const GEN = {
+    /**
+     * A motor car on a timed track (drawn by crowd.car; constant speed on each leg, so put a short slow leg last to stop),
+     * with riders seated in it who get out when it has stopped and then run their steps.
+     * d: { path: [[anchor, 'HH:MM:SS'], ...], riders: { name: [...], dress, go: [anchor per rider], climb: s, face, steps }, alight: s }
+     */
+    car(C, d, Vg) {
+      const K = []; for (const [spec, ts] of d.path) { const a = resolve(spec, C, Vg, tOf(ts)); if (a && a.f === 0) K.push([tOf(ts), a.p[0], a.p[2]]); }
+      if (K.length < 2) return;
+      C.G.cars.push({ knots: K, until: Vg.t1 });
+      const R = d.riders || {}, names = R.name || [], n = Math.max(names.length, R.n || 0);
+      const head = (j) => { const q = Math.max(0, Math.min(j, K.length - 2)), a = K[q], b = K[q + 1]; return Math.atan2(b[1] - a[1], -(b[2] - a[2])); };   // leg j, radians
+      const SEAT = [[-0.38, -0.05], [0.38, -0.05], [-0.38, 0.85], [0.38, 0.85]];        // driver, front passenger, rear (model x, z)
+      for (let i = 0; i < n && i < SEAT.length; i++) {
+        const at = (k, ox = 0) => { const h = head(k > 0 ? k - 1 : 0), c = Math.cos(h), sn = Math.sin(h), x = SEAT[i][0] + ox, z = SEAT[i][1], P = K[k]; const wx = P[1] + x * c - z * sn, wz = P[2] + x * sn + z * c; return [wx, C.ground(wx, wz) + 0.36, wz]; };
+        const tl = C.man({ t: K[0][0], pos: at(0), frame: 0, dress: dressOfD(C, R.dress), name: names[i] || null, steady: true, face: head(0) / DEG });
+        for (let k = 1; k < K.length; k++) tl.go('sit', at(k), { until: K[k][0] });
+        tl.wait('sit', (d.alight || 0.8) + 0.5 * i);
+        const out = at(K.length - 1, Math.sign(SEAT[i][0]) * 1.05); out[1] = C.ground(out[0], out[2]);
+        tl.go('walk', out, { dur: 0.9 });
+        // each rider's own destination (a pilot to his aircraft): run there, then climb in facing R.face
+        const g = R.go && R.go[i] ? resolve(R.go[i], C, Vg, tl.t) : null;
+        if (g && g.f === 0) { tl.go('run', g.p, { speed: 4.4 - 0.4 * i }); if (R.climb) { tl.hold('climb', tl.t + R.climb, R.face); tl.ended = true; continue; } }
+        runSteps(C, tl, R.steps, Vg, d, { f: 0, p: tl.pos });
+      }
+    },
     men(C, d, Vg) {
       const a = resolve(d.at || { anchor: true }, C, Vg, Vg.t0); if (!a) return;
       const t0 = d.from ? tOf(d.from) : Vg.t0;
@@ -187,6 +213,8 @@ export async function createPopulation(app, o = {}) {
     },
     gun(C, d, Vg) {
       let a = resolve(d.at, C, Vg, Vg.t0); if (!a) return;
+      // ashore: a gun pit is never inside a building footprint (or its 4 m apron): take the nearest free spot (spiral search)
+      if (a.f === 0 && C.blocked) { const pad = (x, z) => C.blocked(x, z) || C.blocked(x + 3, z) || C.blocked(x - 3, z) || C.blocked(x, z + 3) || C.blocked(x, z - 3); if (pad(a.p[0], a.p[2])) { let q = null; for (let r = 4; r <= 60 && !q; r += 4) for (let k = 0; k < 12; k++) { const an = (k / 12) * 6.283 + r * 0.37, x = a.p[0] + Math.cos(an) * r, z = a.p[2] + Math.sin(an) * r; if (!pad(x, z) && !C.isWater(x, z)) { q = [x, C.ground(x, z), z]; break; } } if (q) a = { f: 0, p: q }; } }
       const t0 = d.from ? tOf(d.from) : Vg.t0, fire = d.fire ? tOf(d.fire) : t0, until = tOf(d.until), face = d.face || 0;
       const fx = Math.sin(face * DEG), fz = -Math.cos(face * DEG), n = d.crew || 1;
       for (let k = 0; k < n; k++) {
@@ -357,7 +385,10 @@ export async function createPopulation(app, o = {}) {
     },
     /** men on and around an apron / flight line: guards and mechanics before the alarm, then the rush */
     baseRush(C, d, Vg) {
-      const rows = X.rows.get(d.base) || [], ap = d.apron ? X.aprons.get(d.apron) : null, alarm = d.alarm ? tOf(d.alarm) : null, t0 = Vg.t0, t1 = Vg.t1, c = [Vg.anchor[0], Vg.anchor[1]];
+      // a vignette keeps its men at the parking rows near its anchor (a base's rows can spread over a kilometre: Ford Island,
+      // Hickam), so that the place the camera hint frames is not left almost empty; ambient base groups use every row
+      const rIn = d.rowsWithin || (Vg.radius ? Vg.radius + 60 : Infinity);
+      const rows0 = X.rows.get(d.base) || [], rowsN = rows0.filter((r) => Math.hypot(r.x - Vg.anchor[0], r.z - Vg.anchor[1]) <= rIn), rows = rowsN.length ? rowsN : rows0, ap = d.apron ? X.aprons.get(d.apron) : null, alarm = d.alarm ? tOf(d.alarm) : null, t0 = Vg.t0, t1 = Vg.t1, c = [Vg.anchor[0], Vg.anchor[1]];
       const rowPt = (off) => { if (!rows.length) return near(C, { f: 0, p: [c[0], 0, c[1]] }, 80); const r = rows[Math.floor(C.rnd() * rows.length)], u = (C.rnd() - 0.5) * (r.length + 10), hx = Math.sin(r.headingDeg * DEG), hz = -Math.cos(r.headingDeg * DEG), side = C.rnd() < 0.5 ? -1 : 1, x = r.x + hx * u - hz * side * off, z = r.z + hz * u + hx * side * off; const p = C.land(x, z, 40); p.side = side; p.nx = -hz * side; p.nz = hx * side; return p; };
       const edgePt = () => { // somewhere off the paved area (barracks side): where men come running from
         for (let k = 0; k < 20; k++) { const an = C.rnd() * 6.283, r = 120 + C.rnd() * 140, x = c[0] + Math.cos(an) * r, z = c[1] + Math.sin(an) * r; if (!C.isWater(x, z) && !(C.blocked && C.blocked(x, z)) && !(ap && X.inApron(ap, x, z))) return [x, C.ground(x, z), z]; }
@@ -412,7 +443,7 @@ export async function createPopulation(app, o = {}) {
       if (!C0.isWater(center[0], center[2])) { const l = C0.land(center[0], center[2], 300); center = l; anchor = [l[0], l[2]]; }
     }
     const G = new Group({ id: 'vig_' + v.id, kind: 'vignette', entity: E, entityId: E ? E.id : null, center, local, radius: v.radius || 60, t0, t1, priority: 2,
-      build: (C) => { const Vg = { anchor, t0, t1, toward: X.place.get('ford_island_nas') ? [X.place.get('ford_island_nas').x, X.place.get('ford_island_nas').z] : null }; for (const d of v.directives) { const g = GEN[d.gen]; if (!g) throw new Error('unknown directive ' + d.gen); g(C, d, Vg); } } });
+      build: (C) => { const Vg = { anchor, t0, t1, radius: v.radius || 60, toward: X.place.get('ford_island_nas') ? [X.place.get('ford_island_nas').x, X.place.get('ford_island_nas').z] : null }; for (const d of v.directives) { const g = GEN[d.gen]; if (!g) throw new Error('unknown directive ' + d.gen); g(C, d, Vg); } } });
     add(G); rec.group = G; rec.present = true;
   }
 

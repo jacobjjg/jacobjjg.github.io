@@ -26,6 +26,7 @@ const env = {
   classRasters: { island: cls('island_class.png', RECT_ISLAND), harbor: cls('harbor_class.png', RECT_HARBOR) },
   geography: readJSON('research/geography.json'), installations: ins,
   radar: readJSON('data/radar.json'), vignettes: readJSON('data/vignettes.json'), ground: readJSON('data/ground.json'),
+  ships: readJSON('data/ships.json'),
 };
 // the terrain's 1941 ground plan (streets, paved skirts, roads as drawn), when that module is present
 try {
@@ -57,7 +58,7 @@ function gather(x, z, R, tier) {
 }
 
 // ---- invariants over every instance near every viewpoint -------------------------------------------------------------
-let fail = 0, total = 0;
+let fail = 0, total = 0, extentFail = 0;
 const bad = (msg) => { if (fail++ < 25) console.log('  FAIL', msg); };
 const solidTypes = new Set(['hangar', 'hangar2', 'shed', 'saw', 'block', 'hipblock', 'house', 'tent', 'tank', 'tower', 'quad', 'pier', 'quay', 'drydock', 'ramp', 'gantry', 'hammerhead']);
 const rows = [];
@@ -76,6 +77,16 @@ for (const [name, [vx, vz]] of Object.entries(VIEWS)) {
     if (!(h > 0.5 && h < 40) || !(far > 20) || near > NEAR_MAX + 1e-3 || far > FAR_MAX + 1e-3) bad(`${name}: bad record ${p.map((v) => +v.toFixed(2))}`);
     if (env.ground41 && d < 500 && env.ground41.surfaceAt(x, z)) bad(`${name}: ${KINDS[kind].id} on ${env.ground41.surfaceAt(x, z)} at ${x.toFixed(0)},${z.toFixed(0)}`);
     if (field.blockedAt(x, z, 0)) bad(`${name}: ${KINDS[kind].id} inside an exclusion shape at ${x.toFixed(0)},${z.toFixed(0)}`);
+    // the visible extent (crown radius; card half-width + 2 m for cane) stays off roads, the railway and asphalt
+    // (streets, runways), independently of the spatial hash: eight points round the trunk through terrain surfaceAt
+    if (env.ground41 && d < 500) {
+      const K = KINDS[kind], ext = K.cr * h * p[7] * 0.97 + (kind === 9 ? 2 : 0);
+      for (let k = 0; k < 8; k++) {
+        const sx = x + Math.cos(k * Math.PI / 4) * ext, sz = z + Math.sin(k * Math.PI / 4) * ext, sf = env.ground41.surfaceAt(sx, sz);
+        if (sf === 'road' || sf === 'rail' || sf === 'asphalt') { extentFail++; if (extentFail <= 12) bad(`${name}: ${K.id} (h ${h.toFixed(1)}) reaches onto ${sf} at ${sx.toFixed(0)},${sz.toFixed(0)}`); break; }
+      }
+    }
+    for (const [kx, kz, kr] of field.keepClear) if (d < 600 && Math.hypot(x - kx, z - kz) < kr) { bad(`${name}: ${KINDS[kind].id} in a people / gun keep-clear disc at ${x.toFixed(0)},${z.toFixed(0)}`); break; }
   }
   // independent test against the installations data (not through the spatial hash)
   const near = ins.objects.filter((o) => Math.hypot(o.x - vx, o.z - vz) < FAR_MAX + 200 && solidTypes.has(o.type));

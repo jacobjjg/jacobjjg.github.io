@@ -34,6 +34,16 @@ function rgb(name) {
   return c;
 }
 
+/**
+ * Earth of the tank-farm berms: the terrain's unpaved ground at that elevation (terrain/groundshader.js: crushed coral on
+ * the plain, red dirt above 25-110 m, times its albedo gain 0.86), divided by the mean of the sRGB EARTH layer (about
+ * 0.69 linear) so that berm and painted ground beneath meet in one colour.  Linear RGB.
+ */
+function bermColour(y) {
+  const t = Math.max(0, Math.min(1, (y - 25) / 85)), u = t * t * (3 - 2 * t), k = 0.86 / 0.69;
+  return [(0.56 + (0.285 - 0.56) * u) * k * 0.95, (0.53 + (0.135 - 0.53) * u) * k * 0.95, (0.45 + (0.075 - 0.45) * u) * k * 0.95];
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Procedural texture array
 // ---------------------------------------------------------------------------------------------------------
@@ -340,7 +350,7 @@ const PROTO = {
     const col = camo ? (i) => (hash(id, Math.floor((i + hash(id, 3) * 7) / 4), 9) < 0.55 ? a : b) : () => o.col || 'tankgrey';
     m.ring(F, 0, 0, r, o.y0 - o.y, r, o.H, seg, L.PLAIN, col);
     m.ring(F, 0, 0, r, o.H, 0.6, o.H + r * 0.13, seg, L.ROOF, camo ? (i) => (hash(id, Math.floor((i + 3) / 5), 11) < 0.5 ? a : b) : () => 'roof_corr');
-    if (o.berm) { const y0 = o.y0 - o.y; m.ring(F, 0, 0, r + 13, y0, r + 9, 2.4, 20, L.EARTH, 'earth'); m.ring(F, 0, 0, r + 9, 2.4, r + 7.5, 2.4, 20, L.EARTH, 'earth'); m.ring(F, 0, 0, r + 7.5, 2.4, r + 4.5, y0, 20, L.EARTH, 'earth'); }
+    if (o.berm) { const y0 = o.y0 - o.y, e = bermColour(o.y); m.ring(F, 0, 0, r + 13, y0, r + 9, 2.4, 20, L.EARTH, e); m.ring(F, 0, 0, r + 9, 2.4, r + 7.5, 2.4, 20, L.EARTH, e); m.ring(F, 0, 0, r + 7.5, 2.4, r + 4.5, y0, 20, L.EARTH, e); }
   },
   tower(B, o) {
     const m = B.main, F = m.frame(o, B.sx, B.sz), H = o.H, r = o.L / 2, col = o.col || 'cream', y0 = (o.y0 ?? o.y) - o.y;

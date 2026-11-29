@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { SIM_EPOCH } from '../../core/timeutil.js';
 import { makeTextureArray, makeMaterial, MeshBuilder, addObject } from './buildkit.js';
-import { inRect, SOLID } from './layout.js';
+import { inRect, SOLID, DECAL } from './layout.js';
 
 const FAR = 42000;        // sites further than this from the camera are not drawn
 const DETAIL = 2600;      // bollards, flags, vehicles
@@ -43,12 +43,17 @@ const sys = {
     // nearest site first, so that what the camera looks at exists first
     const cam = app.camera.position;
     const order = [...data.sites].sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z));
+    // runways and aprons: the terrain paints them into its 1941 ground (terrain.ground); the draped decal meshes are built
+    // only when that is missing (a dev sandbox without the terrain system) or asked for with ?gnddecals=1
+    const terrain = app.getSystem('terrain');
+    const decals = !(terrain && terrain.ground && terrain.ground.layout) || !!(app.params && app.params.bool && app.params.bool('gnddecals'));
+    this.decals = decals;
     let tris = 0;
     for (const s of order) {
       const objects = data.objects.filter((o) => o.site === s.id);
       const B = { main: new MeshBuilder(), detail: new MeshBuilder(), decal: new MeshBuilder(), sx: s.x, sz: s.z, height: app.height };
       const ranges = new Map();
-      for (const o of objects) { const r = addObject(B, o); if (r && r[1] > r[0] && SOLID.has(o.type)) ranges.set(o.id, r); }
+      for (const o of objects) { if (!decals && DECAL.has(o.type)) continue; const r = addObject(B, o); if (r && r[1] > r[0] && SOLID.has(o.type)) ranges.set(o.id, r); }
       const group = new THREE.Group(); group.name = `ins:${s.id}`; group.position.set(s.x, 0, s.z);
       const mk = (mb, mat, name) => { if (!mb.nv) return null; const m = new THREE.Mesh(mb.build(), mat); m.name = `ins:${s.id}:${name}`; tris += mb.idx.length / 3; group.add(m); return m; };
       const main = mk(B.main, mats.main, 'main'), decal = mk(B.decal, mats.decal, 'decal'), detail = mk(B.detail, mats.detail, 'detail');
@@ -59,7 +64,7 @@ const sys = {
       this.sites.set(s.id, { ...s, group, main, decal, detail, objects, ranges });
     }
     // place entities
-    for (const p of data.places) if (!app.registry.has(p.id)) app.registry.addPoint(p.id, p.name, p.x, p.y, p.z, { radius: p.radius, info: { text: p.info, lat: p.lat, lon: p.lon } });
+    for (const p of data.places) if (!p.aliasOf && !app.registry.has(p.id)) app.registry.addPoint(p.id, p.name, p.x, p.y, p.z, { radius: p.radius, info: { text: p.info, lat: p.lat, lon: p.lon, rank: p.rank || 3 } });
     this.stats = { initMs: Math.round(performance.now() - t0), objects: data.objects.length, triangles: tris, sites: this.sites.size };
     this._applyPlan(app.plan || null);
   },

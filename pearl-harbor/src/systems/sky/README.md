@@ -93,6 +93,12 @@ fraction of the rolled-off disc radiance, core radius in degrees), `moonSurface`
   more, which the single fog layer also stands for.) `fogHazeTint` / `fogHazeMix` pull the base fog's hue toward a grey-blue haze by
   day (the model's air light at a low sun is olive, R ~ G > B: 06:40-07:20 views from altitude had a yellow-green cast). The warm
   glow toward the sun is kept.
+- **Cloud shadows end where the clouds end.** `phCloudShadow()` (core `atmosphere.js`) fades out between 0.6 and 1 x 190 km
+  from the camera (`cloudShadow.d[3]` overrides the distance): the clouds are marched to 190 km, and the tactical plates from
+  100-300 km (op_overlay, --doc 460) showed the repeating shadow mask over the sea with no cloud above it. Fragments beyond
+  skip the two texture reads.
+- Measured: `tools/lit-check.mjs` (numbers per film time), `tools/lit-irr.mjs` (ambient by surface orientation),
+  `tools/lit-probe.mjs` (grey / 5-D / white spheres in the browser), `tools/lit-matrix.mjs` (the 9 x 8 review matrix).
 
 ### Limitations
 

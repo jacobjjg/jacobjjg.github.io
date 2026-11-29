@@ -59,6 +59,9 @@ sky light to 35 %, and the sky cube is a clear-sky dome (B/R about 2.8 for an up
 and pure zenith blue. Fix, local to this material (`uGndLight`): diffuse sky light x 1.6, its colour pulled 75 % toward a
 slightly warm neutral, the mirror-like environment term kept at 0.35; `uAlbedoGain` 0.86 -> 0.78 so that sunlit ground keeps
 its former brightness. The sky system's ambient is reported as a request, not changed here.
+**Lighting round 2:** the sky now supplies that light at the source (cloud light + ground bounce, ambient / sun 0.23 with
+B/R 1.4 at 07:55), so the local fix is off: `uGndLight` = (1.0, 0.0, 0.35) and `uAlbedoGain` back to 0.86 (both set by the
+lighting engineer; only those constants changed).
 
 ## Who draws the aprons and runways
 
@@ -83,8 +86,8 @@ ground and the roads off (A / B).
 
 ## Tunables
 
-- `index.js`: `ISLAND_LODS`, `HARBOR_LODS`; `uAlbedoGain` (0.78); `uGndTune` = (albedo detail, normal detail, 1941 base ground on,
-  roads on); `uGndLight` = (sky-light scale 1.6, sky-light desaturation 0.75, specular environment scale 0.35).
+- `index.js`: `ISLAND_LODS`, `HARBOR_LODS`; `uAlbedoGain` (0.86 since lighting round 2; was 0.78); `uGndTune` = (albedo detail, normal detail, 1941 base ground on,
+  roads on); `uGndLight` = (sky-light scale 1.0, sky-light desaturation 0, specular environment scale 0.35) since lighting round 2 (was 1.6, 0.75, 0.35).
 - `layout41.js`: `MASK_MPP` (2.5 m), `PATCH_SITES`, hardstand margins per building type (`shapesOf`), street spacing
   `SMIN` / `SMAX` and widths (`inferStreets`), `ROAD_WIDTH`, the Douglas-Peucker tolerance and minimum piece length of roads.
 - `groundshader.js`: ladder base tile (2.5 m) and ratio (6), material colours, slab size (7.62 m), town block / lot sizes.

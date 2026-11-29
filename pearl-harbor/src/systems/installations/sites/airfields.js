@@ -2,6 +2,10 @@
 // Renderer-free.  Layouts follow research/airfields.json (landmarks, runways, parking blocks); heights and
 // colours from research/geography.json where it has them.
 import { dirOf, rightOf, hash } from '../layout.js';
+// bake time only: the quarters are laid out against the street grid the terrain infers from the buildings (renderer-free)
+import { buildGround41 } from '../../terrain/layout41.js';
+
+const streetsOf = (site) => (objects) => buildGround41({ ins: { objects, runways: [], sites: [] } }).streets.filter((s) => s.site === site);
 
 export function buildAirfields(L, R) {
   const G = Object.fromEntries(R.geo.landmarks.map((l) => [l.id, l]));
@@ -44,7 +48,7 @@ export function buildAirfields(L, R) {
   runways(H, 'hickam_field');
   parking('hickam_field', { all: { clear: 12 } });
   // quarters north-west of the barracks, and the Fort Kamehameha bungalows on the shore
-  L.scatter({ site: H, id: 'hickam_quarters', name: 'Hickam quarters', kind: 'quarters', type: 'house', col: 'cream', roof: 'redbrown', src: 'geography:hickam_field', basis: 'interpolated (tree-lined housing streets north-west of the flight line)' }, 70, -330, 2900, 900, 620, 57, { seed: 41, jitter: 8, sizes: [[16, 11, 3.6], [18, 12, 6.2]] });
+  L.grid({ site: H, id: 'hickam_quarters', name: 'Hickam quarters', kind: 'quarters', type: 'house', col: 'cream', roof: 'redbrown', src: 'geography:hickam_field', basis: 'interpolated (tree-lined housing streets north-west of the flight line; houses front the streets on a regular grid, plan interpolated)' }, 70, -330, 2900, 900, 620, 57, { seed: 41, d: 20, sizes: [[16, 11, 3.6], [18, 12, 6.2]], streetsOf: streetsOf('hickam') });
   { const f = lm('hickam_field', 'fort_kamehameha');
     L.scatter({ site: H, id: 'fort_kamehameha_quarters', name: 'Fort Kamehameha quarters', kind: 'quarters', type: 'house', col: 'white', roof: 'green', src: 'airfields:hickam_field.fort_kamehameha', basis: 'interpolated (row of bungalows along the beach)' }, 26, f.x, f.z, 1300, 260, 95, { seed: 43, jitter: 6, sizes: [[15, 11, 3.5]] }); }
   L.add({ site: H, id: 'hickam_truck_1', kind: 'vehicle', type: 'vehicle', x: 250, z: 3255, h: 57, L: 6.5, W: 2.3, H: 2.6, src: 'interpolated', basis: 'interpolated' });
@@ -66,7 +70,7 @@ export function buildAirfields(L, R) {
   runways(W, 'wheeler_field');
   parking('wheeler_field', { all: { clear: 6 } });
   { const b = lm('wheeler_field', 'wheeler_barracks_centre');
-    L.scatter({ site: W, id: 'wheeler_quarters', name: 'Wheeler quarters', kind: 'quarters', type: 'house', col: 'cream', roof: 'redbrown', src: 'geography:wheeler_hangar_line', basis: 'interpolated ("curving streets of quarters behind")' }, 44, b.x + 180, b.z - 330, 900, 380, 70, { seed: 51, jitter: 25, sizes: [[15, 11, 3.5], [17, 12, 6.2]] });
+    L.grid({ site: W, id: 'wheeler_quarters', name: 'Wheeler quarters', kind: 'quarters', type: 'house', col: 'cream', roof: 'redbrown', src: 'geography:wheeler_hangar_line', basis: 'interpolated ("curving streets of quarters behind"; drawn as straight streets with the houses fronting them, plan interpolated)' }, 44, b.x + 180, b.z - 330, 900, 380, 70, { seed: 51, d: 20, sizes: [[15, 11, 3.5], [17, 12, 6.2]], streetsOf: streetsOf('wheeler') });
     L.add({ site: W, id: 'wheeler_flagpole', kind: 'flagpole', type: 'flag', x: b.x + 20, z: b.z - 60, L: 1, W: 1, H: 22, src: 'interpolated', basis: 'interpolated' }); }
   // Schofield quadrangles: positions of the surviving quadrangle rings read off the Sentinel-2 island raster
   { const quads = R.schofieldQuads || [];
