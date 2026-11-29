@@ -54,7 +54,8 @@ const Ld = (id, polygon, elevation, bank, basis, note) => land.push({ id, polygo
     'First and second repair slips between the pier continuing 1010 Dock and the first cruiser pier. The present-day pier that stands where the 1953 sheet shows two narrow piers is removed: us_ships.json berths B-6 and B-13 lie on those lines and the marine railway between the slips.');
   W('repair_basin_slip_3', box(F, -30, 245, 266, 362), 11.5, 3, basis, 'Slip between the two cruiser piers (berths B-15 .. B-18).');
   W('repair_basin_u_slip', box(F, -180, 40, 266, 357), 11.5, 3, basis + '; geography.json yard_pier_e note (U-shaped slip, head at 21.35284 N 157.95340 W)', 'Inner (U-shaped) part of that slip: New Orleans at B-16 on its west wall, San Francisco at B-17.');
-  W('repair_basin_east_slip', box(F, -150, 104, 388, 506), 11.5, 3, basis + ' (B-21: "east wall of the easternmost slip")', 'Easternmost slip: its east wall moved to the line Honolulu (port side to) and St. Louis need.');
+  W('repair_basin_east_slip', [F(-150, 388), F(104, 388), F(104, 506), F(-150, 506)], 11.5, 3, basis + ' (B-21: "east wall of the easternmost slip")', 'Easternmost slip: its east wall moved to the line Honolulu (port side to) and St. Louis need.');
+  W('repair_basin_pier_heads', box(F, 150, 262, -40, 484), 11.5, 3, basis, 'Open water off the pier heads: the present-day piers are longer than the 1953 ones.');
   for (const [id, g] of [['yard_pier_a', A], ['yard_pier_d', D], ['yard_pier_e', E]]) Ld(id, rectOf(g, -1.5), 2.8, 3, `research: geography.json ${id} (1953 sheet, ${g.confidence})`, 'Repair-basin pier at its researched position and width (the installations system draws the deck 1.5 m wider all round).'); }
 
 // ---- Navy Yard quay wall on Southeast Loch (B-22 ...) ------------------------------------------------------------------------------

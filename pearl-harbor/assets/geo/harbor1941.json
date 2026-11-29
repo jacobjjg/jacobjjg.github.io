@@ -8,7 +8,7 @@
   "about": "What differed in 1941 from the present-day terrain rasters. Applied by HeightField.applyCorrections (src/core/heightfield.js) right after the rasters load: water entries in order, then land entries. World metres (x east, z south, origin Ford Island).",
   "fields": "water[]: polygon [[x,z]..], depth (m, full depth `bank` metres inside the edge; a 1:4 shelf next to it), bank (m). land[]: polygon, elevation (m), bank (m over which the edge rises to it).",
   "counts": {
-   "water": 12,
+   "water": 13,
    "land": 14
   }
  },
@@ -68,6 +68,14 @@
    "bank": 3,
    "basis": "research: geography.json yard_pier_a / _d / _e (1953 sheet), us_ships.json berths B-4 .. B-21 (B-21: \"east wall of the easternmost slip\")",
    "note": "Easternmost slip: its east wall moved to the line Honolulu (port side to) and St. Louis need."
+  },
+  {
+   "id": "repair_basin_pier_heads",
+   "polygon": [[560.9, 873.1], [620.3, 778.1], [1064.7, 1055.8], [1005.3, 1150.8]],
+   "depth": 11.5,
+   "bank": 3,
+   "basis": "research: geography.json yard_pier_a / _d / _e (1953 sheet), us_ships.json berths B-4 .. B-21",
+   "note": "Open water off the pier heads: the present-day piers are longer than the 1953 ones."
   },
   {
    "id": "southeast_loch_quay_b22",
