@@ -457,11 +457,11 @@
     }
    ],
    "camera": {
-    "dist": 110,
-    "az": 150,
-    "el": 8,
+    "dist": 55,
+    "az": 165,
+    "el": 16,
     "fov": 30,
-    "t": "06:05:00"
+    "t": "06:08:00"
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -4112,9 +4112,9 @@
     }
    ],
    "camera": {
-    "dist": 50,
-    "az": 30,
-    "el": 14,
+    "dist": 55,
+    "az": 160,
+    "el": 16,
     "fov": 30,
     "t": "08:40:00"
    },
@@ -5817,11 +5817,14 @@
     }
    ],
    "camera": {
-    "dist": 60,
-    "az": 100,
-    "el": 16,
+    "dist": 45,
+    "az": 110,
+    "el": 20,
     "fov": 30,
-    "t": "08:20:00"
+    "t": "08:20:00",
+    "focus": {
+     "person": "Howell M. Forgy"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -6727,11 +6730,11 @@
     }
    ],
    "camera": {
-    "dist": 140,
+    "dist": 80,
     "az": 120,
-    "el": 12,
+    "el": 10,
     "fov": 32,
-    "t": "07:58:00"
+    "t": "08:01:00"
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",

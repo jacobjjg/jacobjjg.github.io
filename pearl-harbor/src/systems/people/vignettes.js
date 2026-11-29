@@ -338,8 +338,8 @@ export async function createPopulation(app, o = {}) {
       const a = resolve(d.a, C, Vg, Vg.t0), b = resolve(d.b, C, Vg, Vg.t0); if (!a || !b || a.f !== b.f) return;
       const t0 = tOf(d.from), until = tOf(d.until), dx = b.p[0] - a.p[0], dz = b.p[2] - a.p[2], h = Math.atan2(dx, -dz) / DEG;
       for (let i = 0; i < d.n; i++) {
-        const u = d.n > 1 ? i / (d.n - 1) : 0, x = a.p[0] + dx * u, z = a.p[2] + dz * u, y = a.f === 1 && C.deck ? C.deck.yAt(x, z, a.p[1]) : a.f === 0 ? C.ground(x, z) : a.p[1];
-        const tl = C.man({ t: t0 + i * 1.5, pos: [x, y, z], frame: a.f, dress: dressOfD(C, d.dress), hat: 'none', face: h + 90, steady: true });
+        const u = d.n > 1 ? i / (d.n - 1) : 0, x = a.p[0] + dx * u, z = a.p[2] + dz * u, y = a.f === 0 ? C.ground(x, z) : a.p[1];
+        const tl = C.man({ t: t0 + i * 1.5, pos: a.f === 1 && C.deck ? onDeck(C, [x, y, z]) : [x, y, z], frame: a.f, dress: dressOfD(C, d.dress), hat: 'none', face: h + 90, steady: true });
         tl.p.seed = (i * 0.21) % 1;                       // phase runs down the line: the shell appears to travel
         tl.hold(d.clip || 'loader', until, h + 90);
         runSteps(C, tl, d.steps, Vg, d, a);

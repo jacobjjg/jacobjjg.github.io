@@ -397,6 +397,7 @@ export class Flight {
     this.radius = Math.max(this.perf.span, this.perf.length) * 0.6;
     this.wind = m.wind || null;
     this.bankLag = this.perf.rollTime;
+    this.frameLag = 2.0;               // s: half-width of the chord that gives the formation frame its direction (frameAt)
     this.bankLimit = this.perf.gMax >= 6 ? 118 : Math.min(88, this.perf.bankMax + 10); // aerobatic types may roll past the vertical
     this.vStallNow = this.perf.vStall;
     this.t0 = 0; this.t1 = 0;
@@ -466,25 +467,57 @@ export class Flight {
   }
   /**
    * Levelled heading frame used by wingmen: position + unit horizontal direction of travel.
+   * The direction is that of the CHORD of the track over +-frameLag seconds (the mean velocity), not the instantaneous
+   * tangent: on a straight leg and in a steady turn the two are the same, but where the track's curvature steps (a line
+   * meeting an arc, a join between two segments) the chord swings round smoothly.  A wingman's position is this frame
+   * plus a rigid offset, so with the tangent a 200 m lateral slot changed speed by 20 m/s in one frame at every such join
+   * (a "48 g" step by finite differences); with the chord his position is C1 wherever the leader's is C0.
    * Cached for the last t, so a whole formation costs one evaluation of the leader per frame.
    */
   frameAt(t) {
     const fr = this._frame;
     if (fr.t === t) return fr;
-    const tc = t < this.t0 ? this.t0 : t > this.t1 ? this.t1 : t;
+    const t0 = this.t0, t1 = this.t1;
+    const tc = t < t0 ? t0 : t > t1 ? t1 : t;
     const seg = this._find(tc);
     // (results are copied to locals at once: nested leaders share the module scratch vectors)
     seg.position(tc, _frP);
     let px = _frP.x, py = _frP.y, pz = _frP.z;
-    seg.velocity(tc, _frV);
-    const vx = _frV.x, vy = _frV.y, vz = _frV.z;
-    // outside the sortie (a wingman's lag reaching before t0) continue in a straight line
-    if (t !== tc) { px += vx * (t - tc); py += vy * (t - tc); pz += vz * (t - tc); }
-    const sp = Math.hypot(vx, vz);
-    let fx, fz;
-    if (sp > 2) { fx = vx / sp; fz = vz / sp; }
+    const w = this.frameLag;
+    let fx = 0, fz = 0, sp = 0;
+    if (t === tc && tc - w >= t0 && tc + w <= t1) {
+      this._find(tc - w).position(tc - w, _frP);
+      const ax = _frP.x, az = _frP.z;
+      this._find(tc + w).position(tc + w, _frP);
+      fx = _frP.x - ax; fz = _frP.z - az;
+      sp = Math.hypot(fx, fz) / (2 * w);
+    } else {
+      // within frameLag of either end of the sortie (or outside it): the track is continued in a straight line at its end
+      // velocity, which keeps the chord - and the wingmen - C1 through the ends as well
+      this._find(tc).velocity(tc, _frV);
+      const vx = _frV.x, vy = _frV.y, vz = _frV.z;
+      if (t !== tc) { px += vx * (t - tc); py += vy * (t - tc); pz += vz * (t - tc); }
+      let ax, az, bx, bz;
+      const ta = t - w, tb = t + w;
+      if (ta >= t0 && ta <= t1) { this._find(ta).position(ta, _frP); ax = _frP.x; az = _frP.z; }
+      else {
+        const te = ta < t0 ? t0 : t1, sg = this._find(te);
+        sg.position(te, _frP); ax = _frP.x; az = _frP.z;
+        sg.velocity(te, _frV); ax += _frV.x * (ta - te); az += _frV.z * (ta - te);
+      }
+      if (tb >= t0 && tb <= t1) { this._find(tb).position(tb, _frP); bx = _frP.x; bz = _frP.z; }
+      else {
+        const te = tb < t0 ? t0 : t1, sg = this._find(te);
+        sg.position(te, _frP); bx = _frP.x; bz = _frP.z;
+        sg.velocity(te, _frV); bx += _frV.x * (tb - te); bz += _frV.z * (tb - te);
+      }
+      fx = bx - ax; fz = bz - az;
+      sp = Math.hypot(fx, fz) / (2 * w);
+    }
+    if (sp > 2) { fx /= sp * 2 * w; fz /= sp * 2 * w; }
     else {
-      const q = seg.quaternion(tc, _frQ, this, null);
+      // (almost) standing still: point where the aircraft points
+      const q = this._find(tc).quaternion(tc, _frQ, this, null);
       _frF.set(0, 0, -1).applyQuaternion(q);
       const l = Math.hypot(_frF.x, _frF.z) || 1;
       fx = _frF.x / l; fz = _frF.z / l;

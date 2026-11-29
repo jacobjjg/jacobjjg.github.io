@@ -111,7 +111,7 @@ const STAGING = {
   hickam_first_bombs_on_the_flight_line: {
     frame: { world: { apron: 'hickam_apron', u: 0.5, v: 0.5 } }, radius: 320, window: ['07:53:00', '08:30:00'],
     stage: [{ gen: 'baseRush', n: 80, base: 'hickam_field', apron: 'hickam_apron', alarm: '07:55:20', dress: ARMY, rifles: 0.12 }],
-    camera: { dist: 140, az: 120, el: 12, fov: 32, t: '07:58:00' },
+    camera: { dist: 80, az: 120, el: 10, fov: 32, t: '08:01:00' },
   },
   hickam_hunt_guns_in_bomb_craters: {
     frame: { world: { obj: 'hickam_flagpole', dx: 140, dz: 60 } }, radius: 120, window: ['08:20:00', '09:45:00'],
@@ -169,7 +169,7 @@ const STAGING = {
       { gen: 'men', n: 3, name: ['Mitsuo Fuchida', 'Mitsuo Matsuzaki', 'Norinobu Mizuki'], at: { spot: 'midships', dx: -6, dz: -8 }, r: 1.5, dress: 'jp_aircrew', from: '05:49:00', steps: [{ hold: 'idle', until: '05:52:30' }, { go: { spot: 'midships', dx: 1, dz: 34 }, r: 2, clip: 'walk' }, { hold: 'climb', until: '+4' }, { end: true }] },
       { gen: 'men', n: 26, at: { spot: 'midships', dx: -5, dz: -12 }, r: 5, dress: 'jp_aircrew', from: '05:46:00', spread: 300, steps: [{ go: { spot: 'midships', dz: 42 }, r: 24, clip: 'run' }, { hold: 'climb', until: '+4' }, { end: true }] },
     ],
-    camera: { dist: 110, az: 150, el: 8, fov: 30, t: '06:05:00' },
+    camera: { dist: 55, az: 165, el: 16, fov: 30, t: '06:08:00' },
     notes: ['Aircrews (29 figures, Fuchida\'s three among them) cross the deck to the aircraft pack aft between 05:46 and 05:56 and climb in (times and paths interpolated; the hachimaki presentation is not drawn). The other five carriers get the cheering crews from the ambient generator (110 figures each). Cap-waving comes in hashed bursts of 5-14 s; it is not synchronised with individual take-offs.'],
   },
   ford_island_seaplane_ramp: {
@@ -228,7 +228,7 @@ const STAGING = {
       { gen: 'men', n: 1, name: ['Howell M. Forgy'], at: { spot: 'midships', dx: 4.5, dz: 20 }, dress: 'navy_khaki', steady: true, from: '08:02:00', steps: [{ pace: { spot: 'midships', dx: 6.5, dz: -18 }, until: '09:45:00' }] },
       { gen: 'men', n: 4, at: { spot: 'midships', dz: -30 }, r: 6, dress: 'dungarees', prop: 'rifle', steps: [{ hold: 'fire_rifle', until: '08:15:00' }, { end: true }] },
     ],
-    camera: { dist: 60, az: 100, el: 16, fov: 30, t: '08:20:00' },
+    camera: { dist: 45, az: 110, el: 20, fov: 30, t: '08:20:00', focus: { person: 'Howell M. Forgy' } },
   },
   church_parties_and_liberty_boats: {
     frame: { world: { place: 'battleship_row', dx: 420, dz: 380 } }, radius: 900, window: ['07:20:00', '08:00:00'],
@@ -283,7 +283,7 @@ const STAGING = {
   tennessee_fights_burning_oil: {
     frame: { entity: 'tennessee', spot: 'fantail' }, radius: 40, window: ['08:10:00', '12:00:00'],
     stage: [{ gen: 'men', n: 12, at: { spot: 'fantail', dz: 2 }, r: 7, dress: WH, face: 180, spread: 300, steps: [{ hold: [['hose', 3], ['carry_box', 0], ['idle', 1]], until: '12:00:00', face: 170 }] }],
-    camera: { dist: 50, az: 30, el: 14, fov: 30, t: '08:40:00' },
+    camera: { dist: 55, az: 160, el: 16, fov: 30, t: '08:40:00' },
   },
   bellows_field_pilots_cut_down: {
     frame: { world: { row: 'bellows_field' } }, radius: 150, window: ['08:28:00', '09:15:00'],
