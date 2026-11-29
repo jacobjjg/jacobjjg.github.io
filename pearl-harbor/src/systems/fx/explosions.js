@@ -39,7 +39,7 @@ export const EXPLOSION_TUNING = {
  *   column       the permanent oil-smoke column has taken over
  */
 export const MAGAZINE_TIMELINE = {
-  flash: [0, 0.3], hullLift: [0.05, 1.1], fireball: 1.6, cloud300: 7.5, debris: [3.5, 16], column: 40,
+  flash: [0, 0.3], hullLift: [0.05, 1.1], fireball: 1.5, cloud300: 7, debris: [2.5, 14], column: 40,
   shockAt: (r) => r / EXPLOSION_TUNING.shockSpeed,
 };
 
@@ -227,7 +227,8 @@ const RECIPES = {
   torpedo_hit(imp, c) {
     const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.torpedoColumnH * k;
     const e = [
-      afterSmoke(T, 5 * k, 38, 80, { floorY: 0 }),
+      // dark oil smoke out of the torpedo hole: it shows as the column falls back, behind the water, not as a black core inside it
+      { ...afterSmoke(T, 5 * k, 42, 80, { floorY: 0, dt: 2.6 }), sortBias: -10 },
       // oil-brown inner column: fuel oil and mud blown out of the torpedo hole
       ...waterColumn(T, 0.62 * H, 1.9 * k, { dirty: 0.9, floorY: 0, count: 32 }).slice(0, 1).map((d) => ({ ...d, colA: mix3(COLOR.oilBrown, COLOR.waterMud, 0.5), colB: mix3(COLOR.oilBrown, COLOR.waterGrey, 0.6), alpha: 0.55, shadow: 0.5, sortBias: -6 })),
       ...waterColumn(T, H, 2.4 * k, { dirty: 0.42, floorY: 0, count: 64 }),
@@ -308,8 +309,8 @@ function magazineArizona(imp, c) {
   const e = [];
   // 1. the mushroom cap: burning powder gas that keeps glowing through its crevices for seconds while it climbs
   e.push({
-    mode: MODE.BURST, t0: T, count: 192, life: 55, delay: 1.0, radius: 15 * s, srcHeight: 14 * s, dir: UP, cone: 1.25, speed: [18 * s, 118 * s], speedPow: 1.25, drag: 1.3, gravity: 0,
-    rise: 400 * s, riseTau: 6.5, wInf: 0.5, wind: 1, windTau: 9, betaH: 0.26, betaX: 0.08, flat: 0.75, turb: 0.3,
+    mode: MODE.BURST, t0: T, count: 192, life: 55, delay: 1.0, radius: 15 * s, srcHeight: 14 * s, dir: UP, cone: 1.25, speed: [16 * s, 104 * s], speedPow: 1.25, drag: 1.3, gravity: 0,
+    rise: 300 * s, riseTau: 7.5, wInf: 0.5, wind: 1, windTau: 9, betaH: 0.26, betaX: 0.08, flat: 0.75, turb: 0.3,
     size: 8 * s, sizeGrow: 30 * s, sizeTau: 1.8, sizeK: 0.5, sizeVar: 0.4,
     colA: capA, colB: capB, colTau: 16, alpha: 0.97,
     emis: [3.4, 0.62, 0.045], emisTau: 3.4, fadeIn: 0.04, fadeOut: 0.45, densRef: 90 * s, erode: 0.4,
@@ -318,8 +319,8 @@ function magazineArizona(imp, c) {
   // 2. the stalk that feeds it: violent column for the first half minute (same gas, so it blends into the cap instead of punching a black hole in it)
   e.push({
     mode: MODE.PLUME, t0: T + 0.15, t1: T + 34, keys: [[T + 0.15, 1], [T + 8, 1], [T + 20, 0.75], [T + 34, 0.45]], life: 60, octaves: 4, count: 48,
-    radius: 15 * s, srcHeight: 10 * s, dir: UP, cone: 0.35, speed: [12 * s, 42 * s], drag: 1.0,
-    rise: 300 * s, riseTau: 6.5, wInf: 0.4, wind: 1, windTau: 8, betaH: 0.2, betaX: 0.08, flat: 0.8, turb: 0.35,
+    radius: 15 * s, srcHeight: 10 * s, dir: UP, cone: 0.35, speed: [12 * s, 40 * s], drag: 1.0,
+    rise: 225 * s, riseTau: 7.5, wInf: 0.4, wind: 1, windTau: 8, betaH: 0.2, betaX: 0.08, flat: 0.8, turb: 0.35,
     size: 11 * s, sizeK: 0.6, sizeGrow: 10 * s, sizeTau: 3, sizeVar: 0.3,
     colA: mix3(COLOR.oilYoung, powderA, 0.3), colB: capB, colTau: 30, alpha: 0.96,
     emis: [3.6, 0.7, 0.05], emisTau: 2.4, fadeIn: 0.25, fadeOut: 0.4, densRef: 70 * s, erode: 0.35,

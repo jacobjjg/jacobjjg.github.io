@@ -147,7 +147,10 @@ const system = {
               f.getVelocity(f.t1 - 0.5, _v);
               const hdg = _v.x * _v.x + _v.z * _v.z > 1 ? vecToHeading(_v.x, _v.z) : (hashString(f.id) % 360);
               p.y = gy + T.ground.y;
-              this._static.push({ t: f.t1, type, position: p, quaternion: attitudeQuat(hdg, T.ground.pitch, 0, new THREE.Quaternion()), variant: rec.variant, wreck: 2, gear: 1, gy, water: false });
+              // what is left: shot down -> a burnt-out heap; a crash that burned (the fate's cause says so) -> burnt in
+              // two on its wheels (Swenson's B-17C on the Hickam mat); any other crash -> broken, lying on one wing
+              const wreck = fate.kind === 'shot_down' ? 1 : (/burn/i.test(fate.cause || '') ? 3 : 2);
+              this._static.push({ t: f.t1, type, position: p, quaternion: attitudeQuat(hdg, T.ground.pitch, 0, new THREE.Quaternion()), variant: rec.variant, wreck, gear: 1, gy, water: false });
               counts[type]++;
             }
           }
@@ -393,7 +396,8 @@ const system = {
         const a = rec.exh[e], h = 0.7 + 0.3 * hash3(k, e, rec.seed);
         const I = night * h * (0.35 + 0.9 * prop);
         _a.set(a[0] * 1.08, a[1], a[2] + 0.25).applyQuaternion(_q).add(_p);
-        G.add(_a, 0.28 + 0.12 * prop, 1.5 * I, 0.75 * I, 0.55 * I, 0);
+        // short stub flames: orange at idle (rich mixture), paler and bluer at take-off power
+        G.add(_a, 0.12 + 0.1 * prop, (1.25 - 0.35 * prop) * I, (0.5 + 0.15 * prop) * I, (0.22 + 0.5 * prop) * I, 0);
       }
     }
   },

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createNodeApp, ROOT } from './node-env.mjs';
 import { buildWeather, WEATHER, REGIONS, cloudTop, grownCover } from '../src/systems/sky/clouds_weather.js';
 import { buildBaseNoise, buildDetailNoise } from '../src/systems/sky/clouds_noise.js';
-import { readWindAloft, CLOUDS } from '../src/systems/sky/clouds.js';
+import { readWindAloft, buildShadowTile, CLOUDS } from '../src/systems/sky/clouds.js';
 import { T } from '../src/core/timeutil.js';
 
 const app = await createNodeApp();
@@ -86,6 +86,17 @@ console.log(`  x seam step ${(seam / cnt).toFixed(1)} vs interior step ${(inner 
 ok(seam / cnt < 2.5 * inner / cnt + 2, 'shape volume tiles horizontally');
 let dm = 0; for (let i = 0; i < detail.length; i++) dm += detail[i];
 ok(dm / detail.length > 60 && dm / detail.length < 200, `erosion volume mean ${(dm / detail.length).toFixed(0)} / 255`);
+
+// ---- cloud-shadow mask (core/atmosphere.js hook) ------------------------------------------------------
+const mask = buildShadowTile(base, nb, ny);
+console.log('\nSHADOW MASK  (fraction of the tile with optical depth > 1 for each cover level)');
+for (let k = 0; k < 4; k++) {
+  let n = 0;
+  for (let i = 0; i < nb * nb; i++) if (mask[i * 4 + k] / 255 * CLOUDS.shadowTauMax > 1) n++;
+  const fr = n / (nb * nb), cv = 0.2 * (k + 1);
+  console.log(`    cover ${cv.toFixed(1)} -> shadowed ${fr.toFixed(3)}`);
+  ok(Math.abs(fr - cv) < 0.08, `shadow mask for cover ${cv.toFixed(1)} darkens ${fr.toFixed(2)} of the ground under a high sun`);
+}
 
 // ---- stateless drift -------------------------------------------------------------------------------
 const kms = wind.kn * 0.514444;

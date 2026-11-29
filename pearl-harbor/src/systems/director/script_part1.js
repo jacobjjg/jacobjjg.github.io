@@ -108,7 +108,7 @@ const road = chapter('road', [
   },
   {
     id: 'rd_shallow', dur: 14.8, sim: { from: '07:41:00' }, clock: false,
-    rig: { type: 'dolly', frame: 'west_virginia', path: [[-1250, 16, 40], [-640, 7, 20]], lookAt: { centroid: ROW, world: [0, 10, 0] }, fov: 34 },
+    rig: { type: 'dolly', frame: 'west_virginia', path: [[-990, 14, -140], [-520, 6, -70]], lookAt: { centroid: ROW, world: [0, 10, 0] }, fov: 34 },   // down the axis of Southeast Loch (bearing about 150 from the Row)
     transitionIn: { dissolve: 1.2 },
     caption: { place: 'Southeast Loch, Pearl Harbor', time: 'Depth about 12 metres' },
     say: [
@@ -136,9 +136,9 @@ const kido = chapter('kido', [
   },
   {
     id: 'kb_niitaka', dur: 11.8, sim: ['1941-12-06 15:40', '1941-12-06 15:41'], clock: false,
-    rig: { type: 'topdown', target: { centroid: ['akagi', 'kaga', 'soryu', 'hiryu'] }, height: [2600, 2200], tilt: 66, heading: 150, fov: 34 },
+    rig: orbit({ entity: 'akagi', offset: [0, 10, 0] }, [1500, 1150], [24, 34], [3.2, 2.6], 38, { relative: true }),
     transitionIn: { dissolve: 1.2 },
-    caption: { place: 'North Pacific', time: '6 December 1941' }, labels: ['akagi', 'kaga', 'soryu', 'hiryu'],
+    caption: { place: 'North Pacific', time: '6 December 1941' }, labels: ['akagi'],
     say: 'On the second of December, Tokyo time, a signal from the flagship of the Combined Fleet: "Climb Mount Niitaka, 1208." The attack is on.',
   },
   {
@@ -174,14 +174,14 @@ const kido = chapter('kido', [
 const firstShots = chapter('first_shots', [
   {
     id: 'fs_condor', dur: 11, sim: ['03:42:00', '03:43:00'], music: 'tension',
-    rig: orbit({ entity: 'condor', offset: [0, 4, 0] }, [240, 160], [70, 96], [5, 4], 30),
+    rig: orbit({ entity: 'condor', offset: [0, 4, 0] }, [130, 85], [70, 96], [5, 4], 30),
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Off the harbor entrance', time: 'auto', at: 3.6 }, labels: ['condor'],
     say: [[3.6, '03:42. In the dark off the harbor entrance, the minesweeper Condor sights a periscope.']],
   },
   {
     id: 'fs_ward_search', dur: 8.5, sim: ['04:10:00', '04:12:00'],
-    rig: orbit({ entity: 'ward', offset: [0, 5, 0] }, [280, 210], [120, 140], 5, 30, { relative: true }),
+    rig: orbit({ entity: 'ward', offset: [0, 5, 0] }, [210, 150], [120, 140], 5, 30, { relative: true }),
     caption: { place: 'USS Ward, patrol destroyer', time: 'auto' }, labels: ['ward'],
     say: 'She signals the patrol destroyer Ward. Ward searches for an hour, finds nothing, and makes no report.',
   },
@@ -193,7 +193,7 @@ const firstShots = chapter('first_shots', [
   },
   {
     id: 'fs_antares', dur: 10, sim: ['06:33:00', '06:33:40'],
-    rig: orbit({ entity: 'antares', offset: [0, 8, 60] }, [520, 400], [150, 168], [7, 5], 30, { relative: true }),
+    rig: orbit({ entity: 'antares', offset: [0, 8, 60] }, [380, 290], [150, 168], [7, 5], 30, { relative: true }),
     caption: { place: 'USS Antares, with a lighter in tow', time: 'auto' }, labels: ['antares'],
     say: 'At 06:30 the stores ship Antares, towing a barge toward the entrance, reports a small conning tower in her wake.',
   },
@@ -223,7 +223,7 @@ const firstShots = chapter('first_shots', [
   },
   {
     id: 'fs_first', dur: 11, sim: ['06:46:30', '06:47:30'], music: 'tension',
-    rig: orbit('ward', [1700, 2300], [176, 184], [5, 7], 28),
+    rig: orbit('ward', [800, 1250], [176, 184], [3.5, 4.5], 28),
     caption: { place: 'Two miles off Pearl Harbor', time: 'auto' },
     say: 'These are the first American shots of the Pacific war. The first bomb on Pearl Harbor is still an hour and ten minutes away.',
   },
@@ -251,7 +251,7 @@ const firstShots = chapter('first_shots', [
 const launch = chapter('launch', [
   {
     id: 'ln_turn', dur: 11.8, sim: ['05:49:00', '05:56:30'], music: 'fleet',
-    rig: { type: 'topdown', target: 'akagi', height: [1300, 1000], tilt: 56, heading: 135, fov: 34 },
+    rig: { type: 'topdown', target: 'akagi', height: [620, 460], tilt: 60, heading: 135, fov: 34 },
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'About 230 nautical miles north of Oahu', time: 'auto', at: 3.6 }, tokyoClock: true, labels: ['akagi'],
     say: [[3.6, 'Before dawn, about 230 nautical miles north of Oahu, the six carriers turn east into the wind.']],

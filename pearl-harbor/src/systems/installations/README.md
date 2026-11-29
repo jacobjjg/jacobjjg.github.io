@@ -79,7 +79,9 @@ World frame (metres, +x east, +z south, origin Ford Island), headings degrees tr
 - `quays`: one entry per berth (F-1..F-13, B-1..B-3, S-1..S-4). For `onQuayLine: true` the point is on the quay line
   and a ship's centre-line lies 13 m plus half her beam toward `shipSideBearingDeg` (us_ships.json convention).
 - `dryDocks`: `x, z` is the basin centre; the head (closed end) is at `-length/2` and the caisson at `+length/2` along
-  `headingDeg`; a ship bow-in points `headingDeg + 180`. `floorY` -10 m, `copingY` the wall top.
+  `headingDeg`; a ship bow-in points `headingDeg + 180`. `floorY` -10.4 m, `copingY` the wall top, `dry` true for Dry Dock
+  No. 1 (pumped out at 07:55; the ships system owns the flooding schedule and tells the ocean - `ships.docks`,
+  `ocean.setDryRects`), false for No. 2 (drawn full behind its caisson).
 - `parkingRows`: one entry per row; aircraft `i` of `count` stands at `(x, z) + dir(headingDeg) * (i - (count-1)/2) * spacing`.
   `shiftM` > 0 means the researched block centre was moved to free dry ground. `afloat: true` = moored flying boats
   (Kaneohe), `count` aircraft spread over `length` in the bay.
@@ -120,13 +122,15 @@ With the sky system's shadow pass every visible `main` mesh is drawn once more (
 ## Checks (tools/ins-check.mjs)
 
 No layout warnings; no dry structure in water; plinths; unique ids; 16 + 10 tanks; 5 Hickam double hangars, 4 Wheeler
-and 3 Kaneohe hangars; 12 yard shops; 22 mooring quay blocks; all 20 places; parking places = the 326 modelled places
+and 3 Kaneohe hangars; 12 yard shops; 22 mooring quay blocks, every one standing in water; all 20 places; parking places = the 326 modelled places
 of airfields.json (John Rodgers not built), every one on dry ground and clear of buildings; baked JSON in sync.
 
 ## Limitations
 
-- The dry docks are modelled dry (floor at -10 m), but the ocean system draws water at y = 0 over the basin, so they
-  look flooded. Needs a water mask from the ocean / terrain systems (see `dryDocks`).
+- Dry Dock No. 1 is dry only when the ships system is loaded (it passes the dock to `ocean.setDryRects`); with
+  installations + ocean alone the basin holds sea water. The caisson is a plain steel box; no dock pumps, capstans or
+  shores between the dock walls and the hulls. The altars are three generic steps, not the dock's real section.
+- The heads of the repair-basin slips and most of the yard waterfront are terrain banks, not built quay walls.
 - The terrain shows blurred modern satellite imagery under and between the 1941 buildings; nothing here hides it.
 - No roads, railway, fences, trees or vegetation; no interiors; hangar doors are closed.
 - Flags are static (shaped to stream down the trade wind, no animation). Lattice structures thin out with distance
@@ -150,13 +154,23 @@ Everything below is recorded per object in `basis` / `src`.
   places are two rows of eight between the hangars and the south shore plus one row along the west side of the tip;
   the OS2U and J2F rows sit on interpolated apron strips in front of the hangar lines.
 - **Mooring quays.** F-3, F-6, F-7, F-8 and one F-2 quay are the Sentinel-2 positions from us_ships.json; the F-2
-  partner and the pairs of F-5 and F-9..F-13 are interpolated 40 m either side of the berth centre. Berth numbering on
-  the north-west side follows us_ships.json (geography.json numbers them the other way). Eleven blocks coincide with
-  present-day piers or fill in the modern raster and therefore stand on "land" there. Block size 16 x 9 x 4.8 m is the
-  research estimate. F-4's T-head is set 9 m inshore of the berth line; the F-1 dock is an estimate.
+  partner and the pairs of F-5 and F-9..F-13 are interpolated 37.5 m either side of the berth centre (the measured pair
+  spacing is 75 m). Berth numbering on the north-west side follows us_ships.json (geography.json numbers them the other
+  way). All 22 blocks stand in water: the terrain is the present-day raster with the 1941 corrections of
+  `assets/geo/harbor1941.json` (tools/h41-build.mjs) - re-bake with `ins-check --write` after changing them. Block
+  size 16 x 9 x 4.8 m is the research estimate; two bollards per block, which the ships system runs its hawsers to.
+  F-4's T-head is set 9 m inshore of the berth line; the F-1 dock is an estimate.
+- **Dry docks.** Both from us_ships.json (head, caisson, axis 029.3) and geography.json (width). Floor -10.4 m (the
+  ships system's dock record), coping at yard level, three altar steps, a 17 m coping apron (it hides the terrain bank
+  round the basin, which the 8 m raster cannot draw vertical), caisson 0.5-6 m inside the mouth. Keel blocks (and
+  bilge blocks under Pennsylvania) lie under the three ships of Dry Dock No. 1 at their researched positions. No. 2 is
+  drawn full of water behind its caisson: the research says "complete and empty", not whether it was pumped out.
+- **Marine railway.** us_ships.json puts it between the first and second repair slips; geography.json shows two narrow
+  piers 21 m apart there ("existence in this form in 1941 not confirmed"). They are read as the railway's approach
+  jetties: inclined ways (60 x 19 m) on the centre line between them, a timber cradle with Swan hauled out on it.
 - **Navy Yard.** Twelve shops are generic saw-tooth / gabled sheds fitted into the researched block; dock and pier
   cranes, the transit detail and the Marine Barracks U-plan are interpolated; hammerhead crane position is the
-  dossier's low-confidence estimate; pier B and C exist only on the 1953 sheet.
+  dossier's low-confidence estimate; piers B and C (the narrow pair, see "Marine railway") exist only on the 1953 sheet.
 - **Tank farms.** Upper: six tanks at the positions of today's six, four interpolated beside them. Lower: sixteen on
   an interpolated 70 m grid east of the Submarine Base quay. Diameters 37-48 m, camouflage and berms per the research.
 - **Submarine Base.** Barracks U-plan, shops and headquarters footprint interpolated; finger piers placed between the

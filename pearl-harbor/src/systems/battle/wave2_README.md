@@ -119,7 +119,7 @@ patternS, holding orbit), `damaged`, `shawMagazine`, `groups[]` (research route 
   seconds (3 while joining up after take-off: the kit's join flies slowly when the climb, not the distance, sets the time).
 - The form-up is over each unit's own carrier, not at the research's common departure fix (the ships system's carriers steam up
   to 14 km apart), and the 08:00 / 08:20 cruise waypoints are untimed; from 08:40 the research times are met.
-- The four aborts (Kaga, Soryu, Hiryu D3A1; Hiryu A6M2) are not shown on deck.
+- The four aborts (Kaga, Soryu, Hiryu D3A1; Hiryu A6M2) are shown: flights `w2_<carrier>_<dive|ftr>_abort` (role `abort`, `wave: null`, `info.wave: 2`) are ranged at the after end of the deck load, run up, cut their engines (event `abort`) and are struck below nine minutes after the last take-off; listed in `plan.wave2.aborts`. Which aircraft and why is interpolated.
 - Aircraft waiting for a strafing run or a landing turn circle in simple orbits; holding orbits of the four dive-bomber
   units overlap over the east side of the harbor at 3,500 m.
 - Niihau lies outside the terrain rasters: Nishikaichi's Zero comes down on open sea level there (surface forced to 'ground').
@@ -146,3 +146,14 @@ patternS, holding orbit), `damaged`, `shawMagazine`, `groups[]` (research route 
 - Nishikaichi circles Niihau until the research's (uncertain) 14:00 landing time.
 - Tail codes are numbered in sequence within the documented blocks except EII-301 (Shimazaki), BI-231 (Egusa), AI-102 (Shindo),
   BI-151 (Iida), BII-120 (Nishikaichi).
+
+## Integration round
+
+- Bellows: the hand-off now follows the researched order - the fourth Hiryu fighter's first pass down the runway catches Whiteman lifting off (09:05:18;
+  research 09:05-09:06), the third, coming off its second pass two minutes later, chases Bishop out over the water (09:08:19; research 09:07-09:08).
+- Guides join their holding orbits at the standard rate of turn (`orbit({ gentle: true })`); aircraft leaving a formation that flies on sink 36-66 m
+  below their slot first (`exitDrop`). With the kit fixes this removes every stall and proximity error of the wave (validatePlan: 0 errors;
+  wave2-check now asserts that).
+- Strafing passes claim parked aircraft through `plan.claimParked` (ground builder); no fires of the wave's own on parked aircraft.
+- Second-wave traps are booked behind the first wave's on each deck (`fleetops.queueOf`): 32-58 minutes between the waves, never two traps closer than 40 s
+  (tools/plan-report.mjs section 6).

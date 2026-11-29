@@ -33,9 +33,9 @@ const sm = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u
 // which runs last, calls plan.wave1.encounters.engage(victim, tHit) for each aircraft the record says Japanese fighters
 // attacked (Enterprise's SBDs off Barbers Point and over Ewa 08:20-08:35, the B-17s on final at Hickam 08:10-08:30);
 // whatever is still open when the plan is frozen simply flies home.  Their traps are booked in the normal sequence.
-const HOLD_HICKAM = { lat: 21.3005, lon: -157.947, alt: 420, radius: 1500 }, HOLD_EWA = { lat: 21.3, lon: -158.072, alt: 520, radius: 1900 };
+const HOLD_HICKAM = { lat: 21.3005, lon: -157.947, alt: 420, radius: 1500 }, HOLD_EWA = { lat: 21.292, lon: -158.085, alt: 520, radius: 1900 };      // off Hickam's approach; over the reef between Ewa and Barbers Point
 const INTERCEPT = {
-  w1_akagi_fighter_07: { tFree: '08:09:40', hold: HOLD_HICKAM }, w1_akagi_fighter_08: { tFree: '08:09:50', hold: HOLD_HICKAM }, w1_kaga_fighter_06: { tFree: '08:13:30', hold: HOLD_HICKAM },
+  w1_akagi_fighter_07: { tFree: '08:08:20', hold: HOLD_HICKAM }, w1_akagi_fighter_08: { tFree: '08:08:30', hold: HOLD_HICKAM }, w1_kaga_fighter_06: { tFree: '08:13:30', hold: HOLD_HICKAM },
   w1_hiryu_fighter_03: { tFree: '08:17:00', hold: HOLD_EWA }, w1_hiryu_fighter_04: { tFree: '08:17:10', hold: HOLD_EWA }, w1_hiryu_fighter_05: { tFree: '08:17:20', hold: HOLD_EWA }, w1_hiryu_fighter_06: { tFree: '08:17:30', hold: HOLD_EWA },
   w1_soryu_fighter_07: { tFree: '08:18:30', hold: HOLD_EWA }, w1_soryu_fighter_08: { tFree: '08:18:40', hold: HOLD_EWA },
 };
@@ -223,9 +223,9 @@ export function goHome(W, m, corridor) {
 
 // ---- held back for the American aircraft; the stragglers over Ewa ------------------------------------------------------------------
 function holdBack(W, m) {
-  const b = m.b, h = m.enc.hold, c = W.xz(h), k = W.pending.length;
+  const b = m.b, h = m.enc.hold, c = W.xz(h), k = W.pending.length, far = Math.hypot(c.x - b.c.x, c.z - b.c.z);
   b.phase('cruise');
-  b.orbit({ center: [c.x + 260 * (k % 3), c.z + 200 * (k % 2)], radius: h.radius + 90 * (k % 4), alt: h.alt + 45 * (k % 5), until: Math.max(b.t + 45, T(m.enc.tFree) + 20), dir: 'left' });
+  b.orbit({ center: [c.x + 260 * (k % 3), c.z + 200 * (k % 2)], radius: h.radius + 90 * (k % 4), alt: h.alt + 45 * (k % 5), until: Math.max(b.t + 45 + far / 55, T(m.enc.tFree) + 20), dir: 'left' });
   m.pending = true; W.pending.push(m);
 }
 function lingerEwa(W, b, k, pass) {
@@ -266,13 +266,17 @@ function makeEncounters(W, recLog) {
       for (const m of W.pending) {
         if (m.encDone || m.b.t > tA - 22) continue;
         const c = m.b.c, d = Math.hypot(c.x - x, c.z - z), need = d / (m.b.vMax() * 0.8) + 12 + Math.abs(alt - c.y) / 12;
-        if (need > tA - c.t) continue;
+        if (need > tA - c.t || d > 60000) continue;
+        // not across the mountains: the straight line to the meeting must clear the ground by 150 m at the height flown
+        let clear = true;
+        for (let q = 0.03; q < 1 && clear; q += 0.03) if (kit.ground(c.x + (x - c.x) * q, c.z + (z - c.z) * q) + 120 > c.y + (alt - c.y) * q) clear = false;
+        if (!clear) continue;
         const sc = d + (need * 1.6 > tA - c.t ? 1e6 : 0);       // prefer a fighter that gets there without a rush
         if (!best || sc < best.sc) best = { m, d, sc };
       }
       if (!best) return null;
       const m = best.m, b = m.b;
-      b.goto([x, alt, z], { t: tA, alt, heading: Math.atan2(ux, -uz) * 180 / Math.PI });
+      b.goto([x, alt, z], { t: tA, alt, heading: Math.atan2(ux, -uz) * 180 / Math.PI, endSpeed: Math.min(b.vMax(alt) * 0.9, sp + 12) });      // arrives overtaking, not at the mean speed of the leg
       b.phase('attack', tA - 6);
       b.pursue(victim, { until: tHit + 0.6, range: o.range || 150, minAGL: 28 });
       b.gunFire(tHit - burst, tHit, { target: victim.id });

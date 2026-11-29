@@ -86,7 +86,8 @@ export async function buildPlan(app, o = {}) {
   const kit = createKit(app, plan);
   const mode = o.mode != null ? o.mode : (app.params && app.params.str ? app.params.str('battle') : null);
   const only = mode && mode !== 'demo' && mode !== 'none' ? String(mode).split(',').map((s) => s.trim()) : null;
-  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : 0), t0 = now();
+  plan.timing = {};      // ms per builder and for the closing steps (diagnostics only)
   if (mode !== 'demo' && mode !== 'none') {
     for (const name of BUILDERS) {
       if (only && !only.includes(name)) continue;
@@ -95,7 +96,9 @@ export async function buildPlan(app, o = {}) {
       try {
         const m = await import(url);
         if (typeof m.build !== 'function') throw new Error(`${name}.js must export async function build(app, plan, kit)`);
+        const tb = now();
         await m.build(app, plan, kit);
+        plan.timing[name] = Math.round(now() - tb);
         plan.sources.push(name);
       } catch (e) {
         plan.problems.push({ severity: 'error', code: 'builder', id: name, t: null, msg: `${name}.js failed: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}` });
@@ -109,12 +112,16 @@ export async function buildPlan(app, o = {}) {
     await m.build(app, plan, kit);
     plan.sources.push('demo');
   }
+  const te = now();
   if (plan.wave1 && plan.wave1.encounters) { try { plan.wave1.encounters.finish(); } catch (e) { plan.problems.push({ severity: 'error', code: 'builder', id: 'encounters', t: null, msg: `finishing the held-back aircraft failed: ${e.message}` }); } }
+  plan.timing.finish = Math.round(now() - te);
+  const tc = now();
   plan.merged = mergeShips(app, plan);
   plan.freeze();
   plan.registerEntities(app.registry);
   try { summarise(app, plan); } catch (e) { plan.problems.push({ severity: 'warning', code: 'summary', id: null, t: null, msg: `plan summary failed: ${e.message}` }); }
-  plan.buildMs = typeof performance !== 'undefined' ? performance.now() - t0 : 0;
+  plan.timing.close = Math.round(now() - tc);
+  plan.buildMs = now() - t0;
   app.plan = plan;
   if (app.events) app.events.emit('plan-ready', plan);
   return { plan, kit };

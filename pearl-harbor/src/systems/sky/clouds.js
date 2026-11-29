@@ -38,6 +38,7 @@ export const CLOUDS = {
   sigma: 0.013,                         // 1/m: extinction of full-density cloud (visibility inside ~ 75 m)
   edge: 13.0,                           // sharpness of the cloud boundary (density per unit of shape noise above threshold)
   erode: 0.24,                          // how far the erosion volume moves the cloud boundary (in units of shape noise)
+  baseRuffle: 0.09,                     // the erosion volume moves the cloud base up / down by this fraction of the cloud depth
   warp: 0.5,                            // displacement of the shape lookup by the weather map's warp channel (tiles)
   sunGain: 0.72,                        // sunlit cloud radiance relative to a white card facing the sun
   ambientGain: 1.5,                     // sky / ground light on the cloud
@@ -56,6 +57,7 @@ export const CLOUDS = {
   lightStep: 90,                        // m: first step of the light march (each next one is twice as long)
   coarseStep: 150,                      // m: smallest empty-space step
   coarseBias: 0.085,                    // the empty-space test dilates the cloud by this much shape noise per coarseStep of step length, so thin cloud is not stepped over
+  occludeTransparents: true,            // second composite pass: cloud depth (stippled by opacity) for the transparent things drawn after it
   // cloud shadows on the scene (core/atmosphere.js hook): 0 = off
   shadowStrength: 0.92, shadowMidAlt: 1350, shadowFade: 300, shadowTauMax: 6, shadowMinElevation: 2.5, shadowFullElevation: 8
 };
@@ -88,6 +90,7 @@ uniform vec4 uStep;         // x: min step, y: fine step per metre of distance, 
 uniform vec4 uLook;         // x: sun gain, y: ambient gain, z: edge sharpness, w: coarse-test bias
 uniform float uWarp;
 uniform vec2 uCoarse;       // x: min coarse step
+uniform float uBase;        // ruffle of the cloud base (fraction of the cloud depth)
 uniform vec3 uKeyDir;       // toward the sun (or the moon when it is the key light)
 uniform vec3 uKeyColor;     // its irradiance / PI at cloud altitude
 uniform vec3 uAmbTop, uAmbBot;
@@ -101,15 +104,15 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5); }   // x 4 PI: isotropic = 1
 
 // Shape value s (cloud where s > 0) from the weather map and the shape volume, plus the vertical fade of the layer.
-// p: global position (flat world), alt: altitude above the curved sea.
-float shapeRaw(vec3 p, float alt, float lod, out float hN, out float ter, out float fade) {
+// p: global position (flat world), alt: altitude above the curved sea.  hShift lifts / lowers the local base and top a little.
+float shapeRaw(vec3 p, float alt, float lod, float hShift, out float hN, out float ter, out float fade) {
   vec4 w = textureLod(tWeather, (p.xz - uWRect.xy) * uWRect.zw, 0.0);
   ter = w.b * ${f(WEATHER.terrainScale)};
   float c = w.r;
   c += uShape.z * (1.0 - c) * smoothstep(0.75, 0.3, c);
   float hb = ${f(WEATHER.baseMin)} + w.g * ${f(WEATHER.baseRange)};
   float ht = ${f(WEATHER.topLow)} + ${f(WEATHER.topHigh - WEATHER.topLow)} * smoothstep(0.3, 0.6, c);
-  hN = (alt - hb) / (ht - hb);
+  hN = (alt - hb) / (ht - hb) + hShift;
   fade = 0.0;
   if (hN <= 0.0 || hN >= 1.0) return -1.0;
   fade = smoothstep(0.0, 0.045, hN) * smoothstep(1.0, 0.9, hN);
@@ -121,15 +124,16 @@ float shapeRaw(vec3 p, float alt, float lod, out float hN, out float ter, out fl
 
 // Shape only (no erosion): the light march and the empty-space test.
 float densLow(vec3 p, float alt, float lod, float bias, out float hN, out float ter) {
-  float fade, s = shapeRaw(p, alt, lod, hN, ter, fade);
+  float fade, s = shapeRaw(p, alt, lod, 0.0, hN, ter, fade);
   return clamp((s + bias) * uLook.z, 0.0, 1.0) * fade;
 }
 
-// Full density: the erosion volume pushes the cloud boundary in and out (cauliflower), most strongly away from the base.
+// Full density: the erosion volume pushes the cloud boundary in and out (cauliflower tops and flanks) and ruffles the
+// base by a few tens of metres, so the underside is not a featureless sheet.
 float densFull(vec3 p, float alt, float lod, float lodD, out float hN, out float ter) {
-  float fade, s = shapeRaw(p, alt, lod, hN, ter, fade);
-  if (fade <= 0.0 || s + 0.5 * uSlab.w <= 0.0) return 0.0;
   float e = textureLod(tDetail, vec3(p.xz * uShape.y - uNoise.zw, alt * uShape.y), lodD).r;
+  float fade, s = shapeRaw(p, alt, lod, (e - 0.55) * uBase, hN, ter, fade);
+  if (fade <= 0.0) return 0.0;
   return clamp((s + (e - 0.55) * uSlab.w * (0.45 + 0.55 * smoothstep(0.0, 0.3, hN))) * uLook.z, 0.0, 1.0) * fade;
 }
 
@@ -145,7 +149,7 @@ float lightTau(vec3 p, float alt) {
 
 vec3 shade(float tauL, float cosT, float hN) {
   float p0 = min(mix(hg(cosT, -0.12), hg(cosT, 0.78), 0.55), 9.0);
-  float p1 = mix(1.0, p0, 0.45), p2 = mix(1.0, p0, 0.15);
+  float p1 = mix(1.0, p0, 0.25), p2 = mix(1.0, p0, 0.05);
   // direct + two broader, deeper-reaching octaves standing in for multiple scattering
   float e = p0 * exp(-tauL) + 0.50 * p1 * exp(-tauL * 0.3) + 0.16 * p2 * exp(-tauL * 0.09);
   vec3 amb = uAmbTop * (0.42 + 0.58 * hN) + uAmbBot * (0.6 * (1.0 - hN));   // bases: sky light through and around the cloud + light off the sea
@@ -180,7 +184,7 @@ void main() {
   // (half a texel out on each diagonal) average exactly one texel of every phase - four times the sampling density
   // along the ray for the price of one, with no noise left to see.
   vec2 cell = mod(floor(gl_FragCoord.xy), 2.0);
-  float xi = (cell.x * 2.0 + cell.y * 3.0 - cell.x * cell.y * 4.0) * 0.25 + 0.125;   // 0, 2, 3, 1 quarters
+  float xi = (cell.x * 2.0 + cell.y * 3.0 - cell.x * cell.y * 4.0 + ign(gl_FragCoord.xy)) * 0.25;   // quarters 0, 2, 3, 1, each jittered inside its own quarter (stratified: no step contours)
   bool fine = t0 <= 0.0, lastCoarse = false;
   float t = t0 + xi * (fine ? uStep.x : max(uCoarse.x, t0 * uStep.z));
   int miss = 0;
@@ -202,7 +206,7 @@ void main() {
       fine = true; miss = 0; dPrev = 0.0;
       if (lastCoarse) { lastCoarse = false; t = max(t - dsC * 0.7, t0); continue; }
     }
-    float d = densFull(p, alt, clamp(log2(dsF * ${f(1 / (CLOUDS.tileBase / 128))}), 0.0, 1.5), clamp(log2(dsF * ${f(1 / (CLOUDS.tileDetail / 64))}), 0.0, 4.0), hN, ter);
+    float d = densFull(p, alt, clamp(log2(dsF * ${f(1 / (CLOUDS.tileBase / 128))}), 0.0, 1.5), clamp(log2(dsF * ${f(1 / (CLOUDS.tileDetail / 64))}) - 1.0, 0.0, 4.0), hN, ter);
     if (p.y < ter) break;                                 // inside the mountain: nothing beyond is visible
     float dm = 0.5 * (d + dPrev);                         // trapezoid: thin cloud does not flicker with the sample phase
     dPrev = d;
@@ -257,9 +261,15 @@ void main() {
   // four taps half a march texel out on each diagonal: a 3 x 3 tent that weights the four interleaved phases of the
   // march equally (everything is premultiplied by opacity, so it filters correctly)
   vec2 o = uCloudTexel * 0.5;
-  vec4 c = (texture2D(tCloud, uv + o) + texture2D(tCloud, uv - o) + texture2D(tCloud, uv + vec2(o.x, -o.y)) + texture2D(tCloud, uv + vec2(-o.x, o.y))) * 0.25;
-  if (c.a < 0.004) discard;
   vec4 aux = (texture2D(tCloudAux, uv + o) + texture2D(tCloudAux, uv - o) + texture2D(tCloudAux, uv + vec2(o.x, -o.y)) + texture2D(tCloudAux, uv + vec2(-o.x, o.y))) * 0.25;
+  #ifdef DEPTH_ONLY
+    // second pass: put the cloud into the depth buffer, stippled by its opacity, so that the transparent things drawn
+    // later (smoke, flak, tracers, wakes, propeller discs) are hidden by cloud in front of them and not by cloud behind
+    if (aux.b < 0.004 || aux.b < ign(gl_FragCoord.xy + 71.0)) discard;
+  #else
+    vec4 c = (texture2D(tCloud, uv + o) + texture2D(tCloud, uv - o) + texture2D(tCloud, uv + vec2(o.x, -o.y)) + texture2D(tCloud, uv + vec2(-o.x, o.y))) * 0.25;
+    if (c.a < 0.004) discard;
+  #endif
   float inv = 1.0 / max(aux.b, 1e-4);
   // a depth between the front and the back of the cloud, by ordered dither: on average an object at distance s
   // inside the cloud is covered by the share of the cloud that lies in front of it
@@ -270,9 +280,13 @@ void main() {
   #else
     gl_FragDepth = gl_FragCoord.z;
   #endif
-  gl_FragColor = vec4(c.rgb / c.a, c.a);
-  ${FRAG_END_NOFOG}
-  gl_FragColor.rgb *= gl_FragColor.a;                    // premultiplied blending
+  #ifdef DEPTH_ONLY
+    gl_FragColor = vec4(0.0);
+  #else
+    gl_FragColor = vec4(c.rgb / c.a, c.a);
+    ${FRAG_END_NOFOG}
+    gl_FragColor.rgb *= gl_FragColor.a;                  // premultiplied blending
+  #endif
 }`;
 
 /**
@@ -377,7 +391,7 @@ const clouds = {
       uShape: { value: new THREE.Vector4(1 / CLOUDS.tileBase, 1 / CLOUDS.tileDetail, 0, CLOUDS.sigma) },
       uSlab: { value: new THREE.Vector4(CLOUDS.slabBottom, CLOUDS.slabTop, CLOUDS.maxDistance, CLOUDS.erode) },
       uStep: { value: new THREE.Vector4(CLOUDS.minStep, tier.fine, tier.coarse, CLOUDS.lightStep) },
-      uLook: { value: new THREE.Vector4(CLOUDS.sunGain, CLOUDS.ambientGain, CLOUDS.edge, CLOUDS.coarseBias) }, uWarp: { value: CLOUDS.warp }, uCoarse: { value: new THREE.Vector2(CLOUDS.coarseStep, 0) },
+      uLook: { value: new THREE.Vector4(CLOUDS.sunGain, CLOUDS.ambientGain, CLOUDS.edge, CLOUDS.coarseBias) }, uWarp: { value: CLOUDS.warp }, uCoarse: { value: new THREE.Vector2(CLOUDS.coarseStep, 0) }, uBase: { value: CLOUDS.baseRuffle },
       uKeyDir: { value: new THREE.Vector3(0, 1, 0) }, uKeyColor: { value: new THREE.Color() },
       uAmbTop: { value: new THREE.Color() }, uAmbBot: { value: new THREE.Color() },
       uFogColor: { value: new THREE.Color() }, uFogSunColor: { value: new THREE.Color() },
@@ -407,8 +421,21 @@ const clouds = {
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.castShadow = this.mesh.receiveShadow = false;
-    this.mesh.renderOrder = 860;
-    app.world.add(this.mesh);
+    // First of the transparent queue after the sea (-100): everything else transparent is drawn after the cloud and is
+    // depth-tested against the cloud's stippled depth, written by the second mesh.
+    this.mesh.renderOrder = -50;
+    this.depthMaterial = new THREE.ShaderMaterial({
+      name: 'CloudDepth', vertexShader: COMP_VERT, fragmentShader: COMP_FRAG, defines: { DEPTH_ONLY: 1 },
+      uniforms: this.material.uniforms, transparent: true, depthTest: true, depthWrite: true, colorWrite: false, fog: false,
+      blending: THREE.NoBlending, toneMapped: false,
+    });
+    this.depthMesh = new THREE.Mesh(this.mesh.geometry, this.depthMaterial);
+    this.depthMesh.name = 'clouds.depth';
+    this.depthMesh.frustumCulled = false;
+    this.depthMesh.matrixAutoUpdate = false;
+    this.depthMesh.castShadow = this.depthMesh.receiveShadow = false;
+    this.depthMesh.renderOrder = -49;
+    app.world.add(this.mesh, this.depthMesh);
 
     this.keyColor = new THREE.Color();
     this.keyIsMoon = false;
@@ -438,6 +465,7 @@ const clouds = {
   update(app) {
     const on = this.enabled && app.worldVisible !== false;
     this.mesh.visible = on;
+    this.depthMesh.visible = on && CLOUDS.occludeTransparents;
     if (!on) { if (this.shadowHook) this.shadowHook.a[3] = 0; return; }
     const env = app.env, cam = app.camera, time = app.time, u = this.uniforms, L = CLOUDS;
     this._fit(app);
@@ -459,7 +487,7 @@ const clouds = {
     u.uShape.value.set(1 / L.tileBase, 1 / L.tileDetail, this.growAt(time.sim), L.sigma);
     u.uSlab.value.set(L.slabBottom, L.slabTop, L.maxDistance, L.erode);
     u.uStep.value.set(L.minStep, this.tier.fine, this.tier.coarse, L.lightStep);
-    u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, L.coarseBias); u.uWarp.value = L.warp; u.uCoarse.value.x = L.coarseStep;
+    u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, L.coarseBias); u.uWarp.value = L.warp; u.uCoarse.value.x = L.coarseStep; u.uBase.value = L.baseRuffle;
 
     // ---- light ----
     // The sun as the CLOUD sees it: up there the sun clears the horizon earlier than at sea level and the
@@ -501,19 +529,17 @@ const clouds = {
     // ---- cloud shadows on land, ships and aircraft below the layer (core/atmosphere.js hook) ----
     const sh = this.shadowHook;
     if (sh) {
-      const o = app.origin, kd = u.uKeyDir.value, el = Math.asin(clamp(dir.y, -1, 1)) / DEG;
+      // the light being shadowed is the scene's key light (the sky system's choice of sun or moon at ground level)
+      const sd = (sky && typeof sky.keyIsMoon === 'boolean' ? sky.keyIsMoon : moonKey) ? env.moonDir : env.sunDir;
+      const o = app.origin, el = Math.asin(clamp(sd.y, -1, 1)) / DEG;
       const strength = L.shadowStrength * sstep(el, L.shadowMinElevation, L.shadowFullElevation);
-      const ky = Math.max(dir.y, Math.sin(L.shadowMinElevation * DEG));
+      const ky = Math.max(sd.y, Math.sin(L.shadowMinElevation * DEG));
       sh.a[0] = WEATHER.x0 - o.x; sh.a[1] = WEATHER.z0 - o.z; sh.a[2] = 1 / WEATHER.span; sh.a[3] = strength;
-      sh.b[0] = kd.x / ky; sh.b[1] = kd.z / ky; sh.b[2] = L.shadowMidAlt; sh.b[3] = 1 / L.tileBase;
+      sh.b[0] = sd.x / ky; sh.b[1] = sd.z / ky; sh.b[2] = L.shadowMidAlt; sh.b[3] = 1 / L.tileBase;
       sh.c[0] = wrap(u.uNoise.value.x - o.x / L.tileBase); sh.c[1] = wrap(u.uNoise.value.y - o.z / L.tileBase);
       sh.c[2] = u.uShape.value.z; sh.c[3] = L.shadowTauMax * Math.min(1 / ky, 3);
       sh.d[0] = L.warp; sh.d[1] = L.shadowFade;
     }
-
-    // ---- order against the other transparent things (smoke 900, flak 890, tracers 910, wakes 870) ----
-    // below the layer the smoke is in front of the cloud; from above the cloud is in front of the smoke
-    this.mesh.renderOrder = cam.position.y > 0.5 * (L.slabBottom + L.slabTop) ? 950 : 860;
 
     // ---- march ----
     const r = app.renderer;
@@ -533,13 +559,12 @@ const clouds = {
       tier: this.app.quality.tier, target: [this.target.width, this.target.height], steps: this.tier.steps, light: this.tier.light,
       dossier: this.dossier, wind: a(this.wind), grow: +u.uShape.value.z.toFixed(3), noise: a(u.uNoise.value),
       keyIsMoon: this.keyIsMoon, keyDir: a(u.uKeyDir.value), keyColor: a(u.uKeyColor.value), ambTop: a(u.uAmbTop.value), ambBot: a(u.uAmbBot.value),
-      renderOrder: this.mesh.renderOrder,
     };
   },
 
   dispose(app) {
-    app.world.remove(this.mesh);
-    this.mesh.geometry.dispose(); this.material.dispose(); this.marchMaterial.dispose(); this.marchScene.children[0].geometry.dispose();
+    app.world.remove(this.mesh, this.depthMesh);
+    this.mesh.geometry.dispose(); this.material.dispose(); this.depthMaterial.dispose(); this.marchMaterial.dispose(); this.marchScene.children[0].geometry.dispose();
     this.target.dispose(); this.weatherTexture.dispose(); this.baseTexture.dispose(); this.detailTexture.dispose();
     if (this.shadowHook) { this.shadowHook.a[3] = 0; if (this.shadowTile) this.shadowTile.dispose(); }
   },

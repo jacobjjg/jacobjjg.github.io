@@ -680,8 +680,12 @@ export class Kit {
     // glass (one strip per station interval so that sliding sections can carry their joint)
     for (let i = 0; i < Z.length - 1; i++) {
       const za = Z[i], zb = Z[i + 1];
-      const mkRing = (z) => arch(z).map((p, j) => [p[0], p[1], p[2], 1, (j === 0 || j === seg) ? 1 : 1.5, frameSet.has(Math.round(z * 2000)) || z === o.z0 || z === o.z1 ? 1 : 1.5, 1]);
-      this.with({ glass: true, joint: inSlide(za, zb) ? slideJoint : this.s.joint, crease: 60 }, () => this.rings([mkRing(za), mkRing(zb)], { closed: false }));
+      // line field along the canopy: 1 at a frame that starts the panel, 2 at a frame that ends it, 1.5 elsewhere, so
+      // that the field always ramps across a panel (a panel between two frames used to be 1 throughout and was
+      // painted as one solid frame)
+      const isFr = (z) => frameSet.has(Math.round(z * 2000)) || z === o.z0 || z === o.z1;
+      const mkRing = (z, end) => arch(z).map((p, j) => [p[0], p[1], p[2], 1, (j === 0 || j === seg) ? 1 : 1.5, isFr(z) ? (end ? 2 : 1) : 1.5, 1]);
+      this.with({ glass: true, joint: inSlide(za, zb) ? slideJoint : this.s.joint, crease: 60 }, () => this.rings([mkRing(za, false), mkRing(zb, true)], { closed: false }));
     }
     if (!this.hero) return;
     // frames as raised strips (double-sided material shows them from inside too)

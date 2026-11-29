@@ -143,14 +143,14 @@ export function planTorpedo(W, G) {
       // 1941 shoreline leaves open decides how far it runs, and that is not the wave's to rely on): of the two sides
       // the one with the longer clear run is taken unless the dossier says which, and a torpedo that would still meet
       // a hull buries itself in the mud short of it.
-      const hulls = W._hulls || (W._hulls = W.app.registry.list('ship').filter((s) => s.length > 0 && s.getPosition));
+      const all = W._hulls || (W._hulls = W.app.registry.list('ship').filter((s) => s.length > 0 && s.getPosition));
+      const ep = E.getPosition(tStrike, V3()), hulls = all.filter((s) => s !== E && s.getPosition(tStrike, _hp).distanceTo(ep) < 1700 + s.length);      // the few hulls the track can reach
       const lw = [0, 0, 0];
       const clear = (a) => {
         const w = entityPoint(E, tStrike, a, V3());
         for (let d = -row.range * 0.92; d < 1300; d += 5) {
           const x = w.x + bx * d, z = w.z + bz * d;
           for (const s of hulls) {
-            if (Math.abs(s.getPosition(tStrike, _hp).x - x) > 200 || Math.abs(_hp.z - z) > 200) continue;
             entityLocal(s, tStrike, [x, -4, z], lw);
             if (Math.abs(lw[0]) < (s.beam || s.length / 8) / 2 + 2 && Math.abs(lw[2]) < s.length / 2 + 2) return { d, w };
           }

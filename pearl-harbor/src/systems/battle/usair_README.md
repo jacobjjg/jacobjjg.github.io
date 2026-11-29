@@ -158,3 +158,13 @@ notBuilt, notes }`. Flight meta: `side 'us' | 'civ'`, `info.research` (id in res
   Sanders's climbing orbit, the patrol orbits over Kahuku Point, Dains's way round Kahuku and his second sortie, the landings
   of Rogers, Webster and Moore, every burst that has no victim.
 - PBY and civil routes between the researched points; John Rodgers's runway (heading 060).
+
+## Integration round: Japanese attackers for the aircraft caught between the waves
+
+`usair.js japaneseAttackers()` runs after every American flight is built. For each entry of `JP_ATTACKED` (the B-17s of Swenson, Richards, Thacker and
+Bostrom; the SBDs of Teaff, Willis, McCarthy, Dickinson, Vogt and Gonzalez) it calls `plan.wave1.encounters.engage(victim, t)` with the time of the
+damage event (the pass that sets the aircraft on fire) and a held-back first-wave fighter comes astern and fires as the hit happens. `plan.usair.attackers
+= [{ victim, t, mode: 'crash' | 'damage', by, range, note }]`; the bursts are also in `plan.usair.firing`. All ten are served at about 160 m. Which
+Japanese aircraft did it is interpolated. Welch and Taylor's first fight over Ewa finds real dive bombers (four of Shokaku's kept over Ewa until 08:50),
+so those two `meetings` are gone; still without an opponent: Taylor at 09:35, Moore and Webster at 09:40. The arriving B-17Es are type `b17e`
+(perf.js has the record; the aircraft system draws its B-17E model); flights of the C / D model keep type `b17`.

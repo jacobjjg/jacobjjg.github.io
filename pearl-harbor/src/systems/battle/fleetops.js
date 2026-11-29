@@ -81,6 +81,11 @@ export function launchSequence(kit, carrier, items, o = {}) {
   let t = tStart;
   placed.forEach((p, i) => {
     const b = p.spec.b, hs = hashString(b.id);
+    if (p.spec.abort) {      // ranged with the deck load but never released (engine trouble): stays on its spot, engine run up and cut
+      b.onDeck(E, p.spot, { from, heading: p.heading, warmup: 900 });
+      out.push({ b, tRelease: null, spot: p.spot, abort: true });
+      return;
+    }
     if (i > 0) t += (p.spec.gap != null ? p.spec.gap : iv(b)) * (0.92 + 0.16 * ((hs & 255) / 255));   // the deck crews are not a metronome
     const warm = (o.warmup != null ? o.warmup : 960) + (hs >> 8) % 240;
     b.onDeck(E, p.spot, { from, heading: p.heading, warmup: Math.min(warm, t - from - 5) });
@@ -90,7 +95,8 @@ export function launchSequence(kit, carrier, items, o = {}) {
   return out;
 }
 
-function state(plan) { return plan._fleetops || (plan._fleetops = { queue: {}, park: {} }); }
+function state(plan) { return plan._fleetops || (plan._fleetops = { queue: {}, park: {}, booked: {} }); }
+const book = (st, id, t) => { (st.booked[id] || (st.booked[id] = [])).push(t); };
 /** Time of the last touchdown booked on a carrier so far (-Infinity when none). */
 export function queueOf(plan, carrier) { const q = state(plan).queue[carrier]; return q != null ? q : -Infinity; }
 
@@ -107,7 +113,7 @@ export function recover(kit, carrier, builders, o = {}) {
     if (!b.c || b.c.on !== 'air') continue;
     const earliest = b.earliestCarrierLanding(E);
     const tTd = Math.max(earliest, last + interval, tFirst);
-    last = tTd;
+    last = tTd; book(st, E.id, tTd);
     const k = (st.park[E.id] = ((st.park[E.id] != null ? st.park[E.id] : -1) + 1) % 8);
     const spot = [(k % 2 ? 1 : -1) * 6.2, deck.y, deck.zMin + 13 + Math.floor(k / 2) * 12.5];
     b.carrierLanding(E, tTd, { spot, until: tTd + (o.strikeBelow || 240) + 12 * (k % 3) });
@@ -122,14 +128,19 @@ export function reserve(kit, carrier, o = {}) {
   const { E } = deckInfo(kit, carrier), st = state(kit.plan), interval = o.interval || 45;
   const last = st.queue[E.id] != null ? st.queue[E.id] : -Infinity;
   const t = Math.max(last + interval, o.tFirst != null ? T(o.tFirst) : -Infinity);
-  st.queue[E.id] = t;
+  st.queue[E.id] = t; book(st, E.id, t);
   return t;
 }
 /** Fly a recovery booked with reserve(): touchdown at the reserved time (later only if the aircraft cannot be there). */
 export function recoverAt(kit, carrier, b, tReserved, o = {}) {
   const { E, deck } = deckInfo(kit, carrier), st = state(kit.plan);
   if (!b.c || b.c.on !== 'air') return null;
-  const earliest = b.earliestCarrierLanding(E), tTd = Math.max(earliest, tReserved);
+  const earliest = b.earliestCarrierLanding(E), interval = o.interval || 45, bk = st.booked[E.id] || (st.booked[E.id] = []);
+  const i0 = bk.indexOf(tReserved); if (i0 >= 0) bk.splice(i0, 1);
+  // its own reserved trap when it can make it, else the first gap of a full interval after it gets there
+  let tTd = Math.max(earliest, tReserved);
+  for (let guard = 0; guard < 200; guard++) { const clash = bk.find((q) => Math.abs(q - tTd) < interval - 1e-6); if (clash == null) break; tTd = clash + interval; }
+  bk.push(tTd);
   const k = (st.park[E.id] = ((st.park[E.id] != null ? st.park[E.id] : -1) + 1) % 8);
   const spot = [(k % 2 ? 1 : -1) * 6.2, deck.y, deck.zMin + 13 + Math.floor(k / 2) * 12.5];
   b.carrierLanding(E, tTd, { spot, until: tTd + (o.strikeBelow || 240) + 12 * (k % 3) });

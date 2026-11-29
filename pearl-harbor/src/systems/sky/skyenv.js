@@ -53,6 +53,8 @@ export const LOOK = {
   // Sun and moon discs.  Radiances are physical (irradiance / solid angle) and rolled off per channel at
   // these HDR caps - like film, which is why the low sun is orange and the high sun white.
   sunDiscMax: 120, moonDiscMax: 1.8,
+  // Lens glare around the sun drawn by the dome: peak as a fraction of the (rolled-off) disc radiance, core radius in degrees.
+  sunGlare: 0.11, sunGlareRadius: 0.7,
   moonSurface: [0.0107, 0.0102, 0.0092],   // radiance of the sunlit moon per unit solar irradiance (gibbous, no opposition surge)
   // Stars: illuminance of a magnitude-0 star relative to the sun (physical 1.64e-11) x artistic gain, PSF sigma in pixels at 1080 lines.
   starFlux: 1.64e-11, starGain: 2.0, starSigma: 0.78, starTwinkle: 0.22,

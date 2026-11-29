@@ -1,4 +1,4 @@
-{ "meta": { "generatedBy": "tools/shp-build.mjs", "sources": ["research/us_ships.json", "research/kido_butai.json"], "conventions": "World frame metres (x east, z south, origin Ford Island). headingDeg = direction of the bow, degrees true. Times: Hawaii time of 7 December 1941 as HH:MM:SS, other days as YYYY-MM-DD HH:MM:SS. listDeg + = starboard down, trimDeg + = bow down, sinkM = metres below normal draught. hits[].local / fires[].local are ship model space (bow -Z, starboard +X, y = 0 at the waterline). track[].depth = metres the boat is submerged below surfaced trim.", "counts": { "ships": 167, "us": 124, "jp": 43, "inScene": 152, "corrections": 176
+{ "meta": { "generatedBy": "tools/shp-build.mjs", "sources": ["research/us_ships.json", "research/kido_butai.json"], "conventions": "World frame metres (x east, z south, origin Ford Island). headingDeg = direction of the bow, degrees true. Times: Hawaii time of 7 December 1941 as HH:MM:SS, other days as YYYY-MM-DD HH:MM:SS. listDeg + = starboard down, trimDeg + = bow down, sinkM = metres below normal draught. hits[].local / fires[].local are ship model space (bow -Z, starboard +X, y = 0 at the waterline). track[].depth = metres the boat is submerged below surfaced trim.", "counts": { "ships": 167, "us": 124, "jp": 43, "inScene": 152, "corrections": 171
   }, "weatherAtLaunch": { "windFromDeg": 70, "windKn": 25, "seaState": "Rough: long heavy swell from the north-east, carriers pitching hard with spray over the forward flight decks; rolls of 11 to 15 degrees reported.", "swellFromDeg": 50
   }
  }, "classModules": ["cat_common", "ijn", "us_auxiliaries", "us_battleships", "us_combatants"], "docks": [
@@ -349,8 +349,6 @@
   },
   { "id": "san_francisco", "kind": "berth", "dx": -2.6, "dz": -1.5, "dist": 3, "reason": "research position has 95 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 3 m to the nearest clear water"
   },
-  { "id": "pelias", "kind": "berth", "dx": 0, "dz": 9, "dist": 9, "reason": "research position has 97 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water"
-  },
   { "id": "pyro", "kind": "berth", "dx": 2.7, "dz": -11.7, "dist": 12, "reason": "research position has 90 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 12 m to the nearest clear water"
   },
   { "id": "ramapo", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "research position has 83 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water"
@@ -389,17 +387,9 @@
   },
   { "id": "reedbird", "kind": "berth", "dx": -3, "dz": 0, "dist": 3, "reason": "moved 3 m: shallow water or another hull at the research position"
   },
-  { "id": "pt_20", "kind": "berth", "dx": -55.2, "dz": 41.4, "dist": 69, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 69 m to the nearest clear water"
+  { "id": "pt_23", "kind": "berth", "dx": -2.6, "dz": -1.5, "dist": 3, "reason": "moved 3 m: shallow water or another hull at the research position"
   },
-  { "id": "pt_21", "kind": "berth", "dx": -97.3, "dz": 18.2, "dist": 99, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 99 m to the nearest clear water"
-  },
-  { "id": "pt_22", "kind": "berth", "dx": -103.8, "dz": 71.5, "dist": 126, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water"
-  },
-  { "id": "pt_23", "kind": "berth", "dx": -60.7, "dz": 44.1, "dist": 75, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 75 m to the nearest clear water"
-  },
-  { "id": "pt_24", "kind": "berth", "dx": -92.2, "dz": 50.2, "dist": 105, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 105 m to the nearest clear water"
-  },
-  { "id": "pt_25", "kind": "berth", "dx": -118.2, "dz": 43.6, "dist": 126, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water"
+  { "id": "swan", "kind": "ashore", "dist": 12.6, "reason": "hauled out: placed on the cradle of the marine railway, on the centre line between the two narrow piers of the 1953 sheet"
   },
   { "id": "pt_26", "kind": "ashore", "dist": 4.5, "reason": "boat in a cradle on the pier: moved to the nearest dry ground of the present-day terrain beside Ramapo"
   },
@@ -1610,9 +1600,9 @@
    }, "basis": "See Sacramento.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "swan", "name": "USS Swan", "hull": "AVP-7", "side": "us", "type": "AVP", "typeName": "small seaplane tender", "classId": "gen_avp_lapwing", "className": "Lapwing", "options": { "template": "small", "layout": "bird", "commissioned": true
-   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "marine railway, Navy Yard", "x": 635.8, "z": 1090.6, "headingDeg": 27.9, "mooring": { "kind": "ashore", "with": [], "order": null, "side": null, "note": "Hauled out on the marine railway for upkeep. (drawn on the cradle of the marine railway at the research position; keel height interpolated)", "dock": "marine_railway"
+   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "marine railway, Navy Yard", "x": 633.8, "z": 1078.2, "headingDeg": 29.5, "mooring": { "kind": "ashore", "with": [], "order": null, "side": null, "note": "Hauled out on the marine railway for upkeep. (drawn on the cradle of the marine railway at the research position; keel height interpolated)", "dock": "marine_railway"
    }, "research": { "lat": 21.35515, "lon": -157.95387, "x": 635.8, "z": 1090.6, "headingDeg": 27.9
-   }, "y": 5.2, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
+   }, "y": 6.3, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:34", 0],
     ["08:04:54", 0.45],
     ["08:07:54", 0.8],
@@ -3928,7 +3918,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pelias", "name": "USS Pelias", "hull": "AS-14", "side": "us", "type": "AS", "typeName": "submarine tender", "classId": "gen_as_tangier", "className": "Tangier (C3)", "options": { "template": "auxiliary", "layout": "tender", "commissioned": true
-   }, "length": 150, "beam": 21.2, "draught": 6.6, "berth": "Submarine Base quay", "x": 1875.2, "z": 818.4, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside the Submarine Base quay north of the finger piers."
+   }, "length": 150, "beam": 21.2, "draught": 6.6, "berth": "Submarine Base quay", "x": 1875.2, "z": 809.4, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside the Submarine Base quay north of the finger piers."
    }, "research": { "lat": 21.35769, "lon": -157.94192, "x": 1875.2, "z": 809.4, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:59:26", 0],
@@ -3947,7 +3937,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_20", "name": "PT-20", "hull": "PT-20", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1902.9, "z": 756.7, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1958.1, "z": 715.3, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35854, "lon": -157.94112, "x": 1958.1, "z": 715.3, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:00:35", 0],
@@ -3966,7 +3956,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_21", "name": "PT-21", "hull": "PT-21", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1877.4, "z": 713.5, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1974.7, "z": 695.3, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35872, "lon": -157.94096, "x": 1974.7, "z": 695.3, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:45", 0],
@@ -3985,7 +3975,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_22", "name": "PT-22", "hull": "PT-22", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1887.6, "z": 746.9, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1991.3, "z": 675.4, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.3589, "lon": -157.9408, "x": 1991.3, "z": 675.4, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:45", 0],
@@ -4004,7 +3994,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_23", "name": "PT-23", "hull": "PT-23", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1891.2, "z": 754.9, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1949.3, "z": 709.3, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35858, "lon": -157.94118, "x": 1951.9, "z": 710.8, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:01:56", 0],
@@ -4023,7 +4013,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_24", "name": "PT-24", "hull": "PT-24", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1876.3, "z": 740, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1968.5, "z": 689.8, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35877, "lon": -157.94102, "x": 1968.5, "z": 689.8, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:44", 0],
@@ -4042,7 +4032,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_25", "name": "PT-25", "hull": "PT-25", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1866.9, "z": 713.5, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1985.1, "z": 669.9, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35895, "lon": -157.94086, "x": 1985.1, "z": 669.9, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:00:10", 0],

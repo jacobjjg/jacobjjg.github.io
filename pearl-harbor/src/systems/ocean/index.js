@@ -5,6 +5,12 @@
 // field (waves.js) whose amplitude follows a baked shelter map (seastate.js), shaded with analytic
 // Gerstner normals + four cascades of a looping FFT detail texture (detail.js), Cox-Munk sun glitter,
 // depth-dependent body colour / transparency, foam and an oil-patch hook (shaders.js).
+//
+// Dry rectangles (graving docks): ocean.setDryRects([{ id, x, z, axisDeg, length, width, floorY, water: [[simSeconds, y], ..] }])
+// shuts the sea out of up to 4 oriented rectangles while the water level inside is below -0.3 m (the fragment shader
+// discards there: uniforms only, tested per fragment only within the bounding circle of the rectangles) and draws a flat
+// water surface at the level inside once it is above the floor (one small mesh per rectangle, visible only then).
+// ocean.dryLevelAt(x, z, t) -> level | null.  The ships system supplies Dry Dock No. 1 and its flooding schedule.
 import * as THREE from 'three';
 import { RECT_ISLAND, RECT_HARBOR, DEG, vecToHeading } from '../../core/geo.js';
 import { SEA, WAVES, N_SWELL, CASCADES, DETAIL, OPTICS, LOD, MAX_OIL, MAX_DRY, G } from './config.js';

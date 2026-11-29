@@ -90,6 +90,7 @@ attribute vec4 iD;
 uniform vec4 uJ[${MAX_JOINTS * 3}];
 uniform vec4 uWreck;    // x belly drop, y wing-root half width, z burnt zone start, w break station
 uniform vec3 uGround;   // parked attitude: height above ground = p.y * x + p.z * y + z
+uniform vec2 uWreck2;   // x half span, y half undercarriage track
 uniform vec2 uFine;     // x: metres per pixel at 1 m distance, y: largest pixel footprint (m) at which wires are still drawn
 vec3 phRot( vec3 v, vec3 k, float a ) { float c = cos( a ), s = sin( a ); return v * c + cross( k, v ) * s + k * dot( k, v ) * ( 1.0 - c ); }
 float phHash1( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
@@ -139,18 +140,31 @@ void phDeform( inout vec3 p, inout vec3 n ) {
       h2 = max( h2, 0.03 + 0.06 * phHash1( floor( p.x * 2.5 ) + floor( p.z * 2.5 ) * 7.0 + seed ) );
       p += up * ( h2 - h );
       n = normalize( mix( n, up * sign( dot( n, up ) + 1e-4 ), 0.35 * c ) );
-    } else if ( p.z > uWreck.w ) {
-      // broken: rear fuselage separated behind the wing, lying skewed on the ground
-      float sgn = phHash1( seed * 9.0 ) > 0.5 ? 1.0 : - 1.0;
-      float yaw = mix( 0.12, 0.42, phHash1( seed * 5.0 ) ) * sgn;
-      float roll = mix( 0.15, 0.55, phHash1( seed * 11.0 ) ) * sgn;
-      vec3 pivot = vec3( 0.0, 0.0, uWreck.w );
-      vec3 d = p - pivot;
-      d = phRot( d, vec3( 0.0, 0.0, 1.0 ), roll ); d = phRot( d, vec3( 0.0, 1.0, 0.0 ), yaw );
-      n = phRot( phRot( n, vec3( 0.0, 0.0, 1.0 ), roll ), vec3( 0.0, 1.0, 0.0 ), yaw );
-      p = pivot + d + vec3( 0.25 * sgn, 0.0, 0.45 );
-      float hh = dot( p.yz, uGround.xy ) + uGround.z - uWreck.x;
-      p += up * ( max( hh, 0.03 ) - ( hh + uWreck.x ) );
+    } else {
+      // broken ("destroyed"): one undercarriage leg has collapsed, so the aircraft lies on that wing tip; the rear
+      // fuselage has separated behind the wing and lies skewed on the ground
+      if ( p.z > uWreck.w ) {
+        float sgn = phHash1( seed * 9.0 ) > 0.5 ? 1.0 : - 1.0;
+        float yaw = mix( 0.12, 0.42, phHash1( seed * 5.0 ) ) * sgn;
+        float roll = mix( 0.15, 0.55, phHash1( seed * 11.0 ) ) * sgn;
+        vec3 pivot = vec3( 0.0, 0.0, uWreck.w );
+        vec3 d = p - pivot;
+        d = phRot( d, vec3( 0.0, 0.0, 1.0 ), roll ); d = phRot( d, vec3( 0.0, 1.0, 0.0 ), yaw );
+        n = phRot( phRot( n, vec3( 0.0, 0.0, 1.0 ), roll ), vec3( 0.0, 1.0, 0.0 ), yaw );
+        p = pivot + d + vec3( 0.25 * sgn, 0.0, 0.45 );
+        float hh = dot( p.yz, uGround.xy ) + uGround.z - uWreck.x;
+        p += up * ( max( hh, 0.03 ) - ( hh + uWreck.x ) );
+      } else if ( mode < 2.5 ) {
+        float sg2 = phHash1( seed * 13.0 ) > 0.5 ? 1.0 : - 1.0;
+        float a2 = atan( ( uGround.z * 0.9 + 0.05 * uWreck2.x ) / ( uWreck2.x + uWreck2.y ) ) * mix( 0.8, 1.0, phHash1( seed * 17.0 ) );
+        vec2 foot = vec2( - sg2 * uWreck2.y, - uGround.z / max( uGround.x, 0.5 ) );      // where the leg that still stands meets the ground
+        vec3 d = vec3( p.xy - foot, 0.0 );
+        d = phRot( d, vec3( 0.0, 0.0, 1.0 ), - sg2 * a2 );
+        n = phRot( n, vec3( 0.0, 0.0, 1.0 ), - sg2 * a2 );
+        p.xy = foot + d.xy;
+        float hh = dot( p.yz, uGround.xy ) + uGround.z;
+        p += up * ( max( hh, 0.03 ) - hh );
+      }
     }
   }
 }
@@ -382,7 +396,9 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
   if ( part == ${PART.GLASS} ) {
     vec3 fr = texelFetch( uPal, ivec2( ${PART.FRAME}, row ), 0 ).rgb;
     float fw = clamp( 0.021 / pxm, 0.75, 8.0 );
-    float a = max( phLineW( vA.z, 1.0, fw ), phLineW( vA.w, 1.0, fw ) ) * clamp( 0.09 / pxm, 0.0, 1.0 );
+    // frames: line field value 1 (and 2 along the canopy); a field that is constant over a panel is not a line
+    float gz = step( 2e-5, fwidth( vA.z ) ), gw = step( 2e-5, fwidth( vA.w ) );
+    float a = max( phLineW( vA.z, 1.0, fw ) * gz, max( phLineW( vA.w, 1.0, fw ), phLineW( vA.w, 2.0, fw ) ) * gw ) * clamp( 0.09 / pxm, 0.0, 1.0 );
     albedo = mix( albedo, fr, a ); rough = mix( rough, 0.6, a ); phFrameA = a;
   } else {
     float dark = max( sx * clamp( 0.016 / pxm, 0.0, 1.0 ) * 0.78, wk * clamp( 0.006 / pxm, 0.0, 1.0 ) * 0.5 );
@@ -412,7 +428,10 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
       if ( skin && core * 0.95 + ( nf - 0.5 ) * 1.0 + ( nb - 0.5 ) * 0.9 > 1.02 ) discard;      // skin burnt through
       if ( part == ${PART.GLASS} && burn > 0.25 ) discard;
     } else {
-      burn = clamp( ( 1.0 - smoothstep( 0.0, 1.6, abs( rp.z - uWreck.w ) ) ) * 1.3 + ( nb - 0.55 ) * 1.2, 0.0, 1.0 );
+      // 2: scorched at the break;  3: burnt in two - the fire ate the fuselage from the break aft and forward to the wing
+      float reach = wreck > 2.5 ? ( rp.z > uWreck.w ? 4.5 : 2.2 ) : 1.6;
+      burn = clamp( ( 1.0 - smoothstep( 0.0, reach, abs( rp.z - uWreck.w ) ) ) * 1.3 + ( nb - 0.55 ) * 1.2, 0.0, 1.0 );
+      if ( wreck > 2.5 && part <= ${PART.FIN} && abs( rp.x ) < uWreck.y * 1.6 && ( 1.0 - smoothstep( 0.0, reach * 0.55, abs( rp.z - uWreck.w ) ) ) + ( nf - 0.5 ) * 0.9 > 0.62 ) discard;
       if ( abs( rp.z - uWreck.w ) < 0.12 + 0.25 * nf && part <= ${PART.FIN} ) discard;            // ragged edge of the break
     }
     vec3 ashc = mix( uBurn[ 0 ], uBurn[ 1 ], smoothstep( 0.45, 0.7, nf ) * 0.7 );
@@ -501,6 +520,7 @@ export function makeTypeMaterials(app, built, info) {
     ...packSlots(info.marks),
     uJ: { value: jv },
     uWreck: { value: new THREE.Vector4(w.drop, w.rootX, w.zA, w.zB) },
+    uWreck2: { value: new THREE.Vector2(w.halfSpan ?? 6, w.halfTrack ?? 1.5) },
     uGround: { value: new THREE.Vector3(Math.cos(th), -Math.sin(th), g.y) },
     uPanel: { value: new THREE.Vector3(...(info.panel || [0.6, 0.42, 0.52])) },
   };
@@ -556,7 +576,8 @@ export function makePropDiscMaterial(app) {
         // stroboscopic blade ghosts, as a film camera records them
         float ang = atan( vQ.y, vQ.x ) + uSimTime * 9.0 + vTint.r * 40.0;
         float ghost = pow( abs( cos( ang * nb * 0.5 ) ), 14.0 );
-        float a = cov * ( 0.3 + 1.0 * ghost ) * vTint.a;
+        // a faint uniform veil (long exposure) plus soft blade ghosts (what a 1/200 s shutter leaves of each blade)
+        float a = ( cov * 0.55 + ghost * 0.36 * smoothstep( 0.1, 0.24, r ) * ( 1.0 - smoothstep( 0.9, 1.0, r ) * 0.5 ) ) * vTint.a;
         a *= 1.0 - smoothstep( 0.95, 1.0, r );
         vec3 n = normalize( vNw );
         vec3 v = normalize( cameraPosition - vPw );
@@ -570,7 +591,7 @@ export function makePropDiscMaterial(app) {
         // sun flash on the disc (polished faces only)
         float fl = pow( max( dot( reflect( - uSunDir, n ), v ), 0.0 ), 90.0 ) * ( darkBack && facing < 0.0 ? 0.15 : 1.0 );
         lit += uSunColor * 3.14159 * fl * 0.35;
-        a = clamp( a + fl * cov * 1.5, 0.0, 0.6 );
+        a = clamp( a + fl * cov * 1.5, 0.0, 0.62 );
         gl_FragColor = vec4( lit, a );
         ${FRAG_END}
       }`,
@@ -584,7 +605,7 @@ export function makePropDiscMaterial(app) {
 // ---------------------------------------------------------------------------------------------------------------
 export function makeSpeckMaterial(app) {
   return new THREE.ShaderMaterial({
-    name: 'aircraft-speck', fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,     // the screen-space basis is mirrored when seen from below
+    name: 'aircraft-speck', fog: true, transparent: true, depthWrite: true, side: THREE.DoubleSide,   // depth is written so that the cloud composite and smoke sort against specks like against geometry;     // the screen-space basis is mirrored when seen from below
     uniforms: app.makeUniforms({}),
     vertexShader: /* glsl */`${VERT_PARS}
       attribute vec4 iPos; attribute vec3 iRight; attribute vec3 iFwd; attribute vec3 iCol;
@@ -619,10 +640,10 @@ export function makeSpeckMaterial(app) {
         // wing bar along x, fuselage bar along y; sub-pixel widths are drawn half a pixel wide and faded instead
         vec2 p = abs( vQ ) * vHalf;
         float tw = vHalf.y * 0.28, tf = vHalf.x * 0.085;
-        float wing = ( 1.0 - smoothstep( 0.0, 0.9, p.y - max( tw, 0.45 ) + 0.45 ) ) * ( 1.0 - smoothstep( vHalf.x - 0.7, vHalf.x, p.x ) ) * clamp( tw / 0.45, 0.3, 1.0 );
+        float wing = ( 1.0 - smoothstep( 0.0, 0.9, p.y - max( tw, 0.45 ) + 0.45 ) ) * ( 1.0 - smoothstep( vHalf.x - 0.7, vHalf.x, p.x ) ) * clamp( tw / 0.45, 0.45, 1.0 );
         float fus = ( 1.0 - smoothstep( 0.0, 0.9, p.x - max( tf, 0.4 ) + 0.45 ) ) * ( 1.0 - smoothstep( vHalf.y - 0.7, vHalf.y, p.y ) ) * clamp( tf / 0.4, 0.35, 1.0 );
         float a = max( wing, fus ) * vCol.a;
-        if ( a < 0.01 ) discard;
+        if ( a < 0.12 ) discard;
         vec3 col = vCol.rgb * ( phIrradiance( vec3( 0.0, 1.0, 0.0 ) ) * 0.6 + phAmbient( vec3( 1.0, 0.0, 0.0 ) ) * 0.4 );
         gl_FragColor = vec4( col, a );
         ${FRAG_END}

@@ -119,11 +119,11 @@
   },
   {
    "id": "sub_base_quay_face",
-   "polygon": [[1704.9, 956.7], [1882.6, 725], [1939.8, 768.8], [1762, 1000.5]],
+   "polygon": [[1704.9, 956.7], [1962.4, 620.9], [2019.6, 664.7], [1762, 1000.5]],
    "depth": 10,
    "bank": 3,
-   "basis": "research: geography.json sub_base_quay (1953 sheet, medium)",
-   "note": "Water up to the researched quay wall on Magazine Loch (20 m inshore of the raster shore). The head of the loch is left as the raster has it: the researched quay is 120 m longer than the present-day loch (PT boat berths, low confidence)."
+   "basis": "research: geography.json sub_base_quay (1953 sheet, medium: straight quay 385 m long), us_ships.json PT-20 .. PT-25 \"north end of the quay\" (low)",
+   "note": "Water up to the researched quay wall on Magazine Loch (20 m inshore of the raster shore) and along its whole researched length: the head of the loch in the present-day raster ends about 120 m short of the north-east end of the quay. Drawn as a 70 m wide arm beside the quay; its far shore is interpolated."
   }
  ],
  "land": [

@@ -33,6 +33,8 @@ export async function createFilmApp({ quiet = true } = {}) {
     try {
       const { buildPlan } = await import('../src/systems/battle/index.js');
       await buildPlan(app, {});
+      for (const pr of (app.plan && app.plan.problems) || []) if (pr.code === 'builder') notes.push(`battle builder failed: ${pr.msg || pr.message || JSON.stringify(pr).slice(0, 160)}`);
+      if (app.plan && app.plan.flights.length < 300) notes.push(`battle plan has only ${app.plan.flights.length} flights (a builder is missing or failed)`);
     } catch (e) { notes.push('battle: ' + e.message); }
     // radar
     try {

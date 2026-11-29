@@ -322,7 +322,7 @@ with position verification), `tools/ships-check.mjs` (node checks).
 node --import ./tools/node-three.mjs tools/shp-build.mjs            # research/*.json -> data/ships.json (prints the corrections)
 node --import ./tools/node-three.mjs tools/ships-check.mjs [--kit]  # tables + assertions; --kit builds every model spec headless
 node tools/shot.mjs --out a.png --sys sky,terrain,ocean,ships --t 08:30 --look oklahoma,400,150,12
-   URL: shipsgeneric=1 (ignore the catalogues)  dockdry=0|1  shipslod=0|1|2  shipslines=0
+   URL: shipsgeneric=1 (ignore the catalogues)  dockdry=0|1 (default 1: Dry Dock No. 1 dry)  shipslod=0|1|2  shipslines=0
 ```
 
 ### Public API
@@ -336,6 +336,7 @@ ships.hits     // [{ id, t, kind: 'torpedo'|'bomb'|'near_miss'|'crash'|'magazine
 ships.voyageTrack   // [{ t, lat, lon, x, z, courseDeg, speedKn, event }] Hitokappu Bay -> launch area (for the map; x/z use an unwrapped longitude)
 ships.force         // Kido Butai guide: centre(t, out), velocity(t, out), course(t), speed(t), event(t), knots
 ships.docks         // [{ id: 'drydock1', x, z, axisDeg, length, width, floorY, blocksM, water: [[t, y]] }]   ships.fleet.dockWater(id, t)
+                    // at init the system hands these to ocean.setDryRects(...) so the sea is shut out of the dock (see "Dry Dock No. 1")
 ships.berths / ships.berth('F-7')   // research berth table in world metres { id, x, z, headingDeg, note, confidence }
 ships.places        // launch point, recovery area, Enterprise (estimate), harbor landmarks - also registered as place entities
 ships.sources       // { shipId: 'catalogue' | 'generic' | 'bare' }      ships.stats // { ships, visible, hidden, lods: [hero, mid, far], builds }
@@ -373,8 +374,11 @@ Times are `HH:MM:SS` Hawaii time of 7 December (other days `YYYY-MM-DD HH:MM:SS`
 
 ### How positions were verified (tools/shp-build.mjs)
 
-The terrain the app draws is the present-day shoreline at 8 m per pixel; the research positions are from the 1941/1953 shoreline.
-The generator therefore: (1) rebuilds every nest side by side from the nest order (centre spacing = half beams + 2.6 m between big ships,
+The terrain the app draws is the present-day raster (8 m per pixel) with the 1941 shoreline corrections of
+`assets/geo/harbor1941.json` burnt in by `HeightField` (generator + checks: `tools/h41-build.mjs`, QA plots: `tools/h41-plot.py`):
+the Missouri pier and the landings on Ford Island's south-east shore, the wartime wharves on its north-west side, 1010 Dock on the
+researched line, the repair-basin slips and piers of the 1953 sheet, the Submarine Base pier front, both dry docks.  Bake order:
+`h41-build` -> `ins-check --write` -> `shp-build`.  What the mask still gets wrong is corrected by the generator, which: (1) rebuilds every nest side by side from the nest order (centre spacing = half beams + 2.6 m between big ships,
 1.6 m otherwise); (2) moves each moored group by the smallest translation that puts every hull in water (2 m margin), clear of the hulls
 already placed and - for ships that had to move anyway - clear of the channels other ships will use; (3) lets track knots near a
 corrected berth follow it, snaps knots whose hull would touch land to the nearest clear water, and adds way-points where the
@@ -382,9 +386,14 @@ interpolated path would cross land or another hull (side chosen once per obstacl
 "slide" knot along her own heading (1.25 ship lengths, ahead or astern, whichever is clear) and casts her off early enough to gather
 way; (5) limits heading changes between knots to 2.2 deg/s (1.1 deg/s for hulls over 150 m); (6) lays tug Hoga alongside Oglala and
 Nevada from their settled tracks. Every change is listed in `corrections` with its reason.
-Typical berth corrections: Battleship Row pairs at F-5 / F-6 moved 36-48 m outboard (the modern Missouri pier and visitor landing
-occupy the 1941 quays in the mask; Arizona, Nevada, California unchanged); Navy Yard repair-basin and Submarine Base ships moved
-10-170 m into the present-day slips (confidence there was already low). Footprint overlays: scratchpad `shp/before_*.png`, `after_*.png`.
+Berth corrections after the 1941 terrain corrections (22 hulls, largest 21 m; before them 57, median 30 m, largest 171 m): none on Battleship
+Row (California, Neosho, Maryland + Oklahoma, Tennessee + West Virginia, Arizona + Vestal, Nevada all lie at the research
+positions, one line on 231.5 deg, inboard hulls 13 m off the quay line), none at 1010 Dock, in Dry Dock No. 1 or on Ford Island's
+north-west side, none at the Submarine Base quay (PT-20 .. PT-25, Sumner, Pelias).  Still moved: Castor 21 m (Merry Point),
+Nokomis 15 m, Rigel 12 m and Sacramento's nest 9 m (laid alongside the two narrow piers their berth points lie on), Pyro 12 m
+(West Loch), Argonne + Tern and Ramapo 9 m, the rest (Dolphin, Thornton, Pruitt + Sicard, Cockatoo, Bagley, San Francisco, Grebe,
+Osceola, Crossbill, Reedbird, PT-23) 3-6 m - all off a quay wall the 8 m mask draws a few metres too far out.  Swan stands hauled out on the cradle of the marine railway (12.6 m from
+her research point, on the centre line between the two narrow piers).  PT-26 / PT-28 stand on pier ground 5-6 m from theirs.
 
 ### Motion and state model (fleet.js) - all pure functions of t
 
@@ -399,9 +408,12 @@ occupy the 1941 quays in the mask; Arizona, Nevada, California unchanged); Navy 
 - **Capsizing** (Oklahoma, Utah, Oglala): roll about the waterline centre while afloat; between 55 and 115 deg of list the hull settles
   until only `showM` of it stands above water (upperworks in the mud), sliding `shiftM` toward the low side. `capsized` = smoothstep(40, 100, |list|).
 - **Dry Dock No. 1**: keel on the blocks (`floorY + blocksM`) until the water in the dock (`docks[].water`) would float the ship.
-  The dock is water in the terrain mask and no system drains it yet, so by default (`fleet.options.dockDry = false`) the dock is treated
-  as flooded to sea level and the three ships float at their normal waterline; with a draining system (`ocean.setDryRects(rects)` or
-  `installations.dryDocks`) or `?dockdry=1` the destroyers sit 5.4 m lower on the blocks until the dock is flooded at about 09:20.
+  The dock record is the researched head and caisson (the points the installations system builds the dock from).  The dock is dry
+  by default (`fleet.options.dockDry = true`): the basin is cut into the terrain, the installations system draws floor, altars,
+  keel blocks and caisson, and at init this system calls `ocean.setDryRects([{ id, x, z, axisDeg, length, width, floorY, water }])`
+  so the sea is not drawn inside; from 09:20 the ocean draws the rising water level in the dock (-10.4 -> -4.6 m by 09:45).  At
+  that level Cassin (draught 3.6 m) is afloat and rolls 45 deg against Downes, who stays on the floor (flooded: `sinkM` 0.8);
+  Pennsylvania (9.2 m) stays on the blocks.  `?dockdry=0` floats the three ships at sea level (no ocean system: dry as well).
 - **Attached**: PT boats on Ramapo's deck, Shaw and Sotoyomo on the blocks of YFD-2 (they sink with it), the lighter towed by Antares.
 - **Submarines**: `track[].depth` submerges the hull; `isActive` is false below 6 m and outside `active`.
 
@@ -413,8 +425,10 @@ init, mid / hero lazily (at most two builds per frame while playing; all at once
 ships under 1.6 px are not drawn. Per frame: transform from `state(t)`; hull shudder (damped roll + heave for 4 s after each
 documented hit, bow lift during the magazine explosion); wreck variants blended by `(t - variant.t) / dur` (quantised to 1/24);
 soot from the integrated fire history through `setDamage`; ensign and jack hidden before 08:00 on ships in harbor; mooring lines
-(breast lines between nest neighbours, lines to the quay where the terrain has one within 26 m, bow / stern lines to instanced
-mooring buoys otherwise) drawn within 1.3 km and parted when a ship gets under way, capsizes or sinks.
+(breast lines between nest neighbours; for a ship at a researched berth F-n / B-n / S-n four lines from her bow, forward, after
+and stern chocks to the nearest bollards of that berth's mooring quays or wharf - `installations.data.quays[].blocks`; lines to the
+quay wall where the terrain has one within 26 m; bow / stern lines to instanced mooring buoys otherwise) drawn within 1.3 km and
+parted when a ship gets under way, capsizes or sinks.
 
 ### Performance (ships only, tier `high`, 1280 x 720, tools/shot.mjs on the shared software-GL box)
 
@@ -445,8 +459,9 @@ builds every model spec headless (stub canvas) and compares model length with th
 ### Known limitations
 
 - No wakes or bow waves (the weapons system does not exist yet); no boats at booms, no gangways.
-- Dry Dock No. 1 is drawn flooded until a system can drain a rectangle of the sea (see the dock notes above).
-- Battleship Row has no mooring quays in the terrain: those ships lie to mooring buoys ahead and astern, 36-48 m off the present-day pier at F-5 / F-6.
+- Hawsers to the mooring quays need the installations system (its `data.quays`); without it the Row falls back to mooring buoys.
+- The gap between an inboard battleship and her quays is the research's 13 m from the quay line (8.5 m of water between hull and block).
+- Cassin floats level before she rolls (her list is a keyframe track, not hydrostatics); bombs that fall in the dock splash like any other until fx / weapons ask `ocean.dryLevelAt(x, z)`.
 - Seaway motion is the fleet's own deterministic function; it is not tied to the ocean system's surface (`heightAt`), so a hull can sit a little proud of or deep in an individual wave.
 - LOD changes pop (no cross-fade). The hull shudder is drawn only; it is not part of `state(t)`.
 - Harbor tracks are the research's dead-reckoned legs (destroyers at up to about 30 kn in the channels); only their geometry was made consistent with the terrain and with each other.
@@ -455,8 +470,9 @@ builds every model spec headless (stub canvas) and compares model length with th
 
 ### Reconstruction notes (system) - everything below is `basis: interpolated` or a schematic choice
 
-- **Berths**: 57 berth corrections (median 30 m, largest 171 m: Swan, shown afloat at the foot of the marine railway instead of hauled out); see `corrections`.
-- **Dry dock**: floor at -10.4 m, blocks 1.4 m, flooded from 09:20 to -4.6 m by 09:45; head of the dock 5 m ahead of the destroyers.
+- **Berths**: 22 berth corrections (largest: Castor, 21 m); see `corrections` and the list above.
+  Swan is drawn level on a cradle with her keel 3.3 m above the water (interpolated).
+- **Dry dock**: floor at -10.4 m, blocks 1.4 m, flooded from 09:20 to -4.6 m by 09:45 (level and rate are estimates; the research gives "being flooded" at 09:20); Downes kept on the floor by `sinkM` 0.8.
 - **Capsize geometry**: `showM` (Oklahoma 5.5, Utah 4, Oglala 3.4) and `shiftM` (8, 6, 3); list timelines are the research's.
 - **States the research leaves open**: Shaw (list -6, trim +5, sink 3 after the explosion), YFD-2 (list 5, sink 5), Sotoyomo, Downes (list 3), Nevada's trim by the head (1.0-1.4 deg).
 - **Hits**: records with a count are spread 28 s (torpedoes) or 16 s (bombs) apart and 7 % of the length apart; positions from `alongFrac`, torpedoes 3.4 m below the waterline on the named side, bombs on the deck, near misses 10-24 m off the side. The torpedo that ran under Oglala is recorded once, on Helena.

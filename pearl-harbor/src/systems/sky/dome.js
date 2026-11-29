@@ -71,7 +71,7 @@ uniform vec4 uDiscGeom;     // x: cos(sun radius), y: sin(sun radius), z: sin(mo
 uniform vec3 uMoonNorth;    // unit, tangent to the sky at the moon, toward celestial north
 uniform vec3 uGalPole;      // galactic frame in world space
 uniform vec3 uGalCentre;
-uniform vec4 uNight;        // x: Milky Way gain (0 = off), y: unused
+uniform vec4 uNight;        // x: Milky Way gain (0 = off), y: lens glare around the sun (fraction of the disc radiance), z: glare core radius squared (rad^2)
 uniform float uCamH;
 varying vec3 vDir;
 varying vec3 vStar;
@@ -116,6 +116,14 @@ void main() {
       vec3 limb = 1.0 - vec3(0.48, 0.60, 0.76) * (1.0 - mu);                 // limb darkening, stronger in the blue
       col += softCap(uSunDisc.rgb * atTransmittance(uCamH, d.y) * limb, uSunDisc.a) * a;
     }
+    // veiling glare of the lens around the sun: a blown core a few degrees wide that takes the disc's colour (orange
+    // at sunrise, white later).  It is part of the sky, so mountains, clouds and smoke in front of the sun cut it off,
+    // and it does not depend on the bloom pass (which the low tier does not have).
+    if (cs > 0.93 && uNight.y > 0.0) {
+      float th2 = 2.0 * (1.0 - cs);                                           // angle from the sun, squared (rad^2)
+      vec3 disc = softCap(uSunDisc.rgb * atTransmittance(uCamH, max(uSkySunDir.y, 0.0)), uSunDisc.a);
+      col += disc * (uNight.y * smoothstep(0.93, 0.97, cs) * smoothstep(-0.0046, 0.0046, uSkySunDir.y) / pow(1.0 + th2 / uNight.z, 1.5));
+    }
     // ---- moon ----
     float cm = dot(d, uSkyMoonDir);
     float cosM = sqrt(1.0 - uDiscGeom.z * uDiscGeom.z);
@@ -146,7 +154,7 @@ void main() {
       col += uSkyB.rgb * (uNight.x * mw) * vec3(1.0, 0.96, 0.88) * atTransmittance(uCamH, d.y);
     }
   }
-  if (vStar.z > 0.5) col += vStarCol * exp(-0.5 * dot(vStar.xy, vStar.xy));
+  if (vStar.z > 0.5) { float r2 = dot(vStar.xy, vStar.xy); col += vStarCol * exp(-0.5 * r2) * (1.0 - smoothstep(4.4, 7.6, r2)); }   // round footprint: a bright planet must not show its quad
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

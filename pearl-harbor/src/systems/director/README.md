@@ -9,7 +9,8 @@ transitions and looks that the HUD, audio, map and post systems render.
 | `index.js` | the system: script compiler, `evaluate()`, per-frame update, validation, authoring aids, dev overlay, cross-dissolve |
 | `rigs.js` | camera rigs, keyframed parameters, anchors, waypoint paths, safety, handheld, explosion shake |
 | `script_demo.js` | 87 s demo reel covering every rig and feature; the fallback when `script.js` is absent |
-| `script.js` | **the real film** (written by the editor on top of this framework; loaded when present) |
+| `script.js` | **the real film**: meta, chapters, defaults; assembles `script_part1.js` (chapters 0 - 6) and `script_part2.js` (7 - 11) |
+| `script_lib.js` | authoring helpers of the film: `chapter()`, `finalize()` (lays out `say` lines as narration: ids, 2.6 words/s + a breath, no overlaps), `orbit()` / `chase()` / `vig()` shorthands, `spokenWords()` |
 | `../../../dev/scenes/dir_demo.js` | dev fixture: bodies for the demo entities, plus a sea / terrain / sky when those systems are absent |
 
 Everything is **stateless**: `evaluate(docTime)` is a pure function. Seeking, scrubbing, cutting and
@@ -90,6 +91,7 @@ export default {
 | `shake` | 0..1 | 1 | scale of explosion shake for this shot |
 | `black` | bool \| 0..1 (keyframable) | 0 | extra black level: `true` = a card over black |
 | `data` | anything | `null` | passed through as `state.data` (per-shot parameters for other systems) |
+| `overlay` | `{ routes, radar, scope }` \| `null` | `null` | tactical overlays of the map and radar systems for this shot (section 5b). Also in `state.overlay` |
 | `notes` | string | | for humans |
 
 Unknown fields are reported by `validate()` (typo protection).
@@ -287,6 +289,24 @@ subject: track-up).
 { type: 'topdown', target: 'nevada', height: [240, 430], tilt: 52, heading: 215 }
 ```
 
+### 5b. Tactical overlays: shot field `overlay`
+
+The route ribbons of the map system and the radar system's sea overlay / A-scope are switched by method calls,
+not by director state. A shot asks for them with `overlay`; the director calls the systems when the wanted set
+changes (a pure function of the current shot: seeking into a shot switches them on, a shot without `overlay`
+switches off whatever the director had switched on, and so does leaving the film for explore mode; overlays the
+viewer switched on by URL are left alone).
+
+```js
+overlay: {
+  routes: 'wave1' | 'wave2' | [groupIds] | { routes: 'wave1', mode: 'all' | 'flown' | 'dim', from: '07:40', to: '07:55', width: 6, opacity: 0.9 },   // -> map.setOverlay
+  radar:  true | { rings, lobe, plots, bearing, labels, opacity },        // -> radar.setOverlay (true = rings + lobe + plots + bearing)
+  scope:  true | { visible: true, board: false, anchor: 'br', x: 0.03, y: 0.2, size: 0.46 },   // -> radar.setScope (the A-scope inset)
+}
+```
+`routes.from` / `to` accept any sim-time form. With `mode: 'flown'` and a time-lapse `sim` the ribbons grow through the shot.
+Unknown fields are reported by `validate()`. Missing systems are ignored.
+
 ### Safety (automatic)
 
 After the rig places the camera and before it is aimed:
@@ -391,6 +411,26 @@ cast: {
 resolved to; `validate()` warns when a role has no living candidate.
 
 ---
+
+## 7b. The film (`script.js`)
+
+`node --import ./tools/node-three.mjs tools/script-check.mjs` loads the film through this director against the real
+registry built in node (ships, places, battle plan, radar, vignettes) and prints chapter lengths and narration
+statistics, the director's `validate()` problems, framing sanity for every shot (subject in frame and active, camera
+above ground and outside hulls, no teleports) and a determinism test of `evaluate()`. `--table` prints `describe()`,
+`--narration` every line with its timing, `--frames` the camera table, `--shots DIR` writes `tools/shot.mjs` batch
+files rendering one frame per shot (contact sheets: `python3 tools/film-sheet.py OUT frames...`).
+Other editor's tools: `tools/film-ids.mjs` (every entity id, vignette, hit and impact the film can point at),
+`tools/film-trace.mjs` (phase / position trace of a flight or ship, ordnance of a flight, impacts by regex),
+`tools/film-sources.py` (builds `docs/SOURCES.md`, including the narration fact check).
+
+Conventions of the film script:
+- narration is written as `say` on a shot (a string, or an array of strings / `[at, text]`) and turned into `narration`
+  by `finalize()`: a line starts at its `at` or right after the previous line, whichever is later, so lines never overlap;
+- every rig is framed on registry entities, cast-free (`'arizona'`, `'w1_akagi_torp_01'`, `'vig_...'`) or on impacts of
+  the plan; shots cut on an explosion take their sim time from the plan (`{ impact: {...}, offset }`);
+- over Oahu the camera stays below the cloud base (about 1,000 m) or far above the weather (overheads from 60 km up);
+- chapter cards: `title: { chapter: true, at: 0.4, dur: 3.2 }`, narration from 3.6 s.
 
 ## 8. Demo reel (`script_demo.js`)
 

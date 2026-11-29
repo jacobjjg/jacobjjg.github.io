@@ -33,7 +33,7 @@ const _v = new THREE.Vector3();
 /** Shared context of one build: helpers used by the wave2_* modules. */
 function makeContext(app, plan, kit, cfg) {
   const W = {
-    app, plan, kit, cfg, T, groups: [], members: [], handoff: [], lossLog: [], jobsLog: [], levelLog: [], strafeLog: [], notes: [],
+    app, plan, kit, cfg, T, groups: [], members: [], handoff: [], lossLog: [], jobsLog: [], levelLog: [], strafeLog: [], notes: [], aborts: [],
     ships: app.getSystem ? app.getSystem('ships') : null,
     /** deterministic 0..1 per (id, key) */
     rnd: (id, k) => ((hashString(`${id}:${k}`) >>> 0) % 100003) / 100003,
@@ -231,9 +231,29 @@ async function launch(W, ops) {
     let viaOps = false;
     if (E && ops && typeof ops.launchSequence === 'function') {
       // the deck-operations helper shared with the first wave: its deck spots, its release rhythm
-      const seq = ops.launchSequence(kit, cid, list.map((m) => ({ b: m.b })), { tStart: t0, interval: L.intervalByType, from: T(L.deckFrom), warmup: L.warmupS });
-      seq.forEach((s, i) => { list[i].tRelease = s.tRelease; list[i].deckOrder = i; });
-      viaOps = seq.length === n;
+      // the aircraft that did not get off (research: one D3A1 each on Kaga, Soryu and Hiryu, one A6M2 on Hiryu) are ranged at the
+      // after end of the deck load, run their engines with the rest and are left behind; struck below when the deck is clear
+      const TYPE = { D3A1: ['d3a', 'bomb250', 'dive'], A6M2: ['a6m', null, 'ftr'], B5N2: ['b5n', 'bomb250', 'level'] };
+      const ab = [];
+      for (const a of (cfg.meta.researchTotals && cfg.meta.researchTotals.aborts) || cfg.aborts || []) {
+        if (a.carrier !== cid || !TYPE[a.type]) continue;
+        for (let k = 0; k < (a.count || 1); k++) {
+          const [type, load, short] = TYPE[a.type], id = `w2_${cid}_${short}_abort${k ? '_' + (k + 1) : ''}`;
+          ab.push(kit.flight({ id, type, load, side: 'jp', role: 'abort', unit: cid, group: null, wave: null, name: `${TYPE_NAME[type]}, ${cap(cid)} - did not take off (engine trouble)`,
+            info: { wave: 2, abort: true, basis: 'research/wave2.json aborts (which aircraft and why: interpolated)', confidence: 'low' } }));
+        }
+      }
+      const seq = ops.launchSequence(kit, cid, [...list.map((m) => ({ b: m.b })), ...ab.map((b) => ({ b, abort: true }))], { tStart: t0, interval: L.intervalByType, from: T(L.deckFrom), warmup: L.warmupS });
+      seq.forEach((s, i) => { if (i < n) { list[i].tRelease = s.tRelease; list[i].deckOrder = i; } });
+      const tLast = Math.max(...seq.filter((s) => s.tRelease != null).map((s) => s.tRelease));
+      ab.forEach((b, k) => {
+        try {
+          b.f._throttle.ramp(tLast - 780, tLast - 760, 0.2); b.event('abort', { ship: cid, note: 'engine trouble on the run-up: not launched' }, tLast - 120 - 40 * k); b.shutdown(tLast - 120 - 40 * k);
+          b.build({ until: tLast + 540 + 60 * k });
+          W.aborts.push({ flight: b.f.id, carrier: cid, type: b.f.type, t: tLast - 120 - 40 * k, struckBelow: tLast + 540 + 60 * k });
+        } catch (e) { W.notes.push(`abort on ${cid} not shown: ${e.message}`); }
+      });
+      viaOps = seq.length === n + ab.length;
     }
     if (!viaOps) {
       const spots = E ? formations.deckPark(kit.deckOf(E), list.map((m) => perfOf(m.g.type).length), { cols: kit.deckOf(E).xMax - kit.deckOf(E).xMin >= 24 ? 3 : 2 }) : null;
@@ -347,7 +367,7 @@ export async function build(app, plan, kit) {
     basis: 'research/wave2.json + ships hit timeline; see data/wave2.json', counts: { aircraft: W.members.length, lost: W.members.filter((m) => m.lost).length },
     groups: W.groups.map((g) => ({ id: g.id, carrier: g.carrier, type: g.type, role: g.role, count: g.count, leaderId: g.leaderId, timeShiftS: g.timeShiftS, memberIds: g.members.map((m) => m.id) })),
     launch: launched, recovery: recovered, jobs: W.jobsLog, level: W.levelLog, strafes: W.strafeLog, losses: W.lossLog.sort((a, b) => a.n - b.n), handoff: W.handoff.sort((a, b) => a.t - b.t), damaged,
-    undeliverable: cfg.dive.undeliverable, notes: W.notes, fleetops: !!ops,
+    undeliverable: cfg.dive.undeliverable, notes: W.notes, fleetops: !!ops, aborts: W.aborts,
     guides: W.groups.map((g) => ({ group: g.id, out: g.guides.map((d) => d.f), back: g.back ? g.back.f : null })),
     clock: (t) => fmtClock(t, true),
   };

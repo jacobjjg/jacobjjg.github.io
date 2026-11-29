@@ -119,7 +119,7 @@ After a seek the effects of the old time are released BEFORE those of the new ti
 is retried on the next jump, so the first frame after a cut is complete (it used to depend on free emitter rows).
 
 Events: none emitted. Other systems that want the hero timing read `fx.MAGAZINE_TIMELINE`:
-`{ flash: [0, 0.3], hullLift: [0.05, 1.1], fireball: 1.6, cloud300: 7.5, debris: [3.5, 16], column: 40, shockAt(r) }`
+`{ flash: [0, 0.3], hullLift: [0.05, 1.1], fireball: 1.5, cloud300: 7, debris: [2.5, 14], column: 40, shockAt(r) }`
 (seconds after `Impact.t`; `shockAt(r) = r / 340`). The forward hull lifting is the ships system's job - `hullLift` is its window.
 
 ## How it works
@@ -212,7 +212,7 @@ The emitter table (393 KB) is re-uploaded every frame.
   estimates an 800 kg near miss at only about 50 m (low confidence). One constant: `EXPLOSION_TUNING.waterColumnH`.
 - Torpedo column 78 m for size 2.5 (dossier: about 80 m, twice cage-mast height). Dirty white with an oil-brown core.
 - Arizona: an orange-red fireball about 150 m across within a second, streaked with black from the start; it rolls up
-  on a stalk into a dark red-brown, then black mushroom (top past 300 m by about 8 s, 450-500 m at half a minute)
+  on a stalk into a dark red-brown, then black mushroom (top past 300 m by about 7 s, 450-500 m at half a minute)
   that leans down-wind; flame jets in the first half second; 36 fragments leaving at 60-230 m/s and stopped by air
   drag (0.5 /s), so they fly curved arcs 100-300 m high with a burning head, a short glowing stretch and a thin dark
   trail; dark plating fragments and embers raining for about 13 s; spray torn off the water racing out low; a ruffled

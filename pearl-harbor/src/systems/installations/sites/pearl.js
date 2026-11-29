@@ -127,10 +127,12 @@ export function buildPearl(L, R) {
   // the marine railway: us_ships.json puts the railway between them, Sacramento's nest on the west face of one (B-6) and Rigel on
   // the east face of the other (B-13).
   for (const id of ['yard_pier_a', 'yard_pier_b', 'yard_pier_c', 'yard_pier_d', 'yard_pier_e']) geoObj(Y, id, 'pier', 'pier', { bollards: 1, H: 3 });
-  { const b = B.marine_railway, [x, z] = llp('marine_railway'), down = (b.headingDeg + 180) % 360, [ax, az] = dirOf(down);
-    const top = Math.max(1.2, L.hAt(x - ax * 52, z - az * 52));
-    L.add({ site: Y, id: 'marine_railway', name: 'Marine railway', kind: 'ramp', type: 'ramp', x: x - ax * 6, z: z - az * 6, h: down, L: 84, W: 15, H: 0, y: top, src: 'us_ships:marine_railway', basis: 'us_ships (1953 sheet, low); inclined ways interpolated: 84 x 15 m between the two narrow piers, from yard level into the slip' });
-    L.add({ site: Y, id: 'marine_railway_cradle', name: 'Marine railway cradle', kind: 'ramp', type: 'pier', x: x - ax * 2, z: z - az * 2, h: down, L: 50, W: 8.5, H: 2.75, y: 0, wood: 1, src: 'us_ships:marine_railway', basis: 'interpolated (cradle under the hauled-out Swan; keel at +2.2 m)' }); }
+  { // marine railway on the centre line between the roots of the two narrow piers (us_ships.json marine_railway lies 9 m east of it)
+    const root = (g) => { const [cx, cz] = L.ll(g.lat, g.lon), d = dirOf(g.orientationDeg); return [cx - d[0] * g.lengthM / 2, cz - d[1] * g.lengthM / 2]; };
+    const rb = root(G.yard_pier_b), rc = root(G.yard_pier_c), x = (rb[0] + rc[0]) / 2, z = (rb[1] + rc[1]) / 2, down = (G.yard_pier_b.orientationDeg + G.yard_pier_c.orientationDeg) / 2, [ax, az] = dirOf(down);
+    const top = Math.max(1.2, L.hAt(x - ax * 18, z - az * 18));
+    L.add({ site: Y, id: 'marine_railway', name: 'Marine railway', kind: 'ramp', type: 'ramp', x: x + ax * 14, z: z + az * 14, h: down, L: 60, W: 19, H: 0, y: top, src: 'us_ships:marine_railway + geography:yard_pier_b/c', basis: 'us_ships (1953 sheet, low); inclined ways interpolated: 60 x 19 m between the two narrow piers, from yard level into the slip' });
+    L.add({ site: Y, id: 'marine_railway_cradle', name: 'Marine railway cradle', kind: 'ramp', type: 'pier', x: x + ax * 10, z: z + az * 10, h: down, L: 50, W: 8.5, H: 4.125, y: 0, wood: 1, keelY: 3.3, src: 'us_ships:marine_railway', basis: 'interpolated (cradle under the hauled-out Swan; keel at +3.3 m, clear of the yard level)' }); }
   // rail-mounted jib cranes on 1010 Dock and the wide repair-basin piers ("gantry and jib cranes on the dock sides")
   { const cr = (id, on, u, v, hd) => { const p = L.objects.find((q) => q.id === on), [ax, az] = dirOf(p.h), [bx, bz] = rightOf(p.h), x = p.x + ax * u + bx * v, z = p.z + az * u + bz * v;
       L.add({ site: Y, id, name: 'Dock crane', kind: 'crane', type: 'gantry', x, z, h: p.h + hd, L: 12, W: 12, H: 28, y: 3.1, src: 'geography:character.buildings (Navy Yard shops)', basis: 'interpolated' }); };

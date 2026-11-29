@@ -30,6 +30,10 @@ export function strafe(W, m, ln, targetId, o = {}) {
   b.strafePass(opt);
   const L = b.last || {};
   W.strafeLog.push({ flight: m.id, group: m.g.id, target: targetId, what: ln.what, t0: L.tFire, t1: L.tEnd, from: A, to: B });
+  // parked aircraft under the burst: claimed through the ground builder (it keeps the researched totals and lights the fires)
+  if (typeof W.plan.claimParked === 'function' && L.tFire != null) {
+    for (const q of [0.25, 0.5, 0.75]) if (W.rnd(m.id, 'cl' + k + q) < 0.4) W.plan.claimParked([A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q], 15, L.tFire + q * Math.max(0.5, (L.tEnd || L.tFire + 2) - L.tFire), 'burned', { by: m.id, max: 1, base: targetId });
+  }
   return L;
 }
 

@@ -31,7 +31,7 @@ function typeShared(id) {
   const drop = Math.max(0, ground.y + far.bellyY * Math.cos(th));
   t = {
     id, meta, ground, beach: far.beach, props: far.props, radius: Math.hypot(meta.span, meta.length) * 0.55,
-    info: { marks: meta.marks || [], ground, panel: meta.panel, wreck: { drop, rootX: meta.wreck?.rootX ?? 0.6, zA: meta.wreck?.zA ?? -1, zB: meta.wreck?.zB ?? 2 } },
+    info: { marks: meta.marks || [], ground, panel: meta.panel, wreck: { drop, rootX: meta.wreck?.rootX ?? 0.6, zA: meta.wreck?.zA ?? -1, zB: meta.wreck?.zB ?? 2, halfSpan: meta.span / 2, halfTrack: (meta.gearTrack || meta.span * 0.25) / 2 } },
     mats: null,
   };
   typeRT.set(id, t);
@@ -225,7 +225,7 @@ export class AircraftRenderer {
     this.discGeo.setAttribute('iTint', new THREE.InstancedBufferAttribute(new Float32Array(discCap * 4), 4));
     this.discGeo.setAttribute('iTip', new THREE.InstancedBufferAttribute(new Float32Array(discCap * 4), 4));
     this.disc = new THREE.InstancedMesh(this.discGeo, makePropDiscMaterial(app), discCap);
-    this.disc.frustumCulled = false; this.disc.count = 0; this.disc.renderOrder = 2; this.disc.name = 'aircraft-prop-discs';
+    this.disc.frustumCulled = false; this.disc.count = 0; this.disc.renderOrder = 955; this.disc.name = 'aircraft-prop-discs';   // after the cloud composite (860 / 950), which writes depth
     for (const n of ['iHub', 'iTint', 'iTip']) this.discGeo.getAttribute(n).setUsage(THREE.DynamicDrawUsage);
     this.disc.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.root.add(this.disc);
@@ -503,7 +503,7 @@ export function buildAircraft(type, options = {}) {
     discGeo = new THREE.PlaneGeometry(2, 2);
     for (const n of ['iHub', 'iTint', 'iTip']) discGeo.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(sh.props.length * 4), 4));
     disc = new THREE.InstancedMesh(discGeo, makePropDiscMaterial(app), sh.props.length);
-    disc.renderOrder = 2;
+    disc.renderOrder = 955;
     group.add(disc);
   }
   const state = { variant: options.variant || null, load: null, gear: 0, prop: 0, wreck: 0, flaps: 0, brake: 0, canopy: 0, hook: 0, aux: 0, crew: undefined, beach: false };

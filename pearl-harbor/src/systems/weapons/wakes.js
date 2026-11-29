@@ -93,7 +93,8 @@ export class WakeDecals {
             float cw = beam * (0.5 + 0.5 * (1.0 - exp(-ds / 260.0))) * (0.85 + 0.3 * n1);
             float core = (1.0 - smoothstep(cw * 0.45, cw, lat)) * behind;
             float fresh = exp(-age / 14.0);
-            float foam = core * smoothstep(0.62 - 0.5 * fresh, 0.86 - 0.34 * fresh, turb + 0.22 * (1.0 - lat / cw)) * exp(-age / uLife.x);
+            // fresh foam is solid white; as it ages it thins evenly and only gently breaks into streaks (hard thresholds read as dashes from the air)
+            float foam = core * smoothstep(0.46 - 0.34 * fresh, 0.94 - 0.42 * fresh, turb + 0.22 * (1.0 - lat / cw)) * exp(-age / uLife.x);
             float scar = core * 0.17 * exp(-age / uLife.y);
             float aw = 1.0 + 0.03 * d;
             // Kelvin arms: a sharp outer crest with a short inner slope, broken into the feathered cusps of the diverging waves

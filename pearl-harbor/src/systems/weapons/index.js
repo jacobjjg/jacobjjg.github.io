@@ -27,6 +27,7 @@ export const TUNING = {
   bombs: { bomb800: [0.41, 2.83], bomb250: [0.30, 1.81], bomb60: [0.20, 1.08] },   // diameter, length (m)
   depthCharge: [0.45, 0.70],
   entrySplash: 7,          // m: torpedo entry splash size
+  prewarmFrames: 24,       // the next tracer chunk / flak window is generated over this many frames ahead of its second
 };
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _anchor = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -78,7 +79,7 @@ const system = {
     this.torps = [...(plan && plan.ordnance ? plan.ordnance : []), ...this.extra.ordnance].filter((o) => o.kind === 'torpedo' && o.tw != null);
     this.shells = [...(plan && plan.ordnance ? plan.ordnance : []), ...this.extra.ordnance].filter((o) => o.kind === 'shell');
     this.stats.sites = this.sites.length;
-    this._chunks = new Map(); this._c = NaN; this._w = NaN; this._cullKey = ''; this._dirty = true;
+    this._chunks = new Map(); this._c = NaN; this._w = NaN; this._cullKey = ''; this._dirty = true; this._job = null; this._fw = NaN; this._fi = 0;
     this._tracks = new Map(); this._regSize = -1;
   },
 
@@ -109,7 +110,7 @@ const system = {
     _anchor.set(Math.round(cam.x / 1024) * 1024, Math.round(cam.y / 1024) * 1024, Math.round(cam.z / 1024) * 1024);
     const cullKey = `${_anchor.x},${_anchor.y},${_anchor.z}`;
     const moved = cullKey !== this._cullKey;
-    if (moved) { this._cullKey = cullKey; this._chunks.clear(); }
+    if (moved) { this._cullKey = cullKey; this._chunks.clear(); this._job = null; }
     const dirty = this._dirty || moved;
     this._dirty = false;
 
@@ -143,17 +144,12 @@ const system = {
         for (let cc = c - TU.tracerChunksBack; cc <= c + 1; cc++) {
           let ch = this._chunks.get(cc);
           if (!ch) {
-            ch = [];
-            const tc = cc * L.CHUNK;
-            for (const S of this.sites) L.aaChunk(this.ctx, S, tc, ch);
-            L.airChunk(this.ctx, tc, cam, TU.tracerRange, ch, this.extra.strafes);
-            for (const o of this.shells) {
-              if (o.t0 < tc || o.t0 >= tc + L.CHUNK) continue;
-              const T = o.t1 - o.t0;
-              if (T > 0.02) ch.push(o.p0[0], o.p0[1], o.p0[2], o.t0, (o.p1[0] - o.p0[0]) / T, (o.p1[1] - o.p0[1]) / T + 0.5 * G * T, (o.p1[2] - o.p0[2]) / T, T, 0, L.COLOR.SHELL, 0.12, 0);
-              ch.push(o.p0[0], o.p0[1], o.p0[2], o.t0, 0, 0, 0, 0.12, 0, L.COLOR.FLASH, 0, 4.5);
-            }
-            for (const r of this.extra.rounds) if (r[3] >= tc && r[3] < tc + L.CHUNK) ch.push(...r);
+            // normally chunk c + 1 was generated over the frames of the second before (see the pre-warm below); after a
+            // seek or a cut everything missing is generated here, at once
+            const job = this._job && this._job.cc === cc ? this._job : { cc, ch: [], i: 0 };
+            this._chunkStep(job, cam, Infinity);
+            if (this._job === job) this._job = null;
+            ch = job.ch;
             if (this._chunks.size > 24) this._chunks.clear();
             this._chunks.set(cc, ch);
           }
@@ -161,6 +157,21 @@ const system = {
         }
       }
       this.streaks.fill(lists, c * L.CHUNK, _anchor);
+    }
+    // pre-warm (pure memoisation, same records as the synchronous path): spread the generation of the chunk after next and
+    // of the next flak window over the frames before they are needed, so a second boundary does not cost a frame
+    if (!fast && this.sites.length) {
+      const cull = this.ctx.cull; cull.x = cam.x; cull.y = cam.y; cull.z = cam.z; cull.r2 = TU.tracerRange * TU.tracerRange;
+      const cn = c + 2, per = Math.ceil(this.sites.length / TU.prewarmFrames);
+      const wn = Math.floor(t / L.WIN) + 1;
+      // the target snapshot of the next window first (40 flights a frame), then whatever needs it
+      const snapReady = this.targets.warm(wn, 40);
+      if (!this._chunks.has(cn) && (snapReady || Math.floor((cn * L.CHUNK) / L.WIN) < wn)) {
+        if (!this._job || this._job.cc !== cn) this._job = { cc: cn, ch: [], i: 0 };
+        if (this._chunkStep(this._job, cam, per)) { if (this._chunks.size > 24) this._chunks.clear(); this._chunks.set(cn, this._job.ch); this._job = null; }
+      }
+      if (this._fw !== wn) { this._fw = wn; this._fi = 0; }
+      for (let n = 0; snapReady && n < per && this._fi < this.sites.length; this._fi++) { const S = this.sites[this._fi]; if (S.gun.heavy) { L.flakWindow(this.ctx, S, wn); n++; } }
     }
     this.streaks.uniforms.uNow.value = t - this.streaks.base;
     this.streaks.uniforms.uPix.value = (2 * Math.tan((app.camera.fov * Math.PI) / 360)) / (app.uniforms.uResolution.value.y || 720);
@@ -233,6 +244,26 @@ const system = {
     D.end();
     st.wakes = D.ribbons; st.wakeTris = D.ni / 3;
     st.cpuMs = performance.now() - t0;
+  },
+
+  /** Generate up to `nSites` more AA sites of a tracer-chunk job { cc, ch, i }; the aircraft, shells and extra rounds follow the last site.  True when complete. */
+  _chunkStep(job, cam, nSites) {
+    const tc = job.cc * L.CHUNK, sites = this.sites, TU = this.tuning;
+    if (job.i > sites.length) return true;
+    const end = Math.min(sites.length, job.i + nSites);
+    for (; job.i < end; job.i++) L.aaChunk(this.ctx, sites[job.i], tc, job.ch);
+    if (job.i < sites.length) return false;
+    const ch = job.ch;
+    L.airChunk(this.ctx, tc, cam, TU.tracerRange, ch, this.extra.strafes);
+    for (const o of this.shells) {
+      if (o.t0 < tc || o.t0 >= tc + L.CHUNK) continue;
+      const T = o.t1 - o.t0;
+      if (T > 0.02) ch.push(o.p0[0], o.p0[1], o.p0[2], o.t0, (o.p1[0] - o.p0[0]) / T, (o.p1[1] - o.p0[1]) / T + 0.5 * G * T, (o.p1[2] - o.p0[2]) / T, T, 0, L.COLOR.SHELL, 0.12, 0);
+      ch.push(o.p0[0], o.p0[1], o.p0[2], o.t0, 0, 0, 0, 0.12, 0, L.COLOR.FLASH, 0, 4.5);
+    }
+    for (const r of this.extra.rounds) if (r[3] >= tc && r[3] < tc + L.CHUNK) ch.push(...r);
+    job.i = sites.length + 1;
+    return true;
   },
 
   dispose(app) {

@@ -5,7 +5,9 @@ that feeds it from `app.plan` each frame. Nothing is remembered between frames.
 
 ```
 index.js            the system: plan binding, per-frame feed, shadows near the ground, API          (this pass)
-glints.js           gun muzzle flashes + exhaust flames, one additive draw call                     (this pass)
+glints.js           gun muzzle flashes + exhaust flames, one additive draw call
+blobs.js            projected planform shadows on ground / sea where the shadow map does not reach, one draw call
+smooth.js           stateless attitude smoothing for near aircraft (renderer-free)
 renderer.js         AircraftRenderer (instanced, LODs, propeller discs, far specks), buildAircraft(), AIRCRAFT_TYPES, resolveVariant()
 planekit.js         Kit: the modelling kit (bodies, aerofoil surfaces, canopies, joints, propellers ...)
 planekit_parts.js   shared parts: Type 91 torpedo, bombs, drop tank, radial engine, nacelle, floats, hook, marking layouts
@@ -16,14 +18,21 @@ types/*.js          one module per type: `meta` + `build(k)`; types/index.js reg
 ```
 Dev fixtures: `dev/scenes/air_one.js` (one aircraft), `air_sheet.js` (type sheet), `air_lod.js`, `air_form.js` (nine-plane
 chutai through the renderer), `air_wreck.js` (intact / burnt / broken), `air_perf.js` (renderer stress),
-`acw_perf.js` (synthetic plan: 400 flights + 400 parked through the system; `window.__acwPerf()`).
+`acw_perf.js` (synthetic plan: 400 flights + 400 parked through the system; `window.__acwPerf()`),
+`acq_fix.js` (synthetic plan for visual review without the battle builders: three arrowheads at 3,000 m, a torpedo
+plane 20 m over the loch, a Zero over Hickam's apron, a Val in its dive, every type in flight and parked intact /
+burnt / broken; `window.__acq.chase(id, right, up, back, fov)`, `.park(type, state, dist, az, el)`, `.stats()`).
+Node helpers: `tools/acq-info.mjs` (what the real plan holds: types, ids, phases, parked rows and fates),
+`tools/acq-jitter.mjs` (film-rate smoothness of every flight's attitude and position; `--smooth 0.12` tests what the
+renderer draws).
 
 ## The system (`index.js`)
 
 ```js
 const air = app.getSystem('aircraft');
 air.renderer            // the AircraftRenderer (air.renderer.stats: added, hero, mid, far, speck, culled, discs, buckets, cpuMs)
-air.stats               // { flights, parked, static, glints, cpuMs }  numbers of the last frame (cpuMs = the whole update)
+air.stats               // { flights, parked, static, glints, blobs, cpuMs }  numbers of the last frame (cpuMs = the whole update)
+air.blobs               // BlobShadows (blobs.js)
 air.tuning              // TUNING (below), live
 air.types               // AIRCRAFT_TYPES
 air.buildAircraft(type, opts)   air.resolveVariant(type, variant)   air.variantFor(flight, plan, leaderIdSet)
@@ -38,12 +47,14 @@ What is drawn at sim time `t`:
 |---|---|
 | `plan.flights` with `t0 <= t <= t1` and `state(t).phase !== 'gone'` | position / quaternion from the flight's getters at exactly `t` (an aircraft on a carrier deck therefore follows the ship exactly: the plan's attach segment and the ship are evaluated at the same time) |
 | `state(t).load` | the weapon is visible until release (`'torpedo' 'bomb800' 'bomb250' 'bomb60'`, any key of `AIRCRAFT_TYPES[type].loads`) |
+| drop tank | a Japanese `a6m` whose `state(t).load` is empty carries the 330 l tank from the deck until `dropTankLead` (40 s) before its first `attack` phase (found once per plan by scanning `state()` every 15 s); `info.tank === false` suppresses it; a fighter that never attacks keeps it |
+| attitude | aircraft nearer than the mid-LOD distance are drawn with `smoothQuaternion()` (seven taps over +-`smooth` s, see below); farther ones and aircraft on a deck use the plan's quaternion as it is |
 | `state(t).gear / flaps / hook / brake` | passed through (0..1) |
 | propeller | `throttle <= 0.01` stopped (blades), idle = `tuning.idleProp` (blades through a faint disc), full power = disc; an aircraft in the air never shows less than 0.5 |
 | canopy | open in phases `deck` and `takeoff` |
-| `plan.parked` | static instance at `pos` (wheels on the ground: the type's resting height and pitch are added; seaplanes on water float, on land they sit on beaching gear); at `fate.t`: `burned` -> wreck 1 (burnt out), `destroyed` -> wreck 2 (broken), `damaged` -> unchanged |
+| `plan.parked` | static instance at `pos` (wheels on the ground: the type's resting height and pitch are added; seaplanes on water float, on land they sit on beaching gear); at `fate.t`: `burned` -> wreck 1 (burnt out: undercarriage gone, centre section a heap of ash, skin burnt through, wings and tail sagging), `destroyed` -> wreck 2 (one undercarriage leg collapsed so the aircraft lies on a wing tip, back broken behind the wing, tail lying skewed), `damaged` -> unchanged |
 | flights with `fate.kind === 'landed'` after `t1` | left where they stopped, propeller still |
-| flights with `fate.kind` `crashed` / `shot_down` whose last position is on land and within 30 m of the ground | a broken wreck (wreck 2) at the crash site after `t1` (heading = last direction of flight) |
+| flights with `fate.kind` `crashed` / `shot_down` whose last position is on land and within 30 m of the ground | a wreck at the crash site after `t1` (heading = last direction of flight): `shot_down` -> burnt out (1); `crashed` with a `fate.cause` that mentions burning -> burnt in two on its wheels (3, Swenson's B-17C at Hickam); other crashes -> broken (2) |
 
 Markings (`variantFor`): Japanese aircraft take `unit` (or `info.carrier`) as the carrier (`akagi kaga soryu hiryu
 shokaku zuikaku tone chikuma` pick prefix and fuselage bands; an unknown unit falls back to Akagi's bands), `tail`
@@ -52,16 +63,33 @@ as the full tail code when it contains letters (`'AI-311'`) or as the aircraft n
 plan group with more than one member, 1 for a flight other flights name as `leader`, 0 for wingmen. US aircraft:
 `tail` is the number, `info.unitCode` (or a `unit` of at most four characters) the unit text. `info.scheme` selects
 a camouflage scheme. Parked aircraft: `info.tail`, `info.unitCode`, `info.scheme` (a deterministic number otherwise).
+US Navy / Marine side codes are composed by `navyCode(unit, number)` (renderer.js): `6-S` + 4 -> `6-S-4`, `21P` + 7 ->
+`21-P-7`, a Marine squadron given by number takes its mission letters (`232` -> `232-MB-4`, `211` -> `211-MF-7`,
+`252` -> `252-MJ-1`); at most eight glyphs (two-digit numbers of Marine squadrons drop the first hyphen).
+White fuselage bands and command stripes (Shokaku, Zuikaku) on grey aircraft carry a thin red edging (`MARK_BIT.EDGE`).
 
 Level of detail: the renderer chooses by projected span; aircraft inside the hero distance are handed over
 nearest-first so the per-type hero capacity (24) always goes to the closest ones.
 Shadows: a type's hero / mid meshes cast shadows only while one of its aircraft is within `shadowRange` of the camera
 and lower than `shadowAgl` above the ground (parked aircraft always count).
+Blob shadows (`blobs.js`): every flight lower than `blobAgl` above the ground or sea (not in phase `deck`) and every
+parked / landed / wrecked aircraft within `blobRange` gets its planform (wing, fuselage, tailplane) projected along
+`env.sunDir` onto the ground (terrain height and slope from `app.height`) or the sea, with the sun's penumbra
+(softness grows with the slant distance, so a shadow dissolves by about 150 m above ground at a low sun) and a
+darkness derived from `env.sunColor` / `env.ambientSky`. Where the sky system's shadow map covers the aircraft
+(`sky.shadow.center / radius / texel`: inside the area, texel finer than about 1/14 span, aircraft at hero / mid LOD
+and inside `shadowRange`) the blob fades out and the real shadow is used. The ocean does not receive shadow-map
+shadows, so over water the blob is always used (x `blobWater`). No blobs when the sun is below 2.6 degrees.
+Attitude smoothing (`smooth.js`): `smoothQuaternion(flight, t, half, out)` = normalised weighted sum of
+`getQuaternion` at seven times in `t +- half` (triangle weights). Pure function of `t`; a bank step at a segment
+join (up to 14 degrees in one 24 fps frame in the first wave's strafing roll-ins, see `tools/acq-jitter.mjs`)
+becomes a roll spread over a quarter second (largest frame-to-frame change 3.2 degrees).
 Glints: while `state(t).firing` a flickering four-pointed flash at each gun anchor (within `glintRange`); before
 sunrise (`env.dayFactor < exhaustDay`) a small flame at each exhaust of a running engine (within `exhaustRange`).
 
 `TUNING`: `heroRange 1.25`, `shadowAgl 260 m`, `shadowRange 3500 m`, `glintRange 2200 m`, `exhaustRange 700 m`,
-`exhaustDay 0.6`, `idleProp 0.28`.
+`exhaustDay 0.6`, `idleProp 0.28`, `blobAgl 240 m`, `blobRange 7500 m`, `blobWater 0.5`, `smooth 0.12 s`,
+`dropTankLead 40 s`.
 
 ### Performance (measured, headless software GL, `dev/scenes/acw_perf.js`)
 400 flights + 400 parked: **1.14 ms** per update (system + renderer; budget 2.5 ms) with the fixture's cheap
@@ -88,10 +116,18 @@ r.stats; r.lodPx; r.root /* Group in app.world, re-anchored near the camera ever
   same object from frame to frame: the resolved marking parameters are cached on it (`variant.__ac`; delete that
   after changing a variant in place).
 - `load`: string, string[] or `{ station: bool }`; `gear` 0 up .. 1 down; `prop` 0 stopped .. 1 full; `wreck` 0 | 1
-  burnt out | 2 broken (parked attitude expected); `flaps`, `brake` (dive brakes), `canopy`, `hook` 0..1;
+  burnt out | 2 broken, lying on one wing | 3 burnt in two behind the wing, standing on its wheels (parked attitude expected); `flaps`, `brake` (dive brakes), `canopy`, `hook` 0..1;
   `crew` bool (default: `prop > 0` and not a wreck); `beach` bool (beaching gear of seaplanes); `alpha` speck fade.
 - LODs by projected wing span in pixels (`lodPx`: hero 150, mid 34, far 5, cull 0.2, scaled by quality tier):
   hero (4-8 k triangles, glazing with crew), mid (about 1-1.7 k), far (100-240), then a two-triangle speck.
+- Propeller discs: a faint veil (blade area / circumference) plus soft stroboscopic blade ghosts; Japanese naval
+  propellers show polished faces from the front and dark painted backs from behind; a thin red (US: yellow) tip band.
+- Glazing: hero canopies are a separate transparent mesh (dark glass, alpha rising at grazing angles and with
+  highlights) with opaque frames of true width (4 cm); at mid / far LOD the glass is an opaque dark reflective
+  surface with the same frame lines, so the tone does not change at the LOD switch. Canopy line field: 1 at a frame
+  that begins a panel, 2 at a frame that ends it, 1.5 elsewhere; a field that is constant over a panel draws nothing.
+- Under surfaces receive a fill of 0.34 x the sky ambient (bounce from the sunlit ground / sea and the horizon band).
+- Specks are double-sided (seen from below their screen-space basis is mirrored).
 - One `InstancedMesh` per (type, LOD) with per-instance attributes `iA..iD`, one for all propeller discs, one for
   all specks. Instance matrices are written relative to `r.root.position` (camera snapped to 1024 m).
 
@@ -140,6 +176,15 @@ canopy)`, `iC = (hook, prop angle, aux, -)`, `iD = (code glyphs 1-4, 5-8, second
 Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc takes over), `LOAD_A..D`, `BEACH`, `CREW`.
 
 ## Limitations
+- Blob shadows are flat quads tilted to the terrain slope: they do not wrap over buildings, ships or sharp relief,
+  and where the shadow map and the blob hand over (texel about 1/28 .. 1/14 of the span) both are partly visible.
+  Aircraft on carrier decks get no blob (the deck is not the sea); the shadow map covers them when the view is close.
+- Attitude smoothing applies inside the mid-LOD distance only; at the hand-over distance an aircraft that happens to
+  be in a bank step shows the unsmoothed attitude one LOD further out (sub-pixel at that size). Positions are not
+  smoothed: `tools/acq-jitter.mjs` still reports one-frame velocity steps (30-48 g for one 24 fps frame) on some
+  formation members of the first wave - a battle-kit matter (rigid formation offsets on a leader whose track kinks).
+- The drop-tank rule knows only the plan's phases: a Zero whose first `attack` phase is a strafing run 100 km from its
+  launch point keeps the tank until 40 s before it; the falling tank is not drawn.
 - The exhaust-flame positions come from one anchor per engine bank (mirrored); multi-engine types without exhaust
   anchors (B-17, PBY) use a point under each engine. The flames were only checked with the daylight override
   (`tuning.exhaustDay = 5`), not in a real pre-dawn launch (the demo plan launches at 07:50).
@@ -150,6 +195,16 @@ Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc
 - Type ids unknown to the renderer are skipped with one console warning.
 
 ## Reconstruction notes
+- Drop tanks: the dossier says first-wave Zeros carried the 330 l tank; when each was released is not recorded. Shown
+  from launch until 40 s before the aircraft's first attack phase, for both waves (interpolated).
+- Marine squadron side codes (`232-MB-n`, `231-MB-n`, `211-MF-n`, `252-MJ-n`) follow the pre-war Navy system from
+  the squadron designations; the individual numbers come from the ground builder (deterministic, not from the record).
+- Red edging of the white bands / stripes of Shokaku and Zuikaku aircraft: from research/environment.md (medium
+  confidence there); its width (about 3 cm) is this system's choice.
+- Japanese propellers: dark backs per research/environment.md; the exact colour (a dark brown-black) is assumed.
+- "Destroyed" parked aircraft all take the same kind of wreck (collapsed leg, broken back) with hashed side, angle
+  and skew; "burned" ones the burnt-out state from `fate.t` on at once (the fire itself is the fx system's).
+- The under-surface fill light and the blob-shadow darkness are rendering choices, not measurements.
 - Command stripes for flights without `info.stripes` / `info.command` are inferred from the plan's group structure
   (group leader 2, section leader 1): interpolated, not from the record.
 - An unknown Japanese unit (the demo carrier) is drawn with Akagi's single red band; US parked aircraft without

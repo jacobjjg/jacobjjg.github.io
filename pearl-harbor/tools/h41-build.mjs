@@ -86,7 +86,9 @@ const Ld = (id, polygon, elevation, bank, basis, note) => land.push({ id, polygo
   // the four finger piers exactly as src/systems/installations/sites/pearl.js places them (between the researched berth centres)
   [1080, 1132, 1184, 1228].forEach((z, i) => { const F = frame([1690 - (z - 1150) * 0.12, z], 77); Ld(`sub_base_pier_${i + 1}`, box(F, -52, 56, -3.5, 3.5), 2.2, 2, 'research: geography.json sub_base_finger_piers (L ' + g.lengthM + ' m) + us_ships.json S-pier-1..4; positions interpolated between the berth centres', 'Finger pier (mask only: narrower than a raster pixel in places).'); });
   const a = toWorld(21.35619, -157.94285), b = toWorld(21.35895, -157.94059), hdg = Math.atan2(b.x - a.x, -(b.z - a.z)) / DEG, F = frame([a.x, a.z], hdg); // v > 0 = inshore
-  W('sub_base_quay_face', box(F, -30, 262, -70, 2), 10, 3, 'research: geography.json sub_base_quay (1953 sheet, medium)', 'Water up to the researched quay wall on Magazine Loch (20 m inshore of the raster shore). The head of the loch is left as the raster has it: the researched quay is 120 m longer than the present-day loch (PT boat berths, low confidence).'); }
+  const qlen = Math.hypot(b.x - a.x, b.z - a.z);
+  W('sub_base_quay_face', box(F, -30, qlen + 8, -70, 2), 10, 3, 'research: geography.json sub_base_quay (1953 sheet, medium: straight quay 385 m long), us_ships.json PT-20 .. PT-25 "north end of the quay" (low)',
+    'Water up to the researched quay wall on Magazine Loch (20 m inshore of the raster shore) and along its whole researched length: the head of the loch in the present-day raster ends about 120 m short of the north-east end of the quay. Drawn as a 70 m wide arm beside the quay; its far shore is interpolated.'); }
 
 const out = {
   meta: {

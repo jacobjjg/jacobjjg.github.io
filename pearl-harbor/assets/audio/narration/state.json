@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "voice": null,
+ "lines": {},
+ "takes": {},
+ "pending": {},
+ "auditions": [
+  {
+   "textHash": "ef35cbaec6aa",
+   "text": "Sunday, the seventh of December, 1941. North of Oahu, six carriers of the Kido Butai turn into the wind. 06:20. Commander Mitsuo Fuchida leads 183 aircraft south, toward Kaneohe, Ewa and Pearl Harbor.",
+   "spoken": "Sunday, the seventh of December, 1941. North of Oahu, six carriers of the /ˈkiːdoʊ/ /ˈbuːtaɪ/ turn into the wind. Oh-six twenty. Commander Mitsuo Fuchida leads 183 aircraft south, toward /ˌkɑːneɪˈoʊheɪ/, /ˈɛvə/ and Pearl Harbor.",
+   "chars": 228,
+   "voiceId": "KMLpM4tgKxYUlv81Ue0p",
+   "model": "eleven_v4",
+   "flowId": "bwDvLnh1SyWb1OfoAduN",
+   "nodeId": "ys5R6r86aExBPDU0xXKi",
+   "sessionId": "ZzvGIvPSMYVDZ7EUNsHp",
+   "generationId": "iQTb6T2TOHqfI0dr5gio",
+   "seconds": 17.032,
+   "speech": 16.84,
+   "wordsPerSecond": 2.32,
+   "at": "2026-11-29T01:42:44.420Z"
+  }
+ ]
+}

@@ -89,6 +89,35 @@ export class Targets {
     this.snaps.set(w, (s = { t, flights: fl, pos, vel, n }));
     return s;
   }
+  /**
+   * Build the snapshot of window w a slice of `n` flights at a time (pure memoisation: the result equals snapshot(w)).
+   * Returns true once it is available.  Lets the renderer spread the cost over the frames before the window starts.
+   */
+  warm(w, n) {
+    if (this.snaps.has(w)) return true;
+    let p = this._pend;
+    if (!p || p.w !== w) {
+      const t = w * WIN, fl = [];
+      for (const f of this.plan.flights) {
+        if (f.t0 > t || f.t1 < t) continue;
+        if (f.phaseAt ? f.phaseAt(t) === 'deck' : false) continue;
+        fl.push(f);
+      }
+      p = this._pend = { w, t, flights: fl, pos: new Float64Array(fl.length * 3), vel: new Float32Array(fl.length * 3), n: fl.length, i: 0 };
+      return false;
+    }
+    const end = Math.min(p.n, p.i + n), fl = p.flights;
+    for (let i = p.i; i < end; i++) {
+      fl[i].getPosition(p.t, _p); if (fl[i].getVelocity) fl[i].getVelocity(p.t, _v); else _v.set(0, 0, 0);
+      p.pos[3 * i] = _p.x; p.pos[3 * i + 1] = _p.y; p.pos[3 * i + 2] = _p.z; p.vel[3 * i] = _v.x; p.vel[3 * i + 1] = _v.y; p.vel[3 * i + 2] = _v.z;
+    }
+    p.i = end;
+    if (p.i < p.n) return false;
+    if (this.snaps.size > 96) this.snaps.clear();
+    this.snaps.set(w, { t: p.t, flights: fl, pos: p.pos, vel: p.vel, n: p.n });
+    this._pend = null;
+    return true;
+  }
   /** Index of the nearest flight of the other side within range (3D), or -1. */
   nearest(s, x, y, z, range, ownSide, minY = -Infinity) {
     let best = -1, bd = range * range;
@@ -289,6 +318,11 @@ export function airChunk(ctx, c, cam, range, out, extraStrafes = EMPTY) {
     f.getPosition(c, _p);
     if (_p.distanceToSquared(cam) > r2) continue;
     const mine = byFlight.get(f), seed = hashString(f.id) & 0x3fffff, col = f.side === 'us' ? COLOR.US : COLOR.JP;
+    // cheap reject (state() is the expensive call here): a flight that is not firing at any of four instants of this chunk
+    // fires no rounds in it - a burst shorter than a quarter of a second between two samples is dropped
+    let any = false;
+    for (let q = 0; q < 4 && !any; q++) { const ts = c + (q + 0.5) * 0.25 * CHUNK; any = ts >= f.t0 && ts <= f.t1 && !!f.state(ts).firing; }
+    if (!any) continue;
     for (let k = 0; k < n; k++) {
       const tFire = c + ((k + hash3(seed, ci, k)) / n) * CHUNK;
       if (tFire < f.t0 || tFire > f.t1 || !f.state(tFire).firing || strafeAt(mine, tFire)) continue;

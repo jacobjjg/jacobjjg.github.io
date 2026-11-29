@@ -235,8 +235,11 @@ for (const rec of recs) {
     const dx = rec.research.x - host.research.x, dz = rec.research.z - host.research.z;
     rec.attach = { to: host.id, local: [r1(Math.max(-host.beam * 0.22, Math.min(host.beam * 0.22, dx * rx + dz * rz))), 4.2 + 0.5 + rec.draught, r1(-(dx * fx + dz * fz))], headingOffset: 0 };
     rec.x = host.x; rec.z = host.z; m.with = [host.id];
-  } else if (m.kind === 'ashore' && /marine railway/.test((s.berth || '').toLowerCase())) { // hauled out: level on the cradle, keel 2.2 m above the water
-    rec.y = r2(2.2 + rec.draught); m.dock = 'marine_railway'; m.note = (m.note ? m.note + ' ' : '') + '(drawn on the cradle of the marine railway at the research position; keel height interpolated)';
+  } else if (m.kind === 'ashore' && /marine railway/.test((s.berth || '').toLowerCase())) { // hauled out: level on the cradle, keel clear of the yard level
+    // on the cradle the installations system draws (data/installations.json, baked before this tool runs)
+    const insFile = path.join(ROOT, 'data/installations.json'), cradle = fs.existsSync(insFile) ? JSON.parse(fs.readFileSync(insFile, 'utf8')).objects.find((o) => o.id === 'marine_railway_cradle') : null;
+    if (cradle) { const d = Math.hypot(cradle.x - rec.x, cradle.z - rec.z); rec.x = cradle.x; rec.z = cradle.z; rec.headingDeg = cradle.h; if (d > 2) corrections.push({ id: rec.id, kind: 'ashore', dist: r1(d), reason: 'hauled out: placed on the cradle of the marine railway, on the centre line between the two narrow piers of the 1953 sheet' }); }
+    rec.y = r2((cradle && cradle.keelY != null ? cradle.keelY : 3.3) + rec.draught); m.dock = 'marine_railway'; m.note = (m.note ? m.note + ' ' : '') + '(drawn on the cradle of the marine railway at the research position; keel height interpolated)';
   } else if (m.kind === 'ashore') { // on the pier in cradles: the nearest dry ground beside Ramapo
     const host = byId.get('ramapo'), dx = rec.research.x + host.shift[0], dz = rec.research.z + host.shift[1];
     let best = null;

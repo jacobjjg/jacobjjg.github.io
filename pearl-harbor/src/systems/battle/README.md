@@ -17,7 +17,12 @@ fleetops.js         carrier deck operations shared by both waves + the two cruis
 wave1.js, wave1_attacks.js   the first wave (data/wave1.json)                                     (builder)
 wave2*.js           the second wave - see wave2_README.md                                          (builder)
 demo.js             compact demonstration plan (no builders present, or ?battle=demo)
+summary.js          tables worked out once from the finished plan: plan.losses, plan.aaTimeline, plan.hitsReport
+usair*.js, ground*.js   the American side in the air and on the ground - see usair_README.md
 ```
+Tools: `tools/plan-check.mjs` (validate.js on the whole plan; registers the fleet and the installations' places itself), `tools/plan-report.mjs`
+(the morning in one table, with hard checks; `--dump f.json` + `python3 tools/plan-plot.py f.json outdir` draws every track over the rasters),
+`tools/wave1-check.mjs`, `tools/wave2-check.mjs`, `tools/usair-check.mjs`.
 
 ## Builders
 
@@ -37,6 +42,31 @@ Add (before `freeze()`): `addGroup({ id, name, side, wave, role, unit, leaderId,
 Query: `impactsBetween(t0, t1)`, `firesActive(t)`, `fireIntensity(fire, t)`, `aaActivity(site, t)`, `activeFlights(t)`, `ordnanceActive(t)`,
 `strafesActive(t)`, `flightsOfGroup(id)`, `nearestFlights(pos, t, n, side)`.
 A `magazine_explosion` Impact may carry the `ordnanceId` of the bomb that caused it without being co-located with it (validate.js allows that link).
+
+### The plan as one whole (what `buildPlan` does after the builders)
+
+1. `plan.wave1.encounters.finish()` flies home the first-wave fighters that were held back for the American aircraft (below).
+2. The ships system's lists are merged: fires and AA sites as they are; a hit record becomes an Impact only when the plan does not already
+   deliver it. Not merged: a hit matched by a weapon of the plan (same ship, 25 s, 45 m - Impact or dud ordnance); a `crash` record where an
+   aircraft of the plan falls within 50 s and 350 m of the ship (`hit_nevada_1`, `hit_avocet_1`, `hit_curtiss_2`: the aircraft's own crash
+   Impact stands where it came down); a `magazine` record that is the blast of a bigger explosion on a neighbour within 180 m at the same
+   moment (`hit_vestal_3` beside `hit_arizona_4`: one explosion at 08:06:07, `plan.mergeNotes`). A `crash` record on a ship under way with no
+   aircraft falling there becomes Impact kind **`ramming`** (`hit_monaghan_1`; new kind, size 0.4 - no explosion, no aircraft).
+3. `freeze()` (the ground builder reconciles parked aircraft and lights their fires here), entities registered.
+4. `summary.js`:
+   - `plan.losses` - every aircraft that did not come back, both sides, in time order: `{ n, flight, side, wave, unit, type, tail, name, kind, t, tHit, pos,
+     site, cause, by: 'aa' | 'fighter' | 'ground_fire' | 'friendly_fire' | 'accident' | 'fuel' | 'unknown', byId, aaSites: [up to three AA sites firing within
+     reach at tHit], basis, confidence }`. Japanese: 9 first wave + 20 second wave = 29 (checked by plan-report).
+   - `plan.aaTimeline` - `{ t0, dt: 30, calibers, rows: [[rounds per second by caliber] ...], sites: [sites firing] }`, 07:45-10:15.
+   - `plan.hitsReport` - the ships system's 72 hit records against the plan: `{ id, t, kind, target, delivered, by, ordnanceId, dt, dPos, why }`.
+5. `plan.timing` (ms per builder and closing step), `plan.buildMs`.
+
+`plan.aaAim(site, t, { out })` -> `{ flight, pos, range, alt, inReach } | null`: the enemy aircraft an AA site engages at t (null when silent or nothing in
+reach). 5-inch / 3-inch guns take aircraft at least 350 m up within 9 / 7 km and favour what flies above 1,800 m (the horizontal bombers of the second
+wave put the heavy bursts high over the harbor); .50 within 1.6 km, .30 and rifles within 800 m. The choice is a pure function of floor(t) (one shared
+scan of the sky per second of sim time, then one getPosition per call), spread over the raid by a hash of site, aircraft and a six-second slot.
+The activity envelopes themselves come from `ships.aaSites` and the ground builder: rifles and .30s on the airfields from 07:55, the first ship at
+07:59, 44 sites firing at 07:57, 308 at 08:02, 431 at 08:10, a lull about 08:40, the heaviest fire 08:55-09:15.
 
 ## The flight kit
 
@@ -78,9 +108,26 @@ Changes made to the kit for the waves (all backward compatible):
 - `_asap(..., { bank })`; the connector inserts one tighter orbit before falling back to slow flight when it arrives early.
 - Builder order `ground, fleetops, wave1, wave2, usair`.
 
+Fixed in the integration round (all checks re-run):
+- `_slot()`: arrays have `Array.prototype.at` / `.keys`, so a keyframe array `[[t, [r, u, b]], ...]` was never turned into a Track (and a plain slot was
+  mistaken for one once that was repaired). Keyframe arrays, `{ keys }` objects and Tracks all work now.
+- `_connect()`: a connection without length (cursor already on the target, straight after a formation / deck segment) left no open path and the next
+  manoeuvre crashed on `this.kp`; it now opens one at the cursor. The `b._open('air')` workarounds in wave2_dive.js are gone.
+- `_connect()` arriving early: besides whole holding orbits and the classic dog-leg it now tries the same connection with wider turns, holding the
+  present heading before turning in, and a detour through a free via point on either side - no more flying below the stall to lose a few seconds.
+- `orbit()`: an orbit too short for the climb / descent goes only as far as the rate allows (noted on the flight) instead of squeezing the whole
+  change into the arc. `orbit({ gentle: true })` never tightens the joining turn: use it for leaders of formations (a guide joining at 65 degrees of
+  bank whips the inside wingmen below the stall).
+- `followLeader()` / `trail()`: the join search is bounded by `until`; when the usual estimate cannot reach a slot that recedes at cruise speed a
+  second search flies a real stern chase (accelerate, then close at 95 % of the type's maximum).
+- `followLeader()` / `trail()` `{ exitDrop, exitOver }`: sink below the slot over the last seconds, so that an aircraft leaving a formation that flies
+  on (landing pattern, dive, strafing) turns across underneath its neighbours instead of through them.
+- torpedo misses: `makeTorpedo` grounds a miss sent to a point (`runTo`) where the bottom shoals first.
+- perf.js: `b17e` (the arriving B-17Es are now that type), `b17d`, `cub` (aliases) and the types that only stand parked (`os2u`, `soc`, `j2f`).
+
 Known kit limits: a rigid lateral offset on a leader whose track has a curvature step shows as a speed step (keep formation laterals under
 about 250 m where the leader turns sharply, or let the leader roll into its circle tangentially); `validate.js` reports aircraft closer than half a
-span as errors - a handful of momentary cases remain in the first wave (see below).
+span as errors - none remain in the whole plan.
 
 ## Carrier deck operations (`fleetops.js`)
 
@@ -97,7 +144,10 @@ in node), starts engines 16-20 min before release, and releases the aircraft at 
 `{ a6m, bomb800, torpedo, bomb250, d3a, b5n }`; each gap varies +-8 % by a hash of the id) with a left clearing turn. Afterwards every
 builder is airborne at the end of its climb-out. `recover` books touchdowns in the order given, never closer than `interval` to the previous
 trap on that deck; the kit flies the left-hand pattern, the trap and the taxi forward, and the aircraft is struck below (flight ends) about
-four minutes later. The builder also flies the two E13A scouts (`scout_chikuma`, `scout_tone`, group `scouts`, wave 0): catapult stroke at
+four minutes later. `reserve(kit, carrier, { interval, tFirst })` books the next trap without flying it and `recoverAt(kit, carrier, b, tReserved)`
+flies it later (its own time when the aircraft can make it, else the first full gap) - used for the first-wave fighters whose way home is decided
+by the American air builder. `launchSequence` items may carry `abort: true`: ranged with the deck load, never released (the second wave's four
+aborts). The builder also flies the two E13A scouts (`scout_chikuma`, `scout_tone`, group `scouts`, wave 0): catapult stroke at
 05:30, the dossier's dead-reckoned routes, `radio_report` events at the reported times, alighting beside their ships (`fate.kind: 'landed'`).
 
 ## First wave
@@ -123,12 +173,22 @@ and the ships' hit timeline; edit the tables in the generator or the JSON), chec
   `torpedo.aircraft[]` (per aircraft: target, hit id, result, bearing, range, release time of misses, loss), `torpedo.approaches`, `level.chutai[]`
   (runs, hits, near misses), `dive.elements[]` (targets per aircraft, dive heading, first bomb), `fighters.plans[]` (bases, first pass, passes),
   `losses[]`, `home` (rendezvous, corridors, first trap per carrier, Fuchida's stay).
-- **Ground effects**: bomb Impacts carry surface `ship | water | ground | building`; one Fire per bombed building; parked aircraft on
-  strafed or bombed rows: where `plan.parked` holds aircraft of that base (ground builder) a share of those on the row get a fate (`burned`,
-  `destroyed`, `damaged`) and the burned ones a Fire; where it holds none, Fires are placed on the row's places from `data/installations.json`.
-  `plan.claimParked` is not used (its signature was not available when this was written).
-- **Performance**: plan build about 0.6 s in node / 0.5 s in the browser for fleetops + wave1 (185 flights, 136 ordnance, 390 strafes, about 185 fires); all builders together (352 flights) about 0.9 s;
-  getters about 1.5 microseconds per aircraft per call.
+- **Ground effects**: bomb Impacts carry surface `ship | water | ground | building`; one Fire per bombed building. Parked aircraft: ONE mechanism -
+  every strafing pass / bomb on a parking row calls `plan.claimParked(point, radius, t, kind, { by, base, max: 1 })` of the ground builder for the
+  places it covers (194 claims, `plan.wave1.parkedClaims`); the ground builder keeps the researched totals per base and type and lights exactly one
+  Fire per burning aircraft at freeze. The wave adds no aircraft fates or fires itself (only without the ground builder does it burn the row's places
+  from `data/installations.json`). The second wave's strafers claim the same way (`wave2_dive.js strafe()`).
+- **Meeting the Americans** (`plan.wave1.encounters = { pending, lingerEwa, log, engage(victim, tHit, o), finish() }`): nine fighters (`INTERCEPT` in
+  wave1.js: Akagi 07, 08 and Kaga 06 off Hickam's approach; Hiryu 03-06 and Soryu 07, 08 over the reef between Ewa and Barbers Point) break off
+  strafing early, hold, and are left unbuilt with a reserved trap. The American air builder calls `engage()` for each aircraft the record has Japanese
+  fighters attack between the waves: the nearest free fighter that can get there without crossing the mountains comes 300 m astern 14 s before, overtaking,
+  pursues and fires the last seconds before the hit (range about 160 m), breaks away in a climbing turn and is free again. `finish()` (called by
+  `buildPlan`, and at freeze) sends everyone home behind the carrier's return formation. Four dive bombers (`LINGER_EWA`: Shokaku 22-25) keep
+  strafing Ewa until 08:26 and circle it at 290-400 m until 08:50: the dive bombers Welch and Taylor find there at 08:45.
+- **Performance** (integration round, measured on a machine with a load average of 21 on 4 cores, so upper bounds): whole plan (413 flights, 504 ordnance,
+  646 strafes) 1.2 s CPU / 1.7-2.8 s wall in node (wave1 0.6 s, wave2 0.6 s, usair 0.15 s, closing steps 0.1 s), 4.4 s `initMs` in the headless software browser
+  under the same load; not re-measured on a quiet machine (the earlier figure there was 0.9 s for all builders). Getters 1.3 microseconds per aircraft
+  in frame order, 2.6 random access; `plan.aaAim` one sky scan per sim second (about 18 microseconds per site), then about 1 microsecond per call.
 
 ### Check (`node --import ./tools/node-three.mjs tools/wave1-check.mjs [--quick] [--dump f.json] [--flight ID]`)
 
@@ -143,7 +203,16 @@ no speed or load-factor excess, no aircraft below mast height over a ship, none 
 
 ### Known issues
 
-- `validatePlan` reports two errors for fleetops + wave1, both momentary proximity findings (two aircraft within half a span for one 5 s sample while leaving the recovery orbit); about 30 proximity warnings (aircraft within a span of each other for a sample, mostly while joining up after take-off) remain, as do 34 'climb' warnings (join-up climbs steeper than the type's sustained rate for a few seconds).
+- `validatePlan` on the complete plan (all five builders): 0 errors, about 255 warnings - 78 'slow' and 63 'climb' (seconds near the stall or above the
+  sustained climb while joining up), 49 `impact_without_ordnance` (36 shells on Honolulu and two midget-submarine torpedoes of the ground builder, the
+  ship records listed below), 37 proximity (within a span for a sample), 14 bombs steered 60-175 m onto their recorded points, 4 crash points.
+- Ship hit records no aircraft of the plan delivers (merged as Impacts without ordnance - an explosion with nothing seen to arrive): near misses
+  `hit_detroit_1` 07:56:19, `hit_oglala_1` 08:00:06, `hit_tangier_1` 08:00:19 (no dive bomber of the first wave attacks ships), `hit_california_3`
+  08:25:08, `hit_medusa_1` 08:35:05, `hit_curtiss_1` 08:40:18 and the bomb `hit_california_4` 08:45:14 (the ships dossier times them in the lull between
+  the waves, when no Japanese bomber is over the harbor). 63 of the 72 records are delivered; `plan.hitsReport` lists each.
+- Nobody attacks the two civil aircraft shot down off the harbor entrance at 07:55-07:56 (the fighters are not yet free), and three bursts of the
+  American fighters still have no opponent in the plan: Taylor over Ewa at 09:35, Moore and Webster off the north shore at 09:40 (`plan.usair.meetings`).
+- The torpedo that passes under Oglala to hit Helena is flagged `torpedo_through_ship` by the validator (it is the documented track).
 - One near-miss bomb of Kaga's third chutai ends inside Maryland's hull outline; twelve wingman bombs are steered 60-200 m onto their points.
 - Strafing windows as built: Kaneohe 07:48:20-08:04, Wheeler 07:52:48-08:05, Ewa 07:55:00-08:14, Hickam 07:57:52-08:16, Ford Island 07:57-08:17, Bellows 08:30 (the dossier has Hickam and Ewa strafed until about 08:20-08:25); the number of passes per base is a tunable.
 - No cloud deck exists yet, so "above the clouds" cannot be checked; the flare is only an event (no renderer draws it).
@@ -176,6 +245,12 @@ no speed or load-factor excess, no aircraft below mast height over a ship, none 
 - **Fighters**: rows strafed, stagger, number of passes; the two Kaga fighters lost at unknown places are shown shot down in the channel between
   Ford Island and the Navy Yard (about 08:13) and ditching off Barbers Point (about 08:20); the Shokaku dive bomber ditches at sea at 09:24;
   the Bellows fighter is Shokaku's fifth, waiting over Kailua Bay.
+- **Between the waves** (wave1.js `INTERCEPT`, `LINGER_EWA`; usair.js `JP_ATTACKED`): that Japanese fighters attacked the B-17s on final at Hickam and
+  Enterprise's SBDs off Barbers Point and over Ewa, and when, is the research's; WHICH aircraft did it, the holding orbits and the times they left
+  their strafing are interpolated. Each attack is flown by one fighter (the accounts speak of several). The dive bombers over Ewa at 08:45 are four
+  Shokaku aircraft kept there 25 minutes longer than the dossier's strafing window; none is shot down (Welch's and Taylor's four claims of the first
+  sortie have no Japanese loss to stand on). Missed torpedoes pass ahead or astern on whichever side leaves the longer clear run and bury themselves
+  short of any other hull.
 - **Return**: corridors, the 08:03-08:52 wait at the rendezvous, one formation per carrier, first traps 10:10-10:17:30 per carrier, 45 s
   intervals, Fuchida's orbit over the harbor (5.2 km radius, 3,500 m) and his wait at the rendezvous until 11:38.
 

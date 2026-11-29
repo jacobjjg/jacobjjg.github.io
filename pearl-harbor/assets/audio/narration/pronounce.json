@@ -1,0 +1,41 @@
+{
+ "about": "Spoken-text overrides for the recorded narration. Applied by tools/narrate-lib.mjs speak() to the text sent for synthesis only; subtitles and lines.json keep the script's spelling. names: whole-word, case-sensitive unless ci is true; only entries with apply true are used, the others are the reference pronunciation should a listener find the voice gets them wrong. ipa is sent between slashes to the models that read it (eleven_v3, eleven_v4); respell goes to the others. Editing an entry that is in use changes the spoken text of its lines: narrate-plan lists them as respoken and they are recorded again only on request.",
+ "clock": "military",
+ "clockNote": "military: 07:55 -> oh-seven fifty-five, 08:00 -> oh-eight hundred, 07:02 -> oh-seven oh-two (the reading script_lib.js counts words for). plain: seven fifty-five, eight o'clock, seven oh-two. keep: leave the digits to the model.",
+ "replace": [
+  { "match": "To, to, to", "say": "Toh, toh, toh", "note": "the attack signal, the kana 'to' repeated - not the English word 'to'" },
+  { "match": "1208", "say": "twelve oh eight", "note": "the date in 'Climb Mount Niitaka, 1208' (8 December, Tokyo time), read as a signal group" }
+ ],
+ "names": [
+  { "match": "Oahu", "ipa": "oʊˈɑːhuː", "respell": "oh-AH-hoo", "apply": false },
+  { "match": "Kaneohe", "ipa": "ˌkɑːneɪˈoʊheɪ", "respell": "kah-nay-OH-hay", "apply": true },
+  { "match": "Ewa", "ipa": "ˈɛvə", "respell": "EH-vah", "apply": true, "note": "the Hawaiian w after e is a v" },
+  { "match": "Haleiwa", "ipa": "ˌhɑːleɪˈiːvə", "respell": "hah-lay-EE-vah", "apply": true },
+  { "match": "Kahuku", "ipa": "kəˈhuːkuː", "respell": "kah-HOO-koo", "apply": true },
+  { "match": "Opana", "ipa": "oʊˈpɑːnə", "respell": "oh-PAH-nah", "apply": true },
+  { "match": "Waianae", "ipa": "ˌwaɪəˈnaɪ", "respell": "why-uh-NIGH", "apply": true },
+  { "match": "Koolau", "ipa": "ˌkoʊoʊˈlaʊ", "respell": "koh-oh-LAU", "apply": true, "note": "last syllable as in 'now'" },
+  { "match": "Kolekole", "ipa": "ˌkoʊleɪˈkoʊleɪ", "respell": "koh-lay-KOH-lay", "apply": true },
+  { "match": "Niihau", "ipa": "ˈniːiːˌhaʊ", "respell": "NEE-ee-how", "apply": true },
+  { "match": "Kido Butai", "ipa": "ˈkiːdoʊ ˈbuːtaɪ", "respell": "KEE-doh BOO-tie", "apply": true },
+  { "match": "Hitokappu", "ipa": "ˌhiːtoʊˈkɑːpuː", "respell": "hee-toh-KAH-poo", "apply": true },
+  { "match": "Niitaka", "ipa": "niːˈtɑːkə", "respell": "nee-TAH-kah", "apply": true },
+  { "match": "Soryu", "ipa": "ˈsɔːrjuː", "respell": "SOR-yoo", "apply": true },
+  { "match": "Hiryu", "ipa": "ˈhɪrjuː", "respell": "HEER-yoo", "apply": true },
+  { "match": "Shokaku", "ipa": "ʃoʊˈkɑːkuː", "respell": "shoh-KAH-koo", "apply": true },
+  { "match": "Zuikaku", "ipa": "ˌzuːiˈkɑːkuː", "respell": "zoo-ee-KAH-koo", "apply": true },
+  { "match": "Isoroku", "ipa": "ˌiːsoʊˈroʊkuː", "respell": "ee-soh-ROH-koo", "apply": true },
+  { "match": "Chuichi", "ipa": "ˈtʃuːiːtʃi", "respell": "CHOO-ee-chee", "apply": true },
+  { "match": "Shigekazu", "ipa": "ˌʃiːɡeɪˈkɑːzuː", "respell": "shee-geh-KAH-zoo", "apply": true },
+  { "match": "Monaghan", "ipa": "ˈmɑːnəhæn", "respell": "MON-uh-han", "apply": true, "note": "the g is silent" },
+  { "match": "Nagumo", "ipa": "nɑːˈɡuːmoʊ", "respell": "nah-GOO-moh", "apply": false },
+  { "match": "Fuchida", "ipa": "fuːˈtʃiːdə", "respell": "foo-CHEE-dah", "apply": false },
+  { "match": "Mitsuo", "ipa": "ˈmiːtsuːoʊ", "respell": "MEET-soo-oh", "apply": false },
+  { "match": "Yamamoto", "ipa": "ˌjɑːməˈmoʊtoʊ", "respell": "yah-mah-MOH-toh", "apply": false },
+  { "match": "Shimazaki", "ipa": "ˌʃiːməˈzɑːki", "respell": "shee-mah-ZAH-kee", "apply": false },
+  { "match": "Akagi", "ipa": "əˈkɑːɡi", "respell": "ah-KAH-ghee", "apply": false, "note": "hard g" },
+  { "match": "Kaga", "ipa": "ˈkɑːɡə", "respell": "KAH-gah", "apply": false },
+  { "match": "Tora", "ipa": "ˈtɔːrə", "respell": "TOH-rah", "ci": true, "apply": false },
+  { "match": "Kuril", "ipa": "ˈkʊrɪl", "respell": "KOOR-il", "apply": false }
+ ]
+}

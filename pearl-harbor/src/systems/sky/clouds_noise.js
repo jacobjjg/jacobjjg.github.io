@@ -21,25 +21,29 @@ function worleyPoints(c, cy, periodicY, seed) {
   const pts = new Float32Array(c * c * cy * 3);
   for (let j = 0; j < cy; j++) for (let k = 0; k < c; k++) for (let i = 0; i < c; i++) {
     const o = ((j * c + k) * c + i) * 3;
-    pts[o] = hash3(i, j, k, seed); pts[o + 1] = hash3(i, j, k, seed + 101); pts[o + 2] = hash3(i, j, k, seed + 202);
+    pts[o] = 0.12 + 0.76 * hash3(i, j, k, seed); pts[o + 1] = 0.12 + 0.76 * hash3(i, j, k, seed + 101); pts[o + 2] = 0.12 + 0.76 * hash3(i, j, k, seed + 202);
   }
   return { c, cy, periodicY, pts };
 }
 
-/** Inverted F1 Worley value in 0..1 (1 at a feature point) at lattice coordinates (x, y, z) - y is the vertical. */
+/**
+ * Inverted F1 Worley value in 0..1 (1 at a feature point) at lattice coordinates (x, y, z) - y is the vertical.
+ * Only the 2 x 2 x 2 cells nearest to the sample are searched (the feature points are kept away from the cell walls,
+ * see worleyPoints, so the nearest point is practically always among them): 8 distance tests instead of 27.
+ */
 function worley(L, x, y, z) {
   const c = L.c, cy = L.cy, pts = L.pts;
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   const fx = x - xi, fy = y - yi, fz = z - zi;
+  const sx = fx < 0.5 ? -1 : 0, sy = fy < 0.5 ? -1 : 0, sz = fz < 0.5 ? -1 : 0;
   let best = 4;
-  for (let dj = -1; dj <= 1; dj++) {
+  for (let dj = sy; dj <= sy + 1; dj++) {
     const j = yi + dj;
     const jj = L.periodicY ? mod(j, cy) : Math.min(Math.max(j + 1, 0), cy - 1);   // non-periodic: layers are stored with an offset of 1
     const ey0 = dj - fy;
-    if (ey0 > 0 ? ey0 * ey0 >= best : (ey0 + 1) * (ey0 + 1) >= best && ey0 + 1 < 0) continue;
-    for (let dk = -1; dk <= 1; dk++) {
+    for (let dk = sz; dk <= sz + 1; dk++) {
       const row = (jj * c + mod(zi + dk, c)) * c, ez0 = dk - fz;
-      for (let di = -1; di <= 1; di++) {
+      for (let di = sx; di <= sx + 1; di++) {
         const o = (row + mod(xi + di, c)) * 3;
         const ex = di + pts[o] - fx, ey = ey0 + pts[o + 1], ez = ez0 + pts[o + 2];
         const d = ex * ex + ey * ey + ez * ez;
@@ -53,16 +57,31 @@ function worley(L, x, y, z) {
 const GRAD = [[1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1]];
 const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
-/** Gradient noise in about -1..1, periodic in x / z with period `p` lattice cells; y is free. */
-function perlin(p, x, y, z, seed) {
-  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+/** Gradient lattice with period `p` cells in x / z and `cy` layers vertically (not periodic). */
+function perlinLattice(p, cy, seed) {
+  const g = new Int8Array(p * p * cy * 3);
+  for (let j = 0; j < cy; j++) for (let k = 0; k < p; k++) for (let i = 0; i < p; i++) {
+    const q = GRAD[Math.floor(hash3(i, j, k, seed) * 12) % 12], o = ((j * p + k) * p + i) * 3;
+    g[o] = q[0]; g[o + 1] = q[1]; g[o + 2] = q[2];
+  }
+  return { p, cy, g };
+}
+
+/** Gradient noise in about -1..1, periodic in x / z; y is free (clamped to the lattice). */
+function perlin(L, x, y, z) {
+  const p = L.p, g = L.g;
+  const xi = Math.floor(x), yi = Math.min(Math.max(Math.floor(y), 0), L.cy - 2), zi = Math.floor(z);
   const xf = x - xi, yf = y - yi, zf = z - zi, u = fade(xf), v = fade(yf), w = fade(zf);
-  const g = (i, j, k) => {
-    const q = GRAD[Math.floor(hash3(mod(xi + i, p), yi + j, mod(zi + k, p), seed) * 12) % 12];
-    return q[0] * (xf - i) + q[1] * (yf - j) + q[2] * (zf - k);
-  };
-  const a = g(0, 0, 0) + (g(1, 0, 0) - g(0, 0, 0)) * u, b = g(0, 1, 0) + (g(1, 1, 0) - g(0, 1, 0)) * u;
-  const c = g(0, 0, 1) + (g(1, 0, 1) - g(0, 0, 1)) * u, d = g(0, 1, 1) + (g(1, 1, 1) - g(0, 1, 1)) * u;
+  const x0 = mod(xi, p), x1 = (x0 + 1) % p, z0 = mod(zi, p) * p, z1 = ((mod(zi, p) + 1) % p) * p, y0 = yi * p * p, y1 = y0 + p * p;
+  let o = (y0 + z0 + x0) * 3; const n000 = g[o] * xf + g[o + 1] * yf + g[o + 2] * zf;
+  o = (y0 + z0 + x1) * 3; const n100 = g[o] * (xf - 1) + g[o + 1] * yf + g[o + 2] * zf;
+  o = (y1 + z0 + x0) * 3; const n010 = g[o] * xf + g[o + 1] * (yf - 1) + g[o + 2] * zf;
+  o = (y1 + z0 + x1) * 3; const n110 = g[o] * (xf - 1) + g[o + 1] * (yf - 1) + g[o + 2] * zf;
+  o = (y0 + z1 + x0) * 3; const n001 = g[o] * xf + g[o + 1] * yf + g[o + 2] * (zf - 1);
+  o = (y0 + z1 + x1) * 3; const n101 = g[o] * (xf - 1) + g[o + 1] * yf + g[o + 2] * (zf - 1);
+  o = (y1 + z1 + x0) * 3; const n011 = g[o] * xf + g[o + 1] * (yf - 1) + g[o + 2] * (zf - 1);
+  o = (y1 + z1 + x1) * 3; const n111 = g[o] * (xf - 1) + g[o + 1] * (yf - 1) + g[o + 2] * (zf - 1);
+  const a = n000 + (n100 - n000) * u, b = n010 + (n110 - n010) * u, c = n001 + (n101 - n001) * u, d = n011 + (n111 - n011) * u;
   const e = a + (b - a) * v, f = c + (d - c) * v;
   return e + (f - e) * w;
 }
@@ -75,6 +94,7 @@ function perlin(p, x, y, z, seed) {
 export function buildBaseNoise(nx = 128, ny = 24, aspect = 0.1, seed = 1941) {
   const n = nx * nx * ny, raw = new Float32Array(n);
   const PER = [3, 6, 12], W0 = [6, 12, 24], W1 = [10, 20, 40], AMP = [0.625, 0.25, 0.125];
+  const LP = PER.map((c, i) => perlinLattice(c, Math.ceil(c * aspect) + 2, seed + i));
   const L0 = W0.map((c, i) => worleyPoints(c, Math.ceil(c * aspect) + 3, false, seed + 10 + i));
   const L1 = W1.map((c, i) => worleyPoints(c, Math.ceil(c * aspect) + 3, false, seed + 20 + i));
   let o = 0;
@@ -86,7 +106,7 @@ export function buildBaseNoise(nx = 128, ny = 24, aspect = 0.1, seed = 1941) {
         const fx = (x + 0.5) / nx;
         let p = 0, w0 = 0, w1 = 0;
         for (let i = 0; i < 3; i++) {
-          p += perlin(PER[i], fx * PER[i], fy * PER[i] + 7.3 * i, fz * PER[i], seed + i) * (i === 0 ? 1 : i === 1 ? 0.5 : 0.25);
+          p += perlin(LP[i], fx * PER[i], fy * PER[i], fz * PER[i]) * (i === 0 ? 1 : i === 1 ? 0.5 : 0.25);
           w0 += worley(L0[i], fx * W0[i], fy * W0[i], fz * W0[i]) * AMP[i];
           w1 += worley(L1[i], fx * W1[i], fy * W1[i], fz * W1[i]) * AMP[i];
         }

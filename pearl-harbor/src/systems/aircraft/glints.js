@@ -40,7 +40,7 @@ export class Glints {
         }`,
     });
     this.mesh = new THREE.Mesh(g, mat);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 905; this.mesh.visible = false; this.mesh.name = 'aircraft-glints';
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 956;      // after smoke (900) and the cloud composite (860 / 950) this.mesh.visible = false; this.mesh.name = 'aircraft-glints';
     this.geo = g;
     this.n = 0;
     this.ax = 0; this.ay = 0; this.az = 0;

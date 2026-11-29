@@ -184,7 +184,8 @@ const sky = {
     du.uMoonNorth.value.copy(_v).addScaledVector(env.moonDir, -_v.dot(env.moonDir)).normalize();
     const sigma = L.starSigma * Math.max(1, resY / 1080);
     du.uStarA.value.set(KB * L.starFlux * L.starGain / (pixelAngle * pixelAngle), sigma, L.starTwinkle, time.visual);
-    du.uNight.value.x = L.milkyWay * (1 - THREE.MathUtils.smoothstep(st.sunElevation, -13, -8));
+    du.uNight.value.x = L.milkyWay * (1 - THREE.MathUtils.smoothstep(st.sunElevation, -17, -12));     // not before the end of nautical twilight
+    du.uNight.value.y = L.sunGlare; du.uNight.value.z = (L.sunGlareRadius * DEG) ** 2;
 
     // 6. lights
     const useMoon = lum3(st.moonColor) > lum3(st.sunColor);
