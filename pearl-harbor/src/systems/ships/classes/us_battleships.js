@@ -43,6 +43,8 @@ export const BB_PAINT = {
 export const BB_SIDES = { nevada: [-1], oklahoma: [-1], arizona: [], pennsylvania: [], tennessee: [], california: [-1], maryland: [], west_virginia: [-1], utah: [-1] };
 // forecastle awnings (research/us_ships.md: "awnings were rigged on quarterdecks and forecastles"): fractions of the length
 export const BB_AWNING_FWD = [0.04, 0.128];
+// range clocks still carried on the cage masts in December 1941 (low confidence per ship: see README reconstruction notes)
+export const BB_RANGE_CLOCKS = { tennessee: true, california: true, maryland: true, west_virginia: true };
 // light AA carried in December 1941 (3in/50 stop-gaps or 1.1in quads; Arizona had neither)
 export const BB_LIGHT_AA = { arizona: null, pennsylvania: '3in50', nevada: '3in50', oklahoma: '3in50', tennessee: '3in50', california: '3in50', west_virginia: '3in50', maryland: '1.1in' };
 // CXAM-type air-search radar aboard on 7 December
@@ -55,6 +57,15 @@ const TURRET = {
   '16in45x2': { guns: 2, caliber: 16, size: { w: 8.5, l: 13.0, h: 3.0 }, barrelOut: 13.6, spacing: 2.75, br: 4.6 },
 };
 // =========================================================================================================
+
+/** a range clock: a shallow drum with a white dial on the face.  at = centre of the face, dir = -1 facing the bow, +1 facing aft */
+const rangeClock = (at, dir, r = 1.3) => ({ b, lod, pal }) => {
+  if (lod === 2) return;
+  b.mat('steel'); b.color(pal.upper);
+  b.tube([at[0], at[1], at[2] - dir * 0.32], at, r, r, lod === 0 ? 16 : 8, true);
+  b.decal('clock', at, [0, 0, dir], r * 1.96, r * 1.96, { lift: 0.03, color: 0xffffff });
+  if (lod === 0) for (const sx of [-1, 1]) b.tube([at[0] + sx * r * 0.7, at[1] - r * 0.6, at[2] - dir * 0.2], [at[0] + sx * r * 0.5, at[1] - r * 1.5, at[2] - dir * 0.75], 0.07, 0.07, 4);
+};
 
 const TOP3 = (w, o = {}) => ({ levels: [{ w: w * 0.92, d: w * 0.92, h: 2.25, floor: 0.45 }, { w, d: w, h: 2.3, floor: 0.35 }, { w: w * 0.86, d: w * 0.86, h: 2.2, floor: 0.3 }], roofRail: true, ...o });
 
@@ -361,6 +372,8 @@ function bigFive(id) {
     platforms: [{ y: y02 + 7.4, grow: 1.5, lights: 4 }], topmast: { h: 8.5, r: 0.15 }, yards: [{ y: 2.4, span: 8.5 }, { y: 5.4, span: 5 }],
     stays: [[0, yQ + 0.2, Z(0.99)]],
   });
+  // range clocks (concentration dials) on the cage masts: forward face of the foremast, after face of the mainmast, below the tops
+  if (BB_RANGE_CLOCKS[id]) parts.push({ kind: 'custom', part: 'foremast', build: rangeClock([0, y01 + cageH * 0.84, fmZ + 2.2 - rB * 0.37 - 0.45], -1) }, { kind: 'custom', part: 'mainmast', build: rangeClock([0, y01 + (cageH + 0.6) * 0.84, mmZ + rB * 0.37 + 0.45], 1) });
   parts.push({ kind: 'deckhouse', shape: { z0: Z(0.55), z1: Z(0.604), w: 6.2, back: 'bevel', rb: 2 }, y0: y01, y1: y02, portholes: [{ y: 1.5, spacing: 2.7 }], doors: 1 });
   parts.push({ kind: 'rigging', part: 'foremast', partB: 'mainmast', lines: [[[0, fTopY + (BB_RADAR[id] ? 0.5 : 6), fmZ + 2.2], [0, y01 + cageH + 0.6 + (colo ? 4.7 : 6.5) + 7.6, mmZ], 1.3]] });
   // two funnels

@@ -5,17 +5,94 @@
 // systems register (app.registry) and plan (app.plan).
 // =========================================================================================
 
-/** Opening card wording. */
+/** Title screen wording (the static loader in index.html repeats date / title / sub so the hand-over is seamless). */
 export const OPENING = {
-  date: '7 · XII · 1941',
+  date: 'Sunday · 7 December 1941',
   title: 'PEARL HARBOR',
-  sub: 'December 7, 1941 · A minute-by-minute reconstruction',
-  note: 'This film is a reconstruction. Ship positions, timings and the course of both attack waves follow the historical record: action reports, deck logs, the Opana radar plot, Japanese and American accounts.',
-  note2: 'Where the record is silent — the exact path of a single aircraft, the movements of individual people — motion is interpolated. Read it as plausible, not as documented.',
-  begin: 'Begin the documentary',
-  explore: 'Explore the morning freely',
+  sub: 'The attack, minute by minute',
+  note: 'A reconstruction from the historical record: action reports, deck logs, the Opana radar plot, Japanese and American accounts.',
+  note2: 'Positions of individual aircraft and people are interpolated between documented events.',
+  begin: 'Watch the documentary',
+  explore: 'Explore the morning',
   exploreStart: '07:45',                 // sim time the free exploration starts at
-  exploreView: { target: [300, 0, 300], dist: 5200, az: 205, el: 24, fov: 35 }, // establishing view of Ford Island from the SSW
+  exploreView: { target: [500, 0, 250], dist: 2700, az: 205, el: 18, fov: 40 }, // establishing view of Ford Island and Battleship Row from the SSW, 830 m up: under the cloud base
+  keys: [['Space', 'play / pause'], ['← →', 'step through time'], ['1 – 9', 'famous viewpoints'], ['M', 'map'], ['L', 'labels'], ['H', 'hide interface'], ['F', 'fullscreen'], ['?', 'all controls']],
+  touch: [['Drag', 'look around'], ['Pinch', 'closer / farther'], ['Two fingers', 'move'], ['Tap', 'select a ship, aircraft or place']],
+};
+
+/** End card of the documentary. `figures` are read from research/chronology.json (losses) when it loads; nothing is hard-coded here. */
+export const ENDCARD = {
+  kicker: '7 December 1941',
+  title: 'PEARL HARBOR',
+  // the closing line of docs/SOURCES.md, word for word
+  note: 'This film is a reconstruction. Ship positions, the times of hits and the routes of units follow the historical record. The exact path of each aircraft and the movements of individual people are interpolated between documented events.',
+  sourcesTitle: 'Principal sources',
+  // shown when research/chronology.json (meta.sourceKeys) cannot be read
+  sources: [
+    'Joint Committee on the Investigation of the Pearl Harbor Attack, Hearings and Report, 1946',
+    'CINCPAC, Report of Japanese Raid on Pearl Harbor, 15 February 1942',
+    'Ship and station action reports, December 1941',
+    'Gordon W. Prange, At Dawn We Slept (1981)',
+    'Walter Lord, Day of Infamy (1957)',
+    'Arakaki & Kuborn, 7 December 1941: The Air Force Story (1991)',
+  ],
+  sourcesLink: { text: 'Full source list', href: 'docs/SOURCES.md' },
+  replay: 'Watch again',
+  explore: 'Explore the morning',
+};
+
+/**
+ * Famous viewpoints: keys 1 - 9 in explore mode (Shift + key also jumps to the moment `t`), and the first
+ * section of the "Go to" index.  `target` is an entity id (falls back to `at`, world metres) or a point.
+ * az = compass bearing from the target to the camera.  Camera positions are editorial choices, not record.
+ */
+export const BOOKMARKS = [
+  { title: 'Battleship Row from the north-east', t: '07:57:00', target: 'battleship_row', at: [833, 0, 131], dist: 1900, az: 55, el: 27, fov: 40 },
+  { title: 'USS Arizona at her quays', t: '08:05:30', target: 'arizona', at: [1022, 0, 19], dist: 430, az: 150, el: 11, fov: 32 },
+  { title: 'Southeast Loch: the torpedo planes’ approach', t: '07:56:40', target: [1500, 20, 800], dist: 900, az: 120, el: 7, fov: 40 },
+  { title: 'Hickam Field flight line', t: '07:57:00', target: 'hickam_field', at: [166, 3, 3400], dist: 1500, az: 200, el: 16, fov: 35 },
+  { title: 'Wheeler Field', t: '07:52:30', target: 'wheeler_field', at: [-8297, 251, -12844], dist: 1700, az: 170, el: 16, fov: 35 },
+  { title: 'Kaneohe Bay Naval Air Station', t: '07:50:00', target: 'kaneohe_nas', at: [19965, 3, -8581], dist: 1500, az: 140, el: 15, fov: 35 },
+  { title: 'Opana radar station', t: '07:02:00', target: 'opana_radar', at: [-5136, 168, -35507], dist: 140, az: 150, el: 9, fov: 35 },
+  { title: 'The carriers launch the first wave', t: '06:02:00', target: 'akagi', dist: 950, az: 60, el: 9, fov: 32 },
+  { title: 'Oahu from the north', t: '07:40:00', target: [-2000, 0, -14000], dist: 95000, az: 0, el: 38, fov: 35 },
+];
+
+/**
+ * Places: label / chart rank and display names for reference points the installations system registers.
+ * rank 1 = major (labelled from afar, always on the chart), 2 = labelled when the camera works in the area,
+ * 3 = only close up, 4 = survey reference points: never labelled (still reachable through the index).
+ * Unlisted places default to rank 3.
+ */
+export const PLACES = {
+  ford_island_nas: { rank: 1, name: 'Ford Island' }, battleship_row: { rank: 1 }, navy_yard: { rank: 1, name: 'Navy Yard' }, hickam_field: { rank: 1 },
+  wheeler_field: { rank: 1 }, kaneohe_nas: { rank: 1, name: 'Kaneohe Bay' }, ewa_mcas: { rank: 1, name: 'Ewa Field' }, bellows_field: { rank: 1 }, haleiwa_field: { rank: 1 },
+  opana_radar: { rank: 1, name: 'Opana radar' }, schofield_barracks: { rank: 1 }, honolulu: { rank: 1 }, kido_butai_launch_point: { rank: 1 },
+  submarine_base: { rank: 2 }, dry_dock_1: { rank: 2 }, ten_ten_dock: { rank: 2 }, fuel_farm_upper: { rank: 2 }, fuel_farm_lower: { rank: 3 }, harbor_entrance: { rank: 2 },
+  hospital_point: { rank: 2 }, aloha_tower: { rank: 2 }, fort_shafter: { rank: 2 }, kido_butai_recovery_area: { rank: 2 }, enterprise_tf8: { rank: 2 },
+  info_center: { rank: 3, name: 'Information Center' }, midget_ward: { rank: 3 }, midget_ha19: { rank: 3 }, midget_ford: { rank: 3 },
+  kawailoa_radar: { rank: 3 }, kaaawa_radar: { rank: 3 }, koko_head_radar: { rank: 3 }, fort_shafter_radar: { rank: 3 }, waianae_radar: { rank: 3 },
+  waipio_point: { rank: 3 }, iroquois_point: { rank: 3 }, bishops_point: { rank: 3, name: 'Bishop’s Point' }, mcgrew_point: { rank: 3, name: 'McGrew Point' }, beckoning_point: { rank: 3 },
+  pearl_city_peninsula_tip: { rank: 3, name: 'Pearl City Peninsula' }, mokunui: { rank: 4 }, entrance_buoys: { rank: 3, name: 'Entrance buoys' },
+  ford_island_north_tip: { rank: 4 }, ford_island_south_tip: { rank: 4 }, ford_island_ferry_landing: { rank: 3, name: 'Ferry landing' }, kuahua_sw_corner: { rank: 4, name: 'Kuahua' },
+};
+
+/**
+ * Explore-mode label model (labels.js).  A label needs (1) its class switched on, (2) to pass its own
+ * visibility rule, (3) to win a place among the `max` best.  px = projected radius of the entity in CSS pixels.
+ */
+export const LABELS = {
+  max: 12,                       // hard cap of automatic labels (fewer on small screens: one per 62,000 px2, at least 5)
+  quota: { ships: 8, places: 4, aircraft: 5, people: 3 },
+  shipPx: { CV: 6, BB: 6, CA: 11, CL: 11, DD: 20, SS: 20, AUX: 24 },   // capital ships are named from afar, small craft only close up
+  placeReach: { 1: 3.2, 2: 1.6, 3: 0.55 },   // place shown while within reach x (distance to what the camera looks at); rank 4 never
+  placeMin: { 1: 2500, 2: 1500, 3: 500 },    // ... but at least this many metres
+  vignetteReach: 3.0,            // vignette shown within reach x its own camera-hint distance (the people system's `camera.dist`)
+  vignetteDefault: 60,           // hint distance when the vignette has none (m)
+  vignetteMin: 120,              // ... but never less than this reach (m): some hints are close-ups of a single figure
+  unitMax: 30000, unitPx: 2.2,   // one label per air unit out to 30 km while its formation spans >= 2.2 px
+  aircraftNear: 700, aircraftPx: 16,   // individual aircraft are named inside 700 m or once they span >= 16 px
+  subPx: 170,                    // the secondary line appears when the entity spans >= 170 px (always for the selection and for air units)
 };
 
 /** Explore-mode timeline range (Hawaii time, 7 December 1941). */
@@ -132,10 +209,11 @@ export const INFO_LABELS = {
   complement: 'Complement', armament: 'Armament', berth: 'Berth', mooring: 'Mooring', fate: 'Fate', casualties: 'Casualties', killed: 'Killed',
   wounded: 'Wounded', damage: 'Damage', notes: 'Notes', note: 'Note', unit: 'Unit', carrier: 'Carrier', pilot: 'Pilot', crewNames: 'Crew',
   tail: 'Tail code', target: 'Target', basis: 'Basis', confidence: 'Confidence', source: 'Source', sources: 'Sources', aircraft: 'Aircraft',
-  wave: 'Wave', role: 'Role', speed: 'Speed', elevation: 'Elevation', status: 'Status', flagship: 'Flagship', division: 'Division',
+  wave: 'Wave', role: 'Role', planned: 'Aircraft planned', launched: 'Aircraft launched', leader: 'Leader', paint: 'Paint scheme', casualtyNote: 'Casualty note', outcome: 'Outcome', reports: 'Reports', speed: 'Speed', elevation: 'Elevation', status: 'Status', flagship: 'Flagship', division: 'Division',
 };
 /** entity.info keys never shown on the card (internal plumbing). */
-export const INFO_HIDDEN = new Set(['id', 'model', 'mesh', 'lod', 'anchors', 'index', 'seed', 'pos', 'position', 'lat', 'lon', 'x', 'y', 'z', 'heading', 'label', 'labelSub']);
+export const INFO_HIDDEN = new Set(['id', 'model', 'mesh', 'lod', 'anchors', 'index', 'seed', 'pos', 'position', 'lat', 'lon', 'x', 'y', 'z', 'heading', 'label', 'labelSub', 'title', 'text',
+  'vignette', 'staged', 'camera', 'memberIds', 'leaderId', 'count', 'rank', 'unitCode', 'variant', 'research', 'number', 'posConfidence']);
 
 /**
  * 1941 place names used on the chart ONLY when the registry holds fewer than three places (dev sandboxes).

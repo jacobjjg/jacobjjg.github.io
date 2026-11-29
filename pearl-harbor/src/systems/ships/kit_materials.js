@@ -39,7 +39,7 @@ const FRAG_WEATHER = /* glsl */`
     // below the waterline: slime, weed and scuffed anti-fouling
     float uw = smoothstep(0.1, -1.4, vShipPos.y);
     float n3 = phsNoise(vShipPos * vec3(0.35, 0.8, 0.12) + 3.1);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.62, 0.5) + vec3(0.012, 0.018, 0.011), uw * (0.2 + 0.55 * n1 * n3 + 0.25 * smoothstep(-2.5, -0.3, vShipPos.y)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.62, 0.5) + vec3(0.012, 0.018, 0.011), uw * (0.36 + 0.46 * n1 * n3 + 0.18 * smoothstep(-2.5, -0.3, vShipPos.y)));
   #endif
   for (int i = 0; i < ${MAX_BURN_ZONES}; i++) {
     vec4 b = uBurn[i];
@@ -48,7 +48,9 @@ const FRAG_WEATHER = /* glsl */`
   }
   phsSoot *= smoothstep(-1.0, 1.0, vShipPos.y);
   phsSoot = clamp(phsSoot * 1.15, 0.0, 1.0);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.011, 0.010) + diffuseColor.rgb * 0.07 * n1, phsSoot);
+  // burnt plating is not uniformly black: char, with patches of scorched bare steel and red-brown burnt paint showing through
+  vec3 phsChar = mix(vec3(0.014, 0.013, 0.012), vec3(0.072, 0.05, 0.036), smoothstep(0.45, 0.85, n2) * 0.75) + diffuseColor.rgb * 0.09 * n1;
+  diffuseColor.rgb = mix(diffuseColor.rgb, phsChar, phsSoot * 0.94);
 }
 `;
 
@@ -73,8 +75,10 @@ function patch(mat, kind, burn, shared) {
     fs = fs.replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_WEATHER}`);
     fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, phsSoot);');
     if (kind === 'detail') {
-      fs = fs.replace('#include <map_fragment>', '#include <map_fragment>\nfloat phsGlass = 0.0;\n#ifdef USE_MAP\n phsGlass = 1.0 - smoothstep(0.012, 0.05, sampledDiffuseColor.g);\n#endif');
-      fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vAux * phsGlass * (1.0 - uDayFactor) * uShipLights * (1.0 - phsSoot) * vec3(1.5, 1.0, 0.5);');
+      // lit glass: the dark glass texels of a decal whose aux > 0 glow at night.  Minified (a porthole a pixel or two across) the
+      // glass and its frame blend in the mip chain, so the texel test fades into a flat share of the decal: lights stay lit far away.
+      fs = fs.replace('#include <map_fragment>', '#include <map_fragment>\nfloat phsGlass = 0.0;\n#ifdef USE_MAP\n { float phsTpp = max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 2048.0;\n phsGlass = mix(1.0 - smoothstep(0.012, 0.05, sampledDiffuseColor.g), 0.6, smoothstep(1.2, 4.0, phsTpp)); }\n#endif');
+      fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vAux * phsGlass * (1.0 - uDayFactor) * uShipLights * (1.0 - phsSoot) * vec3(2.0, 1.3, 0.6);');
     }
     shader.vertexShader = vs; shader.fragmentShader = fs;
   };

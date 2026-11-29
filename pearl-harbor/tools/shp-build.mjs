@@ -473,6 +473,22 @@ const unwrap = (lon) => (lon > 0 ? lon - 360 : lon);
 const dayT = (date, hm) => T(`${date} ${hm || '00:00'}`);
 const voyageTrack = KB.voyage.map((v) => { const p = toWorld(v.lat, unwrap(v.lon)); return { t: clock(dayT(v.date, v.timeHST)), lat: v.lat, lon: v.lon, x: Math.round(p.x), z: Math.round(p.z), courseDeg: v.courseDeg ?? null, speedKn: v.speedKn ?? null, event: v.event, confidence: v.confidence }; });
 const dec7 = KB.dec7.map((v) => { const p = toWorld(v.lat, v.lon); return { t: clock(T(v.t)), lat: v.lat, lon: v.lon, x: Math.round(p.x), z: Math.round(p.z), courseDeg: v.courseDeg, speedKn: v.speedKn, event: v.event, confidence: v.confidence }; });
+// The research holds the force at ONE point while it waits for its aircraft (09:00 -> 10:10, "10 kn"): a carrier force does not
+// lie stopped at sea, and a ship with zero velocity draws no wake.  The guide therefore marks time: it steams away on the reciprocal
+// of its course for half the wait (north: it stays inside the researched 180-190 nm band) and comes back, and is at the researched
+// point again for the next knot (interpolated).
+for (let i = dec7.length - 2; i >= 0; i--) {
+  const a = dec7[i], b = dec7[i + 1], dt = T(b.t) - T(a.t);
+  if (a.x !== b.x || a.z !== b.z || !(a.speedKn > 0) || dt < 1200 || a.courseDeg == null) continue;
+  // back at the point KB_HOLD_S before the next knot and holding there: from then on the guide's position, velocity and course are
+  // exactly what they were without the loop, so the recovery (aircraft joining the deck from 10:10) is untouched
+  const KB_HOLD_S = 300, dm = dt - KB_HOLD_S;
+  const d = a.speedKn * 0.514444 * dm / 2, recip = (a.courseDeg + 180) % 360, hr = recip * DEG, x = a.x + Math.sin(hr) * d, z = a.z - Math.cos(hr) * d, ll = app.geo.toLatLon(x, z);
+  dec7.splice(i + 1, 0, { ...a, t: clock(T(a.t) + dm), speedKn: 0, event: 'Back at the waiting position; the force slows before turning into the wind for the recovery (interpolated).', confidence: 'low', basis: 'interpolated' });
+  dec7[i] = { ...a, courseDeg: recip, courseNote: `marking time on ${String(recip).padStart(3, '0')} (interpolated); the record gives ${String(a.courseDeg).padStart(3, '0')} and one position for the whole wait` };
+  dec7.splice(i + 1, 0, { t: clock(T(a.t) + dm / 2), lat: +ll.lat.toFixed(4), lon: +ll.lon.toFixed(4), x: Math.round(x), z: Math.round(z), courseDeg: a.courseDeg, speedKn: a.speedKn,
+    event: 'Marking time in the recovery area: the force reverses course and steams back to its waiting position (interpolated; the record gives one position for the whole wait).', confidence: 'low', basis: 'interpolated' });
+}
 const kbTrack = [...voyageTrack.filter((v) => T(v.t) < 0), ...dec7];
 for (let i = 0; i < kbTrack.length - 1; i++) if (kbTrack[i].courseDeg == null) { const a = kbTrack[i], b = kbTrack[i + 1]; kbTrack[i] = { ...a, courseDeg: r1((Math.atan2(b.x - a.x, -(b.z - a.z)) / DEG + 360) % 360) }; }
 const wx = KB.weatherAtLaunch, SWELL = 50;

@@ -8,12 +8,12 @@ import { DEG } from '../../core/geo.js';
 import { T } from '../../core/timeutil.js';
 import { createCrowd } from './crowd.js';
 import { createPopulation } from './vignettes.js';
-import { evalPerson, makeOut, DRESS, HAT, PROP, dressOf } from './behaviours.js';
+import { evalPerson, makeOut, deckOf, DRESS, HAT, PROP, dressOf } from './behaviours.js';
 import * as behaviours from './behaviours.js';
 import { CLIPS, clipId } from './crowd_clips.js';
 
 const HERO_D = 46, MID_D = 190, FAR_D = 1500, SHADOW_D = 130, RIPPLE_D = 320;   // metres at a 35 deg lens
-const POSE_CLIP = { sit: 'sit', sit_scope: 'operate', sit_plot: 'operate', phone: 'idle', stand: 'idle', walk: 'walk' };
+const POSE_CLIP = { sit: 'sit', sit_scope: 'operate', sit_plot: 'operate', phone: 'phone', stand: 'idle', walk: 'walk' };
 const _c = new THREE.Vector3(), _s = new THREE.Sphere(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _an = new THREE.Vector3(), _v = new THREE.Vector3();
 
 export default {
@@ -84,15 +84,17 @@ export default {
     _an.set(Math.round(cp.x / 64) * 64, 0, Math.round(cp.z / 64) * 64);
     crowd.begin(_an);
     crowd.materialFar.uniforms.uFat.value = fovK;
-    const sun = app.env.sunDir, elev = app.env.sunElevation != null ? app.env.sunElevation : 20, sh = Math.hypot(sun.x, sun.z) || 1;
-    const shYaw = Math.atan2(-sun.z / sh, -sun.x / sh), shLen = Math.min(7, 1 / Math.tan(Math.max(8, elev) * DEG)), shA = 0.42 * Math.max(0, Math.min(1, (elev - 2) / 6)) * (app.env.dayFactor != null ? app.env.dayFactor : 1);
+    // contact shadows: strength = the share of a sunlit horizontal surface's light that comes straight from the sun
+    const sun = app.env.sunDir, E = app.env, tv = app.time.visual != null ? app.time.visual : t;
+    const lumS = E.sunColor ? 0.2126 * E.sunColor.r + 0.7152 * E.sunColor.g + 0.0722 * E.sunColor.b : 2, lumA = E.ambientSky ? 0.2126 * E.ambientSky.r + 0.7152 * E.ambientSky.g + 0.0722 * E.ambientSky.b : 0.6;
+    const shOn = sun.y > 0.035 && lumS > 0.02, shD = SHADOW_D / fovK, ripD = RIPPLE_D / fovK;
     const out = this.out, planes = _fr.planes;
     let drawn = 0, people = 0, built = 0; const b0 = app.dev ? performance.now() : 0;
     for (const G of cand) {
       if (drawn >= this.cap) break;
       if (!G.built) { pop.ensureBuilt(G); built++; }
-      G.prepare(t);
-      if (G.posts) { drawn += this._posted(G, t, cp, heroD, midD, maxD); continue; }
+      G.prepare(t, tv);
+      if (G.posts) { drawn += this._posted(G, t, tv, cp, heroD, midD, maxD); continue; }
       const P = G.people; people += P.length;
       for (let i = 0; i < P.length; i++) {
         const p = P[i];
@@ -104,9 +106,26 @@ export default {
         if (!vis) continue;
         if (!crowd.add(d < heroD ? 0 : d < midD ? 1 : 2, out, p)) break;
         drawn++;
-        if (out.water > 0) { if (d < RIPPLE_D / fovK) crowd.decal(1, out.x, 0.06, out.z, 2.4 * out.water, p.seed * 6.28, 0.55 * (1 - d / (RIPPLE_D / fovK)), 1 + 0.25 * p.seed); }
-        else if (shA > 0.02 && d < SHADOW_D / fovK && (out.seg.f0 === 0 || G.frames[out.seg.f0].flat) && out.seg.f0 === out.seg.f1) {
-          const up = CLIPS_UP[out.cA]; crowd.decal(0, out.x, out.y + 0.07, out.z, up ? 0.62 : 1.5, shYaw, shA * (1 - d / (SHADOW_D / fovK)), up ? (1.75 * shLen) / 0.62 : 1);
+        if (out.water > 0) { if (d < ripD) { const a = p.seed * 6.28; crowd.decal(1, out.x, 0.06, out.z, 2.4 * out.water, 0.55 * (1 - d / ripD), 1 + 0.25 * p.seed, 0, Math.cos(a), 0, Math.sin(a), 0, 1, 0); } }
+        else if (shOn && d < shD && out.seg.f0 === out.seg.f1 && (out.seg.f0 === 0 || out.frame)) {
+          // the surface the man stands on: the ground, a deck (which may list), the side plating or the bottom of a capsized hull
+          let nx = 0, ny = 1, nz = 0, lift = 0.07;
+          const F = out.frame;
+          if (F) {
+            const m = F.m; lift = 0.045;
+            if (out.seg.f0 === 1 && G.entity) {
+              if (G._dl == null) { let lo = 1e9; for (const r of deckOf(G.entity).rects) lo = Math.min(lo, r.y); G._dl = lo; }
+              if (out.ly < -(G.entity.draught || 8) + 0.9) { nx = -m[1]; ny = -m[4]; nz = -m[7]; } else if (out.ly < G._dl - 0.9) { const sg = out.lx < 0 ? -1 : 1; nx = sg * m[0]; ny = sg * m[3]; nz = sg * m[6]; } else { nx = m[1]; ny = m[4]; nz = m[7]; }
+            } else { nx = m[1]; ny = m[4]; nz = m[7]; }
+          }
+          const nL = nx * sun.x + ny * sun.y + nz * sun.z;
+          if (ny > 0.3 && nL > 0.05) {
+            const up = out.up && CLIPS_UP[out.cA], h = up ? 1.72 * p.scale : CLIPS_LOW[out.cA] ? 0.32 : 0.85, k = (h * ny) / nL;
+            let sx = -k * sun.x, sy = h - k * sun.y, sz = -k * sun.z, len = Math.sqrt(sx * sx + sy * sy + sz * sz);
+            if (len < 0.05) { sx = 1 - nx * nx; sy = -nx * ny; sz = -nx * nz; const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l; len = 0.05; } else { sx /= len; sy /= len; sz /= len; }
+            const a = Math.min(0.88, (lumS * nL) / (lumS * nL + lumA) * 1.05) * (1 - d / shD) * (len > 7 ? Math.max(0, 1 - (len - 7) / 5) : 1);
+            if (a > 0.02) crowd.decal(up ? 0 : 2, out.x + nx * lift, out.y + ny * lift, out.z + nz * lift, up ? 0.8 : CLIPS_LOW[out.cA] ? 1.5 : 0.95, a, p.seed, Math.min(len, 12), sx, sy, sz, nx, ny, nz);
+          }
         }
       }
       for (let i = 0; i < G.boats.length; i++) { const F = G.frames[2 + i], b = G.boats[i]; if (t < b.knots[0][0] - 600 || t > b.knots[b.knots.length - 1][0] + 600) continue; if (_v.set(F.ox, 0, F.oz).distanceTo(cp) < maxD * 2) crowd.boat(F.ox, F.oy, F.oz, b.length, -F.heading * DEG); }
@@ -117,7 +136,7 @@ export default {
   },
 
   /** groups whose members are posted by another system every frame (radar operators) */
-  _posted(G, t, cp, heroD, midD, maxD) {
+  _posted(G, t, tv, cp, heroD, midD, maxD) {
     let posts; try { posts = G.posts(t) || []; } catch (e) { return 0; }
     const out = this.out; let n = 0;
     for (let i = 0; i < posts.length; i++) {
@@ -126,7 +145,7 @@ export default {
       const d = Math.hypot(x - cp.x, y - cp.y, z - cp.z); if (d > maxD) continue;
       const c = CLIPS[POSE_CLIP[q.pose] || 'idle'], a = -(q.headingDeg || 0) * DEG / 2;
       out.x = x; out.y = y; out.z = z; out.qx = 0; out.qy = Math.sin(a); out.qz = 0; out.qw = Math.cos(a);
-      out.cA = out.cB = c.id; out.pA = out.pB = ((m.seed + t / c.period) % 1 + 1) % 1; out.blend = 0; out.hat = m.hat; out.prop = 0; out.oil = 0; out.water = 0;
+      out.cA = out.cB = c.id; out.pA = out.pB = ((m.seed + tv / c.period) % 1 + 1) % 1; out.blend = 0; out.hat = m.hat; out.prop = c.prop ? PROP[c.prop] : 0; out.oil = 0; out.water = 0;
       if (this.crowd.add(d < heroD ? 0 : d < midD ? 1 : 2, out, m)) n++;
     }
     return n;
@@ -136,5 +155,7 @@ export default {
 };
 
 // clip id -> stands upright (long shadow) or lies / sits (short blob)
-const CLIPS_UP = Object.values(CLIPS).sort((a, b) => a.id - b.id).map((c) => c.upright >= 0.8 && !['crouch', 'kneel', 'sit', 'sit_ground', 'operate', 'slide'].includes(c.name));
+const CLIPS_UP = Object.values(CLIPS).sort((a, b) => a.id - b.id).map((c) => c.upright >= 0.8 && !['crouch', 'kneel', 'sit', 'sit_ground', 'sit_phone', 'operate', 'slide', 'push'].includes(c.name));
+// ... or lies flat (wide low blob)
+const CLIPS_LOW = Object.values(CLIPS).sort((a, b) => a.id - b.id).map((c) => ['prone', 'lie_wounded', 'lie_dead', 'slide'].includes(c.name));
 void clipId; void PROP; void dressOf;

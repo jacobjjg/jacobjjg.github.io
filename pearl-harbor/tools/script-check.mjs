@@ -109,7 +109,7 @@ for (const s of dir.shots) {
   if (!isBlack && minAgl < 0.8 && s.rigType !== 'mount') note.push(`camera ${minAgl.toFixed(1)} m above ground / sea`);
   // a camera should not move faster than its subject can plausibly be followed: flag teleports only
   const lim = s.rigType === 'chase' || s.rigType === 'mount' || s.rigType === 'flyby' ? 400 : 250;
-  if (maxStep > lim * Math.max(1, Math.abs(s.sim.mean))) note.push(`camera moves ${maxStep.toFixed(0)} m/s`);
+  if (maxStep > Math.max(lim, 0.05 * minAgl) * Math.max(1, Math.abs(s.sim.mean))) note.push(`camera moves ${maxStep.toFixed(0)} m/s`);   // high overheads may zoom fast
   for (const n of [...new Set(note)]) warns.push(`[${s.id}] ${n}`);
 }
 if (flag('frames')) console.log('\n' + rows.join('\n'));

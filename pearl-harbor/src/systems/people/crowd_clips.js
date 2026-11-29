@@ -352,6 +352,17 @@ function pointSkyPose(ph) {
     ...standLegs(0.32, 12, 0.05),
   };
 }
+function directPose(ph) {
+  // giving orders: the right arm thrown out level and swept toward where the men are to go, twice per loop; the left beckons
+  const u = fract(ph * 2), out = sstep(0.05, 0.25, u) * (1 - sstep(0.7, 0.95, u)), tr = sn(ph), a = (-25 + 50 * (0.5 + 0.5 * sn(ph, 1, 0.2))) * D;
+  const r = lerp(0.3, 0.545, out), sy = S.shY - 0.03;
+  return {
+    root: [0.01 * tr, S.pelvisY - 0.016, 0.01], rootE: [3, 10 * tr, 0], spine: [5, 10 * tr, 0], head: [0, 14 * tr, 0],
+    armR: { ik: [S.shX + r * sin(a) + 0.03, lerp(1.0, sy + 0.04, out), -r * cos(a) * lerp(0.5, 1, out)], pole: [0.8, -1, 0.3] },
+    armL: { e: [18 + 14 * out, 12, 30], el: 60 + 25 * out },
+    ...standLegs(0.36, 14, 0.06),
+  };
+}
 function climbPose(ph) {
   // vertical ladder in front (-Z): diagonal limbs move together, 0.6 m (two rungs) per cycle
   const rise = 0.6, duty = 0.62;
@@ -462,6 +473,7 @@ function floatDeadPose(v) {
     prop: { parent: 'model', pos: [0, -3, 0], scale: 0 },
   };
 }
+const GUN_PIVOT_Y = 1.36;
 function gunnerPose(ph) {
   // standing at a pedestal machine gun elevated ~40 deg: hands on the spade grips, leaning back, tracking slowly
   const tr = sn(ph), el = 6 * sn(ph, 2, 0.15);
@@ -471,6 +483,8 @@ function gunnerPose(ph) {
     root: [0.03 * tr, S.pelvisY - 0.1, 0.03], rootE: [-7, yaw * 0.45, 0], spine: [-11 - el * 0.3, yaw * 0.5, 0], head: [20 + el, 0, 3],
     armL: { ik: gp(-0.085, 1.2 - 0.004 * el, -0.345), pole: [-1, -0.6, 0.4] }, armR: { ik: gp(0.085, 1.2 - 0.004 * el, -0.345), pole: [1, -0.6, 0.4] },
     legL: { ik: [-0.2, S.ankleY, -0.12], foot: [0, 14], pole: [-0.25, 0, -1] }, legR: { ik: [0.2, S.ankleY, 0.2], foot: [0, -20], pole: [0.3, 0, -1] },
+    // the gun (prop 'mg'): pivot on the pedestal head 0.6 m in front of the gunner, breech toward the grips, elevated ~38 deg
+    prop: { parent: 'model', pos: [0, GUN_PIVOT_Y, -0.6], e: [38 + el, -yaw, 0] },
   };
 }
 function loaderPose(ph) {
@@ -501,7 +515,7 @@ function stretcherPose(ph, front) {
   const P = gait(ph, { ...WALK, stride: 1.2, lean: 4, spineFwd: 4, arm: 0, shoulderYaw: 1, bob: 0.012, sway: 0.012, drop: 0.045 });
   const y = P.root[1] - 0.2, z = front ? 0.08 : -0.1;
   P.armL = { ik: [-0.27, y, z], pole: [-1, 0, front ? 0.2 : 0.8] }; P.armR = { ik: [0.27, y, z], pole: [1, 0, front ? 0.2 : 0.8] };
-  P.prop = { parent: 'model', pos: [0, y - 0.035, front ? 0.62 : -0.62], e: [0, 0, 0] };
+  P.prop = { parent: 'model', pos: [0, y - 0.035, front ? 0.975 : -0.975], e: [0, 0, 0] };
   return P;
 }
 function pushPose(ph) {
@@ -559,6 +573,15 @@ function operatePose(ph) {
     armL: { ik: [-0.2 + 0.02 * b, SEAT + 0.42, -0.5], pole: [-1, -0.7, 0.4] }, armR: { ik: [0.18, SEAT + 0.36 + 0.03 * a, -0.52 + 0.02 * b], pole: [1, -0.7, 0.4] },
     legL: { ik: [-0.13, S.ankleY, -0.36], foot: [0, 6], pole: [-0.1, 1, -0.6] }, legR: { ik: [0.13, S.ankleY, -0.32], foot: [0, -6], pole: [0.1, 1, -0.6] },
   };
+}
+function phonePose(ph, seated) {
+  // a handset held to the right ear, listening; the free hand rests (on the table when seated)
+  const P = seated ? sitPose(ph) : idlePose(ph * 0.5), ry = P.root[1], nod = sn(ph, 2, 0.1);
+  P.head = [-3 + 3 * nod, -8, 6];
+  P.armR = { ik: [0.115 + P.root[0], ry + 0.69, -0.075 + (seated ? -0.05 : 0)], pole: [1, -0.75, 0.15] };
+  if (seated) { P.spine = [16, 0, 0]; P.armL = { ik: [-0.2, SEAT + 0.36, -0.42], pole: [-1, -0.6, 0.4] }; }
+  P.prop = seated ? { parent: 'model', pos: [0, 0, 0], e: [0, 0, 0] } : { parent: 'model', pos: [0.105 + P.root[0], ry + 0.66, -0.1], e: [78, 10, 0] };
+  return P;
 }
 function rowPose(ph, side) {
   // single-banked pulling boat: one oar per man.  0 = catch (reaching forward, i.e. toward the stern he faces), drive to 0.45, recover.
@@ -745,6 +768,9 @@ const DEF = [
   ['hose', 'loop', hosePose, { period: 5, prop: 'hose' }],
   ['haul', 'loop', haulPose, { period: 1.3 }],
   ['hand_over_hand', 'travel', handOverHandPose, { stride: 0.5, speed: 0.35 }],
+  ['phone', 'loop', (p) => phonePose(p, false), { period: 7, prop: 'handset' }],
+  ['sit_phone', 'loop', (p) => phonePose(p, true), { period: 7, upright: 0 }],
+  ['direct', 'loop', directPose, { period: 4.4 }],
 ];
 
 export const NS = 32;                     // phase samples per clip

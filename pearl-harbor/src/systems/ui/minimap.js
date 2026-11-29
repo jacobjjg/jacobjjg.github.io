@@ -1,12 +1,16 @@
 // Minimap: a 2D chart of Oahu drawn from the elevation rasters (coast, relief shading, 1941 place names)
 // with live symbols for ships and aircraft formations, the camera frustum and the radar hook.
-// The static chart is rendered once per view / size into an offscreen canvas; the live layer is
-// redrawn at <= 10 Hz.
+// The static chart is rendered once per view / size into an offscreen canvas; moored ships are cached in a
+// second layer (rebuilt every 30 sim-seconds: capsized / sunk hulls are drawn hollow); the live layer - ships
+// that can move, one chevron per air unit, radar plots and sweep, the camera wedge - is redrawn at <= 10 Hz,
+// and not at all while time and camera stand still.  Two sizes: the corner inset and an expanded chart.
 import * as THREE from 'three';
 import { toWorld, toLatLon, M_PER_DEG_LAT, M_PER_DEG_LON, LAT0, LON0 } from '../../core/geo.js';
-import { el, button, setText, setClass } from './dom.js';
+import { el, button, setText, setClass, setIcon } from './dom.js';
 import { ui } from './state.js';
-import { CHART, CHART_VIEWS, FALLBACK_PLACES, NEIGHBOUR_ISLANDS, SIDES } from './constants.js';
+import { CHART, CHART_VIEWS, FALLBACK_PLACES, NEIGHBOUR_ISLANDS, SIDES, PLACES } from './constants.js';
+import { labelName } from './describe.js';
+import { isAirUnit, unitMembers } from './titles.js';
 
 const _p = new THREE.Vector3(), _v = new THREE.Vector3();
 const REDRAW = 0.1;       // seconds between live redraws
@@ -42,8 +46,12 @@ export class Minimap {
     this.node = el('div.ph-map.ph-panel', null,
       el('div.ph-map-head', null, this.title,
         button('ph-map-btn', 'minus', 'Wider chart', () => this.zoom(-1)),
-        button('ph-map-btn', 'plus', 'Closer chart', () => this.zoom(1))),
-      this.canvas);
+        button('ph-map-btn', 'plus', 'Closer chart', () => this.zoom(1)),
+        (this.bigBtn = button('ph-map-btn', 'expand', 'Larger chart (M)', () => this.setBig(!this.big)))),
+      this.canvas,
+      (this.legend = el('div.ph-map-legend', { aria: { hidden: 'true' } },
+        el('span', { data: { k: 'us' } }, 'U.S. ships'), el('span', { data: { k: 'jp' } }, 'Japanese'), el('span', { data: { k: 'air' } }, 'air units'), el('span', { data: { k: 'radar' } }, 'radar plots'), el('span', { data: { k: 'cam' } }, 'your view'))));
+    this.big = false; this.sig = ''; this.shipLayer = null; this.shipKey = '';
     this.view = 1; this.manual = -1; this.autoView = 1; this.autoSince = 0;
     this.base = new Map();       // key -> canvas
     this.W = 0; this.H = 0; this.dpr = 1; this.nextAt = 0; this.placeSig = '';
@@ -58,13 +66,28 @@ export class Minimap {
 
   zoom(d) {
     this.manual = Math.max(0, Math.min(CHART_VIEWS.length - 1, this.view + d));
-    this.nextAt = 0;
+    this.nextAt = 0; this.sig = '';
+  }
+  /** Corner inset <-> expanded chart. */
+  setBig(on) {
+    this.big = !!on;
+    setIcon(this.bigBtn._ico, this.big ? 'shrink' : 'expand');
+    this.bigBtn.title = this.big ? 'Smaller chart (M)' : 'Larger chart (M)';
+    setClass(this.node, 'ph-map-big', this.big);
+    this.resize();
+    if (this.hud && this.hud.root) this.hud.root.style.setProperty('--ph-map-ch', `${this.H}px`);
   }
 
   resize() {
-    let w = Math.min(ui.vw * 0.36, ui.em * 21);
-    w = Math.min(w, (ui.vh * 0.40) / 0.8);
-    w = Math.round(Math.max(140, Math.min(600, w)));
+    let w;
+    if (this.big) {
+      const side = ui.vw - 2 * Math.max(16, ui.em * 1.5), room = ui.vh - ui.em * (ui.vw < 560 ? 19 : 17);
+      w = Math.round(Math.max(200, Math.min(side, room / 0.8, ui.em * 52)));
+    } else {
+      w = Math.min(ui.vw * 0.36, ui.em * 21);
+      w = Math.min(w, (ui.vh * 0.40) / 0.8);
+      w = Math.round(Math.max(140, Math.min(600, w)));
+    }
     const h = Math.round(w * 0.8);
     if (w === this.W && h === this.H) return;
     this.W = w; this.H = h;
@@ -72,13 +95,13 @@ export class Minimap {
     this.canvas.style.width = `${w}px`; this.canvas.style.height = `${h}px`;
     this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
     this.node.style.width = `${w}px`;
-    this.base.clear(); this.nextAt = 0;
+    this.base.clear(); this.nextAt = 0; this.sig = ''; this.shipKey = '';
   }
 
   _places() {
     const reg = this.app.registry.list('place');
     if (reg.length >= 3) {
-      return reg.map((e) => { e.getPosition(0, _p); return { name: (e.info && e.info.label) || e.name, x: _p.x, z: _p.z, rank: e.info && Number.isFinite(e.info.rank) ? e.info.rank : (/field|harbor|honolulu|point|barracks/i.test(e.name) ? 2 : 3), r: e.radius || 200 }; });
+      return reg.map((e) => { e.getPosition(0, _p); const c = PLACES[e.id]; return { name: labelName(e), x: _p.x, z: _p.z, rank: c ? c.rank : (e.info && Number.isFinite(e.info.rank) ? e.info.rank : 3), r: e.radius || 200 }; });
     }
     return FALLBACK_PLACES.map((p) => { const w = toWorld(p.lat, p.lon); return { name: p.name, x: w.x, z: w.z, rank: p.rank, r: 300 }; });
   }
@@ -154,9 +177,11 @@ export class Minimap {
     g.stroke();
 
     // place names (ranked, no overlaps)
-    const names = this._places().filter((p) => p.x > rect.x0 && p.x < rect.x1 && p.z > rect.z0 && p.z < rect.z1).sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
+    // names by rank: the island chart shows the major places, the harbor chart adds the working areas; minor points only on the expanded chart
+    const maxRank = view.id === 'island' ? (this.big ? 2 : 1) : (this.big ? 3 : 2);
+    const names = this._places().filter((p) => p.rank <= maxRank && p.x > rect.x0 && p.x < rect.x1 && p.z > rect.z0 && p.z < rect.z1).sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
     const boxes = [];
-    const maxNames = view.id === 'approach' ? 0 : Math.round(this.W / 30);
+    const maxNames = view.id === 'approach' ? 0 : Math.round(this.W / (this.big ? 34 : 38));
     g.font = `600 ${(em * 0.72).toFixed(1)}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
     g.lineJoin = 'round'; g.textBaseline = 'middle';
     let drawn = 0;
@@ -228,9 +253,22 @@ export class Minimap {
     g.strokeStyle = CHART.radar; g.fillStyle = CHART.radar; g.lineWidth = dpr;
     if (sx != null) {
       const px = X(sx), pz = Z(sz);
-      if (info.range > 0) { g.setLineDash([4 * dpr, 4 * dpr]); g.beginPath(); g.arc(px, pz, info.range * scale, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
-      if (Number.isFinite(info.sweep)) {
-        const a = info.sweep * Math.PI / 180, len = (info.range > 0 ? info.range * scale : this.canvas.width);
+      if (info.range > 0) {
+        // the range ring only where it crosses the chart; dashes only while the circle is small (dashing a circle thousands of
+        // pixels across costs milliseconds in a software rasteriser and nothing of it would be seen)
+        const R = info.range * scale, W = this.canvas.width, H = this.canvas.height;
+        const dc = Math.hypot(px - W / 2, pz - H / 2), half = Math.hypot(W, H) / 2;
+        if (Math.abs(dc - R) < half && R < 6000 * dpr) {
+          const dashed = R < 1200 * dpr;
+          if (dashed) g.setLineDash([4 * dpr, 4 * dpr]); else g.globalAlpha = 0.55;
+          g.beginPath();
+          if (dashed) g.arc(px, pz, R, 0, Math.PI * 2);
+          else { const a0 = Math.atan2(H / 2 - pz, W / 2 - px), da = Math.min(Math.PI, (half / R) * 1.2); g.arc(px, pz, R, a0 - da, a0 + da); }   // just the visible arc
+          g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+        }
+      }
+      if (Number.isFinite(info.sweep) && px > -this.canvas.width && px < 2 * this.canvas.width && pz > -this.canvas.height && pz < 2 * this.canvas.height) {
+        const a = info.sweep * Math.PI / 180, len = Math.min(info.range > 0 ? info.range * scale : this.canvas.width, 3 * this.canvas.width);
         const grad = g.createLinearGradient(px, pz, px + Math.sin(a) * len, pz - Math.cos(a) * len);
         grad.addColorStop(0, CHART.radar); grad.addColorStop(1, 'rgba(201,178,124,0)');
         g.strokeStyle = grad; g.beginPath(); g.moveTo(px, pz); g.lineTo(px + Math.sin(a) * len, pz - Math.cos(a) * len); g.stroke(); g.strokeStyle = CHART.radar;
@@ -254,6 +292,44 @@ export class Minimap {
     }
   }
 
+  /** Draw the ships that are moored for good (live = false) or those that can move (live = true). */
+  _ships(g, ships, t, rect, scale, live) {
+    const dpr = this.dpr, cell = 7 * dpr, cells = this._shipCells || (this._shipCells = new Map());
+    cells.clear();
+    for (let i = 0; i < ships.length; i++) {
+      const e = ships[i];
+      const mover = !!(e.moves || e.track) || (e.moves == null && e.track == null && !!e.getVelocity && !e.model);
+      if (mover !== live) continue;
+      try { if (e.isActive && !e.isActive(t)) continue; e.getPosition(t, _p); } catch (err) { continue; }
+      if (_p.x < rect.x0 || _p.x > rect.x1 || _p.z < rect.z0 || _p.z > rect.z1) continue;
+      const px = (_p.x - rect.x0) * scale, pz = (_p.z - rect.z0) * scale, len = (e.length || (e.radius || 50) * 2) * scale;
+      const col = (SIDES[e.side] || SIDES.none).chart;
+      if (len >= 5 * dpr) {
+        let hd = 0, lost = false;
+        try {
+          const st = typeof e.state === 'function' ? e.state(t) : null;
+          if (st) lost = st.afloat === false || (st.capsized || 0) > 0.5;
+          if (st && Number.isFinite(st.heading)) hd = st.heading;
+          else if (e.getQuaternion) { e.getQuaternion(t, this._q || (this._q = new THREE.Quaternion())); _v.set(0, 0, -1).applyQuaternion(this._q); hd = Math.atan2(_v.x, -_v.z) * 180 / Math.PI; }
+        } catch (err) { hd = 0; }
+        const wdt = Math.max(1.6 * dpr, (e.beam || 20) * scale);
+        g.save(); g.translate(px, pz); g.rotate(hd * Math.PI / 180);
+        g.beginPath();
+        g.moveTo(0, -len / 2); g.lineTo(wdt / 2, -len / 4); g.lineTo(wdt / 2, len / 2); g.lineTo(-wdt / 2, len / 2); g.lineTo(-wdt / 2, -len / 4); g.closePath();
+        if (lost) { g.strokeStyle = col; g.lineWidth = dpr; g.globalAlpha = 0.8; g.stroke(); g.globalAlpha = 1; } else { g.fillStyle = col; g.fill(); }
+        g.restore();
+      } else {
+        const ck = `${e.side}|${Math.floor(px / cell)}|${Math.floor(pz / cell)}`;
+        const k = cells.get(ck);
+        if (k) { k.n++; k.x += px; k.y += pz; } else cells.set(ck, { n: 1, x: px, y: pz, col });
+      }
+    }
+    for (const k of cells.values()) {
+      const sz = (1.6 + Math.min(3.2, Math.log2(k.n + 1) * 0.9)) * dpr;
+      g.fillStyle = k.col; g.fillRect(k.x / k.n - sz / 2, k.y / k.n - sz / 2, sz, sz);
+    }
+  }
+
   _draw(app) {
     const vi = this.view, view = CHART_VIEWS[vi], rect = view.rect, c = this.canvas, g = c.getContext('2d'), W = c.width, H = c.height, dpr = this.dpr;
     const sig = `${app.registry.list('place').length}`;
@@ -270,57 +346,61 @@ export class Minimap {
 
     this._radar(g, t, X, Z, scale);
 
-    // ---- ships: to scale when large enough, otherwise aggregated per cell ----
-    const cell = 7 * dpr, cells = this._cells || (this._cells = new Map());
-    cells.clear();
+    // ---- ships: moored ones from the cached layer, the rest live ----
     const ships = app.registry.list('ship');
-    for (let i = 0; i < ships.length; i++) {
-      const e = ships[i];
-      try { if (e.isActive && !e.isActive(t)) continue; e.getPosition(t, _p); } catch (err) { continue; }
-      if (!inside(_p.x, _p.z)) continue;
-      const px = X(_p.x), pz = Z(_p.z), len = (e.length || (e.radius || 50) * 2) * scale;
-      const col = (SIDES[e.side] || SIDES.none).chart;
-      if (len >= 5 * dpr) {
-        let hd = 0;
-        try { const s = typeof e.state === 'function' ? e.state(t) : null; if (s && Number.isFinite(s.heading)) hd = s.heading; else if (e.getQuaternion) { e.getQuaternion(t, this._q || (this._q = new THREE.Quaternion())); _v.set(0, 0, -1).applyQuaternion(this._q); hd = Math.atan2(_v.x, -_v.z) * 180 / Math.PI; } } catch (err) { hd = 0; }
-        const a = hd * Math.PI / 180, wdt = Math.max(1.6 * dpr, (e.beam || 20) * scale);
-        g.save(); g.translate(px, pz); g.rotate(a);
-        g.fillStyle = col; g.beginPath();
-        g.moveTo(0, -len / 2); g.lineTo(wdt / 2, -len / 4); g.lineTo(wdt / 2, len / 2); g.lineTo(-wdt / 2, len / 2); g.lineTo(-wdt / 2, -len / 4); g.closePath(); g.fill();
-        g.restore();
-      } else {
-        const key = `${e.side}|${Math.floor(px / cell)}|${Math.floor(pz / cell)}`;
-        const k = cells.get(key);
-        if (k) { k.n++; k.x += px; k.y += pz; } else cells.set(key, { n: 1, x: px, y: pz, col });
-      }
+    const key = `${vi}|${W}|${Math.floor(t / 30)}|${ships.length}`;
+    if (key !== this.shipKey) {
+      this.shipKey = key;
+      if (!this.shipLayer) this.shipLayer = document.createElement('canvas');
+      const L = this.shipLayer;
+      if (L.width !== W || L.height !== H) { L.width = W; L.height = H; }
+      const lg = L.getContext('2d');
+      lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, W, H);
+      this._ships(lg, ships, t, rect, scale, false);
     }
-    for (const k of cells.values()) {
-      const s = (1.6 + Math.min(3.2, Math.log2(k.n + 1) * 0.9)) * dpr;
-      g.fillStyle = k.col; g.fillRect(k.x / k.n - s / 2, k.y / k.n - s / 2, s, s);
-    }
+    g.drawImage(this.shipLayer, 0, 0);
+    this._ships(g, ships, t, rect, scale, true);
 
-    // ---- aircraft: one chevron per formation cluster ----
+    // ---- aircraft: one chevron per air unit (fixtures without units: one per cluster of flights) ----
+    const cells = this._cells || (this._cells = new Map());
     cells.clear();
-    const plan = app.plan, flights = plan && Array.isArray(plan.flights) ? plan.flights : app.registry.list('aircraft');
-    const acell = 13 * dpr;
-    for (let i = 0; i < flights.length; i++) {
-      const f = flights[i];
-      try { if (f.isActive && !f.isActive(t)) continue; f.getPosition(t, _p); } catch (err) { continue; }
-      if (!inside(_p.x, _p.z)) continue;
-      const px = X(_p.x), pz = Z(_p.z);
-      const key = `${f.side}|${Math.floor(px / acell)}|${Math.floor(pz / acell)}`;
-      const k = cells.get(key);
-      if (k) { k.n++; k.x += px; k.y += pz; } else cells.set(key, { n: 1, x: px, y: pz, col: (SIDES[f.side] || SIDES.none).chart, f });
-    }
+    const groups = app.registry.list('group');
+    let units = 0;
     g.lineJoin = 'miter';
-    for (const k of cells.values()) {
-      let a = 0;
-      try { if (k.f.getVelocity) { k.f.getVelocity(t, _v); if (_v.x * _v.x + _v.z * _v.z > 1) a = Math.atan2(_v.x, -_v.z); } } catch (err) { a = 0; }
-      const s = (2.6 + Math.min(4.5, Math.sqrt(k.n) * 0.85)) * dpr;
-      g.save(); g.translate(k.x / k.n, k.y / k.n); g.rotate(a);
-      g.fillStyle = k.col; g.strokeStyle = 'rgba(6,8,10,0.8)'; g.lineWidth = dpr * 0.8;
-      g.beginPath(); g.moveTo(0, -s * 1.25); g.lineTo(s * 0.85, s * 0.9); g.lineTo(0, s * 0.35); g.lineTo(-s * 0.85, s * 0.9); g.closePath(); g.fill(); g.stroke();
+    const chevron = (px, pz, a, n, col) => {
+      const sz = (2.6 + Math.min(4.5, Math.sqrt(n) * 0.85)) * dpr;
+      g.save(); g.translate(px, pz); g.rotate(a);
+      g.fillStyle = col; g.strokeStyle = 'rgba(6,8,10,0.8)'; g.lineWidth = dpr * 0.8;
+      g.beginPath(); g.moveTo(0, -sz * 1.25); g.lineTo(sz * 0.85, sz * 0.9); g.lineTo(0, sz * 0.35); g.lineTo(-sz * 0.85, sz * 0.9); g.closePath(); g.fill(); g.stroke();
       g.restore();
+    };
+    for (let i = 0; i < groups.length; i++) {
+      const u = groups[i];
+      if (!isAirUnit(u)) continue;
+      units++;
+      try { if (u.isActive && !u.isActive(t)) continue; u.getPosition(t, _p); } catch (err) { continue; }
+      if (!inside(_p.x, _p.z) || _p.y < 3) continue;                    // still on deck / on the ground
+      let a = 0;
+      try { if (u.getVelocity) { u.getVelocity(t, _v); if (_v.x * _v.x + _v.z * _v.z > 1) a = Math.atan2(_v.x, -_v.z); } } catch (err) { a = 0; }
+      chevron(X(_p.x), Z(_p.z), a, unitMembers(u).length || 1, (SIDES[u.side] || SIDES.none).chart);
+    }
+    if (!units) {
+      const plan = app.plan, flights = plan && Array.isArray(plan.flights) ? plan.flights : app.registry.list('aircraft');
+      const acell = 13 * dpr;
+      for (let i = 0; i < flights.length; i++) {
+        const f = flights[i];
+        try { if (f.isActive && !f.isActive(t)) continue; f.getPosition(t, _p); } catch (err) { continue; }
+        if (!inside(_p.x, _p.z)) continue;
+        const px = X(_p.x), pz = Z(_p.z);
+        const ck = `${f.side}|${Math.floor(px / acell)}|${Math.floor(pz / acell)}`;
+        const k = cells.get(ck);
+        if (k) { k.n++; k.x += px; k.y += pz; } else cells.set(ck, { n: 1, x: px, y: pz, col: (SIDES[f.side] || SIDES.none).chart, f });
+      }
+      for (const k of cells.values()) {
+        let a = 0;
+        try { if (k.f.getVelocity) { k.f.getVelocity(t, _v); if (_v.x * _v.x + _v.z * _v.z > 1) a = Math.atan2(_v.x, -_v.z); } } catch (err) { a = 0; }
+        chevron(k.x / k.n, k.y / k.n, a, k.n, k.col);
+      }
     }
 
     // ---- selection ring ----
@@ -358,7 +438,11 @@ export class Minimap {
     if (!show) return;
     if (!this.W) this.resize();
     if (ui.clock < this.nextAt && !ui.instant) return;
-    this.nextAt = ui.clock + REDRAW;
+    // 10 Hz while the camera turns or time runs fast; 5 Hz otherwise (at 1x nothing on a chart moves a pixel in 0.2 s)
+    const pc = this.proj.cam, pf = this.proj.fwd, lc = this._lastCam || (this._lastCam = { x: 0, y: 0, z: 0, fx: 0, fz: 0 });
+    const turned = Math.abs(pf.x - lc.fx) + Math.abs(pf.z - lc.fz) > 0.004 || Math.abs(pc.x - lc.x) + Math.abs(pc.z - lc.z) + Math.abs(pc.y - lc.y) > 40;
+    lc.x = pc.x; lc.y = pc.y; lc.z = pc.z; lc.fx = pf.x; lc.fz = pf.z;
+    this.nextAt = ui.clock + (turned || Math.abs(app.time.simRate) > 5 || app.time.mode !== 'explore' ? REDRAW : REDRAW * 2);
     // automatic chart scale with a little hysteresis
     const auto = this._autoView(this.proj.cam);
     if (auto !== this.autoView) { this.autoView = auto; this.autoSince = ui.clock; }
@@ -367,6 +451,11 @@ export class Minimap {
     this._drawn = true;
     setText(this.title, CHART_VIEWS[this.view].title);
     setClass(this.node, 'ph-map-manual', this.manual >= 0);
+    // nothing moved since the last redraw (paused, camera still): keep the picture
+    const c = this.proj.cam, f = this.proj.fwd, radar = app.getSystem('radar');
+    const sig = `${app.time.sim.toFixed(1)}|${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.z)}|${f.x.toFixed(3)},${f.z.toFixed(3)},${f.y.toFixed(2)}|${this.view}|${this.W}|${ui.selectedId || ''}|${app.registry.byId.size}|${radar && radar.overlayFlags ? 1 : 0}`;
+    if (sig === this.sig) return;
+    this.sig = sig;
     this._draw(app);
   }
 }

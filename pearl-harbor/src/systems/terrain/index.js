@@ -9,24 +9,29 @@
 // shadow map for the low morning sun (re-baked when the sun has moved).
 //
 // API: getClassAt(x, z) -> land class 0..7 (see assets/geo/terrain_meta.json), getColorTexture(name),
-//      sunShadowAt(x, z) -> 0..1, stats.
+//      sunShadowAt(x, z) -> 0..1, surfaceAt(x, z), roads, ground (the 1941 ground plan + its textures), stats.
+// The near-field ground, the 1941 base surfaces and the roads are in ground41.js / layout41.js / groundshader.js.
 import * as THREE from 'three';
 import { RECT_ISLAND, RECT_HARBOR } from '../../core/geo.js';
-import { GLSL_NOISE } from '../../core/noise.js';
+import { createGround41 } from './ground41.js';
+import { patchTerrainShader } from './groundshader.js';
 
 const ISLAND_LODS = [{ seg: 160, d: 5200 }, { seg: 80, d: 12500 }, { seg: 40, d: 30000 }, { seg: 20, d: Infinity }];
 const HARBOR_LODS = [{ seg: 256, d: 950 }, { seg: 128, d: 3400 }, { seg: 64, d: 8500 }, { seg: 32, d: Infinity }];
 const SHADOW_W = 640, SHADOW_H = 512;
 
-async function loadImageData(url) {
+async function loadImageData(url, prof = {}) {
+  const t0 = performance.now();
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const t1 = performance.now();
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bmp, 0, 0);
   const d = ctx.getImageData(0, 0, bmp.width, bmp.height);
   bmp.close?.();
+  prof.classDecode = (prof.classDecode || 0) + t1 - t0; prof.classRead = (prof.classRead || 0) + performance.now() - t1;
   return d;
 }
 
@@ -99,83 +104,18 @@ function buildTileGeometry(app, tile, seg, skirt) {
 function makeMaterial(app, region, shared) {
   const m = new THREE.MeshStandardMaterial({
     map: region.color, normalMap: region.normal, normalMapType: THREE.ObjectSpaceNormalMap,
-    roughness: 0.94, metalness: 0.0, envMapIntensity: 0.35,
+    roughness: 0.94, metalness: 0.0, envMapIntensity: 1.0,
   });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uOrigin = app.uniforms.uOrigin;
-    sh.uniforms.uShadowTex = shared.uShadowTex;
-    sh.uniforms.uClassTex = { value: region.classTex };
+    Object.assign(sh.uniforms, shared);
     sh.uniforms.uIslandRect = { value: new THREE.Vector4(RECT_ISLAND.x0, RECT_ISLAND.z0, 1 / (RECT_ISLAND.x1 - RECT_ISLAND.x0), 1 / (RECT_ISLAND.z1 - RECT_ISLAND.z0)) };
     sh.uniforms.uHarborRect = { value: new THREE.Vector4(RECT_HARBOR.x0, RECT_HARBOR.z0, RECT_HARBOR.x1, RECT_HARBOR.z1) };
     sh.uniforms.uIsIsland = { value: region.name === 'island' ? 1 : 0 };
-    sh.uniforms.uAlbedoGain = shared.uAlbedoGain;
-    sh.uniforms.uUse41 = shared.uUse41;
     sh.uniforms.uBuiltTex = { value: region.builtTex };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTerrW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTerrW = (modelMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vTerrW;
-        uniform vec3 uOrigin; uniform sampler2D uShadowTex; uniform sampler2D uClassTex;
-        uniform vec4 uIslandRect; uniform vec4 uHarborRect; uniform float uIsIsland; uniform float uAlbedoGain;
-        uniform sampler2D uUse41; uniform sampler2D uBuiltTex;
-        ${GLSL_NOISE}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        vec3 terrG = vTerrW + uOrigin;
-        if (uIsIsland > 0.5 && terrG.x > uHarborRect.x && terrG.x < uHarborRect.z && terrG.z > uHarborRect.y && terrG.z < uHarborRect.w) discard;
-        float terrDist = length(vTerrW - cameraPosition);
-        float terrCls = texture2D(uClassTex, vMapUv).r * 255.0;
-        float terrLand = step(1.5, terrCls);
-        float terrNear = 1.0 - smoothstep(250.0, 2600.0, terrDist);
-        float terrMid = 1.0 - smoothstep(2000.0, 12000.0, terrDist);
-        float terrMicro = phNoise2(terrG.xz * 0.31) * 0.55 + phNoise2(terrG.xz * 1.9) * 0.45;
-        float terrMeso = phFbm2(terrG.xz * 0.021);
-        float terrVeg = step(2.5, terrCls) * step(terrCls, 4.5);          // forest + grass: clumpy canopy
-        float terrPave = step(6.5, terrCls);
-        diffuseColor.rgb *= uAlbedoGain;
-        // ---- 1941 repaint: modern built-up land outside the 1941 towns and bases becomes plantation / scrub ----
-        vec2 terrIuv = (terrG.xz - uIslandRect.xy) * uIslandRect.zw;
-        vec4 use41 = texture2D(uUse41, terrIuv);
-        float terrBuilt = smoothstep(0.22, 0.72, texture2D(uBuiltTex, vMapUv).r);
-        float terrRepaint = terrBuilt * (1.0 - use41.r);
-        {
-          vec2 pq = mat2(0.94, 0.342, -0.342, 0.94) * terrG.xz + phNoise2(terrG.xz / 1300.0) * 260.0;
-          vec2 pc = pq / vec2(330.0, 250.0);
-          float tone = phHash12(floor(pc));
-          vec2 pf = fract(pc);
-          float edge = min(min(pf.x, 1.0 - pf.x) * 330.0, min(pf.y, 1.0 - pf.y) * 250.0);
-          float road = 1.0 - smoothstep(2.5, 6.5, edge);
-          float grain = phNoise2(terrG.xz * 0.09) * 0.5 + terrMicro * 0.5;
-          vec3 cane = mix(vec3(0.115, 0.185, 0.055), vec3(0.215, 0.27, 0.085), tone) * (0.82 + 0.36 * grain);
-          vec3 soil = vec3(0.235, 0.105, 0.06);
-          float rows = 0.5 + 0.5 * sin(pq.x * 4.8);
-          float rowsNear = 1.0 - smoothstep(60.0, 420.0, terrDist);
-          vec3 pine = mix(soil, vec3(0.13, 0.19, 0.115), mix(0.6, smoothstep(0.25, 0.75, rows), rowsNear)) * (0.85 + 0.3 * tone);
-          vec3 scrub = mix(vec3(0.11, 0.15, 0.06), vec3(0.2, 0.2, 0.095), phFbm2(terrG.xz * 0.011)) * (0.85 + 0.3 * grain);
-          vec3 field = mix(mix(scrub, cane, use41.g), pine, use41.b);
-          field = mix(field, soil * 1.15, road * max(use41.g, use41.b) * 0.85);
-          diffuseColor.rgb = mix(diffuseColor.rgb, field, terrRepaint);
-          // inside the 1941 towns and bases: keep the imagery but calm modern white roofs and asphalt
-          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(1.03, 0.99, 0.9) * (0.75 + 0.2 * terrMicro), terrBuilt * use41.r * 0.35);
-        }
-        float terrClose = 1.0 - smoothstep(40.0, 450.0, terrDist);
-        float terrFine = phNoise2(terrG.xz * 3.7) * 0.6 + phNoise2(terrG.xz * 13.0) * 0.4;
-        diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * terrFine, terrClose * terrLand * 0.6);
-        diffuseColor.rgb *= mix(1.0, 0.80 + 0.40 * terrMicro, terrNear * terrLand * mix(0.45, 0.8, terrVeg));
-        diffuseColor.rgb *= mix(1.0, 0.86 + 0.28 * terrMeso, terrMid * terrLand * 0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * vec3(1.02, 1.0, 0.95), terrPave * use41.r * 0.35);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.78, terrPave);`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        {
-          vec2 suv = (terrG.xz - uIslandRect.xy) * uIslandRect.zw;
-          float terrSh = texture2D(uShadowTex, suv).r;
-          reflectedLight.directDiffuse *= terrSh; reflectedLight.directSpecular *= terrSh;
-        }`);
+    patchTerrainShader(sh);
   };
-  m.customProgramCacheKey = () => 'terrain-' + region.name;
+  m.customProgramCacheKey = () => 'terrain-ground41';     // one program for both tile sets
   return m;
 }
 
@@ -193,33 +133,28 @@ const terrain = {
     const detail = app.quality.terrainDetail;
     this.detail = detail;
 
-    const [islandColor, harborColor] = await Promise.all([
-      loadColor(app, 'island_color.jpg', [70, 95, 60]), loadColor(app, 'harbor_color.jpg', [70, 95, 60]),
-    ]);
-    const classTex = async (file, w, h) => {
-      let data, cw = w, ch = h;
-      try { const d = await loadImageData(app.asset('assets/geo/' + file)); cw = d.width; ch = d.height; data = new Uint8Array(cw * ch); for (let i = 0; i < cw * ch; i++) data[i] = d.data[i * 4]; }
+    const t0 = performance.now();
+    const prof = { classDecode: 0, classRead: 0, classCopy: 0 };
+    // land-class rasters: kept on the CPU (getClassAt, regions.*.cls) and reduced to a filtered built-up mask for the shader
+    const classTex = async (file) => {
+      let data, cw = 2, ch = 2;
+      try { const d = await loadImageData(app.asset('assets/geo/' + file), prof); const tc = performance.now(); cw = d.width; ch = d.height; data = new Uint8Array(cw * ch); for (let i = 0; i < cw * ch; i++) data[i] = d.data[i * 4]; prof.classCopy += performance.now() - tc; }
       catch (e) { cw = 2; ch = 2; data = new Uint8Array([4, 4, 4, 4]); }
-      const t = new THREE.DataTexture(data, cw, ch, THREE.RedFormat, THREE.UnsignedByteType);
-      t.minFilter = t.magFilter = THREE.NearestFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
-      return { tex: t, data, w: cw, h: ch };
+      return { data, w: cw, h: ch };
     };
-    const [ic, hc] = await Promise.all([classTex('island_class.png'), classTex('harbor_class.png')]);
-    const builtTex = (c) => {
-      const d = new Uint8Array(c.w * c.h);
-      for (let i = 0; i < d.length; i++) d[i] = c.data[i] >= 6 ? 255 : 0;
-      const t = new THREE.DataTexture(d, c.w, c.h, THREE.RedFormat, THREE.UnsignedByteType);
-      t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
-      return t;
-    };
-    const use41 = await this._landUse1941(app);
+    // 1. start every asynchronous load (image decoding runs off the main thread) ...
+    const loads = Promise.all([
+      loadColor(app, 'island_color.jpg', [70, 95, 60]), loadColor(app, 'harbor_color.jpg', [70, 95, 60]),
+      classTex('island_class.png'), classTex('harbor_class.png'), createGround41(app),
+    ]);
 
+    // 2. ... and meanwhile do the work that needs only the height rasters: normal maps, shadow heights, tile geometry
     const isl = app.height.raster('island'), har = app.height.raster('harbor');
     this.regions = {
-      island: { name: 'island', rect: RECT_ISLAND, color: islandColor, normal: bakeNormals(isl), classTex: ic.tex, builtTex: builtTex(ic), cls: ic, lods: ISLAND_LODS, nx: 16, nz: 12 },
-      harbor: { name: 'harbor', rect: RECT_HARBOR, color: harborColor, normal: bakeNormals(har), classTex: hc.tex, builtTex: builtTex(hc), cls: hc, lods: HARBOR_LODS, nx: 8, nz: 8 },
+      island: { name: 'island', rect: RECT_ISLAND, normal: bakeNormals(isl), lods: ISLAND_LODS, nx: 16, nz: 12 },
+      harbor: { name: 'harbor', rect: RECT_HARBOR, normal: bakeNormals(har), lods: HARBOR_LODS, nx: 8, nz: 8 },
     };
-
+    const tA = performance.now();
     // mountain shadow map
     this.shadowData = new Uint8Array(SHADOW_W * SHADOW_H).fill(255);
     this.shadowTex = new THREE.DataTexture(this.shadowData, SHADOW_W, SHADOW_H, THREE.RedFormat, THREE.UnsignedByteType);
@@ -235,13 +170,11 @@ const terrain = {
       }
     }
     this._shadowSun = new THREE.Vector3(0, -1, 0);
-
-    const shared = { uShadowTex: { value: this.shadowTex }, uAlbedoGain: { value: 0.86 }, uUse41: { value: use41 } };
-    this.shared = shared;
+    this._bakeShadow(app.env);
+    const tB = performance.now();
     this.tiles = [];
     for (const key of ['island', 'harbor']) {
       const R = this.regions[key];
-      R.material = makeMaterial(app, R, shared);
       const tw = (R.rect.x1 - R.rect.x0) / R.nx, th = (R.rect.z1 - R.rect.z0) / R.nz;
       for (let j = 0; j < R.nz; j++) for (let i = 0; i < R.nx; i++) {
         const t = { region: R, x0: R.rect.x0 + i * tw, x1: R.rect.x0 + (i + 1) * tw, z0: R.rect.z0 + j * th, z1: R.rect.z0 + (j + 1) * th, geo: [], lod: -1, minY: -600, maxY: 1300 };
@@ -250,68 +183,44 @@ const terrain = {
         if (t.skip) continue;
         const coarse = R.lods.length - 1;
         t.geo[coarse] = buildTileGeometry(app, t, R.lods[coarse].seg, this._skirt(t, coarse));
-        t.mesh = new THREE.Mesh(t.geo[coarse], R.material);
-        t.mesh.receiveShadow = true; t.mesh.castShadow = false; t.mesh.matrixAutoUpdate = false;
         t.lod = coarse;
-        this.group.add(t.mesh);
         this.tiles.push(t);
       }
     }
-    this._bakeShadow(app.env);
-  },
+    const tC = performance.now();
 
-  /**
-   * 1941 land-use mask over RECT_ISLAND from research/geography.json polygons:
-   * R = built-up in 1941 (Honolulu, the bases) - keep the imagery;  G = sugar cane;  B = pineapple.
-   * The base imagery is modern; the shader repaints modern built-up land that is not R.
-   */
-  async _landUse1941(app) {
-    const W = 1024, H = 820;
-    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'lighter';
-    try {
-      const geoData = await app.loadJSON('research/geography.json');
-      const colour = { urban_1941: '#ff0000', military: '#ff0000', sugar_cane: '#00ff00', pineapple: '#0000ff' };
-      ctx.filter = 'blur(2.5px)';
-      for (const a of geoData.areas || []) {
-        const col = colour[a.kind];
-        if (!col || !a.polygon || a.polygon.length < 3) continue;
-        ctx.fillStyle = col; ctx.beginPath();
-        a.polygon.forEach(([lat, lon], i) => {
-          const w = app.geo.toWorld(lat, lon);
-          const px = (w.x - RECT_ISLAND.x0) / (RECT_ISLAND.x1 - RECT_ISLAND.x0) * W, py = (w.z - RECT_ISLAND.z0) / (RECT_ISLAND.z1 - RECT_ISLAND.z0) * H;
-          if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-        });
-        ctx.closePath(); ctx.fill();
-      }
-      // towns and bases of 1941 that the research lists as point landmarks: keep a disc of imagery around each
-      for (const l of geoData.landmarks || []) {
-        const r = l.kind === 'town' ? 900 : (l.kind === 'barracks' || l.kind === 'fort' || l.kind === 'mill') ? 450 : 0;
-        if (!r || l.lat == null) continue;
-        const w = app.geo.toWorld(l.lat, l.lon);
-        ctx.fillStyle = '#ff0000'; ctx.beginPath();
-        ctx.arc((w.x - RECT_ISLAND.x0) / (RECT_ISLAND.x1 - RECT_ISLAND.x0) * W, (w.z - RECT_ISLAND.z0) / (RECT_ISLAND.z1 - RECT_ISLAND.z0) * H, r / 80, 0, Math.PI * 2); ctx.fill();
-      }
-      // things the research lists as not existing in 1941 (airport terminals, freeways, stadium...): never keep
-      ctx.globalCompositeOperation = 'multiply'; ctx.filter = 'blur(1.5px)';
-      for (const n of geoData.notIn1941 || []) {
-        if (!n.polygon || n.polygon.length < 3) continue;
-        ctx.fillStyle = '#00ffff'; ctx.beginPath();
-        n.polygon.forEach(([lat, lon], i) => {
-          const w = app.geo.toWorld(lat, lon);
-          const px = (w.x - RECT_ISLAND.x0) / (RECT_ISLAND.x1 - RECT_ISLAND.x0) * W, py = (w.z - RECT_ISLAND.z0) / (RECT_ISLAND.z1 - RECT_ISLAND.z0) * H;
-          if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-        });
-        ctx.closePath(); ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(2.5px)';
-    } catch (e) { console.warn('[terrain] research/geography.json not available - no 1941 repaint mask', e.message); }
-    const t = new THREE.CanvasTexture(c);
-    t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
-    return t;
+    // 3. textures and the 1941 ground are ready (or we wait for them now): materials and meshes
+    const [islandColor, harborColor, ic, hc, ground] = await loads;
+    this.ground = ground;
+    const tD = performance.now();
+    const builtTex = (c) => {
+      const d = new Uint8Array(c.w * c.h);
+      for (let i = 0; i < d.length; i++) d[i] = c.data[i] >= 6 ? 255 : 0;
+      const t = new THREE.DataTexture(d, c.w, c.h, THREE.RedFormat, THREE.UnsignedByteType);
+      t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
+      return t;
+    };
+    Object.assign(this.regions.island, { color: islandColor, builtTex: builtTex(ic), cls: ic });
+    Object.assign(this.regions.harbor, { color: harborColor, builtTex: builtTex(hc), cls: hc });
+    const on41 = app.params.str('gnd41') !== '0';
+    const shared = {
+      uShadowTex: { value: this.shadowTex }, uAlbedoGain: { value: 0.78 }, uUse41: { value: ground.zoneTex }, ...ground.uniforms,
+      uGndTune: { value: new THREE.Vector4(1, 1, on41 ? 1 : 0, on41 ? 1 : 0) },      // albedo detail, normal detail, 1941 base ground, roads
+      uGndLight: { value: new THREE.Vector4(1.6, 0.75, 0.35, 0) },                    // sky-light scale, sky-light desaturation, specular environment scale
+    };
+    this.shared = shared;
+    for (const key of ['island', 'harbor']) this.regions[key].material = makeMaterial(app, this.regions[key], shared);
+    for (const t of this.tiles) {
+      t.mesh = new THREE.Mesh(t.geo[t.lod], t.region.material);
+      t.mesh.receiveShadow = true; t.mesh.castShadow = false; t.mesh.matrixAutoUpdate = false;
+      this.group.add(t.mesh);
+    }
+    this.stats.ground = { ...ground.stats };
+    const r0 = (v) => Math.round(v), tE = performance.now();
+    // main-thread work: normals, shadow, tiles, ground (see stats.ground), built masks;  waited = idle time until the images had decoded
+    this.stats.initMs = { normals: r0(tA - t0), shadow: r0(tB - tA), tiles: r0(tC - tB), waited: r0(tD - tC), builtAndMaterials: r0(tE - tD),
+      classDecode: r0(prof.classDecode), classRead: r0(prof.classRead), classCopy: r0(prof.classCopy), total: r0(tE - t0) };
+    this._takeOver = on41 && app.params.str('gnddecals') !== '1';
   },
 
   _skirt(t, lod) { return 12 + ((t.x1 - t.x0) / t.region.lods[lod].seg) * 0.75; },
@@ -357,6 +266,9 @@ const terrain = {
 
     if (this._shadowSun.angleTo(app.env.sunDir) > 0.011 || (app.env.sunElevation <= 0.4) !== (this._shadowSun.y <= Math.sin(0.4 * Math.PI / 180))) this._bakeShadow(app.env);
 
+    // the terrain paints aprons, runways and strips itself (mask atlas): the installations system's draped decals are not drawn
+    if (this._takeOver) { const ins = app.getSystem('installations'); if (ins && ins.sites) for (const st of ins.sites.values()) if (st.decal && st.decal.visible) st.decal.visible = false; }
+
     let builds = 0, tris = 0, drawn = 0;
     const maxBuilds = app.time.jumped || app.time.frame < 4 || app.params.bool('manual') ? 64 : 2;
     const k = 1 / Math.max(0.35, this.detail);
@@ -387,6 +299,10 @@ const terrain = {
     return s >= 0 ? s : 0;
   },
   getColorTexture(name) { return this.regions?.[name]?.color || null; },
+  /** painted 1941 surface at a world position: 'concrete' | 'asphalt' | 'unpaved' | 'road' | 'rail' | null (natural ground) */
+  surfaceAt(x, z) { return this.ground ? this.ground.layout.surfaceAt(x, z) : null; },
+  /** cross-country roads and the railway: [{ id, name, kind, width, basis, pts: [[x, z]..] }] */
+  get roads() { return this.ground ? this.ground.layout.roads : []; },
   /** 0 (in mountain shadow) .. 1 (sunlit) for the current sun. */
   sunShadowAt(x, z) {
     const i = Math.floor((x - RECT_ISLAND.x0) / (RECT_ISLAND.x1 - RECT_ISLAND.x0) * SHADOW_W), j = Math.floor((z - RECT_ISLAND.z0) / (RECT_ISLAND.z1 - RECT_ISLAND.z0) * SHADOW_H);

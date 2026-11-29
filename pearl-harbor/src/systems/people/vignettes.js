@@ -121,7 +121,7 @@ export async function createPopulation(app, o = {}) {
       if (s.end) { tl.ended = true; break; }
       if (s.hold) { let u = Math.min(Vg.t1, tOf(s.until, tl.t) + (s.jitter ? (C.rnd() - 0.5) * s.jitter : 0)); if (s.jitter) u = Math.max(tl.t + 1, u); const c = clipOf(C, s.hold); if (c === 'carry_box' || c === 'push') shuttle(C, tl, c, u); else tl.hold(c, u, s.face); continue; }
       if (s.lookUp) { crowdLookUp(C, [tl], tl.t, Math.min(Vg.t1, tOf(s.lookUp, tl.t)), s.face); continue; }
-      if (s.wander) { const c0 = { f: tl.f, p: tl.pos }; walkAbout(C, tl, Math.min(Vg.t1, tOf(s.until, tl.t)), () => near(C, c0, s.wander)); continue; }
+      if (s.wander) { const c0 = { f: tl.f, p: tl.pos }; walkAbout(C, tl, Math.min(Vg.t1, tOf(s.until, tl.t)), () => near(C, c0, s.wander), s.rest ? { rest: s.rest, pause: s.pause } : {}); continue; }
       if (s.pace) { const b = resolve(s.pace, C, Vg, tl.t), a = tl.pos, u = Math.min(Vg.t1, tOf(s.until, tl.t)); let k = 0; while (tl.t < u - 40 && k++ < 80) { tl.go('walk', k % 2 ? b.p : a, { speed: 1.1 }); tl.wait('idle', 4 + C.rnd() * 10); } tl.hold('idle', u); continue; }
       if (s.abandon) { if (C.E && tl.f === 1) { abandonShip(C, { tls: [tl], t0: tl.t, t1: tl.t + 120, until: Vg.t1, toward: Vg.toward, ...s.abandon }); tl.ended = true; } break; }
       if (s.go) {
@@ -144,6 +144,19 @@ export async function createPopulation(app, o = {}) {
     tl.hold('idle', until);
   }
 
+  /**
+   * One litter trip: bearer f leads, r follows 1.95 m behind, from where f stands to P; the casualty `cas` (or null) lies between
+   * them, lifted during the first 1.2 s and set down during the last.  All three timelines advance by the same time.
+   */
+  function litterTrip(f, r, P, cas, sp = 1.35) {
+    const x0 = f.x, y0 = f.y, z0 = f.z, dx = P[0] - x0, dz = P[2] - z0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, TT = Math.max(1, L / sp), t0 = f.t;
+    if (cas) {
+      const o = 0.825, hgt = 0.7, lift = Math.min(1.2, TT * 0.25), at = (u, up) => [x0 + dx * u - ux * o, y0 + (P[1] - y0) * u + up, z0 + dz * u - uz * o];
+      cas.go('lie_wounded', at(lift / TT, hgt), { until: t0 + lift }); cas.go('lie_wounded', at(1 - lift / TT, hgt), { until: t0 + TT - lift }); cas.go('lie_wounded', at(1, 0), { until: t0 + TT, keepFace: true });
+    }
+    f.go('stretcher_front', P, { until: t0 + TT }); r.go('stretcher_rear', [P[0] - ux * 1.95, P[1], P[2] - uz * 1.95], { until: t0 + TT, prop: 0 });
+  }
+
   // ---- directive generators ---------------------------------------------------------------------------------
   const GEN = {
     men(C, d, Vg) {
@@ -151,7 +164,7 @@ export async function createPopulation(app, o = {}) {
       const t0 = d.from ? tOf(d.from) : Vg.t0;
       for (let i = 0; i < d.n; i++) {
         const dress = dressOfD(C, d.dress), pos = near(C, a, d.r || 0);
-        const tl = C.man({ t: t0 + (d.spread || 0) * C.rnd(), pos, frame: a.f, dress, hat: d.hat != null ? d.hat : (d.hatMix && C.rnd() < d.hatMix ? 'brim' : undefined), prop: d.prop, face: d.face != null ? d.face : C.rnd() * 360, steady: d.steady, name: d.name ? d.name[i] : null });
+        const tl = C.man({ t: t0 + (d.spread || 0) * C.rnd(), pos, frame: a.f, dress, hat: d.hat != null ? d.hat : (d.hatMix && C.rnd() < d.hatMix && /^civilian/.test(dress) ? 'brim' : undefined), prop: d.prop, face: d.face != null ? d.face : C.rnd() * 360, steady: d.steady, name: d.name ? d.name[i] : null, ...(d.skin ? { skin: d.skin[i], scale: 1 } : {}) });
         if (d.oil) tl.oilAt(tl.t - 1, d.oil * (0.6 + 0.4 * C.rnd()));
         runSteps(C, tl, d.steps, Vg, d, a);
       }
@@ -169,11 +182,11 @@ export async function createPopulation(app, o = {}) {
         const ang = (k - (n - 1) / 2) * 0.9, off = k === 0 ? [0, 0] : [-fx * (1.1 + 0.35 * (k % 2)) + fz * (k % 2 ? 1 : -1) * (0.8 + 0.4 * Math.floor(k / 2)), -fz * (1.1 + 0.35 * (k % 2)) - fx * (k % 2 ? 1 : -1) * (0.8 + 0.4 * Math.floor(k / 2))];
         let post = [a.p[0] + off[0], a.p[1], a.p[2] + off[1]]; if (a.f === 0) post[1] = C.ground(post[0], post[2]); else if (C.deck && a.f === 1) post[1] = C.deck.yAt(post[0], post[2], a.p[1]);
         const from = d.arriveFrom ? resolve(d.arriveFrom, C, Vg, t0) : null, start = from && from.f === a.f ? near(C, from, 2) : post;
-        const tl = C.man({ t: t0 + (from ? C.rnd() * 6 : 0), pos: start, frame: a.f, dress: dressOfD(C, d.dress), hat: d.hat, prop: k === 0 && d.gunProp !== false && (d.gunnerClip || 'gunner') === 'gunner' ? 'rifle' : undefined, face, steady: d.steady !== false, name: d.name ? d.name[k] : null });
+        const tl = C.man({ t: t0 + (from ? C.rnd() * 6 : 0), pos: start, frame: a.f, dress: dressOfD(C, d.dress), hat: d.hat, face, steady: d.steady !== false, name: d.name ? d.name[k] : null, ...(d.skin ? { skin: d.skin[k], scale: 1 } : {}) });
         if (d.sitUntil) tl.hold('sit_ground', tOf(d.sitUntil), face + 180);
         if (from && from.f === a.f) { if (a.f === 1 && C.deck) runOnDeck(C, tl, post); else tl.go('run', post, {}); }
         tl.hold(k === 0 ? 'idle' : 'kneel', Math.max(tl.t + 0.4, fire), face);
-        tl.hold(k === 0 ? (d.gunnerClip || 'gunner') : (k % 2 ? 'kneel' : (n > 3 ? 'loader' : 'crouch')), until, k === 0 ? face : face + ang * 40, k === 0 ? undefined : { prop: 0 });
+        tl.hold(k === 0 ? (d.gunnerClip || 'gunner') : (k % 2 ? 'kneel' : (n > 3 ? 'loader' : 'crouch')), until, k === 0 ? face : face + ang * 40, k === 0 ? ((d.gunnerClip || 'gunner') === 'gunner' && d.mount !== false ? { prop: 'mg' } : undefined) : { prop: 0 });
         runSteps(C, tl, d.steps, Vg, d, a);
       }
     },
@@ -218,16 +231,100 @@ export async function createPopulation(app, o = {}) {
       const a = resolve(d.a, C, Vg, Vg.t0), b = resolve(d.b, C, Vg, Vg.t0), t0 = tOf(d.from), until = Math.min(Vg.t1, tOf(d.until));
       if (!a || !b || a.f !== b.f) return;
       for (let i = 0; i < d.parties; i++) {
-        const A = near(C, a, 6), B = near(C, b, 6), dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, seed = C.rnd(), tS = t0 + C.rnd() * 240;
-        const mk = (rear) => { const o = rear ? -1.95 : 0, tl = C.man({ t: tS, pos: [A[0] + ux * o, A[1], A[2] + uz * o], frame: a.f, dress: 'navy_whites' }); tl.p.seed = seed; return tl; };
-        const f = mk(false), r = mk(true);
-        let k = 0;
-        while (f.t < until - L / 1.3 - 30 && k++ < 40) {
-          const fwd = k % 2 === 1, P = fwd ? B : A, s = fwd ? 1 : -1;
-          f.go('stretcher_front', [P[0] + (fwd ? 0 : ux * 1.95) * 1, P[1], P[2] + (fwd ? 0 : uz * 1.95)], { speed: 1.35 }); r.go('stretcher_rear', [P[0] - ux * 1.95 * s + (fwd ? 0 : ux * 1.95), P[1], P[2] - uz * 1.95 * s + (fwd ? 0 : uz * 1.95)], { speed: 1.35, prop: 0 });
-          const w = 20 + C.rnd() * 60; f.wait('kneel', w, undefined, { prop: 0 }); r.wait('kneel', w, undefined, { prop: 0 });
+        const A = near(C, a, 6), seed = C.rnd(), tS = t0 + C.rnd() * (d.spread != null ? d.spread : 240), dress = dressOfD(C, d.dress || 'navy_whites');
+        let B = near(C, b, d.rb || 7), dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+        const mk = (pos) => { const tl = C.man({ t: tS, pos, frame: a.f, dress, hat: d.hat }); tl.p.seed = seed; return tl; };
+        let lead = mk(A), trail = mk([A[0] - ux * 1.95, A[1], A[2] - uz * 1.95]), k = 0;
+        while (lead.t < until - L / 1.35 - 40 && k++ < 40) {
+          if (k % 2 === 1) { // loaded: a casualty waits where they put the litter down
+            if (k > 1) { [lead, trail] = [trail, lead]; B = near(C, b, d.rb || 7); dx = B[0] - lead.x; dz = B[2] - lead.z; L = Math.hypot(dx, dz) || 1; ux = dx / L; uz = dz / L; }
+            const cas = C.man({ t: Math.max(Vg.t0, lead.t - 15 - C.rnd() * 90), pos: [lead.x - ux * 0.825, lead.y, lead.z - uz * 0.825], frame: a.f, dress: dressOfD(C, d.casualtyDress || [['navy_whites', 2], ['skivvies', 3], ['dungarees', 2]]), hat: 'none', face: Math.atan2(ux, -uz) / DEG, steady: true });
+            if (d.oil) cas.oilAt(cas.t - 1, d.oil * (0.5 + 0.5 * C.rnd()));
+            cas.hold('lie_wounded', lead.t + 4); lead.wait('kneel', 4, undefined, { prop: 0 }); trail.wait('kneel', 4, undefined, { prop: 0 });
+            litterTrip(lead, trail, B, cas); cas.hold('lie_wounded', Vg.t1);
+            const w = 15 + C.rnd() * 50; lead.wait('kneel', w, undefined, { prop: 0 }); trail.wait('kneel', w, undefined, { prop: 0 });
+          } else { // back empty: the man who was at the rear leads
+            [lead, trail] = [trail, lead];
+            litterTrip(lead, trail, [A[0] - ux * 1.95, A[1], A[2] - uz * 1.95], null);
+            const w = 4 + C.rnd() * 30; lead.wait('idle', w, undefined, { prop: 0 }); trail.wait('idle', w, undefined, { prop: 0 });
+          }
         }
-        f.hold('idle', until); r.hold('idle', until);
+        lead.hold('idle', until, undefined, { prop: 0 }); trail.hold('idle', until, undefined, { prop: 0 });
+      }
+    },
+    /** one documented casualty carried on a litter by named men: { a, b, lift, casualty { name, dress, from, face, steps, after }, names, dress [..], skin [..], arriveFrom, from, steps } */
+    carry(C, d, Vg) {
+      const a = resolve(d.a, C, Vg, Vg.t0), b = resolve(d.b, C, Vg, Vg.t0); if (!a || !b || a.f !== b.f) return;
+      const tLift = tOf(d.lift), A = a.p, B = b.p, dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, h = Math.atan2(ux, -uz) / DEG, cd = d.casualty;
+      const cas = C.man({ t: cd.from ? tOf(cd.from) : Vg.t0, pos: [A[0] - ux * 0.825, A[1], A[2] - uz * 0.825], frame: a.f, dress: cd.dress, name: cd.name, steady: true, face: cd.face != null ? cd.face : h, scale: 1 });
+      runSteps(C, cas, cd.steps, { ...Vg, t1: tLift }, cd, a);
+      const from = d.arriveFrom ? resolve(d.arriveFrom, C, Vg, Vg.t0) : null, tA = tOf(d.from);
+      const mk = (k, post, face) => {
+        const tl = C.man({ t: tA + k * 1.5, pos: from && from.f === a.f ? near(C, from, 1.2) : post, frame: a.f, dress: d.dress[k % d.dress.length], name: d.names ? d.names[k] : null, steady: true, scale: 1, ...(d.skin ? { skin: d.skin[k] } : {}) });
+        if (a.f === 1 && C.deck) runOnDeck(C, tl, post); else tl.go('run', post, {});
+        return tl.hold('kneel', tLift, face);
+      };
+      const f = mk(0, [A[0], A[1], A[2]], h + 180), r = mk(1, [A[0] - ux * 1.95, A[1], A[2] - uz * 1.95], h);
+      litterTrip(f, r, [B[0], B[1], B[2]], cas);
+      runSteps(C, cas, cd.after, Vg, cd, a);
+      [f, r].forEach((tl, k) => { tl.wait('kneel', 5 + 4 * k, undefined, { prop: 0 }); runSteps(C, tl, d.steps, Vg, d, a); });
+    },
+    /**
+     * Men blown over the side by a blast and swimming back aboard (Vestal): { t, n, side, back (share that returns), board (model z of the
+     * ladder), names, nameDress, orderUntil, waverers, dress, oil }.  The named man climbs back first and orders the rest to their stations.
+     */
+    overboard(C, d, Vg) {
+      const E = C.E, D = C.deck; if (!E) return;
+      const tB = tOf(d.t), side = d.side || 1, hb = E.beam / 2, hd = (E.state ? E.state(tB).heading : 0) + (side > 0 ? 270 : 90), mix = d.dress || [['dungarees', 4], ['navy_whites', 2], ['skivvies', 2]];
+      const work = [['hose', 2], ['idle', 2], ['kneel', 1], ['haul', 1]];
+      let tOrder = tB + 150;
+      for (let i = 0; i < d.n; i++) {
+        const named = d.names && d.names[i], pos = D.sample(C.rnd, { z0: d.z0, z1: d.z1 });
+        const tl = C.man({ t: Vg.t0 + C.rnd() * 20, pos, frame: 1, dress: named && d.nameDress ? d.nameDress : dressOfD(C, mix), name: named || null, steady: true });
+        tl.hold(named ? 'direct' : C.pick([['idle', 2], ['hose', 1], ['look_up', 1], ['kneel', 1]]), tB + C.rnd() * 0.35);
+        const w = E.localToWorld(tB, [side * (hb + 5 + C.rnd() * 14), 0, pos[2] + (C.rnd() - 0.5) * 10], V3());
+        if (!C.isWater(w.x, w.z)) { tl.wait('collapse_back', 1.15); tl.wait('lie_dead', 30 + C.rnd() * 40); tl.wait('kneel', 3); tl.hold('idle', Vg.t1); continue; }
+        tl.go('fall', [w.x, 0, w.z], { frame: 0, dur: 1.5 + C.rnd() * 0.5, arc: 2.2 + C.rnd() * 1.5, len: 6 });
+        tl.oilAt(tl.t, d.oil || 0.8);
+        tl.wait('tread', named ? 8 : 10 + C.rnd() * 50);
+        if (!named && C.rnd() > (d.back != null ? d.back : 0.75)) { swimAshore(C, tl, { until: Vg.t1, toward: Vg.toward }); continue; }
+        const zb = (d.board || 0) + (named ? 0 : (C.rnd() - 0.5) * (d.boardSpread || 12)), s0 = E.localToWorld(tB + 60, [side * (hb + 0.35), 0, zb], V3()), ex = side * (D.edgeX(zb, side) - 0.4), ey = D.yAt(ex, zb);
+        tl.go('swim', [s0.x, 0, s0.z], { speed: named ? 1.0 : 0.7 + 0.3 * C.rnd() });
+        tl.wait('cling', named ? 2 : 2 + C.rnd() * 25, hd, { prop: 0 });
+        tl.go('climb', [ex, ey, zb], { frame: 1, dur: Math.max(3, ey / 0.5), len: ey, face: hd });
+        if (named) { tl.go('walk', [ex - side * 2.2, ey, zb + 1.5], {}); tOrder = tl.t + 2; tl.hold('direct', d.orderUntil ? tOf(d.orderUntil) : tl.t + 120, side > 0 ? 60 : 300); tl.hold('idle', Vg.t1); }
+        else { runOnDeck(C, tl, D.sample(C.rnd, {})); tl.hold(C.pick(work), Vg.t1); }
+      }
+      // men at the rail ready to abandon ship: they turn back when he comes over the side
+      for (let i = 0; i < (d.waverers || 0); i++) {
+        const z = (d.board || 0) + (C.rnd() - 0.5) * E.length * 0.45, x = side * (D.edgeX(z, side) - 0.5), y = D.yAt(x, z);
+        const tl = C.man({ t: tB + 25 + C.rnd() * 50, pos: D.clamp(x * 0.25, z), frame: 1, dress: dressOfD(C, mix) });
+        runOnDeck(C, tl, [x, y, z]); tl.hold(C.pick([['idle', 2], ['look_up', 1], ['kneel', 1]]), tOrder + C.rnd() * 10, side > 0 ? 90 : 270);
+        runOnDeck(C, tl, D.sample(C.rnd, {}), 'run'); tl.hold(C.pick(work), Vg.t1);
+      }
+    },
+    /**
+     * Crews heaving at parked aircraft to roll them clear: { base, crews, per, from, spread, until, dress }.  Uses the battle plan's parked
+     * aircraft that are not destroyed when present (else the installations' row slots); the aircraft themselves do not move, so the
+     * men strain and rock them (0.4 m) rather than walk off with them.
+     */
+    pushCrews(C, d, Vg) {
+      const t0 = tOf(d.from), until = Math.min(Vg.t1, tOf(d.until)), per = d.per || 4, plan = app.plan, slots = [];
+      if (plan && plan.parked) for (const q of plan.parked) if (q.base === d.base && q.pos && (!q.fate || q.fate.kind === 'damaged')) slots.push({ x: q.pos[0], z: q.pos[2], h: q.heading || 0 });
+      if (!slots.length) for (const r of X.rows.get(d.base) || []) for (let i = 0; i < (r.count || 0); i++) { const u = (i - (r.count - 1) / 2) * (r.spacing || 14), hr = r.headingDeg * DEG; slots.push({ x: r.x + Math.sin(hr) * u, z: r.z - Math.cos(hr) * u, h: r.aircraftHeadingDeg != null ? r.aircraftHeadingDeg : r.headingDeg + 90 }); }
+      if (!slots.length) return;
+      const c = Vg.anchor; slots.sort((p, q) => Math.hypot(p.x - c[0], p.z - c[1]) - Math.hypot(q.x - c[0], q.z - c[1]));
+      const POSTS = [[-2.3, 2.0], [2.3, 2.0], [-3.7, 1.8], [3.7, 1.8], [0.45, 6.3]];
+      for (let k = 0; k < Math.min(d.crews || 4, Math.ceil(slots.length / 2)); k++) {
+        const sl = slots[k * 2], hr = sl.h * DEG, fx = Math.sin(hr), fz = -Math.cos(hr), rx = Math.cos(hr), rz = Math.sin(hr), tS = t0 + C.rnd() * (d.spread || 120), per0 = 9 + C.rnd() * 5;
+        for (let i = 0; i < per; i++) {
+          const [lat, back] = POSTS[i % POSTS.length], P0 = C.w(sl.x + rx * lat - fx * back, sl.z + rz * lat - fz * back), P1 = C.w(P0[0] + fx * 0.4, P0[2] + fz * 0.4);
+          const tl = C.man({ t: tS + C.rnd() * 10, pos: near(C, { f: 0, p: [sl.x - fx * 35 + rx * lat * 4, 0, sl.z - fz * 35 + rz * lat * 4] }, 10), frame: 0, dress: dressOfD(C, d.dress) });
+          tl.go('run', P0, { speed: 3.8 + C.rnd() * 1.4 }); tl.face = sl.h;
+          let th = Math.max(tl.t + 1, tS + 30), nh = 0;
+          while (th < until - per0 - 4 && nh++ < 36) { tl.hold('push', th, sl.h); tl.go('push', P1, { dur: 1.3 }); tl.go('push', P0, { dur: 1.7, keepFace: true }); th += per0; }
+          if (th < until - 60) { tl.hold('push', th, sl.h); tl.hold(C.pick([['kneel', 2], ['idle', 2], ['look_up', 1], ['sit_ground', 1]]), until); } else tl.hold('push', until, sl.h);
+        }
       }
     },
     line(C, d, Vg) {
@@ -264,7 +361,7 @@ export async function createPopulation(app, o = {}) {
           if (C.rnd() < 0.3) { tl.wait(C.rnd() < 0.5 ? 'look_up' : 'point_sky', 2 + C.rnd() * 5); }
           const dd = 45 + C.rnd() * 60, to = near(C, { f: 0, p: [p[0] + p.nx * dd, 0, p[2] + p.nz * dd] }, 12);
           tl.go('run', to, { speed: 4 + C.rnd() * 1.6 }); tl.wait(C.pick([['prone', 3], ['crouch', 3]]), 25 + C.rnd() * 90);
-          if (C.rnd() < 0.6) { tl.go('run', rowPt(8), { speed: 3.6 + C.rnd() }); shuttle(C, tl, C.rnd() < 0.5 ? 'push' : 'carry_box', t1); } else tl.hold(C.pick([['look_up', 2], ['crouch', 1], ['idle', 1]]), t1);
+          if (C.rnd() < 0.6) { tl.go('run', rowPt(8), { speed: 3.6 + C.rnd() }); if (C.rnd() < 0.7) shuttle(C, tl, 'carry_box', t1); else tl.hold(C.pick([['kneel', 3], ['hose', 1], ['look_up', 1]]), t1); } else tl.hold(C.pick([['look_up', 2], ['crouch', 1], ['idle', 1]]), t1);
         } else { // the rush from barracks, tents and hangars
           let e0 = edgePt(), tgt = rifle ? near(C, { f: 0, p: [c[0], 0, c[1]] }, 110) : rowPt(7 + C.rnd() * 4);
           for (let k = 0; k < 8 && !clear(C, e0, tgt, false); k++) { e0 = edgePt(); if (k > 3) tgt = rifle ? near(C, { f: 0, p: [c[0], 0, c[1]] }, 110) : rowPt(7 + C.rnd() * 4); }
@@ -273,9 +370,11 @@ export async function createPopulation(app, o = {}) {
           if (rifle) { tl.go('run', tgt, { speed: 3.8 + C.rnd() * 1.5 }); tl.hold('fire_rifle', t1, C.rnd() * 360); continue; }
           tl.go('run', tgt, { speed: 3.8 + C.rnd() * 1.8 });
           const k = C.rnd();
-          if (k < 0.4) shuttle(C, tl, 'push', t1); else if (k < 0.65) shuttle(C, tl, 'carry_box', t1); else tl.hold(C.pick([['kneel', 2], ['look_up', 2], ['point_sky', 1], ['idle', 1], ['hose', 1]]), t1);
+          if (k < 0.4) shuttle(C, tl, 'carry_box', t1); else tl.hold(C.pick([['kneel', 3], ['look_up', 2], ['point_sky', 1], ['idle', 1], ['hose', 1]]), t1);
         }
       }
+      // crews at the aircraft that can still be saved
+      if (d.crews && alarm != null) GEN.pushCrews(C, { base: d.base, crews: d.crews, per: 4, from: alarm + 150, spread: 240, until: t1, dress: d.dress }, Vg);
     },
   };
   pop.GEN = GEN; pop.resolve = resolve;
@@ -323,7 +422,7 @@ export async function createPopulation(app, o = {}) {
     // ships in dry dock / the floating dock, and ships under way (Nevada, Vestal), are not abandoned over the side
     const docked = !!((rec.mooring && rec.mooring.dock) || rec.attach), moving = !!E.moves;
     const P = listProfile(E, alarm - 120, t1, 15), capsize = P.max > 60 && !docked;
-    const mag = (rec.hits || []).find((h) => h.kind === 'magazine'), tMag = mag ? T(mag.t) : null, sinkT = docked || moving ? null : P.sinkT;
+    const mag = (rec.hits || []).find((h) => h.kind === 'magazine' && (h.size || 0) >= 20), tMag = mag ? T(mag.t) : null, sinkT = docked || moving ? null : P.sinkT;
     const mixed = [['navy_whites', 3], ['skivvies', 3], ['dungarees', 4]], big = L > 140;
     const ford = X.place.get('ford_island_nas'), toward = ford ? [ford.x, ford.z] : null;
     const leave = (tl, tA) => { // what a man still on deck does once the ship is lost
@@ -351,7 +450,9 @@ export async function createPopulation(app, o = {}) {
       const fan = D.spot('fantail', 0, 5), bow = D.spot('bow', 0, 2);
       for (const [sp, k] of [[fan, 3], [bow, 2]]) for (let i = 0; i < k && used < rest; i++, used++) {
         const tl = C.man({ t: T('07:50') + C.rnd() * 60, pos: [sp[0] + (i - (k - 1) / 2) * 0.9, sp[1], sp[2]], frame: 1, dress: 'navy_whites', face: sp === fan ? 180 : 0 });
-        tl.hold('attention', alarm + C.rnd() * 6); if (!leave(tl, alarm + 60)) { runOnDeck(C, tl, D.sample(C.rnd, {})); }
+        tl.hold('attention', alarm + C.rnd() * 4);
+        if (sp === fan && i < 2) tl.wait('haul', 9 + C.rnd() * 5, 180);         // the ensign goes up in haste as the alarm sounds (interpolated)
+        if (!leave(tl, alarm + 60)) { runOnDeck(C, tl, D.sample(C.rnd, {})); }
       }
       if (o2.band && used + 22 < rest) {
         const a = D.spot('fantail', 0, -7), r = band(C, { frame: 1, origin: a, face: 180, n: 16, cols: 8, t: T('07:51'), playFrom: T('08:00'), until: alarm, guard: 4 });
@@ -364,7 +465,7 @@ export async function createPopulation(app, o = {}) {
       if (moving && alarm > t0 + 600) { tl.hold(C.pick([['idle', 2], ['stand_ease', 1]]), t1); continue; }
       const tA = alarm + C.rnd() * (big ? 50 : 100);
       if (r < 0.45) walkAbout(C, tl, tA, () => near(C, c0, 14), { pause: 60 }); else tl.hold(C.pick([['idle', 4], ['stand_ease', 3], ['sit_ground', 2], ['sit', 0]]), tA);
-      if (C.rnd() < 0.25) tl.wait(C.rnd() < 0.5 ? 'look_up' : 'point_sky', 2 + C.rnd() * 6);
+      if (C.rnd() < 0.55) tl.wait(C.rnd() < 0.6 ? 'look_up' : 'point_sky', 3 + C.rnd() * 7);
       const stay = C.rnd();
       if (stay < 0.5 && !capsize && tMag == null) { runOnDeck(C, tl, [pos[0] * 0.3, pos[1], pos[2] + (C.rnd() - 0.5) * 16]); continue; }   // to a hatch and below
       if (capsize || tMag != null) { runOnDeck(C, tl, D.sample(C.rnd, {})); if (leave(tl, tl.t + 20 + C.rnd() * 200)) continue; }
@@ -394,7 +495,7 @@ export async function createPopulation(app, o = {}) {
     let cx = 0, cz = 0; if (rows.length) { for (const r of rows) { cx += r.x; cz += r.z; } cx /= rows.length; cz /= rows.length; } else if (pl.x != null) { cx = pl.x; cz = pl.z; } else { const v = pl.getPosition(0, V3()); cx = v.x; cz = v.z; }
     const c = C00.land(cx, cz, 300), w0 = T(b.window[0]), w1 = T(b.window[1]);
     let rad = 260; for (const r of rows) rad = Math.max(rad, Math.hypot(r.x - c[0], r.z - c[2]) + r.length / 2 + 120);
-    add(new Group({ id: 'amb_' + b.id, kind: 'base', center: c, radius: Math.min(rad, 900), t0: w0, t1: w1, build: (C) => GEN.baseRush(C, { n: b.n, base: b.id, alarm: b.alarm, dress: b.dress, rifles: 0.18 }, { anchor: [c[0], c[2]], t0: w0, t1: w1 }) }));
+    add(new Group({ id: 'amb_' + b.id, kind: 'base', center: c, radius: Math.min(rad, 900), t0: w0, t1: w1, build: (C) => GEN.baseRush(C, { n: b.n, base: b.id, alarm: b.alarm, dress: b.dress, rifles: 0.18, crews: b.crews || 0 }, { anchor: [c[0], c[2]], t0: w0, t1: w1 }) }));
   }
   for (const h of A.honolulu || []) {
     const pl = X.place.get(h.place) || reg.get(h.place); if (!pl) continue;

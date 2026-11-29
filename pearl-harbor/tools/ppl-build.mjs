@@ -30,35 +30,35 @@ const STAGING = {
       { gen: 'men', n: 2, at: { spot: 'fantail', dz: 6 }, r: 0.8, face: 180, dress: 'navy_whites', steady: true,
         steps: [{ hold: 'attention', until: '08:00:00' }, { hold: 'haul', until: '08:00:45' }, { hold: 'salute', until: '08:01:35' }, { go: { spot: 'quarterdeck' }, clip: 'run' }, { end: true }] },
     ],
-    camera: { dist: 55, az: 60, el: 14, fov: 30, t: '08:00:30' },
+    camera: { dist: 36, az: 60, el: 9, fov: 28, t: '08:00:30' },
     notes: ['Guard of 6 Marines, two ranks of 12 and the conductor\'s beat (clip "haul") are interpolated; the band plays 08:00:00-08:01:35 and does not duck (steady) - the record says it finished the anthem under strafing.'],
   },
   arizona_band_last_colors: {
     frame: { entity: 'arizona', spot: 'fantail' }, radius: 40, window: ['07:52:00', '07:58:00'],
     stage: [{ gen: 'band', n: 21, cols: 7, guard: 4, at: { spot: 'fantail', dz: -7 }, face: 180, playFrom: '08:00:00', until: '07:55:40', steps: [{ go: { spot: 'midships' }, r: 6, clip: 'run' }, { end: true }] }],
-    camera: { dist: 60, az: 50, el: 12, fov: 30, t: '07:54:30' },
+    camera: { dist: 40, az: 50, el: 9, fov: 28, t: '07:54:30' },
     notes: ['They never played: at the alarm (07:55:40, interpolated) they run forward to their battle station below the forward turrets and leave the deck.'],
   },
   west_virginia_doris_miller: {
     frame: { entity: 'west_virginia', spot: 'bridge' }, radius: 30, window: ['08:09:00', '08:40:00'],
     stage: [
-      { gen: 'gun', at: { spot: 'bridge', dx: -3.2, dz: 7 }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], dress: 'navy_whites', arriveFrom: { spot: 'bridge', dz: 2 }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { spot: 'bridge', dz: 1 }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
+      { gen: 'gun', at: { spot: 'bridge', dx: -3.2, dz: 7 }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], skin: [0.93, 0.2], dress: 'navy_whites', arriveFrom: { spot: 'bridge', dz: 2 }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { spot: 'bridge', dz: 1 }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
       { gen: 'gun', at: { spot: 'bridge', dx: 3.2, dz: 7 }, face: 90, crew: 1, name: ['Frederic White'], dress: 'navy_khaki', arriveFrom: { spot: 'bridge', dz: 2 }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { spot: 'bridge', dz: 1 }, clip: 'run' }, { end: true }] },
     ],
-    camera: { dist: 35, az: 250, el: 18, fov: 28, t: '08:15:00' },
+    camera: { dist: 22, az: 250, el: 16, fov: 28, t: '08:15:00' },
     notes: ['Gun positions "just aft of the conning tower" placed 7 m abaft the bridge anchor, one each side; firing 08:12-08:27 (about 15 minutes, start time interpolated).'],
   },
   arizona_fuqua_on_the_quarterdeck: {
     frame: { entity: 'arizona', spot: 'quarterdeck' }, radius: 60, window: ['07:56:00', '09:15:00'],
     stage: [
       { gen: 'men', n: 1, name: ['Samuel G. Fuqua'], at: { spot: 'quarterdeck', dx: 3 }, dress: 'officer_whites', steady: true,
-        steps: [{ hold: 'idle', until: '08:05:15' }, { hold: 'collapse_back', until: '08:05:17' }, { hold: 'lie_dead', until: '08:06:30' }, { hold: 'kneel', until: '08:06:40' }, { wander: 9, until: '09:10:00' }, { end: true }] },
+        steps: [{ hold: 'idle', until: '08:05:15' }, { hold: 'collapse_back', until: '08:05:17' }, { hold: 'lie_dead', until: '08:06:30' }, { hold: 'kneel', until: '08:06:40' }, { wander: 9, until: '09:10:00', rest: [['direct', 4], ['idle', 1]], pause: 24 }, { end: true }] },
       { gen: 'men', n: 8, at: { spot: 'quarterdeck' }, r: 9, dress: WH, from: '08:06:30', steps: [{ hold: [['carry_box', 0], ['kneel', 2], ['idle', 2]], until: '08:20:00', jitter: 400 }, { abandon: { side: 0, oil: 0.5 } }] },
       { gen: 'men', n: 10, at: { spot: 'quarterdeck', dz: 6 }, r: 8, dress: WH, from: '08:07:30', oil: 0.6, steps: [{ hold: [['lie_wounded', 3], ['sit_ground', 3]], until: '09:10:00' }, { end: true }] },
       { gen: 'abandon', n: 34, from: '08:08:00', to: '09:05:00', z0: 30, side: 0, oil: 0.75, toward: { place: 'ford_island_nas' } },
       { gen: 'boat', kind: 'launch', crew: 3, passengers: 8, passengerOil: 0.7, path: [[{ local: [50, 0, 66] }, '08:22:00'], [{ local: [23, 0, 80] }, '08:25:00'], [{ local: [23, 0, 78] }, '08:40:00'], [{ local: [52, 0, 64] }, '08:42:30'], [{ local: [52, 0, 64] }, '08:50:00']] },
     ],
-    camera: { dist: 70, az: 20, el: 16, fov: 30, t: '08:30:00' },
+    camera: { dist: 48, az: 20, el: 14, fov: 30, t: '08:12:00' },
     notes: ['Fuqua is knocked down by the quarterdeck bomb at 08:05:15 (ships.json hit time) and gets up 75 s later (interpolated). Counts (8 working, 10 wounded, 34 over the side, one launch) illustrate "perhaps 100 or more passed over the quarterdeck" at reduced scale.'],
   },
   oklahoma_capsizes_men_walk_the_hull: {
@@ -123,6 +123,7 @@ const STAGING = {
     frame: { world: { obj: 'wheeler_tent_8' } }, radius: 260, window: ['07:50:00', '08:25:00'],
     stage: [
       { gen: 'men', n: 60, at: { obj: 'wheeler_tent_8' }, r: 45, dress: [['skivvies', 5], ['pyjamas', 1], ['army_khaki', 3]], from: '07:51:15', spread: 70, steps: [{ go: { away: 70 }, r: 30, clip: 'run' }, { hold: [['prone', 3], ['crouch', 3], ['look_up', 1]], until: '08:01:00', jitter: 240 }, { go: { row: 'wheeler_field' }, r: 12, clip: 'run' }, { hold: [['push', 0], ['idle', 2], ['kneel', 1], ['look_up', 1]], until: '08:25:00' }] },
+      { gen: 'pushCrews', base: 'wheeler_field', crews: 6, per: 5, from: '07:59:00', spread: 200, until: '08:25:00', dress: [['army_khaki', 3], ['skivvies', 3], ['coveralls', 2]] },
     ],
     camera: { dist: 140, az: 200, el: 14, fov: 32, t: '07:52:30' },
   },
@@ -163,9 +164,13 @@ const STAGING = {
   },
   kido_butai_launch_deck_crews: {
     frame: { entity: 'akagi', spot: 'midships' }, radius: 140, window: ['05:40:00', '07:40:00'],
-    stage: [{ gen: 'cheer', n: 150, handlers: 18, windows: [['06:00:00', '06:16:00'], ['07:15:00', '07:28:00']] }],
+    stage: [
+      { gen: 'cheer', n: 150, handlers: 18, windows: [['06:00:00', '06:16:00'], ['07:15:00', '07:28:00']] },
+      { gen: 'men', n: 3, name: ['Mitsuo Fuchida', 'Mitsuo Matsuzaki', 'Norinobu Mizuki'], at: { spot: 'midships', dx: -6, dz: -8 }, r: 1.5, dress: 'jp_aircrew', from: '05:49:00', steps: [{ hold: 'idle', until: '05:52:30' }, { go: { spot: 'midships', dx: 1, dz: 34 }, r: 2, clip: 'walk' }, { hold: 'climb', until: '+4' }, { end: true }] },
+      { gen: 'men', n: 26, at: { spot: 'midships', dx: -5, dz: -12 }, r: 5, dress: 'jp_aircrew', from: '05:46:00', spread: 300, steps: [{ go: { spot: 'midships', dz: 42 }, r: 24, clip: 'run' }, { hold: 'climb', until: '+4' }, { end: true }] },
+    ],
     camera: { dist: 120, az: 30, el: 10, fov: 30, t: '06:05:00' },
-    notes: ['The other five carriers get the same staging from the ambient generator (110 figures each). Cap-waving comes in hashed bursts of 5-14 s; it is not synchronised with individual take-offs.'],
+    notes: ['Aircrews (29 figures, Fuchida\'s three among them) cross the deck to the aircraft pack aft between 05:46 and 05:56 and climb in (times and paths interpolated; the hachimaki presentation is not drawn). The other five carriers get the cheering crews from the ambient generator (110 figures each). Cap-waving comes in hashed bursts of 5-14 s; it is not synchronised with individual take-offs.'],
   },
   ford_island_seaplane_ramp: {
     frame: { world: { apron: 'ford_seaplane_apron', u: 0.5, v: 0.5 } }, radius: 300, window: ['07:53:00', '08:45:00'],
@@ -198,10 +203,14 @@ const STAGING = {
   west_virginia_captain_bennion: {
     frame: { entity: 'west_virginia', spot: 'bridge' }, radius: 25, window: ['08:00:00', '08:35:00'],
     stage: [
-      { gen: 'men', n: 1, name: ['Mervyn S. Bennion'], at: { spot: 'bridge', dx: 3.5, dz: -1 }, dress: 'officer_whites', steady: true, steps: [{ hold: 'idle', until: '08:08:00', face: 90 }, { hold: 'collapse_back', until: '+1.2' }, { hold: 'lie_wounded', until: '08:30:00' }, { hold: 'lie_dead', until: '08:35:00' }] },
-      { gen: 'men', n: 5, at: { spot: 'bridge', dx: 2.5, dz: 0.5 }, r: 2.2, dress: [['officer_whites', 2], ['navy_whites', 2], ['navy_khaki', 1]], from: '08:08:30', spread: 60, steady: true, steps: [{ hold: [['kneel', 3], ['idle', 2]], until: '08:35:00' }] },
+      { gen: 'carry', a: { spot: 'bridge', dx: 3.5, dz: -1 }, b: { spot: 'bridge', dx: 2.2, dz: 5.5 }, lift: '08:10:20', from: '08:09:35', arriveFrom: { spot: 'bridge', dx: -2, dz: 6 },
+        casualty: { name: 'Mervyn S. Bennion', dress: 'officer_whites', steps: [{ hold: 'idle', until: '08:08:00' }, { hold: 'collapse_back', until: '+1.2' }, { hold: 'lie_wounded', until: '08:10:20' }], after: [{ hold: 'lie_wounded', until: '08:30:00' }, { hold: 'lie_dead', until: '08:35:00' }] },
+        names: ['Doris Miller', 'Frederic H. White'], dress: ['navy_whites', 'navy_khaki'], skin: [0.93, 0.25], steps: [{ hold: 'kneel', until: '08:10:55' }, { go: { spot: 'bridge', dz: 2 }, clip: 'run' }, { end: true }] },
+      { gen: 'men', n: 4, at: { spot: 'bridge', dx: 2.5, dz: 0.5 }, r: 2.2, dress: [['officer_whites', 2], ['navy_whites', 2], ['navy_khaki', 1]], from: '08:08:30', spread: 50, steady: true,
+        steps: [{ hold: 'kneel', until: '08:10:16' }, { go: { spot: 'bridge', dx: 2.6, dz: 6.5 }, r: 2, clip: 'walk' }, { hold: [['kneel', 3], ['idle', 2]], until: '08:35:00' }] },
     ],
-    camera: { dist: 30, az: 100, el: 16, fov: 28, t: '08:15:00' },
+    camera: { dist: 24, az: 100, el: 18, fov: 28, t: '08:10:22' },
+    notes: ['Bennion falls at 08:08 (research); at 08:10:20 (interpolated) Miller and Lt Cdr White carry him on a litter about 6 m aft to a sheltered spot abaft the conning tower, then go to the machine guns (their own vignette picks them up at 08:11). The later move up to the navigation bridge is not drawn. No wound is shown.'],
   },
   california_ammunition_by_hand: {
     frame: { entity: 'california', spot: 'midships' }, radius: 110, window: ['08:05:00', '10:15:00'],
@@ -292,6 +301,55 @@ const STAGING = {
     ],
     camera: { dist: 110, az: 140, el: 14, fov: 32, t: '08:10:00' },
   },
+  vestal_cassin_young_swims_back: {
+    frame: { entity: 'vestal', spot: 'midships' }, radius: 90, window: ['08:01:00', '08:40:00'],
+    stage: [{ gen: 'overboard', t: '08:06:07', n: 24, side: 1, back: 0.75, board: 4, names: ['Cassin Young'], nameDress: 'officer_whites', orderUntil: '08:14:00', waverers: 8, oil: 0.85 }],
+    camera: { dist: 60, az: 140, el: 10, fov: 30, t: '08:08:40' },
+    notes: ['24 figures stand for "about 100 men blown overboard"; they go over the starboard (channel) side, away from Arizona. Three in four swim back and climb aboard amidships (no ladder is modelled: they climb the plating); Young is first back and orders the men at the rail to their stations until 08:14 (interpolated). His earlier turn at the 3-inch gun and the axes on the mooring lines are not drawn.'],
+  },
+  hickam_mess_hall_bombed: {
+    frame: { world: { obj: 'hickam_barracks_mess_hall', dx: -70, dz: -110 } }, radius: 230, window: ['07:59:00', '08:45:00'],
+    stage: [
+      { gen: 'men', n: 46, at: { obj: 'hickam_barracks_mess_hall' }, r: 46, dress: ARMY, from: '08:01:00', spread: 100, steps: [{ go: { away: 85 }, r: 30, clip: 'run' }, { hold: [['crouch', 2], ['look_up', 2], ['sit_ground', 2], ['kneel', 1], ['prone', 1]], until: '08:45:00' }] },
+      { gen: 'men', n: 10, at: { anchor: true }, r: 30, dress: ARMY, from: '08:02:30', spread: 240, steps: [{ hold: [['lie_wounded', 3], ['sit_ground', 2]], until: '08:45:00' }] },
+      { gen: 'stretcher', parties: 4, a: { anchor: true }, b: { obj: 'hickam_station_hospital', dx: 45, dz: 40 }, rb: 16, from: '08:04:00', spread: 300, until: '08:45:00', dress: 'army_khaki', hat: 'none', casualtyDress: ARMY },
+    ],
+    camera: { dist: 90, az: 300, el: 13, fov: 32, t: '08:04:30' },
+    notes: ['The bomb is taken at 08:01 inside the recorded 08:00-08:05 span; 46 runners stand for "several hundred"; the "doors and mattresses" are drawn as litters carried to the station hospital lawn (straight line, about 220 m).'],
+  },
+  hickam_hospital_annie_fox: {
+    frame: { world: { obj: 'hickam_station_hospital', dx: 45, dz: 40 } }, radius: 120, window: ['07:58:00', '10:30:00'],
+    stage: [
+      { gen: 'men', n: 7, name: ['Annie G. Fox'], at: { anchor: true }, r: 14, dress: 'nurse', from: '08:00:00', spread: 120, steps: [{ wander: 10, until: '10:30:00', rest: [['kneel', 4], ['idle', 1]], pause: 40 }] },
+      { gen: 'men', n: 10, at: { anchor: true }, r: 16, dress: 'army_khaki', hat: 'none', from: '08:00:00', spread: 300, steps: [{ wander: 12, until: '10:30:00', rest: [['kneel', 3], ['idle', 1]], pause: 40 }] },
+      { gen: 'men', n: 22, at: { anchor: true }, r: 17, dress: ARMY, from: '08:03:00', spread: 3600, steps: [{ hold: [['lie_wounded', 4], ['sit_ground', 2]], until: '10:30:00' }] },
+      { gen: 'men', n: 4, at: { anchor: true, dx: 8, dz: 8 }, r: 5, dress: 'civilian_f', from: '08:40:00', spread: 600, steps: [{ hold: [['kneel', 2], ['idle', 1]], until: '10:30:00' }] },
+      { gen: 'stretcher', parties: 3, a: { anchor: true, dx: 70, dz: 80 }, b: { anchor: true }, rb: 14, from: '08:03:00', spread: 240, until: '10:20:00', dress: 'army_khaki', hat: 'none', casualtyDress: ARMY },
+    ],
+    camera: { dist: 60, az: 60, el: 12, fov: 30, t: '08:30:00' },
+    notes: ['The lawn is taken on the side of the station hospital that faces the barracks (interpolated; the building position itself is an estimate). 7 nurses, 10 medics, 22 wounded arriving over an hour and four volunteer wives follow the dossier\'s counts at reduced scale.'],
+  },
+  tripler_hospital_surgeons_called: {
+    frame: { world: { obj: 'tripler_ward_1', dx: -30, dz: 10 } }, radius: 120, window: ['09:00:00', '11:30:00'],
+    stage: [
+      { gen: 'men', n: 10, at: { anchor: true }, r: 16, dress: 'nurse', from: '09:00:00', spread: 300, steps: [{ wander: 11, until: '11:30:00', rest: [['kneel', 4], ['idle', 1]], pause: 40 }] },
+      { gen: 'men', n: 18, at: { anchor: true }, r: 18, dress: ARMY, from: '09:05:00', spread: 4800, steps: [{ hold: [['lie_wounded', 4], ['sit_ground', 2]], until: '11:30:00' }] },
+      { gen: 'stretcher', parties: 3, a: { anchor: true, dx: -45, dz: 30 }, b: { anchor: true }, rb: 14, from: '09:04:00', spread: 400, until: '11:20:00', dress: 'army_khaki', hat: 'none', casualtyDress: ARMY },
+      { gen: 'men', n: 4, name: ['John J. Moorhead'], at: { anchor: true, dx: -50, dz: 34 }, r: 3, dress: 'civilian_m', from: '09:20:00', spread: 40, steps: [{ go: { anchor: true, dx: 14, dz: -8 }, clip: 'walk', speed: 2 }, { end: true }] },
+      { gen: 'men', n: 12, at: { anchor: true, dx: 26, dz: 22 }, r: 9, dress: [['civilian_m', 3], ['civilian_f', 3]], from: '09:40:00', spread: 2400, steps: [{ hold: [['idle', 3], ['stand_ease', 1]], until: '11:30:00' }] },
+    ],
+    camera: { dist: 60, az: 200, el: 12, fov: 30, t: '10:00:00' },
+    notes: ['Lawn beside the first modelled ward of the 1941 hospital (position estimate, +-600 m). Ten nurses, 18 wounded arriving over 80 minutes, three litter parties from the unloading point (trucks are not drawn), Moorhead and three surgeons arriving on foot at 09:20 and a dozen blood donors from 09:40: all counts and minute timings interpolated.'],
+  },
+  information_center_tyler: {
+    frame: { world: { place: 'info_center' } }, radius: 25, window: ['07:02:00', '07:45:00'],
+    stage: [
+      { gen: 'men', n: 1, name: ['Kermit A. Tyler'], at: { anchor: true }, dress: 'army_khaki', hat: 'none', prop: 'desk', face: 200, steady: true, steps: [{ hold: 'sit', until: '07:20:00', face: 200 }, { hold: 'sit_phone', until: '07:22:30', face: 200 }, { hold: 'sit', until: '07:45:00', face: 200 }] },
+      { gen: 'men', n: 1, name: ['Joseph P. McDonald'], at: { anchor: true, dx: 5.5, dz: 2.5 }, dress: 'army_khaki', hat: 'none', face: 250, steady: true, steps: [{ hold: 'phone', until: '07:19:20', face: 250 }, { go: { anchor: true, dx: 1.7, dz: 0.9 }, clip: 'walk' }, { hold: 'idle', until: '07:25:00' }, { go: { anchor: true, dx: 5.5, dz: 2.5 }, clip: 'walk' }, { hold: 'idle', until: '07:45:00' }] },
+    ],
+    camera: { dist: 9, az: 230, el: 9, fov: 30, t: '07:21:00' },
+    notes: ['CUTAWAY, not a reconstruction of the room: the Information Center was indoors in a building that is not modelled. Tyler at a table and McDonald at the switchboard are set in the open at the radar system\'s Information Center position so that the 07:20 telephone call can be shown; the plotting table and balcony are not drawn.'],
+  },
   prep_flag_morning_colors: { ambient: 'ships', notes: ['Drawn by the ambient ship generator: a colour detail at the stern flagstaff and a jack party at the bow of every US ship larger than a yard craft, bands and Marine guards on the battleships, 07:50 to the alarm.'] },
 };
 
@@ -303,12 +361,12 @@ const AMBIENT = {
   },
   carriers: { n: 110, handlers: 14, window: ['05:40:00', '07:40:00'], windows: [['06:00:00', '06:16:00'], ['07:15:00', '07:28:00']], skip: ['akagi'] },
   bases: [
-    { id: 'hickam_field', n: 70, alarm: '07:55:20', dress: ARMY, window: ['07:30:00', '10:00:00'] },
-    { id: 'wheeler_field', n: 70, alarm: '07:51:20', dress: ARMY, window: ['07:30:00', '10:00:00'] },
-    { id: 'ford_island_nas', n: 70, alarm: '07:55:20', dress: NAS, window: ['07:30:00', '10:00:00'] },
-    { id: 'kaneohe_nas', n: 50, alarm: '07:48:30', dress: NAS, window: ['07:30:00', '10:00:00'] },
-    { id: 'ewa_mcas', n: 50, alarm: '07:55:40', dress: MAR, window: ['07:30:00', '10:00:00'] },
-    { id: 'bellows_field', n: 30, alarm: '08:30:30', dress: ARMY, window: ['07:30:00', '10:00:00'] },
+    { id: 'hickam_field', crews: 3, n: 70, alarm: '07:55:20', dress: ARMY, window: ['07:30:00', '10:00:00'] },
+    { id: 'wheeler_field', crews: 2, n: 70, alarm: '07:51:20', dress: ARMY, window: ['07:30:00', '10:00:00'] },
+    { id: 'ford_island_nas', crews: 2, n: 70, alarm: '07:55:20', dress: NAS, window: ['07:30:00', '10:00:00'] },
+    { id: 'kaneohe_nas', crews: 2, n: 50, alarm: '07:48:30', dress: NAS, window: ['07:30:00', '10:00:00'] },
+    { id: 'ewa_mcas', crews: 2, n: 50, alarm: '07:55:40', dress: MAR, window: ['07:30:00', '10:00:00'] },
+    { id: 'bellows_field', crews: 1, n: 30, alarm: '08:30:30', dress: ARMY, window: ['07:30:00', '10:00:00'] },
     { id: 'haleiwa_field', n: 10, alarm: null, dress: ARMY, window: ['07:30:00', '10:00:00'] },
   ],
   honolulu: [

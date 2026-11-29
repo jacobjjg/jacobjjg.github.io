@@ -424,6 +424,11 @@ Other editor's tools: `tools/film-ids.mjs` (every entity id, vignette, hit and i
 `tools/film-trace.mjs` (phase / position trace of a flight or ship, ordnance of a flight, impacts by regex),
 `tools/film-sources.py` (builds `docs/SOURCES.md`, including the narration fact check).
 
+The film as it stands: 130 shots in 12 chapters, 24:00; 158 narration lines, 2,464 written words (2,594 counted as
+spoken: clock times and figures read out), 75 % of the running time; the centrepiece (bomb release to Arizona's
+explosion, about 45 s) is silent. Slots are sized by `script_lib.lineDur()`: 2.6 words/s + 0.45 s, plus 0.3 s for every
+sentence break and 0.1 s for every comma after the first (the pauses measured on the recorded voice).
+
 Conventions of the film script:
 - narration is written as `say` on a shot (a string, or an array of strings / `[at, text]`) and turned into `narration`
   by `finalize()`: a line starts at its `at` or right after the previous line, whichever is later, so lines never overlap;
@@ -431,6 +436,21 @@ Conventions of the film script:
   the plan; shots cut on an explosion take their sim time from the plan (`{ impact: {...}, offset }`);
 - over Oahu the camera stays below the cloud base (about 1,000 m) or far above the weather (overheads from 60 km up);
 - chapter cards: `title: { chapter: true, at: 0.4, dur: 3.2 }`, narration from 3.6 s.
+
+Limitations of the film (state of this round):
+- **Checked by contact sheet, not in motion**: every shot was rendered once (most at 55 % of the shot, event shots also
+  near their end) at 640 x 360, tier `medium`, and judged from sheets; camera moves were checked numerically only
+  (`script-check`: continuity, subject in frame, clearances). Nobody has watched it play in real time with sound.
+- **Overheads** (`tr_routes`, `af_map`, `sw_routes`, `op_overlay`, `op_lost`) look straight down through the cloud layer
+  from 60 - 250 km: the island reads dark and the clouds as tiles at tier `medium`. They work as tactical plates, not as
+  photographs; they will follow whatever the cloud system becomes.
+- **Narration** is about 2,460 words, under the brief's 2,700: at the recorded voice's pace (2.3 words/s all in) more
+  words would not fit 24 minutes without talking over the centrepiece. Lines are sized for that voice (`lineDur`).
+- **Smoke**: after 08:06 the plume of Arizona drifts south-west over the channel and the Navy Yard; shots there are
+  framed from upwind or from the channel side. If the wind or the plume model changes, re-check `sw_*` and `am_yard`.
+- The safety push-out knows hulls and terrain, not masts, cranes or buildings; deck-level vignette shots
+  (`co_*_band`, `fb_forgy`, `fb_miller*`) rely on the vignette's own camera hint staying clear.
+- `br_bomb_fall` (riding the bomb) and `br_bombsight` are dim and hazy at 3,000 m; `kb_saturday` and `am_wv` shoot into the sun.
 
 ## 8. Demo reel (`script_demo.js`)
 

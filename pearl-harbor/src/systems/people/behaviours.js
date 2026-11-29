@@ -10,7 +10,7 @@ import { DEG } from '../../core/geo.js';
 import { rng, hashString } from '../../core/math.js';
 import { CLIPS, CLIP_LIST, clipId } from './crowd_clips.js';
 
-export const PROPS = ['none', 'cap', 'rifle', 'box', 'instrument', 'oar', 'plank', 'shell', 'stretcher', 'hose'];
+export const PROPS = ['none', 'cap', 'rifle', 'box', 'instrument', 'oar', 'plank', 'shell', 'stretcher', 'hose', 'mg', 'handset', 'desk'];
 export const PROP = Object.fromEntries(PROPS.map((n, i) => [n, i]));
 export const HATS = ['none', 'sailor', 'helmet', 'cap', 'flying', 'brim', 'nurse'];
 export const HAT = Object.fromEntries(HATS.map((n, i) => [n, i]));
@@ -27,7 +27,7 @@ const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sm = (x) => { x = sat(x); return x * x * (3 - 2 * x); };
 const XF = 0.35;                 // clip cross-fade (s)
 const C_TREAD = clipId('tread'), C_CROUCH = clipId('crouch'), C_PRONE = clipId('prone'), C_SPRINT = clipId('sprint_crouch');
-const REACT_STILL = new Set(['idle', 'stand_ease', 'attention', 'salute', 'look_up', 'point_sky', 'wave_cap', 'cheer', 'sit', 'kneel', 'haul', 'push', 'carry_box'].map(clipId));
+const REACT_STILL = new Set(['idle', 'stand_ease', 'attention', 'salute', 'look_up', 'point_sky', 'wave_cap', 'cheer', 'sit', 'kneel', 'haul', 'push', 'carry_box', 'direct'].map(clipId));
 const REACT_MOVE = new Set(['walk', 'run'].map(clipId));
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -80,8 +80,13 @@ export class Group {
     return out.set(this.center[0], this.center[1], this.center[2]);
   }
   isActive(t) { return t >= this.t0 && t <= this.t1 && (!this.isActiveFn || this.isActiveFn(t)) && (!this.entity || !this.entity.isActive || this.entity.isActive(t)); }
-  /** refresh the frames for sim time t (call once per frame before evalPerson). */
-  prepare(t) {
+  /**
+   * refresh the frames for sim time t (call once per frame before evalPerson).  tv = app.time.visual: idle / working LOOPS run
+   * on it, so that a time-lapse does not make men fidget at 60 x speed; everything that moves a man or happens once (travel
+   * clips, one-shots, which clip plays) stays a function of sim time.
+   */
+  prepare(t, tv) {
+    TV = tv != null ? tv : null;
     if (this.entity) frameFromEntity(this.frames[1], this.entity, t);
     for (let i = 0; i < this.boats.length; i++) frameFromBoat(this.frames[2 + i], this.boats[i], t);
     this._act = null;
@@ -97,9 +102,10 @@ export class Group {
 // ---------------------------------------------------------------------------------------------------------------
 // evaluation
 // ---------------------------------------------------------------------------------------------------------------
+let TV = null;          // visual ("ambient") clock for loop clips; null = sim time (node checks, callers that do not pass one)
 function phaseOf(c, s, t, seed, u) {
   switch (c.kindId) {
-    case 0: return fract(seed + t / c.period);
+    case 0: return fract(seed + (TV != null ? TV : t) / c.period);
     case 1: return fract(seed + (s.len * u) / c.stride);
     case 2: return c.fit ? u : Math.min(1, (t - s.t0) / c.dur);
     case 3: { const d = t - s.t0, r = s.t1 - t; if (d < c.tin) return 0.25 * d / c.tin; if (r < c.tin) return 1 - 0.25 * r / c.tin; return 0.25 + 0.5 * fract((d - c.tin) / c.period); }
@@ -107,7 +113,7 @@ function phaseOf(c, s, t, seed, u) {
   }
 }
 /** evaluation result (reused). */
-export function makeOut() { return { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, cA: 0, pA: 0, cB: 0, pB: 0, blend: 0, hat: 0, prop: 0, oil: 0, water: 0, seg: null }; }
+export function makeOut() { return { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, cA: 0, pA: 0, cB: 0, pB: 0, blend: 0, hat: 0, prop: 0, oil: 0, water: 0, seg: null, frame: null, lx: 0, ly: 0, up: true }; }
 
 /**
  * Evaluate a person at sim time t.  group.prepare(t) must have been called.  Returns false when the person does not
@@ -130,6 +136,7 @@ export function evalPerson(p, t, G, O) {
     const lx = s.x0 + (s.x1 - s.x0) * u, lz = s.z0 + (s.z1 - s.z0) * u;
     let ly = s.k === 2 ? s.y0 + (s.y1 - s.y0) * u * u : s.y0 + (s.y1 - s.y0) * u;
     if (s.arc) ly += s.arc * 4 * u * (1 - u);
+    O.lx = lx; O.ly = ly;
     if (s.f0 === 0) { x = lx; y = ly; z = lz; }
     else {
       F = G.frames[s.f0]; const m = F.m;
@@ -175,6 +182,7 @@ export function evalPerson(p, t, G, O) {
     const a = -h * DEG / 2, sy = Math.sin(a), cy = Math.cos(a);          // F.q * yaw
     O.qx = F.qx * cy - F.qz * sy; O.qy = F.qy * cy + F.qw * sy; O.qz = F.qz * cy + F.qx * sy; O.qw = F.qw * cy - F.qy * sy;
   }
+  O.frame = s.f0 === s.f1 ? F : null; O.up = upright;
   O.x = x; O.y = y; O.z = z; O.cA = cA; O.pA = pA; O.cB = cB; O.pB = pB; O.blend = blend; O.seg = s; O.water = cl.water;
   O.hat = cl.hatOff || t >= p.hatOffT ? 0 : p.hat;
   O.prop = s.prop >= 0 ? s.prop : p.prop >= 0 ? p.prop : (cl.prop ? PROP[cl.prop] : 0);

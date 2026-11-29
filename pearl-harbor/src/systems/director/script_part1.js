@@ -55,13 +55,13 @@ const coldOpen = chapter('cold_open', [
     say: [[1.4, 'It is five minutes to eight.']],
   },
   {
-    id: 'co_black', dur: 2, sim: { at: '07:54:50' }, black: true, clock: false, music: 'silence',
+    id: 'co_black', dur: 1.5, sim: { at: '07:54:50' }, black: true, clock: false, music: 'silence',
     rig: orbit('battleship_row', 1500, 135, 9, 30),
   },
   {
-    id: 'co_title', dur: 7, sim: { at: '07:54:50' }, black: true, clock: false,
+    id: 'co_title', dur: 6.5, sim: { at: '07:54:50' }, black: true, clock: false,
     rig: orbit('battleship_row', 1500, 135, 9, 30),
-    title: { kicker: '7 DECEMBER 1941', text: 'PEARL HARBOR', sub: 'A reconstruction from the historical record', at: 0.3, dur: 6.4 },
+    title: { kicker: '7 DECEMBER 1941', text: 'PEARL HARBOR', sub: 'A reconstruction from the historical record', at: 0.3, dur: 5.9 },
   },
 ]);
 
@@ -222,7 +222,7 @@ const firstShots = chapter('first_shots', [
     say: 'Depth charges follow. The submarine sinks in four hundred metres of water.',
   },
   {
-    id: 'fs_first', dur: 11, sim: ['06:46:30', '06:47:30'], music: 'tension',
+    id: 'fs_first', dur: 10.6, sim: ['06:46:30', '06:47:30'], music: 'tension',
     rig: orbit('ward', [800, 1250], [176, 184], [3.5, 4.5], 28),
     caption: { place: 'Two miles off Pearl Harbor', time: 'auto' },
     say: 'These are the first American shots of the Pacific war. The first bomb on Pearl Harbor is still an hour and ten minutes away.',
@@ -284,7 +284,7 @@ const launch = chapter('launch', [
     say: 'Commander Mitsuo Fuchida leads them. At 06:20, formed up behind him, they turn south for Oahu.',
   },
   {
-    id: 'ln_sunrise', dur: 8.5, sim: ['06:27:00', '06:31:00'], music: 'dawn',
+    id: 'ln_sunrise', dur: 8, sim: ['06:27:00', '06:31:00'], music: 'dawn',
     rig: orbit(FUCHIDA, [330, 240], [296, 312], [7, 4], 38),
     caption: { place: 'Sunrise, 06:26', time: null },
     say: [[1.8, 'Sunrise finds them climbing above a layer of cloud.']],
@@ -355,7 +355,7 @@ const opana = chapter('opana', [
     ],
   },
   {
-    id: 'op_plot', dur: 8, sim: ['07:15:00', '07:31:00'],
+    id: 'op_plot', dur: 7.5, sim: ['07:15:00', '07:31:00'],
     rig: orbit({ entity: 'opana_radar', world: [0, 5, 0] }, [80, 64], [160, 185], [7, 9], 34),
     overlay: { scope: { visible: true, board: true, anchor: 'tr', x: 0.03, y: 0.15, size: 0.34 } },
     caption: { place: 'Opana', time: 'auto' },
@@ -402,7 +402,7 @@ const tora = chapter('tora', [
   },
   {
     id: 'tr_routes', dur: 21, sim: ['07:40:00', '07:55:00'],
-    rig: { type: 'topdown', target: 'wheeler_field', span: [100000, 84000], northUp: true, tilt: 16, fov: 30 },
+    rig: { type: 'topdown', target: { blend: ['wheeler_field', 'ford_island_nas'], k: 0.65 }, span: [100000, 86000], northUp: true, tilt: 16, fov: 30 },   // centred low on the island: the harbor stays clear of the subtitles
     overlay: { routes: { routes: 'wave1', mode: 'flown', width: 6 } },
     labels: ['wheeler_field', 'kaneohe_nas', 'hickam_field', 'ewa_mcas', 'ford_island_nas'],
     caption: { place: 'Oahu', time: 'auto' },
@@ -428,7 +428,7 @@ const tora = chapter('tora', [
     id: 'tr_church', dur: 9, sim: { from: '07:53:20' },
     rig: vig('church_parties_and_liberty_boats', [230, 180], [196, 214], [9, 7], 30),
     caption: { place: 'Pearl Harbor', time: 'auto' },
-    say: 'In the harbor, boats are carrying church parties ashore. The blue "prep" flag goes up: five minutes to colours.',
+    say: 'In the harbor, boats are carrying church parties ashore. At 07:55 the blue "prep" flag will go up, for morning colours.',
   },
   {
     id: 'tr_kaneohe', dur: 10, sim: { from: '07:49:30' },

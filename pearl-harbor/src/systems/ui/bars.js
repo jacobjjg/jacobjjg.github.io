@@ -1,6 +1,6 @@
 // Transport bar (documentary) and explore bar (free time + camera): scrubbers, rate, toggles.
 import { T, fmtClock } from '../../core/timeutil.js';
-import { el, button, toggle, setText, setClass, setStyle, setAttr, setIcon, fmtRun } from './dom.js';
+import { el, button, toggle, setText, setClass, setAttr, setIcon, fmtRun } from './dom.js';
 import { ui } from './state.js';
 import { TIMELINE, MOMENTS, MAJOR_IMPACT_SIZE, SIM_RATES, DOC_RATES } from './constants.js';
 
@@ -69,8 +69,10 @@ export class Transport {
     this.app = app; this.hud = hud;
     const s = hud.settings;
     this.playBtn = button('ph-play', 'play', 'Play / pause (space)', () => hud.togglePlay());
+    this.backBtn = button('ph-skip', 'back10', 'Back 10 seconds (←)', () => hud.skip(-10));
+    this.fwdBtn = button('ph-skip', 'fwd10', 'Forward 10 seconds (→)', () => hud.skip(10));
     this.time = el('div.ph-time', { aria: { label: 'Documentary time' } });
-    this.chapter = el('div.ph-chapter');
+    this.chapter = el('button.ph-chapter', { attrs: { type: 'button' }, title: 'Chapters (G)', on: { click: (e) => { e.stopPropagation(); hud.togglePanel('chapters'); } } });
     this.scrub = new Scrubber({
       label: 'Documentary position',
       onScrub: (u, final) => { if (u != null && this.duration > 0) app.seekDoc(u * this.duration); },
@@ -79,26 +81,25 @@ export class Transport {
         return [ch ? ch.title : 'Documentary', fmtRun(t)];
       },
     });
-    this.rateBtn = button('ph-rate', null, 'Playback speed', () => {
-      const i = DOC_RATES.indexOf(app.time.rate);
-      app.time.rate = DOC_RATES[(i + 1) % DOC_RATES.length] || 1;
-    }, '1×');
+    this.rateBtn = button('ph-rate', null, 'Playback speed ([ ])', () => hud.stepRate(1, true), '1×');
     this.toggles = [
       toggle('', 'captions', 'Subtitles (C)', () => s.get('subtitles'), (v) => s.set('subtitles', v)),
-      toggle('', 'voice', 'Narration voice', () => s.get('voice'), (v) => s.set('voice', v)),
+      toggle('ph-opt', 'voice', 'Narration voice', () => s.get('voice'), (v) => s.set('voice', v)),
       toggle('', 'sound', 'Sound', () => s.get('sound'), (v) => s.set('sound', v)),
       toggle('', 'labels', 'Labels (L)', () => s.get('labels'), (v) => s.set('labels', v)),
-      toggle('', 'map', 'Map (M)', () => hud.mapShown(), () => hud.toggleMap()),
+      toggle('ph-opt', 'map', 'Map (M)', () => hud.mapShown(), () => hud.toggleMap()),
     ];
+    this.chaptersBtn = toggle('ph-btn-wide', 'list', 'Chapters (G)', () => hud.panelOpen('chapters'), () => hud.togglePanel('chapters'));
+    this.chaptersBtn.appendChild(el('span.ph-btn-text', { text: 'Chapters' }));
     this.exploreBtn = button('ph-btn-wide ph-accent', 'compass', 'Leave the film and explore from this moment', () => hud.exploreFromHere(), 'Explore from here');
     this.node = el('div.ph-transport.ph-barbox', { attrs: { role: 'toolbar' }, aria: { label: 'Documentary controls' } },
       el('div.ph-bar-row.ph-bar-scrubrow', null, this.scrub.node),
       el('div.ph-bar-row', null,
-        el('div.ph-bar-group', null, this.playBtn, this.time, this.chapter),
+        el('div.ph-bar-group', null, this.backBtn, this.playBtn, this.fwdBtn, this.time, this.chapter),
         el('div.ph-bar-group.ph-bar-right', null,
           this.rateBtn, el('i.ph-sep'), ...this.toggles, el('i.ph-sep'),
-          this.exploreBtn,
-          button('', 'help', 'Help (?)', () => hud.toggleHelp()),
+          this.chaptersBtn, this.exploreBtn,
+          button('ph-opt', 'help', 'Help (?)', () => hud.toggleHelp()),
           button('', 'fullscreen', 'Fullscreen (F)', () => hud.toggleFullscreen()))));
     this.duration = 0; this.chapters = []; this.chKey = '';
   }
@@ -135,6 +136,7 @@ export class Transport {
     setIcon(this.playBtn._ico, app.time.playing ? 'pause' : 'play');
     setText(this.rateBtn.lastChild, `${app.time.rate}×`);
     for (const b of this.toggles) b.sync();
+    this.chaptersBtn.sync();
   }
 }
 
@@ -164,23 +166,34 @@ export class ExploreBar {
 
     this.playBtn = button('ph-play', 'pause', 'Run / pause time (space)', () => hud.togglePlay());
     this.rateBtns = SIM_RATES.map((r) => {
-      const b = button('ph-seg', null, `Time rate ${r}×`, () => { app.time.simRate = r; if (!app.time.playing) app.play(); }, `${r}×`);
+      const b = button('ph-seg', null, `Time rate ${r}× ([ ])`, () => { app.time.simRate = r; if (!app.time.playing) app.play(); }, `${r}×`);
       b._rate = r; return b;
     });
     this.rates = el('div.ph-segs', { attrs: { role: 'group' }, aria: { label: 'Time rate' } }, ...this.rateBtns);
     this.gotoBtn = toggle('ph-btn-wide', 'list', 'Go to… (G)', () => hud.panelOpen('goto'), () => hud.togglePanel('goto'));
     this.gotoBtn.appendChild(el('span.ph-btn-text', { text: 'Go to' }));
+    // labels: the button opens a small sheet with the master switch and one switch per class
+    const sw = (label, key) => {
+      const b = el('button.ph-switch', { attrs: { type: 'button', role: 'switch' } }, el('span.ph-switch-label', { text: label }), el('i.ph-switch-knob'));
+      b.addEventListener('click', (e) => { e.stopPropagation(); s.toggle(key); });
+      b.sync = () => { const v = !!s.get(key); if (b._v !== v) { b._v = v; b.setAttribute('aria-checked', v ? 'true' : 'false'); } };
+      return b;
+    };
+    this.labelSwitches = [sw('All labels', 'labels'), sw('Ships', 'lblShips'), sw('Aircraft', 'lblAircraft'), sw('Places', 'lblPlaces'), sw('People and moments', 'lblPeople')];
+    this.labelMenu = el('div.ph-popover.ph-panel', { attrs: { role: 'group' }, aria: { label: 'Label classes' } }, el('div.ph-kicker', { text: 'Labels' }), ...this.labelSwitches);
+    this.labelBtn = toggle('', 'labels', 'Labels: choose classes (L switches all)', () => s.get('labels'), () => hud.togglePanel('labels'));
+    this.labelWrap = el('div.ph-popwrap', null, this.labelBtn, this.labelMenu);
     this.toggles = [
-      toggle('', 'labels', 'Labels (L)', () => s.get('labels'), (v) => s.set('labels', v)),
       toggle('', 'map', 'Map (M)', () => hud.mapShown(), () => hud.toggleMap()),
       toggle('', 'sound', 'Sound', () => s.get('sound'), (v) => s.set('sound', v)),
     ];
     this.docBtn = button('ph-btn-wide ph-accent', 'film', 'Return to the documentary', () => hud.returnToDocumentary(), 'Return to documentary');
     this.node = el('div.ph-explore.ph-barbox', { attrs: { role: 'toolbar' }, aria: { label: 'Explore controls' } },
+      hud.ticker ? el('div.ph-bar-row.ph-ticker-row', null, hud.ticker.node) : null,
       el('div.ph-bar-row.ph-bar-scrubrow', null, this.timeline),
       el('div.ph-bar-row', null,
         el('div.ph-bar-group', null, this.playBtn, this.rates, el('i.ph-sep'), this.gotoBtn),
-        el('div.ph-bar-group.ph-bar-right', null, ...this.toggles, el('i.ph-sep'), this.docBtn,
+        el('div.ph-bar-group.ph-bar-right', null, this.labelWrap, ...this.toggles, el('i.ph-sep'), this.docBtn,
           button('', 'help', 'Help (?)', () => hud.toggleHelp()),
           button('', 'fullscreen', 'Fullscreen (F)', () => hud.toggleFullscreen()))));
     this.moments = []; this.planKey = null; this.drawnW = 0;
@@ -217,7 +230,7 @@ export class ExploreBar {
   /** Stagger the moment flags over two rows (one on small screens); what still collides shrinks to a tick. No layout read. */
   _layoutMoments() {
     const w = Math.max(200, this.scrub.width || ui.vw - ui.em * 4);
-    const narrow = ui.vw < 700, rows = narrow || ui.vh < 480 ? 1 : 2;
+    const narrow = ui.vw < 700, rows = narrow || ui.vh < 860 ? 1 : 2;
     const est = (m) => (narrow ? m.short.length * 0.62 : m.label.length * 0.62 + 3.4) * ui.em * 0.66 + ui.em * 1.6;
     const sorted = this.moments.slice().sort((a, b) => a.rank - b.rank);
     const kept = [[], []];
@@ -230,6 +243,7 @@ export class ExploreBar {
       if (row >= 0) kept[row].push({ x0, x1 });
     }
     setClass(this.momentLayer, 'ph-moments-narrow', narrow);
+    setClass(this.timeline, 'ph-timeline-1row', rows === 1);
   }
 
   /** Histogram of plan.impacts along the track (drawn once per plan / width). */
@@ -281,7 +295,11 @@ export class ExploreBar {
     setClass(this.node, 'ph-out-of-range', t < this.t0 - 1 || t > this.t1 + 1);
     setIcon(this.playBtn._ico, app.time.playing ? 'pause' : 'play');
     for (const b of this.rateBtns) { const on = app.time.playing && app.time.simRate === b._rate; if (b._on !== on) { b._on = on; b.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
-    this.gotoBtn.sync();
+    this.gotoBtn.sync(); this.labelBtn.sync();
     for (const b of this.toggles) b.sync();
+    const menu = this.hud.panelOpen('labels');
+    setClass(this.labelMenu, 'ph-on', menu);
+    if (menu) for (const b of this.labelSwitches) b.sync();
+    setClass(this.node, 'ph-has-doc', !!(this.hud.hasFilm && this.hud.hasFilm()));
   }
 }

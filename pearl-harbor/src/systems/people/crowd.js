@@ -7,34 +7,54 @@
 import * as THREE from 'three';
 import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END, GLSL_LIGHTING } from '../../core/atmosphere.js';
 import { BONE, NBONES, NS, ROWS_PER_CLIP, NCLIPS, bakePoseTexture } from './crowd_clips.js';
-import { DRESS_LIST, PROPS } from './behaviours.js';
+import { DRESS_LIST, DRESS, PROPS } from './behaviours.js';
 
 const TAU = Math.PI * 2;
 const PART = { skin: 0, shirt: 1, trousers: 2, shoes: 3, hat: 4, hair: 5, prop: 6, forearm: 7, shin: 8, headFar: 9 };
 
-/** dress colours (sRGB hex): shirt, trousers, hat, shoes + flags [long sleeves, long trousers, varied shirt, shod]. Order = DRESS_LIST. */
+/** dress colours (sRGB hex): shirt, trousers, hat, shoes + flags [long sleeves, 1 long trousers / 2 skirt, 1 varied shirt / 2 varied cap, shod]. Order = DRESS_LIST. */
 export const DRESS_COLORS = {
   navy_whites:    [0xe6e3d8, 0xe2dfd3, 0xebe8de, 0x1c1b1a, 1, 1, 0, 1],
   skivvies:       [0xe2dfd4, 0xdcd9ce, 0xe6e3d8, 0x8a6a52, 0, 0, 0, 0],
   dungarees:      [0x7f97ad, 0x35435c, 0xe6e3d8, 0x1c1b1a, 1, 1, 0, 1],
-  navy_khaki:     [0xb09a6e, 0xab9568, 0xb09a6e, 0x4a3323, 1, 1, 0, 1],
-  army_khaki:     [0xa8925f, 0xa38d5b, 0xa08a58, 0x4a3323, 1, 1, 0, 1],
-  marine_khaki:   [0xa58d5a, 0xa08856, 0x8f7a4c, 0x3d2a1d, 1, 1, 0, 1],
+  navy_khaki:     [0xb7a680, 0xb2a17a, 0xb7a680, 0x4a3323, 1, 1, 0, 1],
+  army_khaki:     [0xb3a27a, 0xae9d75, 0xa9986f, 0x4a3323, 1, 1, 0, 1],
+  marine_khaki:   [0xb09d72, 0xab986d, 0x8f7a4c, 0x3d2a1d, 1, 1, 0, 1],
   band:           [0xe6e3d8, 0xe2dfd3, 0xebe8de, 0x1c1b1a, 1, 1, 0, 1],
   civilian_m:     [0xa9b4b0, 0x6b6a5e, 0xb9a57c, 0x3a2a20, 0, 1, 1, 1],
-  civilian_f:     [0xb8a8a0, 0xb8a8a0, 0xd8cfb8, 0x4a3a30, 0, 0, 1, 1],
-  jp_deck:        [0xdcd8c8, 0xd6d2c2, 0xdcd8c8, 0x2a2622, 1, 1, 0, 1],
+  civilian_f:     [0xb8a8a0, 0xb8a8a0, 0xd8cfb8, 0x4a3a30, 0, 2, 1, 1],
+  jp_deck:        [0xdcd8c8, 0xd6d2c2, 0xdcd8c8, 0x2a2622, 1, 1, 2, 1],
   jp_aircrew:     [0x5e4a31, 0x66523a, 0x3b2a1c, 0x2a1e16, 1, 1, 0, 1],
-  nurse:          [0xe8e6de, 0xe8e6de, 0xeeece4, 0xdedbd0, 0, 0, 0, 1],
+  nurse:          [0xe8e6de, 0xe8e6de, 0xeeece4, 0xdedbd0, 0, 2, 0, 1],
   dark_uniform:   [0x232a3a, 0x20263a, 0x1e2433, 0x161514, 1, 1, 0, 1],
   officer_whites: [0xe9e6dc, 0xe6e3d8, 0xece9e0, 0xdedbd0, 1, 1, 0, 1],
   coveralls:      [0x54698a, 0x4a5f80, 0x54698a, 0x2a2420, 1, 1, 0, 1],
   pyjamas:        [0x8d7dab, 0x8777a6, 0x8d7dab, 0x8a6a52, 1, 1, 0, 0],
   evening:        [0xe4e1d8, 0x1d1c1e, 0x1d1c1e, 0x141313, 1, 1, 0, 1],
-  army_helmet:    [0xa8925f, 0xa38d5b, 0x4f4d36, 0x4a3323, 1, 1, 0, 1],
+  army_helmet:    [0xb3a27a, 0xae9d75, 0x4f4d36, 0x4a3323, 1, 1, 0, 1],
 };
-const PROP_DIM = { none: [0, 0, 0], cap: [0.2, 0.055, 0.2], rifle: [0.045, 0.075, 1.1], box: [0.42, 0.24, 0.3], instrument: [0.15, 0.15, 0.46], oar: [0.07, 0.05, 3.2], plank: [1.35, 0.05, 0.3], shell: [0.09, 0.09, 0.42], stretcher: [0.56, 0.05, 2.1], hose: [0.07, 0.07, 1.5] };
-const PROP_COL = { none: 0x000000, cap: 0xebe8de, rifle: 0x3a2a1c, box: 0x5d5a3c, instrument: 0xb08a2e, oar: 0x9a8560, plank: 0x7a6a4c, shell: 0xa88a3a, stretcher: 0x8f8560, hose: 0x8a8578 };
+const GUN_PIVOT_Y = 1.36;      // = crowd_clips.js gunnerPose (pedestal head of the machine-gun mount)
+/**
+ * Props: up to three boxes each.  d = size (m), o = centre in prop space (the prop bone: -Z forward), c = colour (sRGB hex, or 'hat' =
+ * the dress's hat colour), m = mode: 0 rides the prop bone, 1 stays upright at the bone's pivot (gun pedestal), 2 stands in the
+ * figure's model space (furniture).
+ */
+export const PROP_PARTS = {
+  none: [],
+  cap: [{ d: [0.2, 0.055, 0.2], c: 'hat' }],
+  rifle: [{ d: [0.03, 0.03, 0.52], o: [0, 0.012, -0.3], c: 0x1d1c1b }, { d: [0.042, 0.062, 0.62], o: [0, 0, 0], c: 0x43301f }, { d: [0.042, 0.115, 0.27], o: [0, -0.03, 0.42], c: 0x43301f }],
+  box: [{ d: [0.42, 0.24, 0.3], c: 0x5d5a3c }],
+  instrument: [{ d: [0.075, 0.075, 0.42], c: 0xb08a2e }, { d: [0.17, 0.17, 0.1], o: [0, 0, -0.25], c: 0xb08a2e }],
+  oar: [{ d: [0.055, 0.05, 3.2], c: 0x9a8560 }, { d: [0.15, 0.025, 0.7], o: [0, 0, -1.3], c: 0x9a8560 }],
+  plank: [{ d: [1.35, 0.05, 0.3], c: 0x7a6a4c }],
+  shell: [{ d: [0.09, 0.09, 0.42], c: 0xa88a3a }],
+  stretcher: [{ d: [0.5, 0.025, 1.85], c: 0x8f8560 }, { d: [0.035, 0.035, 2.3], o: [-0.265, 0, 0], c: 0x6f5a3c }, { d: [0.035, 0.035, 2.3], o: [0.265, 0, 0], c: 0x6f5a3c }],
+  hose: [{ d: [0.07, 0.07, 1.5], c: 0x8a8578 }],
+  mg: [{ d: [0.08, 0.08, 1.12], o: [0, 0.02, -0.5], c: 0x232526 }, { d: [0.13, 0.17, 0.44], o: [0, 0, 0.11], c: 0x2c2e2b }, { d: [0.1, GUN_PIVOT_Y - 0.04, 0.1], o: [0, -GUN_PIVOT_Y / 2 - 0.02, 0], c: 0x565b5e, m: 1 }],
+  handset: [{ d: [0.045, 0.2, 0.05], c: 0x101010 }],
+  desk: [{ d: [1.5, 0.05, 0.78], o: [0, 0.75, -0.66], c: 0x5a4630, m: 2 }, { d: [1.38, 0.72, 0.64], o: [0, 0.36, -0.68], c: 0x3d3122, m: 2 }, { d: [0.42, 0.47, 0.42], o: [0, 0.235, 0.1], c: 0x3d3122, m: 2 }],
+};
+const NSUB = 3;
 
 // ---------------------------------------------------------------------------------------------------------------
 // figure geometry
@@ -55,10 +75,10 @@ function builder() {
       if (capTop) { const r = rings[0], cI = b.v(r[3] || 0, r[0] + (o.dome || 0), r[4] || 0, 0, 1, 0, bone, r[5] != null ? r[5] : part); for (let i = 0; i < n; i++) idx.push(cI, base[0] + (i + 1) % n, base[0] + i); }
       if (capBot) { const L = rings.length - 1, r = rings[L], cI = b.v(r[3] || 0, r[0], r[4] || 0, 0, -1, 0, bone, r[5] != null ? r[5] : part); for (let i = 0; i < n; i++) idx.push(cI, base[L] + i, base[L] + (i + 1) % n); }
     },
-    box(bone, part, x0, x1, y0, y1, z0, z1, yFront) {
+    box(bone, part, x0, x1, y0, y1, z0, z1, yFront, sub = 0) {
       const yf = yFront != null ? yFront : y1, c = [[x0, y0, z0], [x1, y0, z0], [x1, yf, z0], [x0, yf, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, s = P.length / 3;
-      for (const p of c) b.v(p[0], p[1], p[2], (p[0] - cx) / (x1 - x0), (p[1] - cy) / (y1 - y0), (p[2] - cz) / (z1 - z0), bone, part);
+      for (const p of c) b.v(p[0], p[1], p[2], (p[0] - cx) / (x1 - x0), (p[1] - cy) / (y1 - y0), (p[2] - cz) / (z1 - z0), bone, part, sub);
       for (const f of [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]]) idx.push(s + f[0], s + f[1], s + f[2], s + f[0], s + f[2], s + f[3]);
     },
     hat(n) { // unit rings shaped per hat type in the shader: ring 1 brim, 2 crown base, 3 crown top, 4 centre
@@ -95,14 +115,15 @@ export function buildFigureGeometry(level) {
   // trunk
   if (hero) {
     const rot = { rot: Math.PI / 6 };   // hexagons with a flat front and back
-    b.loft(B.pelvis, T.trousers, [[1.09, 0.142, 0.1], [0.98, 0.165, 0.115], [0.85, 0.12, 0.095]], nT, false, true, rot);
-    b.loft(B.torso, T.shirt, [[1.47, 0.09, 0.07], [1.43, 0.2, 0.105], [1.27, 0.176, 0.118], [1.05, 0.145, 0.1]], nT, true, false, rot);
-    b.loft(B.head, T.skin, [[1.7, 0.086, 0.1, 0, -0.012], [1.625, 0.083, 0.096, 0, -0.014], [1.555, 0.062, 0.076, 0, -0.022], [1.45, 0.056, 0.058]], nT, false, false, rot);
-    b.loft(B.head, T.hair, [[1.75, 0.07, 0.082, 0, -0.008], [1.695, 0.089, 0.103, 0, -0.01]], nT, true, false, { rot: Math.PI / 6, dome: 0.02 });
+    b.loft(B.pelvis, T.trousers, [[1.1, 0.15, 0.102], [0.99, 0.17, 0.118], [0.885, 0.16, 0.112]], nT, false, true, rot);     // a hip block the legs emerge from
+    b.loft(B.torso, T.shirt, [[1.475, 0.085, 0.07], [1.435, 0.2, 0.108], [1.28, 0.182, 0.122], [1.06, 0.16, 0.108]], nT, true, false, rot);
+    // head 0.24 m chin to crown, jaw, chin, neck (the back of the skull is coloured as hair in the shader)
+    b.loft(B.head, T.skin, [[1.718, 0.08, 0.098, 0, -0.012], [1.64, 0.085, 0.103, 0, -0.014], [1.57, 0.074, 0.092, 0, -0.022], [1.525, 0.05, 0.064, 0, -0.032], [1.5, 0.056, 0.06, 0, -0.004], [1.43, 0.062, 0.064]], nT, false, false, rot);
+    b.loft(B.head, T.hair, [[1.768, 0.066, 0.08, 0, -0.008], [1.714, 0.084, 0.101, 0, -0.011]], nT, true, false, { rot: Math.PI / 6, dome: 0.018 });
   } else {
-    b.loft(B.pelvis, T.trousers, [[1.08, 0.15, 0.1], [0.86, 0.145, 0.1]], nT, false, true);
-    b.loft(B.torso, T.shirt, [[1.47, 0.09, 0.07], [1.42, 0.18, 0.1], [1.05, 0.14, 0.095]], nT, true, false);
-    b.loft(B.head, T.hair, [[1.76, 0.06, 0.07, 0, -0.01], [1.7, 0.08, 0.092, 0, -0.012, T.skin], [1.55, 0.06, 0.075, 0, -0.018, T.skin]], nT, true, true);
+    b.loft(B.pelvis, T.trousers, [[1.09, 0.15, 0.1], [0.88, 0.158, 0.108]], nT, false, true);
+    b.loft(B.torso, T.shirt, [[1.47, 0.09, 0.07], [1.42, 0.185, 0.104], [1.06, 0.155, 0.1]], nT, true, false);
+    b.loft(B.head, T.hair, [[1.77, 0.06, 0.072, 0, -0.01], [1.7, 0.082, 0.098, 0, -0.012, T.skin], [1.53, 0.058, 0.074, 0, -0.022, T.skin], [1.44, 0.058, 0.06, 0, 0, T.skin]], nT, true, false);
   }
   for (const s of [-1, 1]) {
     const ax = s * 0.195, lx = s * 0.085, ua = s < 0 ? B.uarmL : B.uarmR, ul = s < 0 ? B.ulegL : B.ulegR;
@@ -122,7 +143,7 @@ export function buildFigureGeometry(level) {
     }
   }
   b.hat(hero ? 6 : 4);
-  b.box(B.prop, T.prop, -0.5, 0.5, -0.5, 0.5, -0.5, 0.5);
+  for (let k = 0; k < NSUB; k++) b.box(B.prop, T.prop, -0.5, 0.5, -0.5, 0.5, -0.5, 0.5, undefined, k);     // prop: three boxes shaped per prop type in the shader
   return b.geometry();
 }
 
@@ -136,8 +157,45 @@ const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
 const HAT_R = [[0, 0, 0], [0.108, 0.094, 0.078], [0.168, 0.1, 0.062], [0.1, 0.097, 0.086], [0.098, 0.1, 0.075], [0.172, 0.092, 0.076], [0.072, 0.072, 0.064]];
 const HAT_H = [[-0.1, -0.1, -0.1], [0.042, -0.005, 0.07], [-0.012, 0.012, 0.066], [-0.012, -0.01, 0.058], [-0.1, -0.02, 0.05], [-0.004, 0.002, 0.082], [0.02, 0.02, 0.06]];
 
+// props: per prop type NSUB boxes (size + mode, centre, colour)
+const propTab = (f) => PROPS.flatMap((n) => { const P = PROP_PARTS[n] || []; return Array.from({ length: NSUB }, (_, k) => f(P[k] || { d: [0, 0, 0] })); });
+const GL_PROP_DIM = propTab((q) => `vec4(${q.d.map((v) => v.toFixed(4)).join(',')},${(q.m || 0).toFixed(1)})`).join(',');
+const GL_PROP_OFF = propTab((q) => glVec3(q.o || [0, 0, 0])).join(',');
+const GL_PROP_COL = propTab((q) => (q.c === 'hat' ? 'vec3(-1.0)' : glVec3(lin(q.c || 0)))).join(',');
+
+// sun / moon shadow map of the sky system's key light (a DirectionalLight) + the cloud-shadow hook: shared by figures and decals.
+// The lookup point is pushed half a metre toward the light instead of along the normal, so the edge of a cast shadow does not move.
+const SHADOW_VERT_PARS = /* glsl */`
+#include <shadowmap_pars_vertex>
+${GLSL_LIGHTING}
+`;
+const SHADOW_VERT = /* glsl */`
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  {
+    vec3 keyDir = dot( uSunColor, vec3( 1.0 ) ) >= dot( uMoonColor, vec3( 1.0 ) ) ? uSunDir : uMoonDir;
+    vDirectionalShadowCoord[ 0 ] = directionalShadowMatrix[ 0 ] * ( worldPosition + vec4( keyDir * 0.5, 0.0 ) );
+  }
+#endif
+`;
+const SHADOW_FRAG_PARS = /* glsl */`
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${GLSL_LIGHTING}
+// fraction of the direct sun / moon light that reaches this fragment (shadow map x cloud shadows)
+float phDirect() {
+  float vis = getShadowMask();
+  #if defined( USE_FOG ) && defined( PH_CLOUD_SHADOW )
+    vis *= phCloudShadow( vFogViewPos );
+  #endif
+  return vis;
+}
+`;
+
 const VERT = /* glsl */`
 ${VERT_PARS}
+${SHADOW_VERT_PARS}
 uniform sampler2D uPose;
 uniform vec3 uDress[${ND * 4}];
 uniform vec4 uDressFlags[${ND}];
@@ -147,8 +205,9 @@ attribute vec4 iPos; attribute vec4 iQuat; attribute vec4 iAnim; attribute vec4 
 varying vec3 vNormal; varying vec3 vColor; varying float vSub;
 const vec3 HAT_R[7] = vec3[7](${HAT_R.map(glVec3).join(',')});
 const vec3 HAT_H[7] = vec3[7](${HAT_H.map(glVec3).join(',')});
-const vec3 PROP_DIM[${NP}] = vec3[${NP}](${PROPS.map((n) => glVec3(PROP_DIM[n])).join(',')});
-const vec3 PROP_COL[${NP}] = vec3[${NP}](${PROPS.map((n) => glVec3(lin(PROP_COL[n]))).join(',')});
+const vec4 PROP_DIM[${NP * NSUB}] = vec4[${NP * NSUB}](${GL_PROP_DIM});
+const vec3 PROP_OFF[${NP * NSUB}] = vec3[${NP * NSUB}](${GL_PROP_OFF});
+const vec3 PROP_COL[${NP * NSUB}] = vec3[${NP * NSUB}](${GL_PROP_COL});
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void boneAt(float clip, float ph, int bone, out vec4 q, out vec4 tr) {
   float fr = clamp(ph, 0.0, 1.0) * ${NS}.0, f0 = min(floor(fr), ${NS - 1}.0), f = fr - f0;
@@ -162,17 +221,30 @@ void main() {
   int bone = int(aInfo.x + 0.5), part = int(aInfo.y + 0.5);
   int hat = int(mod(iMisc.z, 16.0) + 0.5), prop = int(floor(iMisc.z / 16.0) + 0.5), dress = int(iMisc.y + 0.5);
   vec3 rest = position, nrm = normal;
-  if (aInfo.z > 0.5) {
+  float mode = 0.0; int pk = 0;
+  if (part == 4) {
     vec3 R = HAT_R[hat], Hh = HAT_H[hat];
     float r = aInfo.z < 1.5 ? R.x : aInfo.z < 2.5 ? R.y : aInfo.z < 3.5 ? R.z : 0.0, h = aInfo.z < 1.5 ? Hh.x : aInfo.z < 2.5 ? Hh.y : Hh.z;
     rest = vec3(position.x * r, 1.705 + h, position.z * r * 1.13 - 0.012);
+  } else if (part == 5 && hat > 0) {
+    rest = vec3(position.x * 0.96, min(position.y, 1.7 + (position.y - 1.7) * 0.25), position.z * 0.96);     // hair flattened under headgear
+  } else if (part == 7 && uDressFlags[dress].x > 0.5) {
+    float cx = sign(position.x) * 0.195; rest = vec3(cx + (position.x - cx) * 1.2, position.y, position.z * 1.2);       // sleeve
+  } else if (part == 8 && uDressFlags[dress].y > 0.5 && uDressFlags[dress].y < 1.5) {
+    float cx = sign(position.x) * 0.085, k = mix(1.12, 1.6, smoothstep(0.5, 0.1, position.y)); rest = vec3(cx + (position.x - cx) * k, position.y, position.z * k);   // trouser leg (bell-bottomed)
+  } else if (part == 2 && uDressFlags[dress].y > 1.5 && position.y < 0.96) {
+    float cx = sign(position.x) * 0.085, k = mix(1.5, 2.3, smoothstep(0.95, 0.5, position.y)); rest = vec3(cx + (position.x - cx) * k, position.y, position.z * k * 0.92);   // skirt
+  } else if (part == 6) {
+    pk = prop * ${NSUB} + int(aInfo.z + 0.5);
+    rest = position * PROP_DIM[pk].xyz + PROP_OFF[pk]; mode = PROP_DIM[pk].w;
   }
-  if (part == 6) rest = position * PROP_DIM[prop];
   vec4 qa, ta; boneAt(iAnim.x, iAnim.y, bone, qa, ta);
-  vec3 p = qrot(qa, rest * ta.w) + ta.xyz, n = qrot(qa, nrm);
+  vec3 p = mode < 0.5 ? qrot(qa, rest * ta.w) + ta.xyz : rest * ta.w + (mode < 1.5 ? ta.xyz : vec3(0.0));
+  vec3 n = mode < 0.5 ? qrot(qa, nrm) : nrm;
   if (iMisc.x > 0.004) {
     vec4 qb, tb; boneAt(iAnim.z, iAnim.w, bone, qb, tb);
-    p = mix(p, qrot(qb, rest * tb.w) + tb.xyz, iMisc.x); n = mix(n, qrot(qb, nrm), iMisc.x);
+    vec3 p2 = mode < 0.5 ? qrot(qb, rest * tb.w) + tb.xyz : rest * tb.w + (mode < 1.5 ? tb.xyz : vec3(0.0));
+    p = mix(p, p2, iMisc.x); n = mix(n, mode < 0.5 ? qrot(qb, nrm) : nrm, iMisc.x);
   }
   p = qrot(iQuat, p * iPos.w);
   if (uFat > 0.0) { // far figures: thicken as they shrink toward a pixel so that a distant crowd does not sparkle away
@@ -185,55 +257,85 @@ void main() {
   vec4 fl = uDressFlags[dress];
   vec3 shirt = uDress[dress * 4], trousers = uDress[dress * 4 + 1], hatc = uDress[dress * 4 + 2], shoes = uDress[dress * 4 + 3];
   float v = iAux.z;
-  if (fl.z > 0.5) { vec3 hue = 0.5 + 0.5 * cos(6.2832 * (v * 3.0 + vec3(0.0, 0.33, 0.67))); shirt = mix(shirt, hue * hue, 0.42) * (0.55 + 0.6 * fract(v * 5.3)); if (fl.y < 0.5) trousers = shirt; }
+  if (fl.z > 0.5 && fl.z < 1.5) { vec3 hue = 0.5 + 0.5 * cos(6.2832 * (v * 3.0 + vec3(0.0, 0.33, 0.67))); shirt = mix(shirt, hue * hue, 0.42) * (0.55 + 0.6 * fract(v * 5.3)); if (fl.y < 0.5 || fl.y > 1.5) trousers = shirt; }
+  if (fl.z > 1.5) { float hc = fract(v * 11.3); hatc = hc < 0.56 ? hatc : hc < 0.7 ? vec3(0.42, 0.34, 0.2) : hc < 0.83 ? vec3(0.42, 0.045, 0.035) : hc < 0.93 ? vec3(0.6, 0.47, 0.05) : vec3(0.04, 0.1, 0.3); }   // carrier deck crews: coloured caps
+  if (hat == 2) hatc = (dress == ${DRESS.army_khaki.id} || dress == ${DRESS.marine_khaki.id} || dress == ${DRESS.army_helmet.id}) ? vec3(0.066, 0.064, 0.036) : vec3(0.1, 0.115, 0.13);   // M1917 steel helmet: olive drab (Army, Marines) or Navy grey
+  if (hat == 5 && fl.z < 0.5) hatc = vec3(0.3, 0.22, 0.11);                          // campaign / field hat: olive drab felt
   vec3 skin = mix(vec3(0.62, 0.36, 0.24), vec3(0.2, 0.1, 0.06), smoothstep(0.55, 1.0, iAux.y)) * (0.85 + 0.3 * fract(iAux.y * 9.1));
   vec3 hair = mix(vec3(0.03, 0.022, 0.016), vec3(0.16, 0.1, 0.05), step(0.8, fract(v * 3.7)));
+  vec3 pc = PROP_COL[pk];
   vec3 col = part == 0 ? skin : part == 1 ? shirt : part == 2 ? trousers : part == 3 ? (fl.w > 0.5 ? shoes : skin) : part == 4 ? hatc : part == 5 ? hair
-    : part == 6 ? (prop == 1 ? hatc : PROP_COL[prop]) : part == 7 ? (fl.x > 0.5 ? shirt : skin) : part == 8 ? (fl.y > 0.5 ? trousers : skin) : (hat > 0 ? hatc : hair);
-  col *= 0.93 + 0.14 * fract(v * 7.7);
+    : part == 6 ? (pc.x < 0.0 ? hatc : pc) : part == 7 ? (fl.x > 0.5 ? shirt : skin) : part == 8 ? (fl.y > 0.5 && fl.y < 1.5 ? trousers : skin) : (hat > 0 ? hatc : hair);
+  if (part == 0 && bone == ${BONE.head} && normal.z > 0.25 && position.y > 1.6) col = hair;      // the back of the head
+  if (part != 6) col *= 0.93 + 0.14 * fract(v * 7.7);
   col = mix(col, vec3(0.012, 0.011, 0.01), iAux.x * (part == 6 ? 0.3 : 0.93));
   vColor = col;
-  vec4 mvPosition = modelViewMatrix * vec4(p + iPos.xyz, 1.0);
+  vec4 worldPosition = modelMatrix * vec4(p + iPos.xyz, 1.0);
+  vec4 mvPosition = viewMatrix * worldPosition;
   gl_Position = projectionMatrix * mvPosition;
+  ${SHADOW_VERT}
   ${VERT_END}
 }`;
 const FRAG = /* glsl */`
 ${FRAG_PARS}
-${GLSL_LIGHTING}
+${SHADOW_FRAG_PARS}
 varying vec3 vNormal; varying vec3 vColor; varying float vSub;
 void main() {
   if (vSub < 0.0) discard;
   ${FRAG_BEGIN}
   vec3 n = normalize(vNormal);
-  vec3 col = vColor * phIrradianceWrap(n, 0.22);
+  const float w = 0.22;
+  float sN = max((dot(n, uSunDir) + w) / (1.0 + w), 0.0), mN = max((dot(n, uMoonDir) + w) / (1.0 + w), 0.0);
+  vec3 col = vColor * ((uSunColor * sN + uMoonColor * mN) * phDirect() + phAmbient(n));
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
 }`;
 
+// ground decals.  iD0: foot point (xyz) + width (m);  iD1: type (0 standing man's shadow, 1 water ripple, 2 low blob), alpha, seed,
+// length (m);  iD2: unit direction of the shadow in the surface;  iD3: surface normal (a deck that lists carries its shadows with it).
 const DECAL_VERT = /* glsl */`
 ${VERT_PARS}
-attribute vec4 iD0; attribute vec4 iD1;
-varying vec2 vUv; varying vec3 vK;
+${SHADOW_VERT_PARS}
+attribute vec4 iD0; attribute vec4 iD1; attribute vec4 iD2; attribute vec4 iD3;
+varying vec4 vUv; varying vec3 vK;
 void main() {
-  vUv = position.xz; vK = vec3(iD1.x, iD1.z, iD1.w);
-  float c = cos(iD1.y), s = sin(iD1.y);
-  vec2 q = vec2(position.x * iD0.w * iD1.w + (iD1.x < 0.5 ? 0.5 * iD0.w * iD1.w - 0.12 : 0.0), position.z * iD0.w);
-  vec4 mvPosition = modelViewMatrix * vec4(iD0.x + q.x * c - q.y * s, iD0.y, iD0.z + q.x * s + q.y * c, 1.0);
+  vec3 n = iD3.xyz, u = iD2.xyz, v = cross(n, u);
+  float len = iD1.w, w = iD0.w, a, c = position.z * w;
+  if (iD1.x > 0.5 && iD1.x < 1.5) a = position.x * w; else a = (position.x + 0.5) * (len + 0.7) - 0.35;
+  vUv = vec4(a, c, len, w); vK = iD1.xyz;
+  vec4 worldPosition = modelMatrix * vec4(iD0.xyz + u * a + v * c, 1.0);
+  vec4 mvPosition = viewMatrix * worldPosition;
   gl_Position = projectionMatrix * mvPosition;
+  ${SHADOW_VERT}
   ${VERT_END}
 }`;
 const DECAL_FRAG = /* glsl */`
 ${FRAG_PARS}
-${GLSL_LIGHTING}
+${SHADOW_FRAG_PARS}
 uniform float uTime;
-varying vec2 vUv; varying vec3 vK;
+varying vec4 vUv; varying vec3 vK;
 void main() {
   ${FRAG_BEGIN}
-  float r = length(vUv) * 2.0;
-  if (r > 1.0) discard;
-  vec3 col; float a;
-  if (vK.x < 0.5) { a = vK.y * pow(1.0 - r, 0.8) * 1.3; col = vec3(0.0); }
-  else { float w = 0.5 + 0.5 * sin(r * 11.0 - uTime * 3.2 + vK.z * 40.0); a = vK.y * w * w * smoothstep(1.0, 0.55, r) * smoothstep(0.12, 0.4, r); col = vec3(0.75) * phIrradiance(vec3(0.0, 1.0, 0.0)); }
+  vec3 col = vec3(0.0); float a;
+  if (vK.x < 0.5) {
+    // the shadow of a standing man: legs, trunk, shoulders, neck, head - sharp at the feet, softer toward the head
+    float s = vUv.x / max(vUv.z, 0.05), x = abs(vUv.y);
+    float hw = s < 0.47 ? mix(0.125, 0.165, s / 0.47) : s < 0.8 ? mix(0.165, 0.21, (s - 0.47) / 0.33) : s < 0.855 ? mix(0.21, 0.06, (s - 0.8) / 0.055) : 0.06;
+    float hd = 1.0 - (s - 0.925) * (s - 0.925) / 0.0064;
+    if (s > 0.84) hw = max(s < 0.9 ? hw : 0.0, hd > 0.0 ? 0.105 * sqrt(hd) : 0.0);
+    float soft = 0.03 + 0.03 * s * min(vUv.z, 6.0);
+    a = smoothstep(hw + soft, hw - 0.5 * soft, x) * smoothstep(-0.1, 0.03, vUv.x) * step(s, 1.01);
+    a *= vK.y * phDirect();
+  } else if (vK.x < 1.5) {
+    float r = length(vUv.xy) * 2.0 / vUv.w;
+    float wv = 0.5 + 0.5 * sin(r * 11.0 - uTime * 3.2 + vK.z * 40.0);
+    a = r > 1.0 ? 0.0 : vK.y * wv * wv * smoothstep(1.0, 0.55, r) * smoothstep(0.12, 0.4, r);
+    col = vec3(0.75) * phIrradiance(vec3(0.0, 1.0, 0.0));
+  } else {
+    float r = length(vec2((vUv.x - 0.5 * vUv.z) / (0.5 * vUv.z + 0.3), vUv.y * 2.0 / vUv.w));
+    a = vK.y * (1.0 - smoothstep(0.5, 1.0, r)) * phDirect();
+  }
+  if (a < 0.004) discard;
   gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
   ${FRAG_END}
 }`;
@@ -300,21 +402,22 @@ export function createCrowd(app, o = {}) {
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   const dress = new Float32Array(ND * 12), flags = new Float32Array(ND * 4);
   DRESS_LIST.forEach((n, i) => { const d = DRESS_COLORS[n]; for (let k = 0; k < 4; k++) dress.set(lin(d[k]), i * 12 + k * 3); flags.set(d.slice(4, 8), i * 4); });
-  const mkMat = (fat) => new THREE.ShaderMaterial({ name: 'ph-crowd', uniforms: app.makeUniforms({ uPose: { value: tex }, uDress: { value: dress }, uDressFlags: { value: flags }, uFat: { value: fat } }), vertexShader: VERT, fragmentShader: FRAG, fog: true, side: THREE.DoubleSide });
+  const lit = (u) => Object.assign(app.makeUniforms(u), THREE.UniformsUtils.clone(THREE.UniformsLib.lights));      // lights: true -> the renderer feeds the key light's shadow map
+  const mkMat = (fat) => new THREE.ShaderMaterial({ name: 'ph-crowd', uniforms: lit({ uPose: { value: tex }, uDress: { value: dress }, uDressFlags: { value: flags }, uFat: { value: fat } }), vertexShader: VERT, fragmentShader: FRAG, fog: true, lights: true, side: THREE.DoubleSide });
   const mat = mkMat(0), matFar = mkMat(1);
   const root = new THREE.Group(); root.name = 'people';
   const levels = [0, 1, 2].map((lv) => {
     const g = buildFigureGeometry(lv), L = { g, n: 0, cap: caps[lv], tris: g.userData.triangles };
     L.pos = inst(g, 'iPos', L.cap); L.quat = inst(g, 'iQuat', L.cap); L.anim = inst(g, 'iAnim', L.cap); L.misc = inst(g, 'iMisc', L.cap); L.aux = inst(g, 'iAux', L.cap);
-    L.mesh = new THREE.Mesh(g, lv === 2 ? matFar : mat); L.mesh.frustumCulled = false; L.mesh.name = 'people-lod' + lv; g.instanceCount = 0; root.add(L.mesh);
+    L.mesh = new THREE.Mesh(g, lv === 2 ? matFar : mat); L.mesh.frustumCulled = false; L.mesh.receiveShadow = true; L.mesh.name = 'people-lod' + lv; g.instanceCount = 0; root.add(L.mesh);
     return L;
   });
   // decals
   const dg = new THREE.InstancedBufferGeometry();
   dg.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5], 3)); dg.setIndex([0, 2, 1, 0, 3, 2]);
-  const dcap = Math.min(cap, 1400), d0 = inst(dg, 'iD0', dcap), d1 = inst(dg, 'iD1', dcap);
-  const dmat = new THREE.ShaderMaterial({ name: 'ph-crowd-decal', uniforms: app.makeUniforms({}), vertexShader: DECAL_VERT, fragmentShader: DECAL_FRAG, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const decals = new THREE.Mesh(dg, dmat); decals.frustumCulled = false; decals.renderOrder = 3; decals.name = 'people-decals'; dg.instanceCount = 0; root.add(decals);
+  const dcap = Math.min(cap, 1400), d0 = inst(dg, 'iD0', dcap), d1 = inst(dg, 'iD1', dcap), d2 = inst(dg, 'iD2', dcap), d3 = inst(dg, 'iD3', dcap);
+  const dmat = new THREE.ShaderMaterial({ name: 'ph-crowd-decal', uniforms: lit({}), vertexShader: DECAL_VERT, fragmentShader: DECAL_FRAG, fog: true, lights: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const decals = new THREE.Mesh(dg, dmat); decals.frustumCulled = false; decals.receiveShadow = true; decals.renderOrder = 3; decals.name = 'people-decals'; dg.instanceCount = 0; root.add(decals);
   // boats
   const bg = boatGeometry(), bcap = 64, b0 = inst(bg, 'iB0', bcap), b1 = inst(bg, 'iB1', bcap);
   const bmat = new THREE.ShaderMaterial({ name: 'ph-crowd-boat', uniforms: app.makeUniforms({}), vertexShader: BOAT_VERT, fragmentShader: BOAT_FRAG, fog: true, side: THREE.DoubleSide });
@@ -337,9 +440,11 @@ export function createCrowd(app, o = {}) {
       x[i] = O.oil; x[i + 1] = p.skin; x[i + 2] = p.v; x[i + 3] = O.water > 0 ? 1 : 0;
       return true;
     },
-    decal(type, x, y, z, size, yaw, alpha, stretch) {
-      if (nd >= dcap) return; const i = nd++ * 4, a = d0.array, b = d1.array;
-      a[i] = x - ax; a[i + 1] = y - ay; a[i + 2] = z - az; a[i + 3] = size; b[i] = type; b[i + 1] = yaw; b[i + 2] = alpha; b[i + 3] = stretch;
+    /** type 0 standing shadow / 1 ripple / 2 low blob; (x, y, z) foot point; width, length (m); (ux, uy, uz) unit direction in the surface; (nx, ny, nz) surface normal */
+    decal(type, x, y, z, width, alpha, seed, len, ux, uy, uz, nx, ny, nz) {
+      if (nd >= dcap) return; const i = nd++ * 4, a = d0.array, b = d1.array, c = d2.array, d = d3.array;
+      a[i] = x - ax; a[i + 1] = y - ay; a[i + 2] = z - az; a[i + 3] = width; b[i] = type; b[i + 1] = alpha; b[i + 2] = seed; b[i + 3] = len;
+      c[i] = ux; c[i + 1] = uy; c[i + 2] = uz; d[i] = nx; d[i + 1] = ny; d[i + 2] = nz;
     },
     boat(x, y, z, length, heading) {
       if (nb >= bcap) return; const i = nb++ * 4;
@@ -351,7 +456,7 @@ export function createCrowd(app, o = {}) {
         L.g.instanceCount = L.n; L.mesh.visible = L.n > 0;
         if (L.n) { for (const at of [L.pos, L.quat, L.anim, L.misc, L.aux]) { at.clearUpdateRanges(); at.addUpdateRange(0, L.n * 4); at.needsUpdate = true; } tris += L.n * L.tris; calls++; }
       }
-      dg.instanceCount = nd; decals.visible = nd > 0; if (nd) { for (const at of [d0, d1]) { at.clearUpdateRanges(); at.addUpdateRange(0, nd * 4); at.needsUpdate = true; } calls++; tris += nd * 2; }
+      dg.instanceCount = nd; decals.visible = nd > 0; if (nd) { for (const at of [d0, d1, d2, d3]) { at.clearUpdateRanges(); at.addUpdateRange(0, nd * 4); at.needsUpdate = true; } calls++; tris += nd * 2; }
       bg.instanceCount = nb; boats.visible = nb > 0; if (nb) { for (const at of [b0, b1]) { at.clearUpdateRanges(); at.addUpdateRange(0, nb * 4); at.needsUpdate = true; } calls++; tris += nb * bg.userData.triangles; }
       const s = crowd.stats; s.hero = levels[0].n; s.mid = levels[1].n; s.far = levels[2].n; s.decals = nd; s.boats = nb; s.triangles = tris; s.calls = calls;
     },

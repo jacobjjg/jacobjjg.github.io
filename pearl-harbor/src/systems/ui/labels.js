@@ -1,17 +1,63 @@
-// Entity labels: name + small secondary line, a thin leader line down to the projected position.
-// Pooled (<= 40 nodes), de-cluttered by priority with hysteresis, positioned with transforms only.
+// Entity labels: name + optional secondary line, a thin leader line down to the projected position.
+// Pooled DOM (<= 28 nodes), positioned with transforms only, de-cluttered with hysteresis.
+//
+// Explore mode ("auto") follows a priority model, tunables in constants.js LABELS:
+//   1. class toggles: ships / aircraft / places / people (settings lblShips ...);
+//   2. a visibility rule per kind - ships by projected size (capital ships from afar, destroyers and
+//      auxiliaries only close up); places by rank and by how far they are from what the camera looks at;
+//      vignettes only within their own camera-hint distance; one label per air unit, individual aircraft
+//      only when close; everything fades in / out across its threshold instead of popping;
+//   3. the best `max` (12, fewer on small screens) by priority, size on screen and closeness to the centre,
+//      with a quota per class so one class cannot crowd out the others;
+//   4. collision avoidance: four stacking levels on either side of the anchor, otherwise suppressed.
+// Documentary labels (director state.labels), the selection and the followed entity are always shown.
+// The registry is scanned in slices (SLICE entities per frame); nothing is scanned while time and camera stand still.
 import * as THREE from 'three';
 import { el, setText } from './dom.js';
 import { ui } from './state.js';
-import { LABEL_RULES } from './constants.js';
-import { labelName, subLine, labelPriority, isLeader, sideOf } from './describe.js';
+import { LABELS, PLACES } from './constants.js';
+import { labelName, subLine, shipTypeKey, isLeader } from './describe.js';
+import { isVignette, isAirUnit } from './titles.js';
 
-const MAX = 40;
-const SLICE = 110;            // registry entities examined per frame by the background scan (explore mode)
+const MAX = 28;               // pool size: 12 automatic + documentary / selection + labels still fading out
+const SLICE = 96;             // registry entities examined per frame by the background scan
 const LEVELS = 4;
 const _p = new THREE.Vector3();
 const _o = { x: 0, y: 0, depth: 0, visible: false };
+const NO_RECTS = [];
+const ALL_CLASSES = { ships: true, aircraft: true, places: true, people: true };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const SHIP_PRI = { CV: 90, BB: 86, CA: 60, CL: 58, DD: 34, SS: 30, AUX: 26 };
+const PLACE_PRI = { 1: 72, 2: 50, 3: 30 };
+
+/** Static description of an entity for the label model (built once per registry change). */
+export function labelMeta(e) {
+  if (e.kind === 'ship') { const k = shipTypeKey(e); return { e, cls: 'ships', type: 'ship', pri: SHIP_PRI[k] + (e.info && e.info.flagship ? 3 : 0), minPx: LABELS.shipPx[k] || 20 }; }
+  if (e.kind === 'place') {
+    const c = PLACES[e.id], rank = c ? c.rank : (e.info && Number.isFinite(e.info.rank) ? Math.max(1, Math.min(4, e.info.rank)) : 3);
+    return rank >= 4 ? null : { e, cls: 'places', type: 'place', pri: PLACE_PRI[rank], rank };
+  }
+  if (e.kind === 'aircraft') return { e, cls: 'aircraft', type: 'aircraft', pri: isLeader(e) ? 58 : 52 };
+  if (e.kind === 'group') {
+    if (isVignette(e)) { const c = e.info && e.info.camera; return { e, cls: 'people', type: 'vignette', pri: 76, hint: (c && Number.isFinite(c.dist) ? c.dist : LABELS.vignetteDefault) }; }
+    if (isAirUnit(e)) return { e, cls: 'aircraft', type: 'unit', pri: 42 };
+    return { e, cls: 'aircraft', type: 'unit', pri: 36 };          // other formations (radar contact ...)
+  }
+  if (e.kind === 'person') return { e, cls: 'people', type: 'person', pri: 60, hint: 25 };
+  return null;
+}
+
+/** 0..1: how strongly an entity qualifies for a label right now (0 = not at all).  dist = metres from the camera. */
+export function visibility(m, dist, px, reach) {
+  switch (m.type) {
+    case 'ship': return smooth(m.minPx * 0.85, m.minPx * 1.25, px);
+    case 'place': { const lim = Math.max(LABELS.placeMin[m.rank], LABELS.placeReach[m.rank] * reach); return 1 - smooth(lim * 0.85, lim * 1.1, dist); }
+    case 'vignette': case 'person': { const lim = Math.max(m.hint * LABELS.vignetteReach, LABELS.vignetteMin); return 1 - smooth(lim * 0.8, lim, dist); }
+    case 'unit': return smooth(LABELS.aircraftNear * 1.1, LABELS.aircraftNear * 1.7, dist) * (1 - smooth(LABELS.unitMax * 0.8, LABELS.unitMax, dist)) * smooth(LABELS.unitPx * 0.8, LABELS.unitPx * 1.4, px);
+    case 'aircraft': return Math.max(1 - smooth(LABELS.aircraftNear * 0.8, LABELS.aircraftNear, dist), smooth(LABELS.aircraftPx * 0.85, LABELS.aircraftPx * 1.25, px));
+    default: return 0;
+  }
+}
 
 export class Labels {
   constructor(app, layer, proj) {
@@ -19,11 +65,15 @@ export class Labels {
     this.pool = [];
     this.active = new Map();     // id -> record
     this.order = [];             // records sorted by priority (rebuilt when the set changes)
-    this.cand = new Map();       // explore scan: id -> { e, score, px }
-    this.scanList = []; this.scanPos = 0; this.autoIds = []; this.autoPri = new Map();
+    this.meta = new Map();       // id -> static description
+    this.scanList = []; this.scanPos = 0; this.regSize = -1;
+    this.cand = [];              // candidates of the pass in progress
+    this.auto = [];              // published result of the last pass: [{ id, pri, sub }]
+    this.reach = 2000; this.sig = '';
     this.ctx = document.createElement('canvas').getContext('2d');
     this.metricsEm = 0;
     this.wanted = new Map();     // id -> { pri, name, sub, forced }
+    this.stats = { scanned: 0, shown: 0, passes: 0 };
   }
 
   _metrics() {
@@ -46,7 +96,7 @@ export class Labels {
     r.w = Math.ceil(w + this.padX * 2) + 6;
     r.h = Math.ceil(this.rowName + (r.sub ? this.rowSub : 0) + this.padY * 2);
     r.text.style.width = `${r.w}px`; r.text.style.height = `${r.h}px`;
-    r.tt = '';
+    r.tt = ''; r.tl = '';
     r.measured = true;
   }
 
@@ -88,44 +138,79 @@ export class Labels {
     this.pool.push(r);
   }
 
-  /** Background scan of the registry (explore mode): a slice per frame, a fresh top-N after each full pass. */
-  _scan(app, t, maxAuto) {
-    const proj = this.proj;
-    if (this.scanPos >= this.scanList.length) {
-      // pass complete -> publish the best candidates, start the next pass
-      if (this.scanList.length || this.cand.size) {
-        const arr = [...this.cand.values()].sort((a, b) => b.score - a.score || (a.e.id < b.e.id ? -1 : 1));
-        this.autoIds = arr.slice(0, maxAuto).map((c) => c.e.id);
-        this.autoPri.clear();
-        for (const c of arr.slice(0, maxAuto)) this.autoPri.set(c.e.id, c.pri);
-      }
-      this.cand.clear();
-      this.scanList = [...app.registry.byId.values()];
-      this.scanPos = 0;
+  _reindex(app) {
+    this.regSize = app.registry.byId.size;
+    this.meta.clear(); this.scanList.length = 0;
+    const byId = app.plan && app.plan.flightById;
+    for (const e of app.registry.byId.values()) {
+      const m = labelMeta(e);
+      if (!m) continue;
+      // aircraft and air units are named only while airborne: keep the flight whose phase says so (the unit's leader)
+      if (m.type === 'aircraft') m.flight = (byId && byId.get(e.id)) || e;
+      else if (m.type === 'unit') { const lid = (e.group && e.group.leaderId) || (e.info && e.info.leaderId); m.flight = lid ? ((byId && byId.get(lid)) || app.registry.get(lid)) : null; }
+      this.meta.set(e.id, m); this.scanList.push(m);
     }
-    const end = ui.instant ? this.scanList.length : Math.min(this.scanList.length, this.scanPos + SLICE);
-    const cx = proj.w / 2, cy = proj.h / 2, norm = 1 / Math.max(1, cx * cx + cy * cy);
+    this.scanPos = 0; this.cand.length = 0; this.sig = '';
+  }
+
+  /** Distance from the camera to what it is looking at (sea-level plane; a multiple of the height when looking at the horizon). */
+  _reach() {
+    const proj = this.proj, y = Math.max(2, proj.cam.y), down = -proj.fwd.y;
+    return Math.min(250000, Math.max(250, down > 0.03 ? y / down : y * 30));
+  }
+
+  /**
+   * Background scan (explore mode): a slice of the registry per frame; after each full pass the best candidates are
+   * published.  Nothing is scanned while sim time, camera and switches are unchanged since the last finished pass.
+   */
+  _scan(app, t, maxAuto, classes) {
+    const proj = this.proj, list = this.scanList;
+    if (this.scanPos === 0) {
+      const c = proj.cam, f = proj.fwd;
+      const sig = `${t.toFixed(2)}|${c.x.toFixed(1)},${c.y.toFixed(1)},${c.z.toFixed(1)}|${f.x.toFixed(4)},${f.y.toFixed(4)},${f.z.toFixed(4)}|${proj.tanY.toFixed(4)}|${proj.w}x${proj.h}|${maxAuto}|${classes.ships ? 1 : 0}${classes.aircraft ? 1 : 0}${classes.places ? 1 : 0}${classes.people ? 1 : 0}|${this.active.size}`;
+      if (sig === this.sig) return;
+      this.pendingSig = sig;
+      this.reach = this._reach();
+      this.cand.length = 0;
+    }
+    const end = ui.instant ? list.length : Math.min(list.length, this.scanPos + SLICE);
+    const cx = proj.w / 2, cy = proj.h / 2, norm = 1 / Math.max(1, cx * cx + cy * cy), cam = proj.cam, reach = this.reach;
     for (let i = this.scanPos; i < end; i++) {
-      const e = this.scanList[i];
-      const rule = LABEL_RULES[e.kind];
-      if (!rule) continue;
+      const m = list[i], e = m.e;
+      if (!classes[m.cls]) continue;
       try {
         if (e.isActive && !e.isActive(t)) continue;
         e.getPosition(t, _p);
       } catch (err) { continue; }
       proj.project(_p, _o);
       if (!_o.visible) continue;
+      const dx = _p.x - cam.x, dy = _p.y - cam.y, dz = _p.z - cam.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const px = (e.radius || 10) * proj.fy / _o.depth;
-      let minPx = rule.minPx;
-      if (e.kind === 'aircraft' && !isLeader(e)) minPx = 16;       // wingmen are named only in close-up
-      if (px < minPx * 0.85) continue;
-      const pri = labelPriority(e);
-      const dx = _o.x - cx, dy = _o.y - cy;
-      const score = pri * (0.55 + 0.45 * Math.min(px / 30, 1)) - (dx * dx + dy * dy) * norm * 14 + (this.active.has(e.id) ? 4 : 0);
-      this.cand.set(e.id, { e, score, pri, px });
+      const vis = visibility(m, dist, px, reach);
+      if (vis < 0.06) continue;
+      if (m.flight && typeof m.flight.state === 'function') {
+        let ph = null;
+        try { ph = m.flight.state(t).phase; } catch (err) { ph = null; }
+        if (ph === 'deck' || ph === 'gone') continue;                 // parked, on a flight deck, or no longer there
+      }
+      const sx = _o.x - cx, sy = _o.y - cy, was = this.active.get(e.id);
+      const score = m.pri * (0.6 + 0.4 * Math.min(px / 40, 1)) * (0.5 + 0.5 * vis) - (sx * sx + sy * sy) * norm * 18 + (was && was.alpha > 0.2 ? 5 : 0);
+      this.cand.push({ id: e.id, m, score, sub: px >= LABELS.subPx * (was && was.sub ? 0.8 : 1) || m.type === 'unit' });
     }
+    this.stats.scanned += end - this.scanPos;
     this.scanPos = end;
-    if (ui.instant && this.scanPos >= this.scanList.length && !this._instantDone) { this._instantDone = true; this._scan(app, t, maxAuto); this._instantDone = false; }
+    if (this.scanPos < list.length) return;
+    // ---- pass complete: publish the best `maxAuto` within the class quotas ----
+    this.scanPos = 0; this.sig = this.pendingSig; this.stats.passes++;
+    const arr = this.cand.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+    const used = { ships: 0, places: 0, aircraft: 0, people: 0 }, quota = LABELS.quota;
+    this.auto.length = 0;
+    for (let i = 0; i < arr.length && this.auto.length < maxAuto; i++) {
+      const c = arr[i];
+      if (used[c.m.cls] >= quota[c.m.cls]) continue;
+      used[c.m.cls]++;
+      this.auto.push(c);
+    }
   }
 
   /**
@@ -143,22 +228,23 @@ export class Labels {
           const e = id ? reg.get(id) : null;
           if (!e || wanted.has(id)) continue;
           const o = item && typeof item === 'object' ? item : null;
-          wanted.set(id, { pri: 1000 - n, name: (o && typeof o.text === 'string' && o.text) || labelName(e), sub: o && typeof o.sub === 'string' ? o.sub : subLine(e), side: e.side, forced: true });
+          wanted.set(id, { pri: 1000 - n, name: (o && typeof o.text === 'string' && o.text) || labelName(e), sub: o && typeof o.sub === 'string' ? o.sub : subLine(e, app), side: e.side, forced: true });
           if (++n >= MAX) break;
         }
       }
       if (opts.auto) {
-        const maxAuto = Math.max(5, Math.min(18, Math.round((ui.vw * ui.vh) / 62000)));
-        this._scan(app, t, maxAuto);
-        for (const id of this.autoIds) {
-          const e = reg.get(id);
-          if (e && !wanted.has(id)) wanted.set(id, { pri: this.autoPri.get(id) || 10, name: labelName(e), sub: subLine(e), side: e.side, forced: false });
+        if (this.regSize !== reg.byId.size) this._reindex(app);
+        const maxAuto = Math.max(5, Math.min(LABELS.max, Math.round((ui.vw * ui.vh) / 62000)));
+        this._scan(app, t, maxAuto, opts.classes || ALL_CLASSES);
+        for (let i = 0; i < this.auto.length; i++) {
+          const c = this.auto[i], e = c.m.e;
+          if (!wanted.has(c.id) && (opts.classes || ALL_CLASSES)[c.m.cls]) wanted.set(c.id, { pri: c.m.pri, name: labelName(e), sub: c.sub ? subLine(e, app) : '', side: e.side, forced: false });
         }
       }
     }
     for (const id of [opts.selectedId, opts.followId]) {
       const e = id ? reg.get(id) : null;
-      if (e && opts.enabledSelected !== false) wanted.set(id, { pri: 5000, name: labelName(e), sub: subLine(e), side: e.side, forced: true, selected: id === opts.selectedId });
+      if (e && opts.enabledSelected !== false) wanted.set(id, { pri: 5000, name: labelName(e), sub: subLine(e, app), side: e.side, forced: true, selected: id === opts.selectedId });
     }
 
     // ---- sync the active set ----
@@ -180,7 +266,11 @@ export class Labels {
     const W = proj.w, H = proj.h, now = ui.clock, dpr = Math.min(window.devicePixelRatio || 1, 3);
     const placed = this._placed || (this._placed = []);
     placed.length = 0;
+    // interface furniture (bars, panels, chart, clock): text never sits on it; a label whose anchor is under a `hard` one is hidden
+    const keep = opts.keepOut || NO_RECTS;
+    for (let i = 0; i < keep.length; i++) placed.push(keep[i]);
     const step = (r) => r.h + this.gap;
+    const boxX = (r, side) => Math.min(Math.max(side > 0 ? r.x : r.x - r.w, 4), Math.max(4, W - r.w - 4));   // the plate slides to stay on screen
     // pass 1: project every active label (anchors of visible ones also act as obstacles for the others' text)
     const dotR = 0.5 * ui.em;
     for (let i = 0; i < this.order.length; i++) {
@@ -195,7 +285,9 @@ export class Labels {
       r.depth = _o.depth;
       if (_o.depth > 0.05) {
         r.x = _o.x; r.y = _o.y;
-        if (wanted.has(r.id) && _o.visible && !r.suppressed) placed.push({ x0: r.x - dotR, x1: r.x + dotR, y0: r.y - dotR, y1: r.y + dotR, own: r });
+        r.blocked = false;
+        for (let k = 0; k < keep.length; k++) { const b = keep[k]; if (b.hard && r.x > b.x0 && r.x < b.x1 && r.y > b.y0 && r.y < b.y1) { r.blocked = true; break; } }
+        if (wanted.has(r.id) && _o.visible && !r.suppressed && !r.blocked) placed.push({ x0: r.x - dotR, x1: r.x + dotR, y0: r.y - dotR, y1: r.y + dotR, own: r });
       }
     }
     for (let i = 0; i < this.order.length; i++) {
@@ -210,11 +302,14 @@ export class Labels {
           const edge = smooth(-36, 18, Math.min(_o.x, W - _o.x)) * smooth(-30, 14, Math.min(_o.y, H - _o.y));
           let distFade = 1;
           if (want && !want.forced) {
-            const rule = LABEL_RULES[r.e.kind] || { minPx: 6 };
-            const minPx = r.e.kind === 'aircraft' && !isLeader(r.e) ? 16 : rule.minPx;
-            distFade = smooth(minPx * 0.9, minPx * 1.5, (r.e.radius || 10) * proj.fy / _o.depth);
+            const m = this.meta.get(r.id);
+            if (m) {
+              const c = proj.cam; r.e.getPosition(t, _p);
+              const dx = _p.x - c.x, dy = _p.y - c.y, dz = _p.z - c.z;
+              distFade = visibility(m, Math.sqrt(dx * dx + dy * dy + dz * dz), (r.e.radius || 10) * proj.fy / _o.depth, this.reach);
+            }
           }
-          target = want ? edge * distFade : 0;
+          target = want && !(r.blocked && !want.selected) ? edge * distFade : 0;
         }
       }
       // ---- declutter: keep the current slot (level + side) unless it collides; otherwise the first free one ----
@@ -222,7 +317,7 @@ export class Labels {
         const canR = r.x + r.w <= W - 6, canL = r.x - r.w >= 6;
         const free = (level, side, grow) => {
           if (side > 0 ? !canR && canL : !canL && canR) return false;
-          const x0 = side > 0 ? r.x : r.x - r.w, x1 = x0 + r.w;
+          const x0 = boxX(r, side), x1 = x0 + r.w;
           const yb = r.y - (this.baseOff + level * step(r)), yt = yb - r.h;
           if (yt < 2) return false;
           for (let k = 0; k < placed.length; k++) {
@@ -248,7 +343,7 @@ export class Labels {
         else {
           if (r.suppressed) { r.suppressed = false; r.off = -1; }
           if (level !== r.level || side !== r.side) { r.level = level; r.side = side; r.levelAt = now; }
-          const x0 = r.side > 0 ? r.x : r.x - r.w;
+          const x0 = boxX(r, r.side);
           const yb = r.y - (this.baseOff + level * step(r));
           placed.push({ x0, x1: x0 + r.w, y0: yb - r.h, y1: yb, own: null });
         }
@@ -265,17 +360,17 @@ export class Labels {
       const op = Math.round(r.alpha * 50) / 50;
       if (op !== r.op) { r.op = op; r.node.style.opacity = String(op); }
       if (op <= 0) continue;
+      // numbers are compared first: no strings are built for a label that did not move
       const X = Math.round(r.x * dpr) / dpr, Y = Math.round(r.y * dpr) / dpr, off = Math.round(r.off * dpr) / dpr;
-      const tx = `translate3d(${X}px,${Y}px,0)`;
-      if (tx !== r.tx) { r.tx = tx; r.node.style.transform = tx; }
-      const tt = `translate3d(${r.side > 0 ? 0 : -r.w}px,${-off - r.h}px,0)`;
-      if (tt !== r.tt) { r.tt = tt; r.text.style.transform = tt; r.text.dataset.flip = r.side > 0 ? '0' : '1'; }
-      const tl = `scaleY(${off + r.h})`;
-      if (tl !== r.tl) { r.tl = tl; r.line.style.transform = tl; }
+      if (X !== r.wX || Y !== r.wY || r.tx === '') { r.wX = X; r.wY = Y; r.tx = 'set'; r.node.style.transform = `translate3d(${X}px,${Y}px,0)`; }
+      const bx = Math.round((boxX(r, r.side) - r.x) * dpr) / dpr;
+      if (bx !== r.wB || off !== r.wO || r.tt === '') { r.wB = bx; r.tt = 'set'; r.text.style.transform = `translate3d(${bx}px,${-off - r.h}px,0)`; r.text.dataset.flip = r.side > 0 ? '0' : '1'; }
+      if (off !== r.wO || r.tl === '') { r.tl = 'set'; r.line.style.transform = `scaleY(${off + r.h})`; }
+      r.wO = off;
     }
     if (this._resortNext) { this._resortNext = false; this.order = [...this.active.values()]; this._resort = true; }
   }
 
-  clear() { for (const r of [...this.active.values()]) this._release(r); this.order.length = 0; this.autoIds.length = 0; this.cand.clear(); this.scanPos = this.scanList.length = 0; }
+  clear() { for (const r of [...this.active.values()]) this._release(r); this.order.length = 0; this.auto.length = 0; this.cand.length = 0; this.scanPos = 0; this.sig = ''; }
   get count() { let n = 0; for (const r of this.active.values()) if (r.op > 0) n++; return n; }
 }

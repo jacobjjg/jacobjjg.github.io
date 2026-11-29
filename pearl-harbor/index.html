@@ -3,8 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pearl Harbor — December 7, 1941 · A 3D documentary reconstruction</title>
-<meta name="description" content="A real-time 3D documentary reconstruction of the attack on Pearl Harbor, 7 December 1941: the Japanese carrier force, both attack waves, the ships in harbor, the airfields, the Opana radar plot, minute by minute.">
+<title>Pearl Harbor — 7 December 1941 · A 3D documentary reconstruction</title>
+<meta name="description" content="A real-time 3D documentary reconstruction of the attack on Pearl Harbor, 7 December 1941: the Japanese carrier force, both attack waves, the ships in harbor, the airfields, the Opana radar plot, minute by minute. A reconstruction from the historical record; positions of individual aircraft and people are interpolated between documented events.">
+<meta name="theme-color" content="#050607">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pearl Harbor — 7 December 1941">
+<meta property="og:description" content="The attack, minute by minute: a real-time 3D documentary reconstruction from the historical record.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050607'/%3E%3Cpath d='M6 21h20M9 21l2-6h10l2 6M14 15v-4h4v4' fill='none' stroke='%23c9b27c' stroke-width='1.6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/hud.css">
 <script type="importmap">
@@ -12,17 +22,81 @@
 </script>
 </head>
 <body>
-<canvas id="view"></canvas>
+<canvas id="view" aria-label="Three-dimensional reconstruction of Oahu on the morning of 7 December 1941"></canvas>
 <div id="hud"></div>
-<div id="loader">
+<div id="loader" role="status" aria-live="polite">
   <div class="loader-inner">
-    <div class="loader-date">7 · XII · 1941</div>
-    <div class="loader-title">PEARL HARBOR</div>
-    <div class="loader-track"><div id="loader-bar"></div></div>
+    <div class="loader-date">Sunday · 7 December 1941</div>
+    <h1 class="loader-title">PEARL HARBOR</h1>
+    <i class="loader-rule"></i>
+    <p class="loader-sub">The attack, minute by minute</p>
+    <p class="loader-note">A reconstruction from the historical record: action reports, deck logs, the Opana radar plot, Japanese and American accounts. Positions of individual aircraft and people are interpolated between documented events.</p>
+    <div class="loader-progress">
+      <div class="loader-track"><div id="loader-bar"></div></div>
+      <div class="loader-status"><span id="loader-stage">Preparing</span><span id="loader-count"></span></div>
+    </div>
+    <ol class="loader-steps" id="loader-steps" aria-hidden="true"></ol>
     <div id="loader-text">Loading…</div>
+    <div class="loader-fail" id="loader-fail">
+      <h2 id="loader-fail-title">This film could not start.</h2>
+      <p id="loader-fail-text">Something went wrong while loading. Reloading the page usually helps.</p>
+      <button type="button" onclick="location.reload()">Reload</button>
+    </div>
   </div>
 </div>
 <noscript>This documentary needs JavaScript and WebGL 2.</noscript>
+<script>
+/* Loading screen: turns the system ids that src/main.js reports into stages a viewer can read, checks for WebGL 2
+   before the engine tries to start, and says so plainly when the film cannot run.  No dependencies; runs before the modules. */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var loader = $('loader'), text = $('loader-text'), bar = $('loader-bar'), stage = $('loader-stage'), count = $('loader-count'), steps = $('loader-steps');
+  if (!loader) return;
+  var STAGES = [
+    ['terrain data', 'Elevation of Oahu'], ['director', 'The film script'], ['controls', 'Camera'], ['sky', 'Sun, moon and sky'], ['clouds', 'Clouds'],
+    ['terrain', 'Terrain'], ['ocean', 'The sea'], ['installations', 'Harbor and airfields'], ['vegetation', 'Vegetation'], ['ships', 'The ships'],
+    ['battle', 'The battle plan'], ['aircraft', 'Aircraft'], ['people', 'People'], ['radar', 'Opana radar'], ['weapons', 'Ordnance'],
+    ['fx', 'Fire and smoke'], ['map', 'Maps'], ['audio', 'Sound'], ['hud', 'Interface'], ['post', 'Film grade']
+  ];
+  var items = {}, seen = [];
+  function fail(title, body) {
+    loader.className += ' failed';
+    if (title) $('loader-fail-title').textContent = title;
+    if (body) $('loader-fail-text').textContent = body;
+  }
+  // WebGL 2 is required (the renderer has no fallback): say so instead of leaving a progress bar that never moves
+  var gl2 = false;
+  try { var c = document.createElement('canvas'), g = window.WebGL2RenderingContext ? c.getContext('webgl2') : null; gl2 = !!g; var lose = g && g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); } catch (e) { gl2 = false; }
+  if (!gl2) {
+    fail('This film needs WebGL 2, which this browser or device does not provide.',
+      'It runs in current versions of Chrome, Edge, Firefox and Safari. If you are using one of them, check that hardware acceleration is switched on in the browser settings, then reload.');
+    return;
+  }
+  function show(label) {
+    var human = label, i;
+    for (i = 0; i < STAGES.length; i++) if (STAGES[i][0] === label) human = STAGES[i][1];
+    for (i = 0; i < seen.length; i++) if (items[seen[i]]) items[seen[i]].className = 'done';
+    if (!items[label] && steps) { var li = document.createElement('li'); li.textContent = human; steps.appendChild(li); items[label] = li; seen.push(label); }
+    if (items[label]) items[label].className = 'on';
+    stage.textContent = human;
+  }
+  function sync() {
+    var t = text.textContent || '';
+    if (/^Failed/i.test(t)) { fail(); return; }
+    var m = /^Loading\s+(.*?)(?:…|\.\.\.)?$/.exec(t);
+    if (m && m[1]) show(m[1]);
+    var w = parseFloat(bar.style.width);
+    if (isFinite(w)) count.textContent = Math.round(w) + ' %';
+  }
+  try {
+    new MutationObserver(sync).observe(text, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(sync).observe(bar, { attributes: true, attributeFilter: ['style'] });
+  } catch (e) { /* the bar still moves */ }
+  // a module that fails to load or throws before the first frame
+  window.addEventListener('error', function () { if (!/\bdone\b/.test(loader.className) && !window.__ph) fail(); });
+  document.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT' && !window.__ph) fail(); }, true);
+})();
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

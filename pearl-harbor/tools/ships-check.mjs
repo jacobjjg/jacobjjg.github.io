@@ -113,7 +113,9 @@ console.log('\n== capsizes and sinkings ==');
   const o = S('oklahoma'); ok(Math.abs(o.state(T('08:10')).list + 151) < 2 && o.state(T('07:56')).list === 0, 'Oklahoma: upright at 07:56, 151 deg to port by 08:08-08:10');
   ok(!o.state(T('08:10')).afloat && o.state(T('07:56')).afloat, 'Oklahoma afloat flag');
   // capsized hull: highest point of the section a few metres above water, lowest at or below the mud line
-  const top = new THREE.Vector3(); let hi = -99; for (const x of [-1, 1]) for (const y of [-o.draught, 7]) { o.localToWorld(T('08:30'), [x * o.beam / 2, y, 0], top); hi = Math.max(hi, top.y); } ok(hi > 3 && hi < 8, `Oklahoma capsized: bilge ${hi.toFixed(1)} m above water`);
+  const top = new THREE.Vector3(); let hi = -99; // the hull section is rounded at the bilge (fleet.js settles the wreck on the same superellipse), so sample that, not the box corner
+  for (const x of [-1, 1]) { o.localToWorld(T('08:30'), [x * o.beam / 2, 7, 0], top); hi = Math.max(hi, top.y); for (let i = 0; i <= 8; i++) { const th = (i / 8) * Math.PI / 2; o.localToWorld(T('08:30'), [x * o.beam / 2 * Math.sqrt(Math.cos(th)), -o.draught * Math.sqrt(Math.sin(th)), 0], top); hi = Math.max(hi, top.y); } }
+  ok(hi > 3 && hi < 8, `Oklahoma capsized: bilge ${hi.toFixed(1)} m above water`);
   ok(Math.abs(S('utah').state(T('08:15')).list) > 150, 'Utah capsized by 08:12'); ok(Math.abs(S('oglala').state(T('10:05')).list) > 85, 'Oglala on her side at 10:00');
   ok(S('arizona').state(T('08:30')).sink > 4, 'Arizona on the bottom by 08:20'); }
 { const n = S('nevada'), rows = [['time', 'x', 'z', 'heading', 'kn', 'list', 'sink', 'in water']];

@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { fmtClock } from '../../core/timeutil.js';
 import { KT, FT, toLatLon } from '../../core/geo.js';
 import { prettify } from './dom.js';
-import { SHIP_TYPES, SHIP_TYPE_ALIASES, HULL_CODES, AIRCRAFT_TYPES, SIDES, PHASE_TEXT, LOAD_TEXT, IMPACT_TEXT, INFO_LABELS, INFO_HIDDEN } from './constants.js';
+import { SHIP_TYPES, SHIP_TYPE_ALIASES, HULL_CODES, AIRCRAFT_TYPES, SIDES, PHASE_TEXT, LOAD_TEXT, IMPACT_TEXT, INFO_LABELS, INFO_HIDDEN, PLACES } from './constants.js';
 import { entityHeading } from './state.js';
+import { displayName, stripReportingNames, isVignette, isAirUnit, unitMembers } from './titles.js';
+import { T } from '../../core/timeutil.js';
 
 const _p = new THREE.Vector3(), _v = new THREE.Vector3();
 
@@ -33,13 +35,40 @@ export function labelPriority(e) {
   if (e.kind === 'ship') return SHIP_TYPES[shipTypeKey(e)].pri + (e.info && e.info.flagship ? 6 : 0);
   if (e.kind === 'aircraft') return isLeader(e) ? 36 : 14;
   if (e.kind === 'place') return 30 + (e.info && Number.isFinite(e.info.rank) ? (5 - e.info.rank) * 6 : (/field|station|barracks|harbor|radar/i.test(e.name || '') ? 16 : 6));
-  if (e.kind === 'group') return 46;
+  if (e.kind === 'group') return isVignette(e) ? 44 : 40;
   return 20;
 }
 export const isLeader = (e) => e.leader === true || e.leader === e.id || (e.info && e.info.leader === true);
 
+/** "B5N2 'Kate' AI-311, Akagi - Lt Cdr Shigeharu Murata (overall torpedo leader)" -> { who: 'Lt Cdr Shigeharu Murata', what: 'B5N2 AI-311, Akagi' } */
+export function splitAircraftName(e) {
+  const raw = stripReportingNames(e.name || '');
+  const i = raw.indexOf(' - ');
+  if (i < 0) return { who: '', what: raw };
+  const who = raw.slice(i + 3).replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s*-\s*scout.*$/i, '').trim();
+  return { who: /^[A-Z0-9]/.test(who) && !/^(Scout|To |From )/.test(who) ? who : '', what: raw.slice(0, i).trim() };   // a person, not a remark ("did not take off")
+}
+
+/** The people system's full record of a vignette entity (data/vignettes.json + camera hint), or null. */
+export function vignetteOf(app, e) {
+  const ppl = app && app.getSystem && app.getSystem('people'), id = e && e.info && e.info.vignette;
+  if (!ppl || !id) return null;
+  if (typeof ppl.getVignette === 'function') return ppl.getVignette(id);
+  return (ppl.pop && ppl.pop.vignetteById && ppl.pop.vignetteById.get(id)) || null;
+}
+
+/** Members of an air unit that exist in the registry / plan: { n, type } (type of the first member). */
+export function unitSummary(app, e) {
+  const ids = unitMembers(e);
+  let type = null;
+  const plan = app && app.plan, byId = plan && plan.flightById;
+  for (let i = 0; i < ids.length && !type; i++) { const f = (byId && byId.get(ids[i])) || (app && app.registry.get(ids[i])); if (f && f.type) type = f.type; }
+  return { n: ids.length || (e.group && e.group.count) || (e.info && e.info.count) || 0, type };
+}
+const WAVE = { 1: 'first wave', 2: 'second wave' };
+
 /** Small secondary line under a label: class / unit. */
-export function subLine(e) {
+export function subLine(e, app) {
   const info = e.info || {};
   if (info.labelSub) return String(info.labelSub);
   if (e.kind === 'ship') {
@@ -50,28 +79,46 @@ export function subLine(e) {
     return parts.join(' ');
   }
   if (e.kind === 'aircraft') {
-    const a = aircraftType(e);
-    return [e.unit || info.unit, a ? a.short : (e.type ? String(e.type).toUpperCase() : null)].filter(Boolean).join(' · ');
+    const a = aircraftType(e), n = splitAircraftName(e);
+    if (n.who) return n.what;
+    const unit = app && typeof e.group === 'string' ? app.registry.get(e.group) : null;
+    return [unit ? labelName(unit) : (typeof e.unit === 'string' && /\s/.test(e.unit) ? e.unit : null), a ? a.short.replace(/^\S+\s/, '') : null].filter(Boolean).join(' · ');
   }
   if (e.kind === 'person') return info.role || info.rank || info.unit || '';
-  if (e.kind === 'place') return info.kind || info.type || info.sub || '';
-  if (e.kind === 'group') return info.sub || info.unit || '';
+  if (e.kind === 'place') { const k = info.kind || info.type || info.sub || ''; return /^[a-z0-9_]+$/.test(k) ? prettify(k) : k; }
+  if (e.kind === 'group') {
+    if (isVignette(e)) { const v = vignetteOf(app, e); return v && v.t0 ? `${fmtClock(T(v.t0))}${v.t1 ? ` – ${fmtClock(T(v.t1))}` : ''} · from the record` : 'Scene from the record'; }
+    if (isAirUnit(e)) {
+      const u = unitSummary(app, e), a = AIRCRAFT_TYPES[String(u.type || '').toLowerCase()];
+      const wave = (e.group && e.group.wave) || info.wave;
+      return [u.n ? `${u.n} × ${a ? a.short : 'aircraft'}` : null, WAVE[wave] || null].filter(Boolean).join(' · ');
+    }
+    return info.sub || (info.type ? prettify(info.type) : '') || '';
+  }
   return '';
 }
 
-/** Display name (labels use entity.info.label when given, e.g. a shorter form). */
-export const labelName = (e) => (e.info && e.info.label) || e.name || e.id;
+/** Display name for labels, index rows and card headers: never a raw id, no Allied reporting names. */
+export function labelName(e) {
+  const info = e.info || {};
+  if (info.label) return String(info.label);
+  if (e.kind === 'place' && PLACES[e.id] && PLACES[e.id].name) return PLACES[e.id].name;
+  if (e.kind === 'aircraft') { const n = splitAircraftName(e); return n.who || n.what || displayName(e); }
+  if (isAirUnit(e)) return displayName(e).replace(/\s*\([^)]*\)\s*$/, '');
+  return displayName(e);
+}
 
 /** Card header line: 'Battleship · United States'. */
 export function kindLine(e) {
   let what = '';
   if (e.kind === 'ship') what = shipTypeName(e);
   else if (e.kind === 'aircraft') { const a = aircraftType(e); what = a ? a.short : `Aircraft${e.type ? ' (' + String(e.type).toUpperCase() + ')' : ''}`; }
-  else if (e.kind === 'place') what = (e.info && (e.info.kind || e.info.type)) || 'Place';
+  else if (e.kind === 'place') { const k = (e.info && (e.info.kind || e.info.type)) || 'Place'; what = /^[a-z0-9_]+$/.test(k) ? prettify(k) : k; }
   else if (e.kind === 'person') what = (e.info && (e.info.rank || e.info.role)) || 'Person';
-  else if (e.kind === 'group') what = 'Formation';
+  else if (e.kind === 'group') what = isVignette(e) ? 'Scene from the record' : isAirUnit(e) ? 'Air unit' : ((e.info && e.info.type) ? prettify(e.info.type) : 'Formation');
   else what = prettify(e.kind || 'Entity');
-  const s = e.kind === 'aircraft' ? sideOf(e).short : sideOf(e).name;
+  if (isVignette(e)) return what;
+  const s = e.kind === 'aircraft' || e.kind === 'group' ? sideOf(e).short : sideOf(e).name;
   return s ? `${what} · ${s}` : what;
 }
 
@@ -136,6 +183,20 @@ export function statusLines(app, e, t) {
       if (m.length) out.push(m.join(' · '));
       if (s.fire > 0.3) out.push('On fire.'); else if (s.smoke > 0.3) out.push('Trailing smoke.');
       if (s.firing) out.push('Firing.');
+    }
+  } else if (isVignette(e)) {
+    const v = vignetteOf(app, e), t0 = v && v.t0 ? T(v.t0) : null, t1 = v && v.t1 ? T(v.t1) : null;
+    if (t0 != null && t < t0) out.push(`Begins at ${fmtClock(t0)}.`);
+    else if (t1 != null && t > t1) out.push(`Over by ${fmtClock(t1)}.`);
+    else out.push(v && v.staged ? 'Happening now: the figures on screen are staged from the account below.' : 'Happening now. Not staged with figures: the marker shows where the record places it.');
+  } else if (isAirUnit(e)) {
+    if (!active) out.push('Not in the air at this time.');
+    else {
+      const m = [];
+      if (alt != null) m.push(`${Math.round(Math.max(0, alt) / 10) * 10} m (${Math.round(Math.max(0, alt) / FT / 50) * 50} ft)`);
+      if (speed != null && speed > 1) m.push(`${Math.round(speed / KT)} knots`);
+      if (hdg != null && speed > 1) m.push(`heading ${pad3(hdg)}°`);
+      out.push(m.length && alt > 5 ? `Leader: ${m.join(' · ')}` : 'On deck or on the ground.');
     }
   } else {
     if (!active) out.push('Not present at this time.');
@@ -236,4 +297,142 @@ export function infoRows(e) {
     }
   }
   return rows;
+}
+
+// ======================================================================================================
+// Key moments of an entity (info panel: buttons that seek).  Pure functions of the plan / research data.
+// ======================================================================================================
+const HIT_WORD = { torpedo: 'Torpedo hit', bomb: 'Bomb hit', near_miss: 'Near miss', crash: 'Aircraft crash', magazine: 'Magazine explosion' };
+
+/**
+ * The hit list files the blast of a neighbour's magazine explosion as a 'magazine' hit on the ship it sweeps (Vestal beside
+ * Arizona).  Returns the id of the ship that actually exploded when `h` is such a secondary entry, else null.
+ */
+export function blastSource(hits, h) {
+  if (h.kind !== 'magazine') return null;
+  let src = null;
+  for (const o of hits) if (o !== h && o.kind === 'magazine' && Math.abs(o.t - h.t) < 3 && (o.size || 0) > (h.size || 0) && (!src || (o.size || 0) > (src.size || 0))) src = o;
+  return src ? src.targetId : null;
+}
+const ORD_WORD = { torpedo: 'Releases torpedo', bomb800: 'Releases 800 kg bomb', bomb250: 'Releases 250 kg bomb', bomb60: 'Releases 60 kg bombs', depth_charge: 'Drops depth charges', shell: 'Opens fire' };
+const RESULT_WORD = { hit: 'hit', near_miss: 'near miss', miss: 'miss', dud: 'dud' };
+const PLACE_ALIAS = { opana_radar: ['opana'], info_center: ['information_center'], kaneohe_nas: ['kaneohe_nas', 'kaneohe'], ford_island_nas: ['ford_island_nas', 'ford_island_seaplane_ramp', 'ford_island'], ewa_mcas: ['ewa_mcas', 'ewa'], kido_butai_launch_point: ['kido_butai'], harbor_entrance: ['net_gate', 'off_pearl_harbor_entrance'], navy_yard: ['navy_yard', 'navy_yard_channel'], enterprise_tf8: ['enterprise'] };
+
+function shipMoments(app, e, out) {
+  const ships = app.getSystem && app.getSystem('ships');
+  const hits = ships && Array.isArray(ships.hits) ? ships.hits.filter((h) => h.targetId === e.id && Number.isFinite(h.t)).sort((a, b) => a.t - b.t) : null;
+  if (hits) {
+    const all = ships.hits;
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      let n = 1;
+      while (i + 1 < hits.length && hits[i + 1].kind === h.kind && hits[i + 1].t - h.t < 240) { i++; n++; }
+      const from = blastSource(all, h), src = from ? app.registry.get(from) : null;
+      const note = n === 1 && h.note && String(h.note).length < 48 ? ` — ${h.note}` : '';
+      out.push({ t: h.t, text: from ? `Swept by the blast of ${src ? displayName(src) : 'the ship alongside'}` : `${HIT_WORD[h.kind] || prettify(h.kind)}${n > 1 ? ` (first of ${n})` : note}`, lead: 8 });
+    }
+  } else if (app.plan && Array.isArray(app.plan.impacts)) {
+    let last = null;
+    for (const im of app.plan.impacts) {
+      if (im.targetId !== e.id || im.surface === 'water') continue;
+      if (last && last.kind === im.kind && im.t - last.t < 240) continue;
+      last = im; out.push({ t: im.t, text: IMPACT_TEXT[im.kind] || prettify(im.kind), lead: 8 });
+    }
+  }
+  // changes of state: under way, capsized, on the bottom (30 s scan of the morning, once per selection)
+  if (typeof e.state === 'function') {
+    let was = null, moved = false;
+    try {
+      for (let t = T('03:30'); t <= T('11:00'); t += 30) {
+        if (e.isActive && !e.isActive(t)) { was = null; continue; }
+        const s = e.state(t);
+        if (was) {
+          if (s.underway && !was.underway) { out.push({ t, text: 'Gets under way', lead: 20 }); moved = true; }
+          if ((s.capsized || 0) >= 0.5 && (was.capsized || 0) < 0.5) out.push({ t, text: 'Capsizes', lead: 60 });
+          if (s.afloat === false && was.afloat !== false && !((s.capsized || 0) > 0.5)) out.push({ t, text: moved ? 'Aground' : 'Settles on the bottom', lead: 30 });
+        }
+        was = { underway: !!s.underway, capsized: s.capsized || 0, afloat: s.afloat };
+      }
+    } catch (err) { /* a ship without a usable state(): hits only */ }
+  }
+}
+
+function flightMoments(app, f, out) {
+  if (!f || !Number.isFinite(f.t0)) return;
+  const plan = app.plan, name = (id) => { const x = app.registry.get(id); return x ? displayName(x) : null; };
+  // first minute in the air: the flight exists from the moment it is spotted on deck / parked, which is not its take-off
+  let up = null, first = null;
+  try {
+    if (typeof f.state === 'function') {
+      first = f.state(f.t0 + 1);
+      if (first && (first.phase === 'deck' || first.phase === 'takeoff')) for (let t = f.t0; t <= f.t1; t += 30) { const s = f.state(t); if (s && s.phase !== 'deck') { up = s.phase === 'crashing' || s.phase === 'gone' ? null : t; break; } }
+    }
+  } catch (err) { up = null; }
+  if (up != null) out.push({ t: up, text: 'Takes off', lead: 10 });
+  else if (!first || (first.phase !== 'deck' && first.phase !== 'takeoff')) out.push({ t: f.t0, text: 'Comes into the picture', lead: -2 });
+  const ords = Array.isArray(f.ordnanceIds) && plan && plan.ordnanceById ? f.ordnanceIds.map((id) => plan.ordnanceById.get(id)).filter(Boolean) : [];
+  let lastT = -1e9;
+  for (const o of ords.sort((a, b) => a.t0 - b.t0)) {
+    if (o.t0 - lastT < 20) continue;
+    lastT = o.t0;
+    const tgt = o.targetId ? name(o.targetId) : null;
+    out.push({ t: o.t0, text: `${ORD_WORD[o.kind] || 'Attacks'}${tgt ? ` at ${tgt}` : ''}${RESULT_WORD[o.result] ? ` (${RESULT_WORD[o.result]})` : ''}`, lead: 14 });
+  }
+  if (!ords.length && typeof f.state === 'function') {
+    try { for (let t = f.t0; t <= f.t1; t += 15) { const s = f.state(t); if (s && s.phase === 'attack') { out.push({ t, text: 'Begins its attack', lead: 6 }); break; } } } catch (err) { /* ignore */ }
+  }
+  if (f.fate && Number.isFinite(f.fate.t)) {
+    const w = { recovered: 'Recovered aboard its carrier', shot_down: 'Shot down', crashed: 'Crashes', landed: 'Lands', ditched: 'Ditches at sea' }[f.fate.kind];
+    if (w) out.push({ t: f.fate.t, text: w, lead: f.fate.kind === 'recovered' || f.fate.kind === 'landed' ? 40 : 12 });
+  }
+}
+
+/**
+ * [{ t (sim s), text, lead (s to arrive before it), view? }] sorted, at most `max`.
+ * `events` = the chronology entries (ticker.js record.events) for place histories; may be empty.
+ */
+export function keyMoments(app, e, events, max = 8) {
+  const out = [];
+  if (e.kind === 'ship') shipMoments(app, e, out);
+  else if (e.kind === 'aircraft') flightMoments(app, (app.plan && app.plan.flightById && app.plan.flightById.get(e.id)) || e, out);
+  else if (isAirUnit(e)) {
+    const lead = (e.group && e.group.leaderId) || (e.info && e.info.leaderId) || unitMembers(e)[0];
+    flightMoments(app, (app.plan && app.plan.flightById && app.plan.flightById.get(lead)) || app.registry.get(lead), out);
+  } else if (isVignette(e)) {
+    const v = vignetteOf(app, e);
+    if (v) {
+      const c = v.camera || {}, view = Number.isFinite(c.dist) ? { dist: c.dist, az: c.az, el: c.el, fov: c.fov } : null;
+      if (v.t0) out.push({ t: T(v.t0), text: 'The scene begins', lead: -1, view });
+      if (c.t) out.push({ t: T(c.t), text: 'Best seen', lead: 0, view });
+      if (v.t1) out.push({ t: T(v.t1), text: 'The scene ends', lead: 30, view });
+    }
+  } else if (e.kind === 'place' && Array.isArray(events)) {
+    const ids = PLACE_ALIAS[e.id] || [e.id];
+    for (const ev of events) if (ev.place && ids.includes(ev.place)) out.push({ t: ev.t, text: ev.text, lead: 5, long: true });
+  }
+  out.sort((a, b) => a.t - b.t);
+  // keep the list short: drop duplicates landing in the same half minute, then thin evenly
+  const uniq = out.filter((m, i) => i === 0 || m.t - out[i - 1].t > 30 || m.text !== out[i - 1].text);
+  if (uniq.length <= max) return uniq;
+  const step = (uniq.length - 1) / (max - 1);
+  return Array.from({ length: max }, (_, i) => uniq[Math.round(i * step)]);
+}
+
+/** Researched record of a vignette as fact rows (data/vignettes.json via the people system). */
+export function vignetteRows(app, e) {
+  const v = vignetteOf(app, e);
+  const r = v && v.research;
+  if (!r) return null;
+  const rows = [];
+  const add = (label, value, wide) => { if (value) rows.push({ label, value: String(value), wide: wide || String(value).length > 64 || String(value).includes('\n') }); };
+  add('When', [r.t, r.tEnd].filter(Boolean).join(' – '));
+  add('Where', r.detail, true);
+  if (Array.isArray(r.who) && r.who.length) add('Who', r.who.slice(0, 6).map((w) => [w.rank ? `${String(w.rank).replace(/,\s*(USN|USMC|IJN|US Army|USA)\b.*/, '')} ${w.name}` : w.name, w.role].filter(Boolean).join(' — ')).join('\n'), true);
+  if (Array.isArray(r.actions) && r.actions.length) add('What the record says', r.actions.map((a) => `· ${a.charAt(0).toUpperCase()}${a.slice(1)}`).join('\n'), true);
+  add('Outcome', r.outcome, true);
+  add('Decoration', r.medal, true);
+  add('Confidence', [r.confidence ? `${r.confidence} (what happened)` : null, r.posConfidence ? `${r.posConfidence} (exactly where)` : null].filter(Boolean).join(' · '));
+  add('Staging', v.staged ? 'Figures on screen are staged from this account; each step and gesture is interpolated.' : 'Not staged with figures: the marker shows where the record places it.', true);
+  add('Source', r.source, true);
+  return { rows };
 }

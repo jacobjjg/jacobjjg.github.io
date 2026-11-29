@@ -63,7 +63,8 @@ export const COMPONENTS = {
     if (o.walk !== false && o.top !== 'none' && area > 30) ctx.deck({ y: y1, ...bb, inside: o.outline || o.shape.front === 'round' || o.shape.front === 'point' ? ((x, z) => inPoly(poly, x, z)) : null });
     if (lod === 2 && area * (y1 - y0) < 240 && !o.far) return;
     b.mat('steel'); b.color(col);
-    const top = o.top === 'none' ? false : (o.top === 'wood' && lod < 2) ? { mat: 'deck', color: pal.deckWood } : { color: o.topColor || pal.deckSteel };
+    // a planked top stays planked in the far LOD (there the palette's deckWood is the actual teak colour, not a texture tint)
+    const top = o.top === 'none' ? false : o.top === 'wood' ? (lod < 2 ? { mat: 'deck', color: pal.deckWood } : { color: pal.deckWood }) : { color: o.topColor || pal.deckSteel };
     b.prism(poly, y0, y1, { top, smooth: o.smooth, topOutline: o.topOutline });
     if (lod === 0) wallFeatures(ctx, o, poly, y0, y1, col);
     if (o.rail !== false && o.top !== 'none' && (lod === 0 || (lod === 1 && area > 120))) railAround(ctx, o.topOutline || poly, y1, { inset: 0.12, band: o.rail === 'dodger' ? 'rail2' : 'rail', color: col });

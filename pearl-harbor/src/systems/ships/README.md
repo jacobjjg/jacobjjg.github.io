@@ -42,7 +42,8 @@ ship.setLod(pickLod(distance, { fov, bias, length }));   // or ship.setLodForDis
 | `prebuild(levels)`, `dispose()` | |
 
 Battleship part names: `turret1..4` (Utah 1..5), `foremast`, `mainmast`, `bridge` (Pennsylvania class), `funnel1` (`funnel2`), `catapult3`, `catapult_stern`,
-`crane_port`, `crane_stbd`, `crane_stern`, `aircraft` (both Kingfishers), `awnings`, `ensign`, `jack`, region `bowSection` (Pennsylvania class).
+`crane_port`, `crane_stbd`, `crane_stern`, `aircraft` (both Kingfishers), `awnings` (quarterdeck + forecastle), `boomboats` (boats afloat at the
+boat booms; hero LOD), `ensign`, `jack`, region `bowSection` (Pennsylvania class).
 **Colours ceremony:** the ensign and jack are modelled flying; they were hoisted at 08:00, so hide them before that:
 `ship.parts.ensign.setVisible(t >= T('08:00')); ship.parts.jack.setVisible(...)`.
 
@@ -147,7 +148,7 @@ With shadows on, ships are drawn again into the sun shadow map (hero and mid cas
 - The Kingfisher, boats and guns are deliberately simple (hundreds of triangles); they are not meant for frame-filling close-ups.
 - The cage-mast lattice is an alpha-tested texture on the hyperboloid surface (correct ruled-surface geometry, reads at any distance), not tube geometry.
 - Hull form is a parametric family, not offsets from lines plans: sections are plausible, not surveyed; underwater appendages are generic.
-- No hull numbers / names (painted out or tiny in 1941; digits `d0..d9` exist in the atlas for a later pass). No Measure 5 false bow wave on Nevada.
+- No hull numbers / names on battleships and cruisers (they carried none in 1941; destroyers have their white bow numbers from the atlas digits). No Measure 5 false bow wave on Nevada.
 - Mid LOD drops rigging lines; far LOD drops guns, boats, catapults, railings.
 - Hidden parts collapse to a point below the waterline (their triangles are still submitted).
 
@@ -160,12 +161,50 @@ With shadows on, ships are drawn again into the sun shadow map (hero and mid cas
 - **Maryland** is modelled with the 1941 blister (beam 32.9 m); West Virginia, Tennessee, California unblistered. Verify.
 - **Light AA**: Arizona none (5in/25 + .50 cal only, with 5in/25 splinter shields); Maryland 4 × quad 1.1in; the others 4 × 3in/50. Low confidence per ship.
 - **CXAM** on California, West Virginia and Pennsylvania (foremast top); antenna 5.2 × 5.5 m.
-- **Awnings**: quarterdeck awning on every battleship (rigged below the turret IV barrels); none on the forecastle (`awningFwd` option exists).
+- **Awnings**: quarterdeck awning on every battleship (rigged below the turret IV barrels) and a forecastle awning from the anchor gear
+  to the muzzles of turret I (`BB_AWNING_FWD`), following research/us_ships.md ("rigged on quarterdecks and forecastles"); extent and
+  height (2.05 / 2.3 m) are estimates. The ships system strikes them when a ship gets under way.
+- **Paint as drawn** (the brief asked to say what was chosen): Measure 1 - 5-D Dark Gray (#45474A) on hull and upperworks to funnel-top
+  level, 5-L Light Gray (#A9AEAF) above - on Nevada, Oklahoma, Pennsylvania, Tennessee, California, Maryland, Utah; **Arizona and West
+  Virginia in 5-S Sea Blue** (#566173) with 5-L tops, as research/environment.json sets them (low confidence there: `BB_PAINT` is the
+  one-line switch). Weather decks unpainted holystoned teak (#BBAA88), steel decks dark deck grey, black boot-topping, no hull numbers,
+  no names. Turret tops per the research table (Arizona, Nevada, Oklahoma red; Pennsylvania, Tennessee, California white; Maryland and
+  West Virginia dark) - only Arizona's red is reasonably supported.
+- **Range clocks** on the cage masts of Tennessee, California, Maryland and West Virginia (white dials 2.6 m across, forward face of the
+  foremast and after face of the mainmast, 84 % up the lattice): carried through the 1930s; whether each ship still had both on
+  7 December is not verified (`BB_RANGE_CLOCKS`). None on the tripod-masted ships.
+- **Boat booms and ladders** only on the clear side (`BB_SIDES`): Nevada, Oklahoma, California, West Virginia, Utah to port; none on the
+  inboard ships and on Pennsylvania in dock. Two boats (40-ft launch, 26-ft whaleboat) lie at each boom - number and types are indicative.
+- **Lights**: 15-30 % of the hull ports and half of the bridge windows lit, anchor lights on jack staff and ensign staff, a lamp at each
+  gangway. Which ports were lit is a hash; that the fleet was lit at all before dawn is the peacetime routine (ships in port were not
+  darkened on the night of 6-7 December).
 - **Oklahoma vs Nevada**: smaller tops, shorter funnel and rangefinder, no bridge searchlights/birdbath on Oklahoma — illustrative differences, not documented ones.
 - **Pennsylvania vs Arizona**: Pennsylvania has the two-level flag conning tower, 3in/50s and CXAM; Arizona the mainmast-top "birdbath" and 5in/25 shields.
 - **Utah (AG-16)**: five gunless turret houses, cage foremast, pole mainmast, timber-covered decks and box "dog-house" covers over the AA guns — the 1941 fit is low confidence.
 - **Wreck variant** `arizona_wreck`: forward hull section sagged 3.4 m, turrets I/II dropped ~6–7 m, foremast + bridge toppled forward 41°, forward two thirds burnt. Settling on the bottom is the ships system's `sink`.
 - Anti-fouling red (#6F2A22), boat types and stowage, vents, lockers, bitts positions, crane dimensions, catapult length (20.7 m deck, 18.9 m turret) are estimates.
+
+### Hero-quality round (assembled scene) - what changed in the kit
+
+- **Hull grid follows the length**: `kit_hull.js` builds `112 * min(1, L / 180)` columns at hero (min 20), `30 * ...` at mid (min 10),
+  fewer rows under 45 m. A 30 m tug's hero hull fell from ~7 k to ~1.5 k triangles; ships of 180 m and more are unchanged.
+- **Underwater appendages scale with the hull** (`sl = min(1, L / 180)`): shaft length and radius, strut and rudder size; the propeller
+  radius is capped at 44 % of the draught. No shaft or screw protrudes from a small hull any more.
+- **Far LOD keeps planked tops planked**: `deckhouse { top: 'wood' }` used the steel deck colour at far LOD (the boat deck of every
+  battleship turned dark grey at the mid -> far switch); it now uses the palette's teak.
+- **Night lighting**: lit portholes / bridge windows (`aux` > 0) glow by `(1 - uDayFactor) * uShipLights`; `setShipLights(0 | 1)` (kit.js)
+  is the master switch (the ships system: 1 until 07:58, 0 = blackout after). A palette with `lights: 0` (all `ijn_*` palettes: the
+  force steamed darkened) bakes `aux = 0`, so those ships never show a light. Mid LOD now draws the LIT hull ports (0.8 m decals) so an
+  anchored ship still shows lights from a mile off; far LOD shows none. New fittings: `flagstaff { light: true }` = all-round anchor
+  light on the staff head (battleships: jack staff and ensign staff), a gangway lamp at the head of every `accomLadder`
+  (helper `lampAt(b, p, size, pal)` in `kit_fittings.js`, atlas cell `lamp`).
+- **Boats at the booms**: `boom { boats: true | [BOATS keys] }` floats ship's boats on their painters under the boom (part `boomboats`,
+  hero LOD; drawn at the model waterline, so the ships system hides the part as soon as the ship lists, settles or moves).
+- **Per-ship outfit sides**: `BB_SIDES` (us_battleships.js) says on which sides booms and accommodation ladders are rigged - nothing is
+  rigged into the ship alongside, onto a mooring quay or over the dry-dock floor (Arizona, Maryland, Tennessee, Pennsylvania: none).
+- **Forecastle awnings** on all battleships (`BB_AWNING_FWD`), **range clocks** on the four cage-masted ships (`BB_RANGE_CLOCKS`, atlas
+  cell `clock`: forward face of the foremast, after face of the mainmast).
+- Carriers: anchor `windSteam [x, y, z]` (apex of the wind-indicator fan) for the steam jet the ships system hands to fx.
 
 ## Catalogue
 
@@ -407,6 +446,8 @@ her research point, on the centre line between the two narrow piers).  PT-26 / P
   course 180 and about 4 deg while launching on 070. Harbor ships do not move.
 - **Capsizing** (Oklahoma, Utah, Oglala): roll about the waterline centre while afloat; between 55 and 115 deg of list the hull settles
   until only `showM` of it stands above water (upperworks in the mud), sliding `shiftM` toward the low side. `capsized` = smoothstep(40, 100, |list|).
+  `showM` is measured to the rounded bilge (superellipse of exponent 4), not to the corner of the hull's bounding box: with the box
+  corner the wrecks lay 2-3 m too low (Oklahoma showed 3.4 m instead of 5.5 m and her starboard screw stayed under water).
 - **Dry Dock No. 1**: keel on the blocks (`floorY + blocksM`) until the water in the dock (`docks[].water`) would float the ship.
   The dock record is the researched head and caisson (the points the installations system builds the dock from).  The dock is dry
   by default (`fleet.options.dockDry = true`): the basin is cut into the terrain, the installations system draws floor, altars,
@@ -430,13 +471,37 @@ and stern chocks to the nearest bollards of that berth's mooring quays or wharf 
 quay wall where the terrain has one within 26 m; bow / stern lines to instanced mooring buoys otherwise) drawn within 1.3 km and
 parted when a ship gets under way, capsizes or sinks.
 
+### Hero-quality round - what the system does now (index.js)
+
+- **LOD floor per ship**: `SHIPS[id].options.heroLod` (catalogue; 1 for small craft and midgets) is the finest level ever shown; generic
+  stand-ins under 40 m get the same floor. A yard tug in close-up is its mid LOD (564 triangles, 2 calls).
+- **Build staggering**: while playing, a frame spends at most `BUILD_BUDGET` = 2 build units (hero = 2, mid = 1), i.e. never more than
+  one hero build in a frame; on a frame that needed none, the nearest ship within 1.6 x its next switch distance has its finer level
+  built ahead of time, so the switch itself costs nothing. A seek or a camera cut still builds everything it needs at once.
+- **Night**: `setShipLights(t < 07:58 ? 1 : 0)` - peacetime lighting until the attack, blackout after (also the following night).
+  `harbor_lights`: one additive `THREE.Points` draw call (night only; `ships.lights.points`) with the anchor lights (forward and aft;
+  one light for craft under 50 m) and two quarterdeck / gangway lamps (ships over 140 m) of every US ship that lies still until the
+  blackout; 2-7 px, dimming with distance. `?shipslights=0` removes it. Japanese ships show nothing (palette `lights: 0`).
+- **In-port outfit as a function of t**: `boomboats` shown while |list| < 2.5 deg, sink < 0.6 m and the ship has not moved; `awnings`
+  struck from the moment a ship first moves (Nevada 08:40); ensign and jack as before (08:00).
+- **Steam and funnel haze through `fx.addEmitter`** (first update, when the fx system is present; `?shipsfx=0` to switch off; ids
+  `ships_steam_<id>_launch|recovery`, `ships_funnel_<id>`): wind-indicator steam at each carrier's `anchors.windSteam` from 05:52 to
+  06:22, 07:05 to 07:32 and 10:10 to 13:30; thin funnel haze for the carriers, Hiei, Kirishima, Tone, Chikuma, Abukuma (steady
+  emitters: right at any date); funnel smoke for US battleships / cruisers with a track and Monaghan, Helm, Ward, Blue, Aylwin from two
+  minutes before they move until a minute after they stop. 32 emitters in all (tunables `WIND_STEAM`, `FUNNEL_HAZE`, `FUNNEL_US`).
+- **Soot** (kit material): burnt zones are char with patches of scorched steel / burnt paint instead of flat black.
+
 ### Performance (ships only, tier `high`, 1280 x 720, tools/shot.mjs on the shared software-GL box)
 
 | view | draw calls | triangles | budget |
 |---|---|---|---|
-| whole harbor from 3 km (126 ships drawn: 124 far, 2 mid) | 113 | 38 k | 140 / 1.2 M |
-| Battleship Row from 600 m (mid LODs in view) | 63-67 | 77-82 k | 90 |
-| Kido Butai from 2 km (18 ships, 17 far) | 8 | 7 k | 60 |
+| whole harbor from 3 km (126 ships drawn: 124 far, 2 mid) | 119 | 39 k | 140 / 1.2 M |
+| Battleship Row from 600 m (72 mid, 54 far in the harbor) | 62 | 79 k | 90 |
+| Battleship Row from 300 m (5 hero, 68 mid, 53 far) | 74 | 178 k | - |
+| Kido Butai from 2 km (18 ships, 17 far) | 5 | 6 k | 60 |
+
+(Re-measured after the hero-quality round by counting the visible, in-frustum meshes of the ships group; the night `harbor_lights`
+Points add one call before 07:58 while it is dark. Update cost 0.1-0.8 ms per frame in every assembled shot of the round.)
 
 Init 0.4 s alone (0.9-1.5 s with sky, terrain and ocean loading beside it on the busy machine): far LODs of 152 ships, entities,
 lists, 246 static + 44 partable mooring-line sets (one merged mesh + one small mesh per ship that can leave), 67 instanced buoys.
@@ -458,7 +523,11 @@ builds every model spec headless (stub canvas) and compares model length with th
 
 ### Known limitations
 
-- No wakes or bow waves (the weapons system does not exist yet); no boats at booms, no gangways.
+- Wakes are the weapons system's (from `getVelocity`); there is no bow wave or hull-side foam in the ship model itself. No gangways (brows) to the quays or the dock side.
+- Lights: far-LOD hulls show no lit ports (the `harbor_lights` points carry the night look at a distance); US ships under way before the
+  attack (Ward, Condor, Antares, Helm) show the lit ports of their class model although they would have been darkened or dimmed.
+- The LOD staggering and the anticipatory builds only run in the live loop; the screenshot tool (`manual=1`) builds everything a frame
+  needs at once, so that path has not been timed in a browser.
 - Hawsers to the mooring quays need the installations system (its `data.quays`); without it the Row falls back to mooring buoys.
 - The gap between an inboard battleship and her quays is the research's 13 m from the quay line (8.5 m of water between hull and block).
 - Cassin floats level before she rolls (her list is a keyframe track, not hydrostatics); bombs that fall in the dock splash like any other until fx / weapons ask `ocean.dryLevelAt(x, z)`.
@@ -480,5 +549,13 @@ builds every model spec headless (stub canvas) and compares model length with th
 - **AA**: first rounds between 07:58 and 08:05 (hashed per ship), 0.8 in the first wave, a lull at 0.2-0.25 from 08:35, 0.9-1.0 from 08:55 to 09:40, silent by 10:10; cut off for ships that capsized, sank or were abandoned (`AA_OVERRIDE`).
 - **Tracks**: slide knots, early cast-off times, heading-rate limit, way-points added to pass land and hulls; Ward's 06:12 knot (clear of Antares) and her patrol after 07:55; Solace's way-point west of Vestal; Hoga laid alongside Oglala and on Nevada's port bow; Condor starts at sea.
 - **Midgets**: I-20's boat is laid 75 m off Ward's starboard beam at 06:45 on course 020 at 5 kn (the two dossiers disagree by about 1 km); I-22's boat follows the channel way-points submerged and uses the in-harbor positions suggested in `us_ships.json`; I-16's and I-18's boats exist only at their release; I-24's (Ha-19) to 18:00. Mother submarines lie surfaced at the release points until five minutes after release.
+- **Steam and funnel haze**: the wind-indicator steam is on for the whole of each into-the-wind leg (05:52-06:22, 07:05-07:32,
+  10:10-13:30); opacity and length are judged by eye. Funnel haze strengths (thin grey for the oil-fired Japanese ships at 24 kn,
+  heavier for US ships raising steam in a hurry) are estimates; destroyers of the Kido Butai and US auxiliaries get none.
+- **Kido Butai, the wait in the recovery area** (09:00 - 10:10): the research gives one position for the whole wait, which drew the
+  force stopped dead for 70 minutes (no wake). `tools/shp-build.mjs` now inserts two knots (`basis: interpolated`): the guide steams
+  north on 000 at 10 kn until 09:32:30, comes back on 180, is at the researched point at 10:05 and holds there until 10:10 - from
+  10:06 on position, velocity and course are exactly as before, so the recovery is untouched (first- and second-wave checks unchanged).
+  It stays 180 - 186 nm north of Kahuku Point, inside the researched band.
 - **Kido Butai**: swell from 050 deg; seaway amplitudes by type (carriers roll 10 deg, pitch 1.5 deg peak); turn lag 0-14 s per ship; supply groups, the Midway unit and I-19 / I-21 / I-23 are listed but not placed. `enterprise_tf8` (21.35 N 161.82 W) is an estimate from "about 215 nm west of Oahu".
 - **Deck cargo and others**: PT boats on Ramapo's deck at 4.7 m + their draught; PT-26 and PT-28 on dry ground beside her; the lighter towed by Antares rides 180 m astern as a rigid tow; mooring-buoy positions are schematic.

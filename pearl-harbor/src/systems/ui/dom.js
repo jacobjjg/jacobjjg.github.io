@@ -68,6 +68,10 @@ const ICONS = {
   minus: `<path d="M6 12h12" ${S}/>`,
   chevron: `<path d="M9 6l6 6-6 6" ${S}/>`,
   search: `<circle cx="10.5" cy="10.5" r="5.5" ${S}/><path d="M15 15l5 5" ${S}/>`,
+  back10: `<path d="M5.2 8.2A8 8 0 1 1 4 12" ${S}/><path d="M5.6 3.8v4.6h4.6" ${S}/><text x="12.2" y="15.2" text-anchor="middle" font-size="7.2" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="currentColor" stroke="none">10</text>`,
+  fwd10: `<path d="M18.8 8.2A8 8 0 1 0 20 12" ${S}/><path d="M18.4 3.8v4.6h-4.6" ${S}/><text x="11.8" y="15.2" text-anchor="middle" font-size="7.2" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="currentColor" stroke="none">10</text>`,
+  expand: `<path d="M13.5 4.5h6v6M10.5 19.5h-6v-6M19.5 4.5l-6.5 6.5M4.5 19.5l6.5-6.5" ${S}/>`,
+  shrink: `<path d="M19.5 10.5h-6v-6M4.5 13.5h6v6M13.5 10.5l6-6M10.5 13.5l-6 6" ${S}/>`,
 };
 
 /** <span class="ph-ico"> holding an inline SVG (static markup from the table above only). */

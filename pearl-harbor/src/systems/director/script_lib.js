@@ -26,7 +26,19 @@ export function spokenWords(text) {
   return n;
 }
 
-export const lineDur = (text) => Math.max(1.6, Math.round((spokenWords(text) / WORDS_PER_SECOND + BREATH) * 10) / 10);
+/**
+ * Seconds a line needs: 2.6 words per second plus a breath, plus the pauses a narrator makes inside a line of
+ * several sentences (0.3 s for every sentence break / colon after the first, 0.1 s for every comma after the
+ * first) - measured on the recorded voice (assets/audio/narration/README.md): lines of two or three sentences
+ * otherwise overrun their slot by up to a second.
+ */
+export function lineDur(text) {
+  const t = String(text).replace(/(\d),(\d)/g, '$1$2').replace(/(\d)[.:](\d)/g, '$1$2');
+  const breaks = (t.replace(/[.!?:;"\u201d]+\s*$/, '').match(/[.!?:;]+["\u201d]?\s/g) || []).length;
+  const commas = (t.match(/,\s/g) || []).length;
+  const pauses = 0.3 * Math.max(0, breaks - 1) + 0.1 * Math.max(0, commas - 1);
+  return Math.max(1.6, Math.round((spokenWords(text) / WORDS_PER_SECOND + BREATH + pauses) * 10) / 10);
+}
 
 /** Tag shots with a chapter id. */
 export const chapter = (id, shots) => shots.map((s) => ({ ...s, chapter: id }));

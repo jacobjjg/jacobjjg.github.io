@@ -9,6 +9,9 @@
 //
 // Public API (app.getSystem('controls')):
 //   focus(idOrPoint, { dist, az, el, fov, follow, immediate, duration })   fly to an entity id or a global point
+//   Keys: W A S D / arrows up-down fly (Q / E down / up, Shift fast), Z / X lens, V chase frame.  Fly speed grows with the
+//   distance to the focus point and with the height above the ground; the camera and its focus never go below terrain or sea.
+//   Gamepad (optional, standard mapping): left stick fly, right stick look, triggers down / up, bumpers closer / farther.
 //   follow(id | null, { frame: 'heading' | 'world', dist, az, el, immediate })
 //   setFollowFrame('heading' | 'world')        getState() -> plain object        setState(state, { immediate })
 // Events emitted on app.events:
@@ -28,7 +31,8 @@ const TUNE = {
   rotate: 0.28,                         // deg per px of drag
   wheel: 0.0016,                        // log-distance per wheel pixel
   dollyDamp: 11, rotDamp: 8.5, panDamp: 9, flyDamp: 7, fovDamp: 9, headingDamp: 3.2,  // 1/s (frame-rate independent)
-  flySpeed: 0.85, flyFast: 4, flyMin: 6, // fly speed = max(flyMin, dist * flySpeed) m/s, x flyFast with shift
+  flySpeed: 0.85, flyFast: 4, flyMin: 6, // fly speed = max(flyMin, max(dist, 1.5 x height above ground) * flySpeed) m/s, x flyFast with shift
+  padLook: 110, padZoom: 1.3, padDead: 0.16,   // gamepad: deg/s at full stick, log-distance per second, dead zone
   clearance: 2,                         // metres kept above terrain / sea
   flyTo: 1.2,                           // seconds for an eased fly-to
   clickPx: 6, clickMs: 450,
@@ -56,6 +60,7 @@ const S = {
   lastPos: new THREE.Vector3(NaN, NaN, NaN), lastQuat: new THREE.Quaternion(), lastFov: NaN, lastSim: 0,
   // input accumulators (filled by event handlers, consumed once per frame)
   in: { rotX: 0, rotY: 0, panX: 0, panY: 0, zoom: 0, pinch: 0, source: null },
+  pad: { on: false, f: 0, r: 0, u: 0, active: false },   // gamepad state (polled only after a 'gamepadconnected' event)
   keys: new Set(),
   pointers: new Map(),
   viewH: 720, shift: false,
@@ -78,9 +83,16 @@ function resolveTarget(out) {
 }
 function worldAz() { return S.followId && S.followFrame === 'heading' && S.headingValid ? S.az + S.heading : S.az; }
 
+/** The camera pose as it is now counts as ours: update() will not mistake it for someone else's placement and go passive. */
+function own() {
+  const cam = S.app.camera;
+  S.lastPos.copy(cam.position); S.lastQuat.copy(cam.quaternion); S.lastFov = cam.fov;
+}
+
 /** Derive the orbit state from the camera as it is right now (pose is preserved exactly). */
 function adopt() {
   const app = S.app, cam = app.camera;
+  own();
   S.proj.update(app);
   const fwd = S.proj.fwd, p = cam.position;
   let t = 0;
@@ -184,7 +196,8 @@ function focus(idOrPoint, opts = {}) {
   const app = S.app;
   if (!app) return false;
   if (app.time.mode !== 'explore') app.setMode('explore');
-  if (S.passive) adopt();
+  // a camera placed by someone else since our last frame (setCamera, the director) is adopted first, so the fly-to starts from what is on screen
+  if (S.passive || !app.camera.position.equals(S.lastPos) || !app.camera.quaternion.equals(S.lastQuat)) adopt();
   pose(_old);
   const old = { target: _old.target.clone(), az: _old.az, el: _old.el, log: _old.log, fov: _old.fov };
   const keepAz = worldAz();
@@ -263,7 +276,7 @@ function getState() {
 function setState(st = {}, opts = {}) {
   const app = S.app;
   if (!app) return;
-  if (S.passive) adopt();
+  if (S.passive || !app.camera.position.equals(S.lastPos) || !app.camera.quaternion.equals(S.lastQuat)) adopt();
   pose(_old); const old = { target: _old.target.clone(), az: _old.az, el: _old.el, log: _old.log, fov: _old.fov };
   if (st.followFrame === 'heading' || st.followFrame === 'world') S.followFrame = st.followFrame;
   if ('followId' in st) {
@@ -364,15 +377,33 @@ const FLY_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Arrow
 function onKeyDown(e) {
   if (!exploring() || isTypingTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
   if (FLY_KEYS.has(e.code)) { S.keys.add(e.code); e.preventDefault(); return; }
-  if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+  if (e.code === 'KeyZ' || e.code === 'KeyX') {
     if (S.passive) adopt();
-    S.fovGoal = clamp(S.fovGoal + (e.code === 'BracketLeft' ? -TUNE.fovStep : TUNE.fovStep), TUNE.minFov, TUNE.maxFov);
+    S.fovGoal = clamp(S.fovGoal + (e.code === 'KeyZ' ? -TUNE.fovStep : TUNE.fovStep), TUNE.minFov, TUNE.maxFov);
     takeUserControl('key'); e.preventDefault();
   } else if (e.code === 'KeyV' && S.followId) {
     setFollowFrame(S.followFrame === 'heading' ? 'world' : 'heading'); e.preventDefault();
   }
 }
 function onKeyUp(e) { S.keys.delete(e.code); }
+
+/** Standard-mapping gamepad -> the same accumulators the pointer and keyboard fill (no allocation of our own). */
+function pollGamepad(dt) {
+  const P = S.pad;
+  P.f = P.r = P.u = 0; P.active = false;
+  if (!exploring() || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+  const pads = navigator.getGamepads();
+  let gp = null;
+  for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
+  if (!gp) return;
+  const dz = (v) => (Math.abs(v) < TUNE.padDead ? 0 : (v - Math.sign(v) * TUNE.padDead) / (1 - TUNE.padDead));
+  const ax = gp.axes, b = gp.buttons, val = (i) => (b[i] ? b[i].value || (b[i].pressed ? 1 : 0) : 0);
+  P.r = dz(ax[0] || 0); P.f = -dz(ax[1] || 0); P.u = val(7) - val(6);
+  const lx = dz(ax[2] || 0), ly = dz(ax[3] || 0), zoom = val(5) - val(4);
+  if (lx || ly) { S.in.rotX += (lx * TUNE.padLook * dt) / TUNE.rotate; S.in.rotY += (ly * TUNE.padLook * dt) / TUNE.rotate; S.in.source = 'gamepad'; }
+  if (zoom) { S.in.pinch -= zoom * TUNE.padZoom * dt; S.in.source = 'gamepad'; }
+  P.active = !!(P.f || P.r || P.u);
+}
 
 // ---- per-frame ------------------------------------------------------------------------------------
 function update(app) {
@@ -386,7 +417,8 @@ function update(app) {
   if (!S.passive && (!cam.position.equals(S.lastPos) || !cam.quaternion.equals(S.lastQuat) || cam.fov !== S.lastFov)) {
     S.passive = true; S.trans = null; S.followId = null; S.dirty = false;
   }
-  const flying = S.keys.size > 0 && !ui.modal;
+  if (S.pad.on) pollGamepad(dt);
+  const flying = (S.keys.size > 0 || S.pad.active) && !ui.modal;
   const hasInput = inp.rotX || inp.rotY || inp.panX || inp.panY || inp.zoom || inp.pinch || flying;
   if (S.passive) {
     if (!hasInput && !ui.attract) return;
@@ -437,10 +469,12 @@ function update(app) {
 
   // keyboard fly (velocity eased toward the commanded one)
   const K = S.keys;
-  const cf = (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) - (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0);
-  const cr = (K.has('KeyD') ? 1 : 0) - (K.has('KeyA') ? 1 : 0);
-  const cu = (K.has('KeyE') ? 1 : 0) - (K.has('KeyQ') ? 1 : 0);
-  const speed = Math.max(TUNE.flyMin, d * TUNE.flySpeed) * (K.has('ShiftLeft') || K.has('ShiftRight') || S.shift ? TUNE.flyFast : 1);
+  const cf = clamp((K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) - (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0) + S.pad.f, -1, 1);
+  const cr = clamp((K.has('KeyD') ? 1 : 0) - (K.has('KeyA') ? 1 : 0) + S.pad.r, -1, 1);
+  const cu = clamp((K.has('KeyE') ? 1 : 0) - (K.has('KeyQ') ? 1 : 0) + S.pad.u, -1, 1);
+  // speed scales with the distance to the focus and with the height above the ground: metres per second on a pier, kilometres over the island
+  const height = Math.max(0, cam.position.y - groundAt(cam.position.x, cam.position.z));
+  const speed = Math.max(TUNE.flyMin, Math.max(d, height * 1.5) * TUNE.flySpeed) * (K.has('ShiftLeft') || K.has('ShiftRight') || S.shift ? TUNE.flyFast : 1);
   _v2.set((fx * cf + rx * cr) * speed, cu * speed * 0.6, (fz * cf + rz * cr) * speed);
   S.vFly.lerp(_v2, 1 - Math.exp(-TUNE.flyDamp * dt));
   if (S.vFly.lengthSq() > 1e-6) move.addScaledVector(S.vFly, dt);
@@ -492,6 +526,8 @@ export default {
     listen(window, 'keydown', (e) => { S.shift = e.shiftKey; onKeyDown(e); });
     listen(window, 'keyup', (e) => { S.shift = e.shiftKey; onKeyUp(e); });
     listen(window, 'blur', () => { S.keys.clear(); S.shift = false; });
+    listen(window, 'gamepadconnected', () => { S.pad.on = true; });
+    listen(window, 'gamepaddisconnected', () => { S.pad.on = false; S.pad.f = S.pad.r = S.pad.u = 0; S.pad.active = false; });
     S.offMode = app.events.on('mode', () => { S.passive = true; S.trans = null; S.followId = null; S.keys.clear(); });
   },
   update,

@@ -167,7 +167,10 @@ function makeEntity(fleet, rec) {
     const a = Math.abs(list);
     if (cap && a > 1e-3) { // capsize: float -> settle with `showM` of hull left above water
       const ar = a * DEG, s = Math.sin(ar), c = Math.cos(ar), hb = B / 2;
-      const yHigh = Math.max(-D * c + hb * s, fbd * c + hb * s, -D * c - hb * s, fbd * c - hb * s);
+      // highest point of the rolled hull section: the deck-edge corners and the rounded bilge (a superellipse of exponent 4
+      // between the keel and the turn of the bilge - the square corner of the bounding box sat the wrecks 2-3 m too low)
+      let yHigh = Math.max(fbd * c + hb * s, fbd * c - hb * s, -D * c);
+      for (let i = 1; i < 8; i++) { const th = (i / 8) * Math.PI / 2, yb = -D * c * Math.sqrt(Math.sin(th)) + hb * s * Math.sqrt(Math.cos(th)); if (yb > yHigh) yHigh = yb; }
       const k = sstep(55, 115, a);
       y += mix(-sink, cap.showM - yHigh, k);
       xs = Math.sign(list) * (cap.shiftM || 0) * sstep(15, 110, a);

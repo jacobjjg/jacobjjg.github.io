@@ -15,19 +15,28 @@
 import * as THREE from 'three';
 import { T } from '../../core/timeutil.js';
 import { DEG } from '../../core/geo.js';
-import { initShipKit, buildShip, pickLod, makeHawsers, setShipLights } from './kit.js';
+import { initShipKit, buildShip, pickLod, makeHawsers, setShipLights, LOD_DISTANCE } from './kit.js';
 import { createFleet, keyAt } from './fleet.js';
 import { loadCatalogue, resolveSpec } from './fleet_catalogue.js';
 import { genericSpec, bareSpec } from './fleet_generic.js';
+import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END_NOFOG } from '../../core/atmosphere.js';
 
 const COLOURS = T('08:00');           // morning colours: ensign and jack hoisted
 const BLACKOUT = T('07:58');          // peacetime lighting (lit portholes, anchor and gangway lights) until the attack; darkened after
+const WIND_STEAM = { life: 2.6, size: 0.55, alpha: 0.5, rise: 1.2 };   // wind-indicator steam on the carriers' bows (fx 'steam' preset overrides)
+// Kido Butai funnel haze at 24 kn by type (destroyers: none drawn): oil-fired boilers at steady high power make a thin
+// grey-brown haze, not a black plume - alpha is the fx 'funnel' preset's opacity (its own would be 0.3 and reads as a fire)
+const FUNNEL_HAZE = { CV: 0.06, BB: 0.075, CA: 0.06, CL: 0.06 }, FUNNEL_HAZE_DEF = { life: 50, colA: [0.11, 0.105, 0.1], colB: [0.2, 0.195, 0.19], shadow: 0 };
+const FUNNEL_US = { types: ['BB', 'CA', 'CL'], ids: ['monaghan', 'helm', 'ward', 'blue', 'aylwin'], strength: 0.4, def: { alpha: 0.2, life: 90 } };
 const BUILD_BUDGET = 2;               // LOD builds per frame while playing: a hero build costs 2, a mid build 1 (hitch <= one hero build)
 const CULL_PX = 1.6;                  // ships smaller than this on screen are not drawn
 const LINES_RANGE = 1300;             // mooring lines are drawn within this distance (m)
 const SHUDDER = { torpedo: 0.55, bomb: 0.22, magazine: 1.6, crash: 0.12, near_miss: 0.18 }; // peak roll (deg) of the hull shudder
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _cam = new THREE.Vector3();
 const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/** distance at which pickLod switches from `lod` to the next coarser level (same formula as kit.pickLod) */
+function switchDistance(lod, fov, length) { return (lod === 0 ? LOD_DISTANCE.hero : LOD_DISTANCE.mid) * (Math.tan(17.5 * DEG) / Math.tan(fov * DEG / 2)) * Math.max(0.5, length / 180); }
 
 /** integral of a piecewise-linear [[t, v]] curve from its start to t */
 function integral(keys, t) { let s = 0; for (let i = 1; i < keys.length; i++) { const a = keys[i - 1], b = keys[i]; if (t <= a[0]) break; const te = Math.min(t, b[0]), ve = a[1] + (b[1] - a[1]) * (te - a[0]) / Math.max(1e-6, b[0] - a[0]); s += (a[1] + ve) * 0.5 * (te - a[0]); } return s; }
@@ -69,12 +78,17 @@ const system = {
       const variants = (rec.variants || []).filter((v) => ship.spec.variants && ship.spec.variants[v.name]).map((v) => ({ t: T(v.t), dur: v.dur || 10, name: v.name }));
       const fires = (rec.fires || []).map((f) => ({ z: f.local[2], half: Math.max(8, f.radius * 1.7), keys: f.intensity.map((k) => [T(k[0]), k[1]]) }));
       const hits = (rec.hits || []).map((h) => ({ t: T(h.t), amp: (SHUDDER[h.kind] || 0.15) * Math.min(1.6, Math.sqrt(h.size || 1)) * Math.min(1.5, 180 / e.length), side: h.local[0] < 0 ? -1 : 1, mag: h.kind === 'magazine' && h.size >= 30 })).sort((a, b) => a.t - b.t);
-      this.items.push({ e, rec, ship, minLod, heroLod: Math.min(heroLod, minLod), variants, fires, hits, us: e.side === 'us', flags: null, boats: null, vKey: '', dKey: '', lines: null, partT: Infinity });
+      // the moment she first moves (awnings are struck, boats cast off): -Infinity for ships under way from the start
+      let tMove = Infinity;
+      if (rec.formation || rec.mooring.kind === 'underway') tMove = -Infinity;
+      else if (rec.track && rec.track.length > 1) { const k = rec.track, i = k.findIndex((q) => Math.hypot(q.x - k[0].x, q.z - k[0].z) > 3); if (i > 0) tMove = T(k[i - 1].t); }
+      this.items.push({ e, rec, ship, minLod, heroLod: Math.min(heroLod, minLod), variants, fires, hits, us: e.side === 'us', flags: null, boats: null, awn: null, tMove, vKey: '', dKey: '', lines: null, partT: Infinity });
     }
     fleet.buildLists();
     this.fires = fleet.fires; this.aaSites = fleet.aaSites; this.hits = fleet.hits; this.voyageTrack = fleet.voyageTrack; this.docks = fleet.docks; this.berths = fleet.berths; this.places = fleet.places; this.force = fleet.force;
     this.getShip = (id) => fleet.getShip(id); this.list = (side) => fleet.list(side); this.berth = (id) => fleet.berth(id); this.catalogue = cat;
     if (P.bool('shipslines', true)) this._buildMoorings(app);
+    if (P.bool('shipslights', true)) this._buildLights(app);
     this._forceLod = P.num('shipslod', null); this._manual = P.has('manual');
     this.initMs = performance.now() - t0;
     console.info(`[ships] ${this.items.length} ships (${fleet.list('us').length} US, ${fleet.list('jp').length} Japanese) in ${this.initMs.toFixed(0)} ms; catalogue modules: ${cat ? cat.modules.join(', ') : 'off'}; generic stand-ins for ${generic.length}: ${generic.join(' ')}`);
@@ -155,8 +169,84 @@ const system = {
     this.moorings = { static: staticPairs.length, dynamic: this.items.filter((it) => it.lines).length, buoys: buoys.length };
   },
 
+  /**
+   * Anchor and gangway lights of the US ships lying in harbour before the attack, as one Points draw call (night only).
+   * The lit portholes of the models are too small to see beyond a mile; these keep the peacetime harbour lit from any
+   * distance.  Static: only ships that do not move before the blackout carry them (a ship under way shows none here).
+   */
+  _buildLights(app) {
+    const pos = [], col = [], t0 = T('05:00'), v = new THREE.Vector3();
+    const put = (e, l, warm) => { e.localToWorld(t0, l, v); pos.push(v.x, v.y, v.z); col.push(1, warm ? 0.72 : 0.9, warm ? 0.4 : 0.72); };
+    for (const it of this.items) {
+      const e = it.e, rec = it.rec, k = rec.track, a = e.anchors || {};
+      if (!it.us || rec.attach || rec.formation || ['underway', 'ashore', 'cargo'].includes(rec.mooring.kind)) continue;
+      if (k && k.length > 1 && T(k[0].t) < BLACKOUT) continue;
+      if (rec.type === 'SS' || rec.options.midget) continue;
+      const bow = a.bow || [0, 4, -e.length * 0.47], stern = a.stern || [0, 3, e.length * 0.47];
+      if (e.length < 50) { const br = a.bridge || [0, 4, 0]; put(e, [0, br[1] + 1.5, br[2]], false); continue; }
+      put(e, [0, bow[1] + 5.2, bow[2] + 1], false); put(e, [0, stern[1] + 4.2, stern[2] - 1], false);     // anchor lights: forward (higher) and aft
+      if (e.length > 140) for (const sx of [-1, 1]) put(e, [sx * e.beam * 0.42, stern[1] + 2.6, e.length * 0.2], true);   // quarterdeck / gangway lamps
+    }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeBoundingSphere();
+    const mat = new THREE.ShaderMaterial({
+      name: 'ship-harbor-lights', fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: app.makeUniforms({ uGain: { value: 1 } }),
+      vertexShader: `${VERT_PARS}
+        attribute vec3 color; uniform vec2 uResolution; uniform float uDayFactor, uGain; varying vec3 vCol;
+        void main(){ vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          float px = 0.5 * uResolution.y * projectionMatrix[1][1] * 0.5 / max(-mvPosition.z, 1.0);       // a 0.5 m glow in pixels
+          gl_PointSize = clamp(px, 2.0, 7.0);
+          vCol = color * uGain * (1.0 - uDayFactor) * clamp(px / 2.0, 0.12, 1.0);                         // beyond ~200 m the point stays 2 px and dims
+          gl_Position = projectionMatrix * mvPosition; ${VERT_END} }`,
+      fragmentShader: `${FRAG_PARS} varying vec3 vCol;
+        void main(){ ${FRAG_BEGIN} float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.15, d);
+          gl_FragColor = vec4(vCol * a * 3.2, a); ${FRAG_END_NOFOG} }`,
+    });
+    const pts = this._lights = new THREE.Points(g, mat); pts.name = 'harbor_lights'; pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 3;
+    this.group.add(pts);
+    this.lights = { points: pos.length / 3 };
+  },
+
+  /**
+   * Steam and funnel haze that belong to the ships, drawn by the fx system through its public addEmitter() (stateless,
+   * attached to the entity, trailing behind a ship under way):
+   *  - the wind-indicator steam jet at the bow of each Japanese carrier's flight deck while she steams into the wind
+   *    (both launches, the recovery);
+   *  - thin funnel haze of the Kido Butai's carriers and heavy ships at 24 knots (steady: right at any date);
+   *  - funnel smoke of the US heavy ships that got under way (Nevada's sortie, St. Louis, ...) while they move.
+   */
+  _attachFx(app) {
+    const fx = app.getSystem('fx');
+    if (!fx || typeof fx.addEmitter !== 'function' || app.params.bool('shipsfx', true) === false) return;
+    const ids = this._fxIds = [], add = (spec) => { try { ids.push(fx.addEmitter(spec)); } catch (e) { console.warn('[ships] fx emitter refused', spec.id, e.message); } };
+    const mean = (pts) => { const o = [0, 0, 0]; for (const q of pts) { o[0] += q[0] / pts.length; o[1] += q[1] / pts.length; o[2] += q[2] / pts.length; } return o; };
+    for (const it of this.items) {
+      const e = it.e, a = e.anchors || {}, fun = (a.funnels || []).filter(Boolean);
+      if (e.side === 'jp' && it.rec.formation) {
+        if (e.type === 'CV' && a.windSteam) {
+          const local = [a.windSteam[0], a.windSteam[1] + 0.25, a.windSteam[2]], def = { life: WIND_STEAM.life, speed: [0.4, 1.2], cone: 0.5, size: WIND_STEAM.size, alpha: WIND_STEAM.alpha, shadow: 0 };
+          add({ id: `ships_steam_${e.id}_launch`, preset: 'steam', attach: e.id, local, radius: 0.35, rise: WIND_STEAM.rise, t0: T('05:52'), t1: T('07:32'),
+            intensity: [[T('05:52'), 0], [T('05:53'), 1], [T('06:21'), 1], [T('06:22'), 0], [T('07:05'), 0], [T('07:06'), 1], [T('07:31'), 1], [T('07:32'), 0]], def });
+          add({ id: `ships_steam_${e.id}_recovery`, preset: 'steam', attach: e.id, local, radius: 0.35, rise: WIND_STEAM.rise, t0: T('10:10'), t1: T('13:30'), def });
+        }
+        if (fun.length && FUNNEL_HAZE[e.type] != null) add({ id: `ships_funnel_${e.id}`, preset: 'funnel', attach: e.id, local: mean(fun), radius: e.type === 'CV' ? 2.6 : 2.0, rise: e.type === 'CV' ? 14 : 30, strength: 0.1, def: { ...FUNNEL_HAZE_DEF, alpha: FUNNEL_HAZE[e.type] } });
+      } else if (e.side === 'us' && e.track && fun.length && (FUNNEL_US.types.includes(e.type) || FUNNEL_US.ids.includes(e.id))) {
+        // under way between the first knot that moves her and the last: raising steam two minutes before, dying away after
+        const k = it.rec.track, i0 = k.findIndex((q) => (q.speedKn || 0) > 0.5); if (i0 < 0) continue;
+        let i1 = k.length - 1; while (i1 > i0 && !((k[i1 - 1].speedKn || 0) > 0.5)) i1--;
+        const t0 = T(k[Math.max(0, i0 - 1)].t) - 120, t1 = T(k[i1].t) + 60;
+        add({ id: `ships_funnel_${e.id}`, preset: 'funnel', attach: e.id, local: fun[0], radius: e.type === 'BB' ? 2.4 : 1.6, rise: 45, strength: FUNNEL_US.strength, def: e.length < 130 ? { ...FUNNEL_US.def, alpha: 0.11, life: 60 } : FUNNEL_US.def, t0, t1, intensity: [[t0, 0], [t0 + 120, 1], [t1 - 60, 1], [t1, 0]] });
+      }
+    }
+    if (ids.length) console.info(`[ships] ${ids.length} steam / funnel emitters handed to fx`);
+  },
+
   update(app) {
     if (!this.fleet || app.worldVisible === false) return;
+    if (!this._fxTried) { this._fxTried = true; this._attachFx(app); }
     const t = app.time.sim, cam = app.camera, st = this.stats;
     _cam.copy(cam.position);
     const fov = cam.fov || 40, pxPerRad = (app.renderer.domElement.height || 720) / (2 * Math.tan(fov * DEG / 2));
@@ -165,9 +255,10 @@ const system = {
     (this._prevCam || (this._prevCam = new THREE.Vector3())).copy(_cam);
     const free = cut || app.time.frame < 4 || this._manual; let builds = free ? 1e9 : BUILD_BUDGET;
     setShipLights(t < BLACKOUT ? 1 : 0);
+    if (this._lights) this._lights.visible = t < BLACKOUT && app.env.dayFactor < 0.97;
     st.visible = 0; st.hidden = 0; st.lods[0] = st.lods[1] = st.lods[2] = 0; st.builds = 0; st.ships = this.items.length;
     const colours = t >= COLOURS;
-    let nearLines = false;
+    let nearLines = false, warm = null, warmLod = 0, warmK = 1.6;
     for (const it of this.items) {
       const e = it.e, ship = it.ship, obj = ship.object;
       if (!e.isActive(t)) { if (obj.visible) obj.visible = false; if (it.lines) it.lines.visible = false; st.hidden++; continue; }
@@ -196,11 +287,16 @@ const system = {
         else if (ship.lod < 0) ship.setLod(ship._built[1] && lod < 2 ? 1 : 2);   // not built yet: show the coarser level this frame
       }
       st.lods[ship.lod]++;
+      // anticipation: the nearest ship whose next finer level is not built yet and that is within 1.6 x its switch distance
+      if (ship.lod > it.heroLod && !ship._built[ship.lod - 1] && this._forceLod == null) {
+        const k = dist / Math.max(1, switchDistance(ship.lod - 1, fov, e.length));
+        if (k < warmK) { warmK = k; warm = ship; warmLod = ship.lod - 1; }
+      }
       // wreck variants (amount is a function of t; quantised so vertex buffers are rewritten rarely)
       if (it.variants.length) {
         let name = null, amount = 0; for (const v of it.variants) if (t >= v.t) { name = v.name; amount = Math.round(sat((t - v.t) / v.dur) * 24) / 24; }
         const key = name ? `${name}:${amount}` : '';
-        if (key !== it.vKey) { it.vKey = key; ship.setVariant(name, amount || (name ? 1 / 24 : 1)); it.dKey = ''; it.flags = null; it.boats = null; } // setVariant resets part visibility: re-apply soot, flags and boats
+        if (key !== it.vKey) { it.vKey = key; ship.setVariant(name, amount || (name ? 1 / 24 : 1)); it.dKey = ''; it.flags = null; it.boats = null; it.awn = null; } // setVariant resets part visibility: re-apply soot, flags, boats and awnings
       }
       // soot from the fire history
       if (it.fires.length && !(it.vKey && ship._variantDamage)) {
@@ -209,17 +305,22 @@ const system = {
         if (key !== it.dKey) { it.dKey = key; ship.setDamage(d.sort((a, b) => b.burn - a.burn).slice(0, 3)); }
       }
       // colours: the ensign and the jack go up at 08:00 on ships in harbour (ships under way fly the ensign)
-      if (it.us && ship.lod < 2) { const want = colours || it.rec.mooring.kind === 'underway'; if (it.flags !== want) { it.flags = want; if (ship.parts.ensign) ship.parts.ensign.setVisible(want); if (ship.parts.jack) ship.parts.jack.setVisible(colours && it.rec.mooring.kind !== 'underway'); } }
+      if (it.us && ship.lod < 2) { const want = colours || it.rec.mooring.kind === 'underway', key = want ? (t < it.tMove ? 2 : 1) : 0; if (it.flags !== key) { it.flags = key; if (ship.parts.ensign) ship.parts.ensign.setVisible(want); if (ship.parts.jack) ship.parts.jack.setVisible(colours && t < it.tMove); } }   // the jack flies only while moored or at anchor
       // boats lying at the boat booms: only while the ship lies quietly at her berth (they are drawn at the model waterline)
-      if (ship.parts.boomboats && ship.lod === 0) { const calm = Math.abs(p.list) < 2.5 && p.sink < 0.6 && p.vx * p.vx + p.vz * p.vz < 0.01 && t < it.partT; if (it.boats !== calm) { it.boats = calm; ship.parts.boomboats.setVisible(calm); } }
+      if (ship.parts.boomboats && ship.lod === 0) { const calm = Math.abs(p.list) < 2.5 && p.sink < 0.6 && t < it.tMove && t < it.partT; if (it.boats !== calm) { it.boats = calm; ship.parts.boomboats.setVisible(calm); } }
+      // harbour awnings come down when a ship gets under way (Nevada's sortie), unless a wreck variant has already removed them
+      if (ship.parts.awnings && it.tMove !== Infinity && !it.vKey) { const up = t < it.tMove; if (it.awn !== up) { it.awn = up; ship.parts.awnings.setVisible(up); } }
       if (it.lines) { const on = t < it.linesT && dist < LINES_RANGE; if (it.lines.visible !== on) it.lines.visible = on; }
       if (it.us && dist < LINES_RANGE * 1.6 && it.partT !== -Infinity) nearLines = true;
     }
+    // one anticipatory build on a frame that needed none: the finer level is ready before the camera gets there (no build on the switch frame)
+    if (warm && !free && builds === BUILD_BUDGET) { warm.prebuild([warmLod]); st.builds++; }
     if (this._staticLines) this._staticLines.visible = nearLines;
     if (this._buoys) this._buoys.visible = _cam.length() < 30000;
   },
 
   dispose(app) {
+    const fx = app.getSystem('fx'); if (fx && fx.remove) for (const id of this._fxIds || []) fx.remove(id);
     for (const it of this.items) { it.ship.dispose(); if (it.lines) { it.lines.geometry.dispose(); it.lines.removeFromParent(); } }
     if (this.group) this.group.removeFromParent();
     this.items = []; void app; void keyAt;

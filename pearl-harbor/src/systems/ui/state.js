@@ -7,7 +7,7 @@ export const ui = {
   clock: 0,            // real seconds of UI time (sum of app.time.dt) - used for auto-hide, never for the 3D scene
   modal: false,        // an overlay owns the keyboard / pointer (opening card, help sheet)
   attract: false,      // opening card is up: controls slowly orbit the establishing view
-  hidden: false,       // "H": all UI hidden
+  hidden: false,       // "H" / ?ui=0: the whole interface hidden (clean frame)
   instant: false,      // manual / capture mode: no fades (deterministic screenshots)
   selectedId: null,    // entity shown on the info card
   em: 14,              // base UI unit in CSS px (mirrors --ph-em)
@@ -18,7 +18,8 @@ export const ui = {
 // ---- persisted settings ----------------------------------------------------------------------
 const KEY = 'ph.settings.v1';
 const TIERS = ['low', 'medium', 'high', 'ultra'];
-const DEFAULTS = { sound: true, voice: true, subtitles: true, labels: true, map: true, quality: 'auto' };
+const DEFAULTS = { sound: true, voice: true, subtitles: true, labels: true, map: true, quality: 'auto',
+  lblShips: true, lblAircraft: true, lblPlaces: true, lblPeople: true };   // label classes (explore mode)
 
 function readStore() {
   try { const raw = window.localStorage.getItem(KEY); return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; }
@@ -56,8 +57,10 @@ export class Settings {
     this.emit();
   }
   toggle(k) { this.set(k, !this.values[k]); return this.values[k]; }
-  /** { sound, voice, subtitles, labels, map } - the payload of the 'settings' event. */
-  snapshot() { const { sound, voice, subtitles, labels, map } = this.values; return { sound, voice, subtitles, labels, map }; }
+  /** { sound, voice, subtitles, labels, map, labelClasses } - the payload of the 'settings' event. */
+  snapshot() { const { sound, voice, subtitles, labels, map } = this.values; return { sound, voice, subtitles, labels, map, labelClasses: this.classes() }; }
+  /** Which label classes are switched on: { ships, aircraft, places, people } (the same object every call). */
+  classes() { const c = this._classes || (this._classes = {}), v = this.values; c.ships = v.lblShips; c.aircraft = v.lblAircraft; c.places = v.lblPlaces; c.people = v.lblPeople; return c; }
   emit() {
     const snap = this.snapshot();
     this.app.events.emit('settings', snap);

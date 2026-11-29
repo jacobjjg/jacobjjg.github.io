@@ -116,6 +116,7 @@ registerComponent('cv_flightdeck', (ctx, o) => {
   const spots = carrierDeckSpots(fd, o.spots);
   ctx.anchor('flightDeck', fd); ctx.anchor('deckSpots', spots);
   ctx.anchor('takeoffRun', { start: [0, y, spots[spots.length - 1][2] - 6], end: [0, y, zf] });
+  ctx.anchor('windSteam', [0, y, zf + 3]);      // the steam jet of the wind indicator (apex of the white fan on the deck)
   ctx.deck({ y, xMin: -w, xMax: w, zMin: zf, zMax: za, inside: (x, z) => inPoly(outline, x, z) });
   b.mat('steel'); b.color(pal.hull);
   b.prism(outline, y - t, y, { top: { mat: 'deck', color: pal.deckWood }, bottom: lod < 2 });

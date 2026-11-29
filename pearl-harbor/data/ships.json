@@ -282,7 +282,11 @@
    },
    { "t": "07:53:00", "lat": 25.075, "lon": -157.689, "x": 28107, "z": -410778, "courseDeg": 180, "speedKn": 20, "event": "'Tora, Tora, Tora' received aboard Akagi.", "confidence": "medium"
    },
-   { "t": "09:00:00", "lat": 24.703, "lon": -157.689, "x": 28107, "z": -369589, "courseDeg": 180, "speedKn": 10, "event": "Force reaches its recovery area about 180-190 nm north of Kahuku Point (about 200 nm from Pearl Harbor) and waits, combat air patrol overhead.", "confidence": "low"
+   { "t": "09:00:00", "lat": 24.703, "lon": -157.689, "x": 28107, "z": -369589, "courseDeg": 0, "speedKn": 10, "event": "Force reaches its recovery area about 180-190 nm north of Kahuku Point (about 200 nm from Pearl Harbor) and waits, combat air patrol overhead.", "confidence": "low", "courseNote": "marking time on 000 (interpolated); the record gives 180 and one position for the whole wait"
+   },
+   { "t": "09:32:30", "lat": 24.7936, "lon": -157.689, "x": 28107, "z": -379621, "courseDeg": 180, "speedKn": 10, "event": "Marking time in the recovery area: the force reverses course and steams back to its waiting position (interpolated; the record gives one position for the whole wait).", "confidence": "low", "basis": "interpolated"
+   },
+   { "t": "10:05:00", "lat": 24.703, "lon": -157.689, "x": 28107, "z": -369589, "courseDeg": 180, "speedKn": 0, "event": "Back at the waiting position; the force slows before turning into the wind for the recovery (interpolated).", "confidence": "low", "basis": "interpolated"
    },
    { "t": "10:10:00", "lat": 24.703, "lon": -157.689, "x": 28107, "z": -369589, "courseDeg": 70, "speedKn": 24, "event": "First returning first-wave aircraft land. Carriers steam into the wind for each recovery cycle in a heavy swell; several aircraft are wrecked on landing and pushed over the side.", "confidence": "low"
    },
