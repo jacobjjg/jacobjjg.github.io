@@ -25,7 +25,12 @@ for (let r = 0; r < runs; r++) {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
     const errs = [];
     page.on('pageerror', (e) => errs.push('[pageerror] ' + (e.stack || e.message)));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    const unusedPreload = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errs.push(m.text());
+      // Chromium says so when a <link rel=preload> response was never claimed by a matching request (a wasted download)
+      else if (/preloaded using link preload but not used/i.test(m.text())) { const u = /(https?:\/\/\S+?)\s/.exec(m.text()); unusedPreload.push(u ? u[1].replace(/^http:\/\/[^/]+\//, '') : m.text()); }
+    });
     let cdp = null;
     if (o.profile && r === 0) { cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
     const reqs = [];
@@ -45,8 +50,10 @@ for (let r = 0; r < runs; r++) {
       const assets = reqs.filter((q) => !/\.(js|css|html)$/.test(q.url) && q.type !== 'document');
       const count = new Map(); for (const a of assets) count.set(a.url, (count.get(a.url) || 0) + 1);
       const notPre = [...count.keys()].filter((u) => !pre.has(u));
-      const unused = [...pre].filter((u) => (count.get(u) || 0) < 2);     // a preloaded file is requested twice: the <link> and its consumer
-      console.log(`preload table: ${pre.size} files; requested but not preloaded: ${notPre.join(', ') || 'none'}; preloaded but never requested by a system: ${unused.join(', ') || 'none'}`);
+      // a consumer that claims the preload does not show up as a second request; a second request of a preloaded file means
+      // a second consumer (or a request that did not match the preload: different mode / credentials -> downloaded twice)
+      const again = [...pre].filter((u) => (count.get(u) || 0) > 1);
+      console.log(`preload table: ${pre.size} files; requested but not preloaded: ${notPre.join(', ') || 'none'}; preloaded and requested again: ${again.join(', ') || 'none'}; preloads the browser reports unused: ${unusedPreload.join(', ') || 'none'}`);
     }
     if (cdp) {
       const { profile } = await cdp.send('Profiler.stop');

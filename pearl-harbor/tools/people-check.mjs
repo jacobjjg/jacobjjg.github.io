@@ -28,8 +28,9 @@ console.log(`clips ${NCLIPS}, pose texture ${tex.width} x ${tex.height}; groups 
 for (const c of ['idle', 'attention', 'salute', 'look_up', 'point_sky', 'walk', 'run', 'crouch', 'prone', 'climb', 'fall', 'swim', 'tread', 'gunner', 'carry_box', 'wave_cap', 'cheer', 'sit', 'row_l', 'lie_dead']) assert(CLIPS[c], 'missing clip ' + c);
 
 const O = makeOut(), v3 = new THREE.Vector3(), rows = [], dump = [];
+const FEET_SKIP = new Set(['climb', 'jump', 'dive', 'fall', 'sit', 'operate', 'sit_phone', 'hand_over_hand']); let feetWarn = 0; const feetTally = {};
 let nPeople = 0, nSegs = 0, tb = 0, maxBuild = 0;
-const tot = { deckOk: 0, deckOff: 0, hull: 0, landOk: 0, landWet: 0, landBlocked: 0, waterOk: 0, waterDry: 0, air: 0, boat: 0 };
+const tot = { deckOk: 0, deckOff: 0, hull: 0, landOk: 0, landWet: 0, landBlocked: 0, waterOk: 0, waterDry: 0, air: 0, boat: 0, feetOk: 0, feetOff: 0 };
 for (const G of pop.groups) {
   const b0 = performance.now(); pop.ensureBuilt(G); const ms = performance.now() - b0; tb += ms; maxBuild = Math.max(maxBuild, ms);
   const bad = validateGroup(G); for (const m of bad.slice(0, 5)) fails.push(m); if (bad.length > 5) fails.push(`${G.id}: ${bad.length - 5} more`);
@@ -57,6 +58,11 @@ for (const G of pop.groups) {
         else if (wet && s.f0 === 0 && !(app.height.isWater(s.x1, s.z1) || app.height.at(s.x1, s.z1) < 0.05)) c.wade = (c.wade || 0) + 1;      // wading ashore
         else if (wet) { c.landWet++; if (!quiet && c.landWet < 3) warn.push(`${G.id}: ${clip.name} in water at ${O.x.toFixed(0)},${O.z.toFixed(0)} ${fmtClock(t, true)}`); }
         else if (pop.X.blocked && pop.X.blocked(O.x, O.z)) c.landBlocked++; else c.landOk++;
+        // feet on the 1941 ground (app.height is the corrected field: restored quays, dry-dock basins, the 1941 shoreline)
+        if (!wet && !clip.water && s.k === 1 && !s.arc && !FEET_SKIP.has(clip.name) && !(clip.name === 'lie_wounded' && (s.x0 !== s.x1 || s.z0 !== s.z1))) {   // (a casualty moving is carried on a litter)
+          const e = O.y - Math.max(0, app.height.at(O.x, O.z));
+          if (e < -0.08 || e > 0.3) { c.feetOff = (c.feetOff || 0) + 1; { const k = `${G.id} ${clip.name} ${s.x0 === s.x1 && s.z0 === s.z1 ? 'still' : 'moving'} g${s.g} ${e < 0 ? 'sunk' : 'float'}`; feetTally[k] = (feetTally[k] || 0) + 1; } if (!quiet && feetWarn++ < 6) warn.push(`${G.id}: feet ${e.toFixed(2)} m off the ground (${clip.name}) at ${O.x.toFixed(0)},${O.z.toFixed(0)} ${fmtClock(t, true)}`); } else c.feetOk = (c.feetOk || 0) + 1;
+        }
       }
     }
     if (dumpAt > 0) dump.push({ g: G.id, k: G.kind, f: p.segs.map((s) => [Math.round(s.t0), s.f0, s.f1, +s.x0.toFixed(1), +s.z0.toFixed(1), +s.x1.toFixed(1), +s.z1.toFixed(1), CLIP_LIST[s.c].water ? 1 : 0]) });
@@ -98,6 +104,10 @@ for (const v of staged.filter((v) => !v.present && !v.ambient)) console.log(`  n
 const off = tot.deckOff / Math.max(1, tot.deckOk + tot.deckOff), wet = tot.landWet / Math.max(1, tot.landOk + tot.landWet), dry = tot.waterDry / Math.max(1, tot.waterOk + tot.waterDry);
 console.log(`off-deck ${(off * 100).toFixed(2)} %   land-in-water ${(wet * 100).toFixed(2)} %   swimmer-on-land ${(dry * 100).toFixed(2)} %   inside-building ${(100 * tot.landBlocked / Math.max(1, tot.landOk)).toFixed(2)} %`);
 assert(off < 0.02, `too many deck figures off the deck: ${(off * 100).toFixed(1)} %`);
+const feet = tot.feetOff / Math.max(1, tot.feetOk + tot.feetOff);
+if (!quiet) for (const [k, n] of Object.entries(feetTally).sort((a, b) => b[1] - a[1]).slice(0, 14)) console.log('  feet off:', n, k);
+console.log(`feet on the 1941 ground: ${tot.feetOk} samples ok, ${tot.feetOff} off by more than -0.08 / +0.3 m (${(feet * 100).toFixed(2)} %)`);
+assert(feet < 0.005, `feet off the ground in ${(feet * 100).toFixed(2)} % of the land samples`);
 assert(wet < 0.01, `too many land figures in the water: ${(wet * 100).toFixed(1)} %`);
 assert(dry < 0.02, `too many swimmers / boats on land: ${(dry * 100).toFixed(1)} %`);
 
@@ -152,12 +162,25 @@ if (fleet) {
 {
   const t = T('08:03'), list = pop.groups.filter((g) => g.isActive(t) && g.people.length).slice(); let n = 0; const use = [];
   for (const g of list) { if (n >= 4000) break; use.push(g); n += g.people.length; }
-  // best of 30 frames (the median is printed too): the shared test machine is often heavily loaded, and a mean then measures the load
-  const N = 30, each = []; let vis = 0;
-  for (let k = 0; k < N; k++) { const t0 = performance.now(); for (const g of use) { g.prepare(t + k * 0.033); for (const p of g.people) if (evalPerson(p, t + k * 0.033, g, O)) vis++; } each.push(performance.now() - t0); }
-  each.sort((a, b) => a - b); const ms = each[0];
-  console.log(`\nevaluation: ${n} people in ${use.length} groups at 08:03 -> best ${ms.toFixed(2)} ms / frame, median ${each[N >> 1].toFixed(2)} ms (${(vis / N) | 0} active)`);
-  assert(ms < 2.0 * Math.max(1, n / 4000) * 2, `evaluation too slow: ${ms.toFixed(2)} ms`);
+  // Load-robust cost check.  The shared test machine is often heavily loaded (load average 10-20 on 4 cores), so wall-clock
+  // milliseconds measure the load as much as the code.  Each frame is timed next to a fixed calibration workload (float
+  // maths and property reads, like evalPerson) and the assertion is on the median RATIO of the two, which machine load
+  // scales alike; the operation count (segment look-ups per frame) is asserted exactly, and the absolute best frame only
+  // against a generous ceiling that catches a gross regression.
+  const calib = new Float64Array(4096); for (let i = 0; i < calib.length; i++) calib[i] = (i * 0.618) % 1;
+  const calibrate = () => { let acc = 0; const objs = use[0].people; for (let r = 0; r < 60; r++) for (let i = 0; i < calib.length; i++) { const v = calib[i], q = objs[i % objs.length]; acc += Math.sqrt(v * v + q.seed) * Math.sin(v * 3.1 + r) + q.scale; } return acc; };
+  const N = 31, each = [], ratio = [], cal = []; let vis = 0, sink = 0, ops = 0;
+  for (let k = 0; k < N; k++) {
+    const c0 = performance.now(); sink += calibrate(); const c1 = performance.now();
+    for (const g of use) { g.prepare(t + k * 0.033); for (const p of g.people) { ops++; if (evalPerson(p, t + k * 0.033, g, O)) vis++; } }
+    const c2 = performance.now(); each.push(c2 - c1); cal.push(c1 - c0); ratio.push((c2 - c1) / Math.max(1e-3, c1 - c0));
+  }
+  const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+  const best = Math.min(...each), mR = med(ratio);
+  console.log(`\nevaluation: ${n} people in ${use.length} groups at 08:03 -> best ${best.toFixed(2)} ms / frame, median ${med(each).toFixed(2)} ms (${(vis / N) | 0} active, ${ops / N} evaluations per frame); calibration median ${med(cal).toFixed(2)} ms, cost ratio ${mR.toFixed(2)}`); void sink;
+  assert(ops / N === n, `evaluation: ${ops / N} evaluations per frame for ${n} people`);
+  assert(mR < 1.6 * Math.max(1, n / 4000), `evaluation too slow: ${mR.toFixed(2)} x the calibration workload (median of ${N} frames; about 0.5 measured)`);
+  assert(best < 8 * Math.max(1, n / 4000), `evaluation grossly slow: best frame ${best.toFixed(2)} ms`);
   // statelessness: same t reached directly or after other times
   const g = use[0], p = g.people[0]; g.prepare(t); p.cur = 0; evalPerson(p, t, g, O); const a = [O.x, O.y, O.z, O.pA];
   g.prepare(t + 500); evalPerson(p, t + 500, g, O); g.prepare(t - 300); evalPerson(p, t - 300, g, O); g.prepare(t); evalPerson(p, t, g, O);

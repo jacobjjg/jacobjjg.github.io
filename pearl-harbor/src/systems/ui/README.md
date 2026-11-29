@@ -11,9 +11,11 @@ Two systems live in this directory: `controls` (update order 5, the explore-mode
 | `dochud.js` | documentary overlay: chapter title cards, lower third (place + time), subtitles, clock, fallback letterbox / fade |
 | `bars.js` | `Scrubber`, the documentary `Transport` bar, the explore `ExploreBar` (timeline, rates, label classes) |
 | `panels.js` | `GotoPanel` (index of everything), `InfoCard` (entity panel with key moments), `ChapterMenu` |
-| `overlays.js` | `Opening` (title screen), `EndCard`, `Help`, `Toast` |
+| `overlays.js` | `Opening` (title screen), `EndCard`, `About` (record and reconstruction), `Help`, `Toast` |
 | `labels.js` | entity labels: priority model, declutter, pooled DOM |
 | `minimap.js` | chart of Oahu with live positions; corner inset and expanded chart |
+| `chart.js` | renderer-free chart helpers: decoding `data/coast1941.json`, point-in-coast, raster sampler, `placeRank` / `isAutoName` |
+| `layout.js` | renderer-free film layout: `uiEm`, `shapeOf`, `letterboxPx`, `subtitleBudget`, `chunkNarration`, `filmLayout`, `cardFit`, `chapterKeyIndex`, `isPortraitPhone` (asserted by `tools/mu2-check.mjs`) |
 | `ticker.js` | "what is happening now" line; loader of `research/chronology.json` (`record`) |
 | `describe.js` | entities -> words: label lines, status lines, fact rows, key moments, vignette records |
 | `titles.js` | **editorial**: human titles for the 88 vignettes, `displayName()`, id -> title fallback, removal of Allied reporting names |
@@ -41,11 +43,23 @@ Core's own parameters (`t`, `doc`, `cam`, `look`, `sys`, `manual`, ...) are list
 translates the ids. The same script tests for **WebGL 2** before the engine starts and replaces the progress bar by
 a plain message (and a reload button) when it is missing, when a module fails to load, or when boot reports failure.
 
+A system id the stage table does not know is shown as words generated from the id (`human()`: `tide_gauges` -> "Tide gauges").
+
 When core emits `boot-complete` the HUD shows `Opening` - same layout, same metrics, so the loader cross-fades
 into it. Buttons **Watch the documentary** (with its running time) and **Explore the morning**; quality selector,
 sound / narration voice / subtitle switches; keyboard hints (touch hints on touch devices). Either button emits
 `begin { mode }` from inside the click handler - the user gesture the audio system needs for `start()`.
 Behind the card the controls system slowly orbits the establishing view (`OPENING.exploreView`).
+Keyboard on the title screen: the film button has the focus; Left / Up -> film, Right / Down -> explore, Enter / Space starts
+the focused one, `E` explores, `I` opens the record sheet (focus returns to the film button when it closes). The running time
+reads "24 minutes · 12 chapters" from `director.duration` / `chapters`. On a portrait phone (`ph-portrait`: narrower than
+560 px and taller than 1.2 x wide) a "Turn your phone sideways" note sits above the title; the film still plays in portrait
+(clock, lower third, subtitles go into the black above and below the picture band).
+
+**Record and reconstruction** (`About`, key `I`): the statement the film closes on, the three grades the info panels use
+(documented / reconstructed / interpolated), the toll as `research/chronology.json` gives it (2,403 killed, 1,178 wounded,
+29 Japanese aircraft lost ...) and the principal sources with a link to `docs/SOURCES.md`. Reachable from the title screen,
+the help sheet, every info panel, the explore bar and the end card.
 
 ### 2. Documentary player (mode `doc`)
 Renders `director.state`:
@@ -54,9 +68,11 @@ Renders `director.state`:
 - **subtitles** for `state.narration` - always available (`C`), chunked to two lines and timed across the line's window, whether the audio system speaks, plays a recording, or is silent;
 - **labels** for `state.labels` (ids, or `{ id, text, sub }`);
 - **transport**: play / pause, -10 s / +10 s, scrubber with chapter ticks and a hover tooltip (chapter, time), running time, current chapter (click: chapter menu), speed 0.5x / 1x / 2x, subtitles, narration voice, sound, labels, map, **Chapters**, **Explore from here**, help, fullscreen. It hides after 3.2 s without input while the film plays (the cursor too) and returns on any pointer or key activity; a click on the picture plays / pauses;
-- **chapter menu** (`G` or the button): number, kicker, title, sub, start time, length; the current chapter is marked; keys `1`-`9` jump to a chapter;
+- **chapter menu** (`G` or the button): number, kicker, title, sub, start time, length; the current chapter is marked; keys `1`-`9`, `0`, `-`, `=` jump to chapters 1-12 (each lands on the chapter's first shot), `N` / `P` (or Page Down / Up) next / previous (previous first returns to the start of the running chapter when it began more than 3 s ago);
 - **Explore from here**: `app.setMode('explore')` at the current sim time and camera - nothing moves; **Return to documentary** resumes where the film was left;
-- **end card** when `state.ended`: closing figures (read from `research/chronology.json` `losses` - nothing hard-coded), the reconstruction note (the closing line of `docs/SOURCES.md`), principal sources (`meta.sourceKeys`) with a link to `docs/SOURCES.md`, **Watch again** / **Explore the morning**.
+- **end card** when `state.ended`, i.e. only after the script's own closing shots (`end_note`, `end_sources`, `end_card`) have run out: it repeats none of their words or figures and only offers **Watch again** (focused; Enter) / **Explore the morning**, the chapter menu and the record sheet;
+- **film furniture layout** (`layout.js`, `--ph-subs-b`, `--ph-subs-lift`, `--ph-subs-band`, `--ph-card-shift`): the subtitle band sits on the letterbox bar, or above the transport bar while that is up (paused / pointer active); the lower third sits above the band; a title card is centred in what remains. Subtitles are at most two lines (character budget from the viewport, font >= 13 px at 844 x 390) and never cover the lower third, clock or labels (they are keep-out boxes for the label declutter). While a card whose text would not fit above the band is up (`end_note`, `end_sources` on small screens), the subtitles are hidden (`cardFit().hideSubs`) - the card carries the words. Swaps snap without a cross-fade when sim time jumps (seek, cut).
+- **no voice, still words**: when no narration voice can sound (no audio system, or neither recordings nor speech synthesis once audio has started) subtitles show even if switched off. The film never waits for audio: `begin` is emitted inside the gesture and listener errors cannot stop it.
 
 Letterbox and fades are drawn by the post system. The HUD reads `state.letterbox`, computes the bar height the
 way post does (`(h - w / 2.39) / 2 x letterbox`, zero when the window is already wider) and publishes it as
@@ -70,9 +86,9 @@ pillars) clock and lower third move in by the pillar width (`--ph-pillar`). Labe
 - **Timeline** 03:30 - 10:30 with a histogram of `plan.impacts`, major explosions in brass, six labelled moments that seek (their times come from the plan when it has the event), hour ticks, time rates 1x / 5x / 30x / 120x.
 - **Ticker** - "what is happening now": the latest entry at or before the clock from `research/chronology.json` (171 entries on 7 December), `plan.wave1.timeline` and `ships.hits` (hits on one ship within 20 s read as one line). Click: fly to where it happens. Above 8x only chronology-grade entries are shown. A pure function of sim time.
 - **Labels** - see the model below. The label button opens the class switches: all / ships / aircraft / places / people and moments.
-- **Selection**: click or tap any entity (nearest projected disc, places last) -> **info panel**: kind, name, class / unit, what it is doing *now* (heading, speed, list, phase, load ...), **key moments** as buttons that seek and re-frame (ships: hits by kind from `ships.hits`, getting under way, capsizing, settling; aircraft and air units: take-off, each ordnance release with target and result, fate; vignettes: begins / best seen / ends with the people system's camera hint; places: their entries in the chronology), then the researched record (`entity.info`; for vignettes the full record of `data/vignettes.json`: when, where, who, what the record says, outcome, decoration, confidence, staging, source), position. Buttons: Focus, Follow, Chase.
+- **Selection**: click or tap any entity (nearest projected disc, places last) -> **info panel**: kind, name, class / unit, what it is doing *now* (heading, speed, list, phase, load ...), **key moments** as buttons that seek and re-frame (ships: hits by kind from `ships.hits`, getting under way, capsizing, settling; aircraft and air units: take-off, each ordnance release with target and result, fate; vignettes: begins / best seen / ends with the people system's camera hint; places: their entries in the chronology), a **provenance line** ("Documented position", "Documented ship, reconstructed track", "Reconstructed path", "From the record, staged" ...) with the research confidence and basis and a link to the record sheet (`describe.provenance()`), then the researched record (`entity.info`; ships lead with their 1941 berth, e.g. "F-7 (inboard)"; for vignettes the full record of `data/vignettes.json`: when, where, who, what the record says, outcome, decoration, confidence, staging, source), position. Buttons: Focus, Follow, Chase.
 - **Go to** (`G`): famous viewpoints, follow an attack (first torpedo / dive / level bombing runs from `plan.ordnance`), U.S. and Japanese ships by type, airfields, places, air units, **People and moments** (the vignettes in the order of the morning), with a search field.
-- **Minimap** (`M`: off -> inset -> expanded -> off): relief and coast from the elevation rasters, 1941 names by rank, ships to scale when large enough (hollow outline = capsized or on the bottom), one chevron per air unit, Opana's sweep, range ring and logged plots (`radar.getMinimap`), the camera wedge, the selection ring. Three scales chosen from the camera position (North of Oahu / Oahu / Pearl Harbor) or with - / +. Click: fly there.
+- **Minimap** (`M`: off -> inset -> expanded -> off): relief from the elevation rasters and the **1941 coast** as vectors from `data/coast1941.json` (baked by `tools/map-oahu.mjs` from the corrected height field the 3D world uses: no Missouri pier, no post-war fill; the chart falls back to the raster mask until it loads), place names drawn above the ship and aircraft marks, 1941 names by rank, ships to scale when large enough (hollow outline = capsized or on the bottom), one chevron per air unit, Opana's sweep, range ring and logged plots (`radar.getMinimap`), the camera wedge, the selection ring. Four scales chosen from the camera position (North of Oahu / Oahu / Pearl Harbor / Ford Island - Navy Yard, the last one where berths are readable) or with - / +. The expanded chart ends above the explore bar's event tags / the transport bar (measured heights). Click: fly there.
 - **Famous viewpoints**: keys `1`-`9` (`BOOKMARKS` in `constants.js`); with Shift the clock also jumps to the viewpoint's moment.
 
 ## Keyboard
@@ -82,7 +98,9 @@ pillars) clock and lower third move in by the pillar width (`--ph-pillar`). Labe
 | Space | play / pause | run / pause time |
 | Left / Right | -10 s / +10 s (Shift: 1 min) | -1 min / +1 min (Shift: 10 min) |
 | `[` `]` | slower / faster (0.5x 1x 2x) | slower / faster (1x 5x 30x 120x) |
-| `1`-`9` | chapter 1-9 | famous viewpoints (Shift: at their moment) |
+| `1`-`9`, `0`, `-`, `=` | chapters 1-12 | `1`-`9` famous viewpoints (Shift: at their moment) |
+| `N` `P` (Page Down / Up) | next / previous chapter | - |
+| `I` | record and reconstruction sheet | same |
 | `G` | chapter menu | Go-to index |
 | `M` | map inset on / off | map: off -> inset -> expanded |
 | `L` `C` `F` | labels, subtitles, fullscreen | same |
@@ -108,6 +126,20 @@ Always shown: documentary labels, the selection, the followed entity. The second
 for the selection, for air units, and once an entity spans 170 px (a real close-up). Names never show ids or Allied reporting names
 (`titles.js`).
 
+## Stateless interface
+
+What the interface shows is a function of sim time, camera, viewport and settings, whatever happened before:
+- `hud.update` treats `app.time.jumped` (seek, cut, chapter jump) or a mode change as a **snap**: `labels.reset()` forgets every
+  label record, the next pass scans the whole registry at once (a *pure* pass: no stickiness bonus, no second-line hysteresis,
+  stacking slots assigned from scratch in priority order) and shows the result without fades; the chart redraws at once and
+  takes its automatic scale without the half-second delay; caption / card swaps replace their content without a cross-fade.
+- While time runs or the camera moves, hysteresis keeps labels from flickering; as soon as the view stands still one pure pass
+  replaces that state, so a paused frame never depends on how it was reached. Capture frames (`manual=1`) are always pure.
+- The chart's cached layer of moored ships is drawn for the start of the current 30 s bucket.
+`node tools/mu2-ui.mjs seek` proves it: the same sim time and camera reached three times (after other times, views and 2.5 s
+of 30x time-lapse in between) give identical labels (ids, text, slots, opacity), chart pixels, ticker and clock, in capture
+frames and in the real animation loop. (The fx report's differing label at 08:06:10 does not reproduce in this test; the likely cause was the stickiness bonus and slot hysteresis carried over from earlier frames, which a seek now clears.)
+
 ## Public API
 
 ```js
@@ -119,7 +151,9 @@ hud.exploreFromHere(); hud.returnToDocumentary()
 hud.goTo({ id, seek?, follow?, view?: { dist, az, el, fov }, window? })
 hud.goBookmark(i, withTime); hud.skip(seconds); hud.stepRate(+1 | -1)
 hud.toggleMap(); hud.cycleMap(); hud.map.setBig(bool)
-hud.togglePanel('goto' | 'chapters' | 'labels', on?); hud.toggleHelp(on?); hud.toggleFullscreen()
+hud.togglePanel('goto' | 'chapters' | 'labels', on?); hud.toggleHelp(on?); hud.toggleAbout(on?); hud.toggleFullscreen()
+hud.goChapter(i) / hud.goChapter(0, +1 | -1)     // film: chapter i (0-based) or next / previous; returns { ...chapter, index } | null
+hud.map.setCoast(json)                           // data/coast1941.json (loaded by the HUD at init; optional)
 hud.setHidden(bool); hud.wake(); hud.idle(); hud.toast(text, seconds)
 
 const controls = app.getSystem('controls');
@@ -184,14 +218,24 @@ node tools/shot.mjs ... --eval "app.getSystem('hud').map.setBig(true)"          
 node tools/shot.mjs --sys hud,controls --scene dev/scenes/ui_demo.js --t 07:58 --look arizona,900,160,12   # fixture, 2 s
 node --import ./tools/node-three.mjs tools/uiq-check.mjs                                   # names, titles, key moments, ticker (node, no browser)
 node tools/uiq-boot.mjs --out DIR                                                          # production boot path: loader -> title -> explore -> H -> film -> end card
+node --import ./tools/node-three.mjs tools/mu2-check.mjs [--list]   # 1941 coast vs height field and berths; every string of every entity / flight / impact; chapters and keys; subtitle fit; STAGES
+node tools/mu2-ui.mjs film --w 1920 --h 1080 [--out DIR]           # film furniture measured at every card and a sample of shots, paused and playing; every narration chunk <= 2 lines
+node tools/mu2-ui.mjs prod --w 1280 --h 720 [--touch] [--out DIR]   # production path: loader, title (keys / touch), about, begin, space, chapter keys, menu, scrubber, ending, watch again, explore, panel
+node tools/mu2-ui.mjs seek --w 1280 --h 720 [--t 08:06:10]          # the stateless rule for labels, chart, ticker and clock
+node tools/mu2-probe.mjs --w 1280 --h 720 "i Escape ArrowRight Enter"   # debug aid: key presses on the title screen, focus and events
 ```
+Run `mu2-ui` at 1920x1080, 1280x720, 960x540 and 844x390 (`film`), and `prod --touch` at 844x390 and 390x844.
 `tools/uiq-check.mjs` asserts: every vignette has a hand-written title and no displayed name looks like an id or
 carries a reporting name; every bookmark target exists; the label model's static description covers every entity kind;
 key moments are sorted and inside the day; the ticker list is sorted.
 
 ## Limitations
 
-- The title screen's loading stages are a fixed table of system ids in `index.html`; a system added to the manifest shows under its id until it is added there.
+- The title screen's loading stages are a table in `index.html`; a system added to the manifest shows a name generated from its id until it is added there (`mu2-check` fails until then).
+- The minimap's 1941 coast is traced on the 8 m harbor raster (40 m for the island): quay walls are smoothed to about a pixel of that grid; piers narrower than one cell are not drawn.
+- Interface timers (toast, transport auto-hide, caption / card cross-fades) run on wall-clock time (`performance.now`) so they keep their length on machines below 10 fps, where the core clamps the frame dt; in capture mode (`manual=1`) they use the frame dt. They time only DOM fades, never the 3D picture or anything the stateless rule covers.
+- Info panels turn plumbing into words generically (sim seconds in keys ending `At` / `Time` / `Release` -> clock time, snake_case codes -> words, `...M` keys -> metres, `info.command` / `info.tank*` of the plan's crews pass -> one row each); a new data field with an unusual shape can still read awkwardly - `mu2-check` flags raw decimals and bare snake_case values.
+- Subtitles hidden during a long card: on small screens the `end_note` narration is not subtitled while its card (which carries the same statement) is up.
 - The chapter menu has titles and times, no thumbnails (a frame per chapter would have to be rendered and shipped).
 - Subtitles are timed by proportional chunking of the line across `narration.start..end`; they do not follow the actual speech rate of a browser voice.
 - Picking and labels use registry positions and radii, not geometry: a ship behind a hill can still be picked and labelled.
@@ -210,4 +254,6 @@ Nothing here changes what the reconstruction shows; the interface only names and
 - **Timeline moments**: `Arizona explodes` and `Shaw explodes` take their time from the battle plan's magazine explosions when present; the fallbacks are 08:10 (traditional) and 09:30.
 - **End-card figures** are read from `research/chronology.json` (`losses`) at run time: U.S. killed and wounded, ships sunk or damaged, U.S. aircraft destroyed, Japanese aircraft and men lost, with that file's caveats (no independent fact-check).
 - **Ticker wording** is the chronology's own text, the plan's milestone notes, and for hits "<kind> on <ship> - <note of the hit list>".
-- **Place ranks** and short names (`PLACES`) are editorial; rank 4 hides survey reference points the installations system registers for its own use.
+- **Place ranks** and short names (`PLACES`) are editorial; rank 4 hides survey reference points the installations system registers for its own use, and names that look generated from survey ids ("Kuahua Sw Corner", "... Tip", "... Corner") rank 3-4 at most (`chart.placeRank`), so they are never major labels.
+- **Provenance lines** on info panels restate the research's own grading (`confidence`, `basis`, `berthConfidence` ...) in three words: documented / reconstructed / interpolated. They add no claims.
+- **Berths** shown on ship panels are the 1941 berth names carried by `data/ships.json` (`info.berth`).

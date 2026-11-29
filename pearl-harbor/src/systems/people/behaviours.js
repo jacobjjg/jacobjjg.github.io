@@ -137,7 +137,7 @@ export function evalPerson(p, t, G, O) {
     let ly = s.k === 2 ? s.y0 + (s.y1 - s.y0) * u * u : s.y0 + (s.y1 - s.y0) * u;
     if (s.arc) ly += s.arc * 4 * u * (1 - u);
     O.lx = lx; O.ly = ly;
-    if (s.f0 === 0) { x = lx; y = ly; z = lz; }
+    if (s.f0 === 0) { x = lx; z = lz; y = s.g === 1 ? Math.max(0, G.H.at(lx, lz)) + s.g0 + (s.g1 - s.g0) * u : s.g === 2 ? Math.max(ly, G.H.at(lx, lz) + 0.02) : ly; }
     else {
       F = G.frames[s.f0]; const m = F.m;
       x = F.ox + m[0] * lx + m[1] * ly + m[2] * lz; y = F.oy + m[3] * lx + m[4] * ly + m[5] * lz; z = F.oz + m[6] * lx + m[7] * ly + m[8] * lz;
@@ -204,7 +204,14 @@ export class Tl {
     G.people.push(this.p);
   }
   _seg(clip, t1, f1, x1, y1, z1, len, o) {
-    const c = clipId(clip), s = { t0: this.t, t1, c, f0: this.f, f1, x0: this.x, y0: this.y, z0: this.z, x1, y1, z1, h: this.face, len: len || 0, k: o && o.fall ? 2 : 1, arc: (o && o.arc) || 0, prop: o && o.prop != null ? (typeof o.prop === 'string' ? PROP[o.prop] : o.prop) : -1 };
+    const c = clipId(clip), s = { t0: this.t, t1, c, f0: this.f, f1, x0: this.x, y0: this.y, z0: this.z, x1, y1, z1, h: this.face, len: len || 0, k: o && o.fall ? 2 : 1, arc: (o && o.arc) || 0, prop: o && o.prop != null ? (typeof o.prop === 'string' ? PROP[o.prop] : o.prop) : -1, g: 0, g0: 0, g1: 0 };
+    // a walk / run across open ground follows the terrain between its end points (feet neither sink into a rise nor float over a
+    // dip): evalPerson adds the end points' clearance above the ground, interpolated, to the ground height under the man
+    const H = this.G.H;
+    if (H && f1 === 0 && this.f === 0 && s.k === 1 && !s.arc && (x1 - this.x) * (x1 - this.x) + (z1 - this.z) * (z1 - this.z) > 1) {
+      const g0 = this.y - Math.max(0, H.at(this.x, this.z)), g1 = y1 - Math.max(0, H.at(x1, z1));
+      if (Math.abs(g0) < 0.45 && Math.abs(g1) < 0.45) { s.g = 1; s.g0 = g0; s.g1 = g1; } else if (!CLIPS[clip].water) s.g = 2;   // wading out of the water / onto a step: never below the ground
+    }
     if (f1 === this.f) { const dx = x1 - this.x, dz = z1 - this.z; if (dx * dx + dz * dz > 0.0025 && !(o && o.keepFace)) { s.h = Math.atan2(dx, -dz) / DEG; this.face = s.h; } }
     else { s.h = NaN; }
     this.p.segs.push(s); this.t = t1; this.f = f1; this.x = x1; this.y = y1; this.z = z1;
@@ -340,9 +347,13 @@ const WALKS = ['walk'];
 export function makeCtx(app, G, extra = {}) {
   const rnd = rng(hashString('ppl:' + G.id));
   const H = app.height, paved = extra.paved || null, blocked = extra.blocked || null;
+  // paved surfaces: +0.21 m clears the installations system's draped apron / runway decals; when the terrain paints the 1941
+  // aprons itself (its default since the ground round, decals hidden) the feet stand on the terrain surface (+0.03 m)
+  const pavedLift = extra.pavedLift != null ? extra.pavedLift : 0.21;
+  if (H && !G.H) G.H = H;
   const C = {
     app, G, E: G.entity, deck: G.entity ? deckOf(G.entity) : null, rnd, paved, blocked,
-    ground(x, z) { return (H ? Math.max(0, H.at(x, z)) : 0) + (paved && paved(x, z) ? 0.21 : 0.03); },
+    ground(x, z) { return (H ? Math.max(0, H.at(x, z)) : 0) + (paved && paved(x, z) ? pavedLift : 0.03); },
     isWater(x, z) { return H ? H.isWater(x, z) || H.at(x, z) < 0.05 : false; },
     /** a land point near (x, z): the point itself, else the nearest dry spot on a spiral (<= rMax) */
     land(x, z, rMax = 400) {

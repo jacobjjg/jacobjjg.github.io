@@ -538,15 +538,23 @@ export class App {
     if (this.contextLost) { this._lastNow = now; return; }
     const raw = now - this._lastNow;
     this._lastNow = now;
+    // devicePixelRatio is also polled (one property read per frame): the matchMedia watch does not fire for every DPR
+    // change (pf-check: an emulated 2 -> 1 change at constant CSS size went unnoticed until the next resize event)
+    const dpr = window.devicePixelRatio || 1;
+    if (dpr !== this._dpr) { if (this._dpr !== undefined) this._resizeDirty = true; this._dpr = dpr; }
     if (this._resizeDirty) { this._resizeDirty = false; this._resize(false); this.governor.note('resize', now); }
     this._live = true;
     // time.dt (smoothing, UI fades) is clamped to 0.1 s, but the documentary clock follows the wall clock through slow
     // frames and hitches of up to DOC_CATCHUP_S: narration plays on the audio clock in real time, so a film clock that
     // lost 0.1 s at every slow cut (or ran at 0.8x on an 8 fps machine) would drift away from it.  Longer gaps are a
     // suspension (debugger, system sleep; a hidden tab stops rAF and audio together) and are not caught up.
+    // A seek (scrub, chapter jump, mode change) restarts the film at exactly the requested time: the seek frame does not
+    // advance it, and the frame after it does not catch up the time the seek frame took to build (the narration line,
+    // if one starts there, is only started after that frame).
+    const seeking = this._seekFlag;
     const real = Math.max(0, raw / 1000), dt = Math.min(real, 0.1);
-    this._docExtra = real <= DOC_CATCHUP_S ? real - dt : 0;
-    try { this.frame(dt); } finally { this._live = false; this._docExtra = 0; }
+    this._docExtra = seeking ? -dt : real <= DOC_CATCHUP_S && !this._afterSeek ? real - dt : 0;
+    try { this.frame(dt); } finally { this._live = false; this._docExtra = 0; this._afterSeek = seeking; }
     if (this.governor.enabled) this._govern(now, raw);
   }
 

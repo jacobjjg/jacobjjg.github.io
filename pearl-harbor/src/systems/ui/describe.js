@@ -323,6 +323,14 @@ export function positionText(e, t) {
   return `${dm(ll.lat, 'N', 'S')}  ${dm(ll.lon, 'E', 'W')}`;
 }
 
+/** info keys holding a sim time in seconds; info keys holding an entity id. */
+const TIME_KEY = /^(t|t0|t1)$|(At|Time|Release)$/;
+const ID_REF_KEYS = new Set(['carrier', 'ship', 'base', 'field', 'homeBase']);
+/** Japanese air-group posts (battle/crews.js info.command). */
+/** Data codes that read badly through prettify(). */
+const VALUE_TEXT = { army_od: 'Olive drab (Army Air Forces)', navy_blue_gray: 'Blue-grey (Navy)', cruiser_division_8: 'Cruiser Division 8', information_center: 'Information Center' };
+const COMMAND_TEXT = { hikotaicho: 'Hikotaicho, air group leader', buntaicho: 'Buntaicho, division leader', shotaicho: 'Shotaicho, section leader' };
+
 function scalar(v) {
   if (v == null) return '';
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
@@ -367,13 +375,31 @@ export function infoRows(e) {
     skip.add('wave'); skip.add('abort');
   }
   if (info && typeof info === 'object') {
+    // the plan's command posts (battle/crews.js): one row in words, not the bare Japanese post name and two more rows
+    if (typeof info.command === 'string' && info.command) {
+      const post = COMMAND_TEXT[info.command] || prettify(info.command);
+      add('Command', info.commandNote ? `${info.commandNote} (${post.toLowerCase()})` : post);
+      skip.add('command'); skip.add('commandNote'); skip.add('commandBasis');
+    }
+    // the drop tank (battle/crews.js): when it goes, with its basis, as one row
+    if (info.tank === true || Number.isFinite(info.tankRelease)) {
+      const when = Number.isFinite(info.tankRelease) ? `dropped at ${fmtClock(info.tankRelease)}` : 'kept for the whole sortie';
+      add('Drop tank', `330-litre centre-line tank, ${when}${typeof info.tankBasis === 'string' && /interpolated/i.test(info.tankBasis) ? ' (time interpolated)' : ''}`);
+      skip.add('tank'); skip.add('tankRelease'); skip.add('tankBasis');
+    }
     for (const k in info) {
       if (INFO_HIDDEN.has(k) || k.startsWith('_') || skip.has(k)) continue;
       const v = info[k];
       if (v == null || v === '' || typeof v === 'function') continue;
-      const text = k === 'role' ? roleText(v) : flat(v);
+      // sim times stored as seconds ('tankRelease', 'contactAt', 't0' ...) read as clock times; entity ids of ships as names
+      const text = k === 'role' ? roleText(v)
+        : typeof v === 'number' && TIME_KEY.test(k) && Math.abs(v) < 3e6 ? fmtClock(v, true)
+        : typeof v === 'string' && ID_REF_KEYS.has(k) && /^[a-z][a-z0-9_]*$/.test(v) ? prettify(v)
+        : typeof v === 'string' && /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(v) ? (VALUE_TEXT[v] || prettify(v))     // a data code, in words
+        : typeof v === 'number' && /[a-z]M$/.test(k) ? `${Math.round(v).toLocaleString('en-US')} m`         // metres: elevationM
+        : flat(v);
       if (!text) continue;
-      add(INFO_LABELS[k] || prettify(k), text);
+      add(INFO_LABELS[k] || prettify(/[a-z]M$/.test(k) ? k.slice(0, -1) : k), text);
       if (rows.length >= 24) break;
     }
   }
@@ -438,6 +464,7 @@ function shipMoments(app, e, out) {
   }
 }
 
+const FLIGHT_EVENT = { flare: 'Fires the signal flare', radio: 'Radio signal', radio_report: 'Reports by radio', catapult: 'Catapulted', drop_tank: 'Drops its tank', fatal_hit: 'Fatally hit', smoke_floats: 'Drops smoke floats', abort: 'Stays on deck' };
 function flightMoments(app, f, out) {
   if (!f || !Number.isFinite(f.t0)) return;
   const plan = app.plan, name = (id) => { const x = app.registry.get(id); return x ? displayName(x) : null; };
@@ -451,6 +478,19 @@ function flightMoments(app, f, out) {
   } catch (err) { up = null; }
   if (up != null) out.push({ t: up, text: 'Takes off', lead: 10 });
   else if (!first || (first.phase !== 'deck' && first.phase !== 'takeoff')) out.push({ t: f.t0, text: 'Comes into the picture', lead: -2 });
+  // the plan's own events of this aircraft (battle: { t, type }): the flare over Kahuku Point, the drop tank ...
+  // Only the narrative ones: the flight kit's mechanical events (take-off roll, gunfire bursts, releases, touchdown ...) are
+  // covered by the lines below or are too many to list; unknown types are left out.
+  if (Array.isArray(f.events)) {
+    let tank = false;
+    for (const ev of f.events) {
+      if (!ev || !Number.isFinite(ev.t) || !FLIGHT_EVENT[ev.type]) continue;
+      if (ev.type === 'drop_tank') { if (tank) continue; tank = true; }
+      const detail = ev.type === 'flare' || ev.type === 'radio' ? ev.signal : ev.type === 'radio_report' ? ev.text : ev.type === 'abort' ? ev.note : ev.type === 'fatal_hit' ? ev.cause : null;
+      const text = `${FLIGHT_EVENT[ev.type]}${typeof detail === 'string' && detail ? `: ${detail.length > 110 ? `${detail.slice(0, 108).replace(/\s+\S*$/, '')} ...` : detail}` : ''}`;
+      out.push({ t: ev.t, text, lead: ev.type === 'flare' ? 8 : 6, long: !!detail });
+    }
+  }
   const ords = Array.isArray(f.ordnanceIds) && plan && plan.ordnanceById ? f.ordnanceIds.map((id) => plan.ordnanceById.get(id)).filter(Boolean) : [];
   let lastT = -1e9;
   for (const o of ords.sort((a, b) => a.t0 - b.t0)) {

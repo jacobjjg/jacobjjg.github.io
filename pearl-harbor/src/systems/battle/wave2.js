@@ -192,7 +192,7 @@ function flyBack(W, g, gd, from) {
   // left over Kailua Bay"), arriving on the waypoint at its time and on course for the next one.
   let first = from;
   const w0 = eg[from];
-  if (w0 && w0.t != null && !w0.hold && from + 1 < last && b.c && b.c.on === 'air') {
+  if (!W.plan.raw && w0 && w0.t != null && !w0.hold && from + 1 < last && b.c && b.c.on === 'air') {
     const c = b.cursor(), p = W.xz(w0), tW = tOf(w0, 0), vC = cruiseSpeed(g.type, null) * 0.9, d = Math.hypot(p.x - c.x, p.z - c.z);
     if (tW - c.t > 60 && d / (tW - c.t) < 0.7 * vC) {
       const nx = W.xz(eg[from + 1]), alt = W.alt(p.x, p.z, w0.alt + 60 * (g.gi % 5) + 45 * gd.k);

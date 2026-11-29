@@ -52,7 +52,11 @@ export async function createPopulation(app, o = {}) {
   const ship = (id) => { const e = reg.get(id); return e && e.kind === 'ship' && e.localToWorld ? e : null; };
 
   function add(G) { if (pop.byId.has(G.id)) throw new Error('people: duplicate group ' + G.id); pop.groups.push(G); pop.byId.set(G.id, G); return G; }
-  function ctx(G) { return makeCtx(app, G, { paved: X.paved, blocked: X.blocked }); }
+  // the terrain paints the 1941 aprons and runways itself and hides the installations' raised decals (terrain README, ?gnddecals=1
+  // keeps them): men then stand on the terrain surface instead of 0.21 m above it
+  const terr = app.getSystem ? app.getSystem('terrain') : null;
+  X.pavedLift = terr && (terr._takeOver || (terr._takeOver == null && terr.ground)) ? 0.03 : 0.21;
+  function ctx(G) { return makeCtx(app, G, { paved: X.paved, blocked: X.blocked, pavedLift: X.pavedLift }); }
   pop.ensureBuilt = (G) => {
     if (G.built) return G;
     G.built = true;
@@ -401,7 +405,7 @@ export async function createPopulation(app, o = {}) {
       const D = deckOf(E); local = D.spot(v.frame.spot || 'midships');
       const w = E.localToWorld(t0, local, V3()); anchor = [w.x, w.z];
     } else {
-      const C0 = makeCtx(app, { id: 'tmp', entity: null }, { paved: X.paved, blocked: X.blocked });
+      const C0 = makeCtx(app, { id: 'tmp', entity: null }, { paved: X.paved, blocked: X.blocked, pavedLift: X.pavedLift });
       const a = resolve(v.frame.world, C0, { anchor, t0, t1 }, t0);
       if (!a) { rec.skipped = 'anchor unresolved'; continue; }
       anchor = [a.p[0], a.p[2]]; center = a.p.slice();
@@ -496,7 +500,7 @@ export async function createPopulation(app, o = {}) {
       add(new Group({ id: 'amb_' + E.id, kind: 'carrier', entity: E, entityId: E.id, radius: E.length * 0.6 + 30, t0: w0, t1: w1, build: (C) => deckCrewCheer(C, { n: K.n, handlers: K.handlers, windows: K.windows.map((w) => [T(w[0]), T(w[1])]), t0: w0, t1: w1 }) }));
     }
   }
-  const C00 = makeCtx(app, { id: 'tmp0', entity: null }, { paved: X.paved, blocked: X.blocked });
+  const C00 = makeCtx(app, { id: 'tmp0', entity: null }, { paved: X.paved, blocked: X.blocked, pavedLift: X.pavedLift });
   for (const b of A.bases || []) {
     const rows = X.rows.get(b.id) || [], pl = X.place.get(b.id) || reg.get(b.id);
     if (!rows.length && !pl) continue;

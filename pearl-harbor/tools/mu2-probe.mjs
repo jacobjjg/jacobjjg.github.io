@@ -30,4 +30,39 @@ const ae = () => page.evaluate(() => { const a = document.activeElement; return 
 console.log('focus', await ae());
 for (const k of (rest[0] || '').split(' ').filter(Boolean)) { await page.keyboard.press(k); await page.waitForTimeout(600); console.log(k, '->', await ae()); }
 console.log(JSON.stringify(await page.evaluate(() => window.__ev)));
+// --snaps N: the HUD's cost on the frame after a cut (labels reset + one pure pass + chart redraw), N cuts across the film
+if (o.snaps) {
+  const r = await page.evaluate(async ({ n, mode }) => {
+    const app = window.__ph.app, hud = app.getSystem('hud'), d = app.getSystem('director');
+    hud.begin(mode === 'explore' ? 'explore' : 'doc');
+    const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const out = [];
+    if (mode === 'explore') { app.setCamera([1500, 420, 1400], [500, 0, 300], 40); app.pause(); }
+    for (let i = 0; i < n; i++) {
+      const s = mode === 'explore' ? { id: `sim ${(7 * 3600 + 30 * 60 + i * 240)}`, start: 0, dur: 0 } : d.shots[Math.floor((i + 0.5) * d.shots.length / n)];
+      if (mode === 'explore') app.seekSim(7 * 3600 + 30 * 60 + i * 240); else app.seekDoc(s.start + s.dur * 0.4);
+      await frame();
+      out.push([s.id, +(app.stats.system.hud || 0).toFixed(1)]);
+      await frame(); await frame();
+      out[out.length - 1].push(+(app.stats.system.hud || 0).toFixed(1));
+    }
+    return out;
+  }, { n: +o.snaps, mode: o.mode || 'doc' });
+  console.log('snaps', JSON.stringify(r));
+}
+// --perf SEC [--mode explore|doc] [--at HH:MM | doc seconds]: sample stats.system.hud every frame of the real loop
+if (o.perf) {
+  const r = await page.evaluate(async ({ sec, mode, at }) => {
+    const app = window.__ph.app, hud = app.getSystem('hud');
+    hud.begin(mode === 'doc' ? 'doc' : 'explore');
+    if (mode === 'doc') app.seekDoc(+at || 20); else { const [h, m] = String(at || '07:58').split(':').map(Number); app.seekSim(h * 3600 + m * 60); app.time.simRate = 1; app.play(); }
+    const v = [];
+    const t0 = performance.now();
+    await new Promise((res) => { const f = () => { if (app.stats && app.stats.system) v.push(app.stats.system.hud || 0); if (performance.now() - t0 < sec * 1000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+    v.sort((a, b) => a - b);
+    const q = (p) => v[Math.min(v.length - 1, Math.floor(p * v.length))];
+    return { frames: v.length, mean: +(v.reduce((a, b) => a + b, 0) / Math.max(1, v.length)).toFixed(3), median: q(0.5), p95: q(0.95), p99: q(0.99), max: v[v.length - 1] };
+  }, { sec: +o.perf, mode: o.mode || 'explore', at: o.at });
+  console.log('perf', o.mode || 'explore', o.at || '', JSON.stringify(r));
+}
 await browser.close(); server.close();

@@ -36,7 +36,7 @@ export default {
       const h0 = a ? app.height.at(a.x, a.z) : 0, fixed = a ? new THREE.Vector3(a.x, (Number.isFinite(h0) ? Math.max(0, h0) : 0) + 1.2, a.z) : new THREE.Vector3();
       app.registry.add({ id: v.entityId, kind: 'group', side: v.research && /akagi|kido|fuchida|iida|sakamaki|niihau/.test(v.id) ? 'jp' : 'us', name: v.title, radius: G ? Math.min(G.radius, 80) : 30,
         getPosition: (t, out = new THREE.Vector3()) => { const tt = Math.max(t0, Math.min(t1, t)); return (G && v.camera && v.camera.focus && this._focus(v, G, tt, out)) || (G ? G.getCenter(tt, out) : out.copy(fixed)); }, isActive: (t) => t >= t0 && t <= t1,
-        info: { vignette: v.id, staged: !!G, confidence: v.research.confidence, posConfidence: v.research.posConfidence, count: v.research.count, text: (v.research.actions || [])[0] || '', camera: v.camera || null } });
+        info: { vignette: v.id, title: v.title, staged: !!G, confidence: v.research.confidence, posConfidence: v.research.posConfidence, count: v.research.count, text: (v.research.actions || [])[0] || '', camera: v.camera || null } });
     }
     // one entity per NAMED person of the staged vignettes (kind 'person', id person_<name>), so that the director can frame and
     // label Miller, Fuqua, Finn ... themselves.  A man who appears in two vignettes (Miller, White) is one entity.
@@ -51,7 +51,7 @@ export default {
           P = { id, name: n.replace(/\s*\(.*?\)/g, ''), groups: [], vignettes: [] }; this.persons.set(id, P);
           app.registry.add({ id, kind: 'person', side: v.entityId && /akagi|kido|fuchida/.test(v.id) ? 'jp' : 'us', name: P.name, radius: 1.5,
             getPosition: (t, out = new THREE.Vector3()) => this.personPosition(id, t, out) || out.copy(app.registry.get(v.entityId).getPosition(t, _v)), isActive: (t) => !!this.personPosition(id, t, _v2),
-            info: { vignettes: P.vignettes, text: (v.research.actions || [])[0] || '' } });
+            info: { vignettes: P.vignettes, title: P.name, text: (v.research.actions || [])[0] || '' } });
         }
         if (!P.groups.includes(v.group)) { P.groups.push(v.group); P.vignettes.push(v.id); }
       }
@@ -137,8 +137,10 @@ export default {
     const shOn = sun.y > 0.035 && lumS > 0.02, shD = SHADOW_D / fovK, ripD = RIPPLE_D / fovK;
     const out = this.out, planes = _fr.planes;
     let drawn = 0, people = 0, built = 0; const b0 = app.dev ? performance.now() : 0;
+    // live relief: the frame-time governor's crowd multiplier (app.quality.dyn.crowd <= 1) trims the farthest groups' figures
+    const dyn = app.quality && app.quality.dyn, cap = dyn && dyn.crowd > 0 && dyn.crowd < 1 ? Math.max(200, Math.round(this.cap * dyn.crowd)) : this.cap;
     for (const G of cand) {
-      if (drawn >= this.cap) break;
+      if (drawn >= cap) break;
       if (!G.built) { pop.ensureBuilt(G); built++; }
       G.prepare(t, tv);
       if (G.posts) { drawn += this._posted(G, t, tv, cp, heroD, midD, maxD); continue; }
@@ -178,8 +180,34 @@ export default {
       for (let i = 0; i < G.boats.length; i++) { const F = G.frames[2 + i], b = G.boats[i]; if (t < b.knots[0][0] - 600 || t > b.knots[b.knots.length - 1][0] + 600) continue; if (_v.set(F.ox, 0, F.oz).distanceTo(cp) < maxD * 2) crowd.boat(F.ox, F.oy, F.oz, b.length, F.heading * DEG); }
     }
     crowd.end();
+    this._prebuild(app);
     st.groups = pop.groups.length; st.active = active; st.near = cand.length; st.people = people; st.drawn = drawn; st.hero = crowd.stats.hero; st.mid = crowd.stats.mid; st.far = crowd.stats.far;
     st.calls = crowd.stats.calls; st.triangles = crowd.stats.triangles; st.built += built; if (built && app.dev) st.buildMs += performance.now() - b0;
+  },
+
+  /**
+   * Look-ahead build (documentary playback): in the last 8 s of a shot, build the groups the NEXT shot will show (around
+   * its rig's target entity at its first sim time), about 3 ms per frame, so the cut does not stall on a crowd build.
+   * Builds are deterministic, so when one happens never changes what is drawn.
+   */
+  _prebuild(app) {
+    const dir = app.getSystem && app.getSystem('director'), st = dir && dir.state;
+    if (!st || st.mode !== 'doc' || !dir.shots) return;
+    const nx = dir.shots[st.shotIndex + 1];
+    if (!nx || nx.start - st.t > 8) return;
+    if (this._pbShot !== nx.id) { this._pbShot = nx.id; this._pbList = null; try { this._pbList = this._prebuildList(app, nx); } catch (e) { this._pbList = null; } }
+    const L = this._pbList; if (!L || !L.length) return;
+    const t0 = performance.now();
+    while (L.length && performance.now() - t0 < 3) { const G = L.shift(); if (!G.built) { this.pop.ensureBuilt(G); this.stats.prebuilt = (this.stats.prebuilt || 0) + 1; } }
+  },
+  _prebuildList(app, nx) {
+    const spec = nx.rigSpec || {}, tg = spec.target != null ? spec.target : spec.entity;
+    const id = typeof tg === 'string' ? tg : tg && typeof tg.entity === 'string' ? tg.entity : null;
+    const e = id && app.registry.get(id), ts = nx.sim && Number.isFinite(nx.sim.t0) ? nx.sim.t0 : null;
+    if (!e || ts == null) return null;
+    const p = e.getPosition(ts, new THREE.Vector3()), out = [];
+    for (const G of this.pop.groups) { if (G.built || !G.isActive(ts)) continue; const d = G.getCenter(ts, _c).distanceTo(p) - G.radius; if (d < 700) { G._pd = d; out.push(G); } }
+    return out.sort((a, b) => a._pd - b._pd);
   },
 
   /** groups whose members are posted by another system every frame (radar operators) */

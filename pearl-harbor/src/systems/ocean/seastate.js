@@ -12,6 +12,7 @@ import { RECT_ISLAND, RECT_HARBOR, DEG } from '../../core/geo.js';
 import { SEA } from './config.js';
 
 const REG_N = 256, HAR_N = 256;
+const BAKE_CACHE = 4;   // wind directions whose shelter maps are kept (bake() below)
 export const RECT_REGION = Object.freeze({
   x0: -102400, x1: 102400,
   z0: (RECT_ISLAND.z0 + RECT_ISLAND.z1) / 2 - 102400, z1: (RECT_ISLAND.z0 + RECT_ISLAND.z1) / 2 + 102400,
@@ -200,19 +201,30 @@ export class SeaState {
   bake(windFromDeg) {
     if (windFromDeg === this.windFromDeg) return false;
     this.windFromDeg = windFromDeg;
-    const reg = bakeLevel(this._lfReg, RECT_REGION, REG_N, windFromDeg, null);
-    const har = bakeLevel(this._lfHar, RECT_HARBOR, HAR_N, windFromDeg, reg);
-    reg.fetch = har.fetch = null;   // free the per-direction buffers
-    this.regional = reg; this.harbor = har;
-    const upd = (tex, level) => {
+    // The bake is a pure function of the direction (about 0.25 s of CPU): every film cut between two times or places
+    // whose wind rounds to different 5-degree steps paid it again.  The last BAKE_CACHE directions are kept
+    // (about 1.5 MB each), so a cut back to one costs a copy and a texture upload.  Same data, same picture.
+    if (!this._cache) this._cache = new Map();
+    let c = this._cache.get(windFromDeg);
+    if (c) this._cache.delete(windFromDeg);
+    else {
+      const reg = bakeLevel(this._lfReg, RECT_REGION, REG_N, windFromDeg, null);
+      const har = bakeLevel(this._lfHar, RECT_HARBOR, HAR_N, windFromDeg, reg);
+      reg.fetch = har.fetch = null;   // free the per-direction buffers
+      const half = (level) => { const h = new Uint16Array(level.data.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(level.data[i]); return h; };
+      c = { reg, har, hReg: half(reg), hHar: half(har) };
+    }
+    this._cache.set(windFromDeg, c);
+    while (this._cache.size > BAKE_CACHE) this._cache.delete(this._cache.keys().next().value);
+    this.regional = c.reg; this.harbor = c.har;
+    const upd = (tex, level, half) => {
       if (!tex) return toTexture(level);
-      const half = tex.image.data;
-      for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(level.data[i]);
+      tex.image.data.set(half);
       tex.needsUpdate = true;
       return tex;
     };
-    this.texRegional = upd(this.texRegional, reg);
-    this.texHarbor = upd(this.texHarbor, har);
+    this.texRegional = upd(this.texRegional, c.reg, c.hReg);
+    this.texHarbor = upd(this.texHarbor, c.har, c.hHar);
     return true;
   }
 

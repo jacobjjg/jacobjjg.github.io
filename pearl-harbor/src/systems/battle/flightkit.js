@@ -31,7 +31,7 @@ import * as ordnance from './ordnance.js';
 import * as formations from './formations.js';
 import { installAttack } from './flightkit_attack.js';
 
-const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
+const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _jp = new THREE.Vector3();
 const KT = geo.KT;
 
 // =============================================================================================================
@@ -599,12 +599,35 @@ export class FlightBuilder {
       // chasing and climbing at once costs more than either alone
       return (Math.max(th, tv) + (dy > 0 ? 0.35 * Math.min(th, tv) : 0)) * margin;
     };
+    // o.posFn(t) -> { x, y, z } (optional, cheap): a lower bound of need(t) from the straight-line distance (a Dubins path is never
+    // shorter, and the time is monotone in the length).  Where even the bound says "not yet" the full solve is skipped: the
+    // same grid points, the same answer, a fraction of the work (the formation joins of both waves spent ~0.5 s here).
+    // A state function without parameters (a fixed entry point, the 180-degree point of a landing pattern) cannot depend on t,
+    // and nor can need(): it is worked out once.
+    const posFn = o.posFn || null, fixed = stateFn.length === 0;
+    let needFixed = NaN;
+    const notYet = (t) => {
+      if (fixed) { if (needFixed !== needFixed) needFixed = need(t); return t - c.t < needFixed; }
+      if (posFn) {
+        const s = posFn(t), d = Math.hypot(s.x - c.x, s.z - c.z) * (1 - 1e-9);
+        const dy = (s.y != null ? s.y : c.y) - c.y;
+        const tv = dy > 0 ? dy / Math.max(1, climb * 0.8) : -dy / this.P.descentMax;
+        const v0 = Math.max(c.v, this.vMin()), vAvg = 0.5 * (v0 + vC);
+        let th = d / Math.max(vAvg, 1);
+        if (o.chase && vC > v0) {
+          const a = this.P.accelAir * (dy > 40 ? 0.45 : 1), ta = (vC - v0) / a, da = 0.5 * (v0 + vC) * ta;
+          th = d <= da ? (-v0 + Math.sqrt(v0 * v0 + 2 * a * d)) / a : ta + (d - da) / vC;
+        }
+        if (t - c.t < (Math.max(th, tv) + (dy > 0 ? 0.35 * Math.min(th, tv) : 0)) * margin * (1 - 1e-9)) return true;
+      }
+      return t - c.t < need(t);
+    };
     const limit = o.limit != null ? o.limit : Infinity;
     let t = Math.max(c.t + 2, o.start || 0), step = 4, guard = 0;
-    while (t - c.t < need(t) && guard++ < 2000) { t += step; if (guard > 60) step = 15; if (t > limit) return Infinity; }
+    while (notYet(t) && guard++ < 2000) { t += step; if (guard > 60) step = 15; if (t > limit) return Infinity; }
     if (guard >= 2000) return Infinity;                      // the state recedes as fast as the aircraft can chase it
     let lo = Math.max(c.t + 2, t - step), hi = t;
-    for (let k = 0; k < 12; k++) { const m = 0.5 * (lo + hi); if (m - c.t < need(m)) lo = m; else hi = m; }
+    for (let k = 0; k < 12; k++) { const m = 0.5 * (lo + hi); if (notYet(m)) lo = m; else hi = m; }
     return hi;
   }
 
@@ -803,10 +826,10 @@ export class FlightBuilder {
       // earliest join: the usual estimate first; when the slot recedes too fast for it (a leader already at cruise
       // speed, far ahead) a second search flies a real chase - accelerate, then close at nearly the type's maximum
       let js = o.joinSpeed;
-      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0, limit: until });
+      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0, limit: until, posFn: (t) => seg.position(t, _jp) });
       if (o.from == null && !(from <= until - 0.5)) {
         js = Math.max(js || 0, this.vMax() * 0.95);
-        from = this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0, limit: until, chase: true });
+        from = this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0, limit: until, chase: true, posFn: (t) => seg.position(t, _jp) });
       }
       if (!(from <= until - 0.5)) { this._problem('warning', 'join', `cannot join ${leader.id} before ${until.toFixed(0)}${Number.isFinite(from) ? ` (earliest ${from.toFixed(0)})` : ' (the leader recedes faster than this aircraft can close)'}`); return this; }
       this._connect(this._joinState(seg, from), { speed: js, quiet: true });
@@ -836,10 +859,10 @@ export class FlightBuilder {
       this.f._gear.key(from, this.P.gear === 'retract' ? 0 : 1);
     } else {
       let js = o.joinSpeed;
-      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0 + dAt(leader.t0), limit: until });
+      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0 + dAt(leader.t0), limit: until, posFn: (t) => seg.position(t, _jp) });
       if (o.from == null && !(from <= until - 0.5)) {        // a long stern chase (see followLeader)
         js = Math.max(js || 0, this.vMax() * 0.95);
-        from = this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0 + dAt(leader.t0), limit: until, chase: true });
+        from = this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0 + dAt(leader.t0), limit: until, chase: true, posFn: (t) => seg.position(t, _jp) });
       }
       if (!(from <= until - 0.5)) { this._problem('warning', 'join', `cannot fall into trail behind ${leader.id} before ${until.toFixed(0)}`); return this; }
       this._connect(this._joinState(seg, from), { speed: js, quiet: true });

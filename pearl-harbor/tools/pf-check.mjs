@@ -2,7 +2,8 @@
 // Performance and robustness check of the assembled film, headless.  Prints tables; exit code 1 on page errors, a leak,
 // or a failed robustness step.
 //
-//   node tools/pf-check.mjs [--q high] [--w 1920 --h 1080] [--only hitch,leak,draw,live] [--out report.json] [--raster] [--top 20]
+//   node tools/pf-check.mjs [--q high] [--w 1920 --h 1080] [--only hitch,leak,draw,live] [--out report.json] [--raster] [--top 20] [--warm]
+//     --warm   run the production boot's precompile (window.__ph.precompile) first, as a viewer's session does
 //
 // 1. HITCHES   every film cut is a seek.  Steps through the first frame of each shot in film order (what a viewer gets),
 //              then two more frames, and logs the CPU time of every system's update() and of the render submission on the
@@ -98,6 +99,11 @@ if (only.some((k) => ['hitch', 'leak', 'draw'].includes(k))) {
     const { page, errors, boot } = await openPage(browser, url, { w: W, h: H, timeout: 1200000 });
     page.setDefaultTimeout(1200000);
     const init = await page.evaluate(`(${INSTRUMENT})(${o.raster ? 'false' : 'true'})`);
+    if (o.warm) {   // what the production boot does behind the loader: every material handed to the compiler at once
+      const w = await page.evaluate(async () => { const n = await window.__ph.precompile(600000); return { n, mem: window.__pf.mem() }; });
+      console.log(`--warm: precompile added ${w.n} programs (now ${w.mem.programs})`);
+      init.mem = w.mem;
+    }
     const shots = await page.evaluate(() => window.__pf.shots());
     report.boot = { systems: boot.systems, mem: init.mem, buffer: init.buffer };
     console.log(`pf-check: tier ${init.quality}, drawing buffer ${init.buffer.join('x')}, ${shots.length} shots, ${o.raster ? 'rasterising' : 'RASTERIZER_DISCARD'}; failed systems: ${init.failed.join(', ') || 'none'}`);
@@ -224,14 +230,28 @@ if (only.includes('live')) {
     const { page, errors } = await openPage(browser, url, { w: lw, h: lh, timeout: 900000 });
     page.setDefaultTimeout(300000);
     const frames = async (n) => page.waitForFunction((f) => window.__ph.app.time.frame >= f, (await page.evaluate(() => window.__ph.app.time.frame)) + n, { timeout: 300000 });
-    const snap = () => page.evaluate(() => { const a = window.__ph.app, v = a.renderer.getDrawingBufferSize(new window.__ph.THREE.Vector2()); return { frame: a.time.frame, doc: a.time.doc, playing: a.time.playing, mode: a.time.mode, buf: [v.x, v.y], pr: a.pixelRatio, aspect: a.camera.aspect, k: a.governor.state.k, gov: a.governor.enabled, lost: a.contextLost, errors: a.errors.length, now: performance.now(), dpr: window.devicePixelRatio, cw: a.canvas.clientWidth, ch: a.canvas.clientHeight }; });
+    const snap = () => page.evaluate(() => { const a = window.__ph.app, v = a.renderer.getDrawingBufferSize(new window.__ph.THREE.Vector2()); return { frame: a.time.frame, doc: a.time.doc, playing: a.time.playing, mode: a.time.mode, buf: [v.x, v.y], pr: a.pixelRatio, aspect: a.camera.aspect, k: a.governor.state.k, gov: a.governor.enabled, lost: a.contextLost, errors: a.errors.length, now: performance.now(), last: a._lastNow, dpr: window.devicePixelRatio, cw: a.canvas.clientWidth, ch: a.canvas.clientHeight }; });
     await frames(3);
     const s0 = await snap();
     step('real loop runs with the governor on', s0.gov && s0.frame >= 3 && s0.mode === 'doc', `frame ${s0.frame}, governor ${s0.gov ? 'on' : 'off'}, k ${s0.k}`);
     await frames(4);
     const s1 = await snap();
-    const adv = s1.doc - s0.doc, wall = (s1.now - s0.now) / 1000;
-    step('film clock advances, never faster than real time', adv > 0 && adv <= wall + 0.05, `doc +${adv.toFixed(2)} s in ${wall.toFixed(2)} s of wall time over ${s1.frame - s0.frame} frames (0.1 s clamp per frame)`);
+    // the documentary clock follows the frame clock (rAF timestamps) through slow frames, so narration stays in sync;
+    // it never runs ahead of it (frame gaps over 4 s, a suspension, are not caught up)
+    const adv = s1.doc - s0.doc, span = (s1.last - s0.last) / 1000;
+    step('film clock follows the wall clock (narration sync)', adv > 0 && adv <= span + 0.01 && adv >= 0.5 * span, `doc +${adv.toFixed(2)} s over ${span.toFixed(2)} s of frame time, ${s1.frame - s0.frame} frames (dt clamp 0.1 s, catch-up up to 4 s)`);
+
+    // a seek restarts the film at exactly the requested time: the seek frame does not advance it and the next frame
+    // does not catch up the time the seek frame took
+    const sk = await page.evaluate(async () => {
+      const a = window.__ph.app, target = a.time.doc + 7.25, seen = [], frame = a.frame;
+      await new Promise((r) => {
+        a.frame = function (dt) { const out = frame.call(this, dt); seen.push(a.time.doc - target); if (seen.length >= 3) { a.frame = frame; r(); } return out; };
+        a.seekDoc(target);
+      });
+      return { target, d: seen, playing: a.time.playing };
+    });
+    step('seek lands on the requested time', sk.d.length === 3 && Math.abs(sk.d[0]) < 1e-6 && sk.d[1] <= 0.1 + 1e-6, `doc - target after the seek frame and the two next: ${sk.d.map((v) => v.toFixed(3)).join(', ')} s`);
 
     await page.setViewportSize({ width: 640, height: 360 }); await frames(2);
     let s = await snap();

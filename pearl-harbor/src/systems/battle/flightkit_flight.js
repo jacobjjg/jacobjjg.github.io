@@ -42,6 +42,7 @@ export const JOIN_TAU = 5.0;       // s
 const GROUND_YAW = 1.2;            // s: half-width of the mean taken of a ground heading track
 const _sA = [0, 0, 0, 0, 0, 0], _sB = [0, 0, 0, 0, 0, 0], _es = V();
 const isFormation = (s) => s.kind === 'follow' || s.kind === 'trail';
+const isGroove = (s) => s.kind === 'attach' && s.frame === 'level';
 /** State [x, y, z, vx, vy, vz] of a segment at one of its ends, seen from inside it (side -1: just before t, +1: just after). */
 function endState(seg, t, side, out) {
   if (seg.kind === 'path') {
@@ -115,9 +116,9 @@ function addCorr(seg, t, out) {
 // E_2p turns a step into a ramp of slope p centred on the step (the pilot starts rolling before the turn point), E_p caps
 // whatever is left at the type's roll rate p (perf.rollRate), the box and the cubic B-spline through samples 1/8 s apart bound
 // the roll acceleration.  Every operator has finite support, so the schedule is a pure function of t; it is evaluated in
-// chunks of 8 s that are cached per path segment (a cache of a pure function: any order of seeking gives the same values).
+// chunks of 4 s that are cached per path segment (a cache of a pure function: any order of seeking gives the same values).
 // The angle of attack (pitch of the body on the flight path, which follows the load factor) goes through the same box + spline.
-const CH_DS = 0.125, CH_N = 64, CH_STRIDE = CH_N + 3, CH_MAX = 4096;
+const CH_DS = 0.125, CH_N = 32, CH_STRIDE = CH_N + 3, CH_MAX = 4096;      // 1/8 s samples, 4 s chunks (a random-access fill is mostly margin: shorter chunks cost less per seek)
 const _chPool = new Array(CH_MAX).fill(null), _chFree = [];      // ring of cached chunks (oldest evicted first) and recycled arrays
 let _chNext = 0;
 let _w1 = new Float64Array(512), _w2 = new Float64Array(512), _w3 = new Float64Array(512), _w4 = new Float64Array(512), _wv = new Float64Array(1536);
@@ -262,6 +263,28 @@ function bankChunk(seg, F, t) {
   const q = CH_STRIDE + j;
   _bk.aoa = w0 * ch[q] + w1 * ch[q + 1] + w2 * ch[q + 2] + w3 * ch[q + 3];
   return true;
+}
+
+/**
+ * Velocity of a numeric segment (formation, ship frame) by differences of its position.  While the plan is being built:
+ * the central difference every builder decision was made with.  In the finished plan (seg._final): one-sided, second
+ * order, within h of either end - a central difference reaches across the end (where a stretching delay stops stretching or
+ * a slot stops moving) and reported a velocity the aircraft never flies there.
+ */
+function numVel(seg, t, out) {
+  const h = 0.1;
+  if (seg._final && seg.t1 - seg.t0 > 4 * h && (t - h < seg.t0 || t + h > seg.t1)) {
+    const s = t - h < seg.t0 ? 1 : -1;
+    seg.position(t, out); const x0 = out.x, y0 = out.y, z0 = out.z;
+    seg.position(t + s * h, out); const x1 = out.x, y1 = out.y, z1 = out.z;
+    seg.position(t + 2 * s * h, out);
+    const k = s / (2 * h);
+    return out.set((-3 * x0 + 4 * x1 - out.x) * k, (-3 * y0 + 4 * y1 - out.y) * k, (-3 * z0 + 4 * z1 - out.z) * k);
+  }
+  seg.position(t + h, out);
+  const x = out.x, y = out.y, z = out.z;
+  seg.position(t - h, out);
+  return out.set((x - out.x) / (2 * h), (y - out.y) / (2 * h), (z - out.z) / (2 * h));
 }
 
 // ---- entity frame helpers (ships and anything else with a moving frame) ------------------------------------
@@ -497,6 +520,7 @@ export class AttachSeg {
     this.pitch = o.pitch || 0;
     this.blendIn = o.blendIn || 0;
     this._isPath = !Array.isArray(o.local);
+    this.c0 = null; this.c1 = null;                                         // C1 corrections at the ends (Flight.finalize; airborne 'level' frame only)
   }
   localAt(t, out = _loc) {
     // (no clamping: a KnotPath continues linearly past its ends, which keeps numeric velocities exact at the joins)
@@ -504,7 +528,8 @@ export class AttachSeg {
     else { out[0] = this.local[0]; out[1] = this.local[1]; out[2] = this.local[2]; }
     return out;
   }
-  position(t, out) {
+  position(t, out) { this.base(t, out); return this.c0 !== null || this.c1 !== null ? addCorr(this, t, out) : out; }
+  base(t, out) {
     const l = this.localAt(t);
     if (this.frame === 'rigid') return entityPoint(this.entity, t, l, out);
     entityPointLevel(this.entity, t, l, out);
@@ -515,14 +540,7 @@ export class AttachSeg {
     }
     return out;
   }
-  velocity(t, out) {
-    // central difference; no shared scratch vectors (leaders may themselves be numeric segments)
-    const h = 0.1;
-    this.position(t + h, out);
-    const x = out.x, y = out.y, z = out.z;
-    this.position(t - h, out);
-    return out.set((x - out.x) / (2 * h), (y - out.y) / (2 * h), (z - out.z) / (2 * h));
-  }
+  velocity(t, out) { return numVel(this, t, out); }      // (no shared scratch vectors: leaders may themselves be numeric segments)
   quaternion(t, out, F, res) {
     if (this.frame === 'rigid') {
       entityQuat(this.entity, t, out);
@@ -583,14 +601,7 @@ export class FollowSeg {
     // right = (-fz, fx), forward = (fx, fz)
     return out.set(fr.x - fr.fz * R - fr.fx * B, fr.y + U, fr.z + fr.fx * R - fr.fz * B);
   }
-  velocity(t, out) {
-    // central difference; no shared scratch vectors (leaders may themselves be numeric segments)
-    const h = 0.1;
-    this.position(t + h, out);
-    const x = out.x, y = out.y, z = out.z;
-    this.position(t - h, out);
-    return out.set((x - out.x) / (2 * h), (y - out.y) / (2 * h), (z - out.z) / (2 * h));
-  }
+  velocity(t, out) { return numVel(this, t, out); }      // (no shared scratch vectors: leaders may themselves be numeric segments)
   quaternion(t, out, F, res) {
     this.leader.getQuaternion(t - this.lag, out, res);
     // a wingman is never perfectly still on his leader: small independent roll / pitch corrections
@@ -631,14 +642,7 @@ export class TrailSeg {
     if (this.exitDrop) { const u = (t - (this.t1 - this.exitOver)) / this.exitOver; if (u > 0) U -= this.exitDrop * (u >= 1 ? 1 : u * u * (3 - 2 * u)); }
     return out.set(fr.x - fr.fz * R - fr.fx * b[2], fr.y + U, fr.z + fr.fx * R - fr.fz * b[2]);
   }
-  velocity(t, out) {
-    // central difference; no shared scratch vectors (leaders may themselves be numeric segments)
-    const h = 0.1;
-    this.position(t + h, out);
-    const x = out.x, y = out.y, z = out.z;
-    this.position(t - h, out);
-    return out.set((x - out.x) / (2 * h), (y - out.y) / (2 * h), (z - out.z) / (2 * h));
-  }
+  velocity(t, out) { return numVel(this, t, out); }      // (no shared scratch vectors: leaders may themselves be numeric segments)
   quaternion(t, out, F, res) { return this.leader.getQuaternion(t - (this._fd ? this.delay(t) : this.delay), out, res); }
 }
 
@@ -724,8 +728,12 @@ export class Flight {
     for (const s of S) if (s.leader && typeof s.leader.finalize === 'function') s.leader.finalize();
     this.frameLag = FRAME_LAG; this._frame.t = NaN;
     for (const s of S) if (s.kind === 'path' && s.mode === 'air') this.kinksEased = (this.kinksEased || 0) + easeVerticalKinks(s.path);
+    for (const s of S) if (s.kind !== 'path') s._final = true;
     for (let i = 0; i + 1 < S.length; i++) {
-      const A = S[i], B = S[i + 1], fa = isFormation(A), fb = isFormation(B);
+      const A = S[i], B = S[i + 1];
+      // formation segments give way to their neighbours; so does the airborne part of a deck landing (the groove, flown in the
+      // ship's levelled frame) to the free-flight path it starts from or hands back to
+      const fa = isFormation(A) || (isGroove(A) && B.kind === 'path'), fb = isFormation(B) || (isGroove(B) && A.kind === 'path');
       if (!fa && !fb) continue;
       if (fa) {
         // the formation segment gives way: over its last seconds it eases onto the state the next segment starts from

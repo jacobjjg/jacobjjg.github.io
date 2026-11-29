@@ -189,7 +189,8 @@ export const VIEWS = {
   },
   voyage: {
     title: 'The Kido Butai crosses the North Pacific, 26 November - 7 December',
-    camera: [[0, 44, 151, 0.8, 0], [0.45, 41, 176, 1.5, 0], [1, 31, 194, 1.55, 0]],
+    // end key framed for the film's letterbox + subtitles: Pearl Harbor and the launch point clear of the subtitle band (mu2; was [1, 31, 194, 1.55, 0])
+    camera: [[0, 44, 151, 0.8, 0], [0.45, 41, 176, 1.5, 0], [1, 29, 196, 1.7, 0]],
     layers: {
       graticule: {}, places: { sets: ['core', 'voyage'] },
       territory: { all: true, strength: 0.6 },

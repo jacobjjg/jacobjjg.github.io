@@ -30,7 +30,8 @@ Two systems live in this directory.
 
 `sunColor`, `moonColor` (DirectionalLight colour x intensity), `ambientSky`, `ambientGround`, `skyZenith`, `skyHorizon`,
 `fogColor`, `fogSunColor`, `fogDensity`, `fogHeightFalloff`, `fogSunPower`, `wind`, `exposure`, plus `preExposure` and
-`horizontalIrradiance` for the curious. All light values are **pre-exposed**: a cinematic auto exposure (`LOOK.adapt`) is folded
+`horizontalIrradiance` for the curious, and (additive, round 2) `shadowLift` and `nightGrade` for the post system's tone curve and
+day-for-night grade, `ambientSkyClear` + `cloudLight` (the two parts of `ambientSky`). All light values are **pre-exposed**: a cinematic auto exposure (`LOOK.adapt`) is folded
 into the lights, so emissive effects keep their meaning and `env.exposure` is only a gentle lift (1.7 at night .. 0.9 at noon).
 A 0.18 grey card facing the sun at 07:55 is mid grey at exposure 1.
 
@@ -60,7 +61,8 @@ From `research/environment.json` the sky takes the surface wind (Oahu and the la
 `whiteBalance`, `moonTint`, `sunDiscMax`, `moonDiscMax`, **`sunGlare` / `sunGlareRadius`** (lens glare around the sun: peak as a
 fraction of the rolled-off disc radiance, core radius in degrees), `moonSurface`, `starFlux`, `starGain`, `starSigma`,
 `starTwinkle`, `milkyWay`, `environmentMap`, `ambientGroundAlbedo`, `fogDensity`, `fogHazeExtra`, `fogHeightFalloff`,
-`fogProbeDistance`, `fogGlowMax`.
+`fogProbeDistance`, `fogGlowMax`, and since round 2 `cloudLight` / `cloudLightWhite`, `shadowLiftKeys`, `nightGradeKeys`,
+`fogHazeTint` / `fogHazeMix`.
 `ATMOS` (in `skymodel.js`): planet radius, Rayleigh / Mie / ozone coefficients and scale heights, ground albedo.
 `SHADOW` (in `index.js`): radius limits, bias in texels, PCF radius.
 
@@ -75,11 +77,28 @@ fraction of the rolled-off disc radiance, core radius in degrees), `moonSurface`
 - Reviewed, no change needed: horizon brightness and banding (the composite dithers), twilight colours at 05:30 / 06:10 /
   06:26, sun glitter direction, the waning gibbous moon, pre-dawn exposure (silhouettes read against the glow, blacks hold detail).
 
+### Changes of round 2 (lighting, exposure)
+
+- **Ambient at the source.** The clear-sky model alone gave a diffuse light of 0.09 of the sun's normal irradiance at 07:55 with
+  B/R 2.8 (navy shadows everywhere; terrain and aircraft had compensated locally). `LOOK.cloudLight` (0.13 of the beam on a level
+  surface, colour pulled half-way to neutral by `cloudLightWhite`) adds the light of the sunlit cumulus all round the horizon, and
+  the environment cube holds it horizon-weighted; `ambientGroundAlbedo` (0.16) lights undersides with the ground and sea bounce.
+  Measured in the browser at 07:55: ambientSky (0.502, 0.561, 0.693) against sunColor (2.765, 2.381, 1.589) - ratio 0.225, B/R
+  1.38 (target 0.18-0.30, about 1.5). Every built-in material reads the same cube; terrain and aircraft compensations are gone
+  (terrain `uGndLight` (1, 0, 0.35), `uAlbedoGain` back to 0.86; aircraft local fill 0). By orientation (`tools/lit-irr.mjs`,
+  E / sun normal irradiance, B/R): up 0.23 / 1.4, side away from the sun 0.19 / 1.2, down 0.08 / 0.75.
+- **Tone.** `shadowLiftKeys` day value 1.0 -> 1.5 (the shadow side of a dark grey ship sat in the ACES toe); night 3.0. New
+  `nightGradeKeys` -> `env.nightGrade` drives the post system's day-for-night desaturation. Table of the curve: post README.
+- **Fog.** (`fogHeightFalloff` 1/1300 was tried and reverted: it took the blue air light out of the views from 35 km and
+  more, which the single fog layer also stands for.) `fogHazeTint` / `fogHazeMix` pull the base fog's hue toward a grey-blue haze by
+  day (the model's air light at a low sun is olive, R ~ G > B: 06:40-07:20 views from altitude had a yellow-green cast). The warm
+  glow toward the sun is kept.
+
 ### Limitations
 
 - The clear-sky model does not know about the clouds: sky light under the deck is not reduced, and the environment map shows a
-  cloudless sky (reflections on glossy steel and on the sea are of blue sky). `LOOK.skyGain` 1.25 stands in for the light of the
-  cumulus all round.
+  cloudless sky plus a uniform horizon band of cloud light (reflections on glossy steel are of blue sky). `LOOK.skyGain` 1.25 and
+  `LOOK.cloudLight` stand in for the light of the cumulus all round, the same for the whole film.
 - The sun's light is cut by cloud only through the cloud-shadow hook below; the sky's exposure does not react to an overcast.
 - The flat scene's horizon is at eye level whatever the altitude; the sky converges to the fog colour there by design.
 

@@ -63,6 +63,9 @@ Applied after ACES, on sRGB-encoded values. Deliberately small: the picture shou
 | `contrast` | 1.035 | around 0.45 |
 | `saturation` | 0.93 | |
 | `split` | 0.018 | warm highlights / cool shadows (per-channel offset at the extremes; fades out toward pure black) |
+| `splitShadow` | 0.4 | share of `split` on the cool (shadow) side. Round 2: at 1 it pushed every dark grey in sky light toward navy (a ship's shadow side, wing undersides) |
+| `nightSaturation` | 0.55 | day-for-night: saturation is multiplied by this at `app.env.nightGrade` 1 (moonlight, deep twilight; the sky system ramps it to 0 by sunrise + 3 deg). Without it the moonlit sea was a saturated royal blue |
+| `shadowSaturation` | 1.0 (off) | saturation of the deepest tones (display luminance 0.02 -> 0.3 ramps it back to 1). Tried at 0.65: it also greyed the open sea, which sits at the same display level as a dark hull in shade |
 | `vignette` | 0.2 | corner darkening, applied to scene light |
 | `grain` | 0.02 | amplitude at mid grey; strongest in mid-tones; 1 grain = 1 px at 1080p |
 | `dither` | 1.0 | triangular dither in 8-bit LSBs |
@@ -76,6 +79,27 @@ per frame and one or two short-lived vertical scratches. Everything is hashed fr
 **Determinism.** Live: grain is seeded by `app.time.frame`, the newsreel cadence by accumulated real time. In
 `?manual=1` / `?capture=1` both are derived from the timeline (`time.doc` in doc mode, `time.sim` otherwise), so the same
 time gives the same file whatever was rendered before (checked: identical md5 for the chart before / after a round of other looks and scale changes).
+
+### The tone curve and the night grade (round 2)
+
+Per pixel: scene-linear HDR x `env.exposure` -> shadow lift (strength `env.shadowLift`, pivot 0.03, mid grey 0.18 held; see
+`tone.js`) -> ACES filmic -> sRGB -> grade (saturation x the night factor, contrast, split, shoulder, black lift). Exposure itself
+is folded into the lights by the sky system (`LOOK.adapt`, a function of the key light's level only); `env.exposure`,
+`env.shadowLift` and `env.nightGrade` are pure functions of the sun's elevation, so a cut or seek gives the same frame. Key values
+(`tools/lit-check.mjs`, display 0..255 of an 18 % card facing the key light / lit by the sky alone):
+
+| time | sun elev. | exposure | lift S | night | card -> key | card -> sky |
+|---|---|---|---|---|---|---|
+| 03:45 moonlight | -37 | 1.70 | 3.0 | 1 | 58 | 21 |
+| 05:58 nautical twilight (moon key) | -7 | 1.47 | 2.6 | 0.9 | 22 | 33 |
+| 06:27 sunrise | -0.2 | 1.25 | 1.85 | 0.4 | 37 | 54 |
+| 07:02 | 6.6 | 1.10 | 1.65 | 0 | 138 | 60 |
+| 07:55 - 12:00 | 17 - 46 | 1.0 - 0.92 | 1.5 | 0 | 121 - 124 | 47 |
+| 17:10 low sun | 1.6 | 1.22 | 1.82 | 0 | 113 | 65 |
+
+Day value of the lift 1.5 (round 1: 1.0): a 6 % dark grey paint in shade (-4.2 stops under mid grey) prints at about 24 / 255
+instead of 17-21, mid grey and everything brighter unchanged. Night is graded the way day-for-night was printed: lifted toe
+(S 3), raised exposure, desaturated (0.55), the moonlight tinted blue by the sky system (`LOOK.moonTint`).
 
 ## Adaptive resolution
 

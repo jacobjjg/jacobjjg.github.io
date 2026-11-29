@@ -494,7 +494,9 @@ void main() {
   vec4 fo1 = texture(uOcFoam, vGrid / 9.0 + uOcFoamUV.xy);
   vec4 fo2 = texture(uOcFoam, vGrid / 31.0 + uOcFoamUV.zw);
   float lace = clamp(fo1.r * 0.8 + fo2.g * 0.6, 0.0, 1.0);
-  float capRes = 1.0 - smoothstep(0.2, 0.5, fMaj / 12.0);          // are individual crests resolved?
+  // are individual crests resolved?  (round 2: hand over to the specks sooner - between 2.4 and 6 m footprints the resolved
+  // crests, without the shorter waves that steepen them, hardly break, and the open sea seen from 1-3 km had no whitecaps at all)
+  float capRes = 1.0 - smoothstep(0.1, 0.3, fMaj / 12.0);
   float thr = uOcFoamParams.x * mix(1.0, uOcFoamParams2.x, north), soft = uOcFoamParams.y;
   float rag = (lace - 0.45) * 0.05 + (fo2.b - 0.5) * 0.035;       // ragged edges
   vec3 crest = jacW + 0.25 * crestTex + rag;
@@ -555,7 +557,8 @@ void main() {
   float mshadow = mix(kshadow, 1.0, uOcKey.x);            // on the moon's light
   // downwelling irradiance / pi; the sun part follows the facet a little so waves read from above
   float sunUp = max(uSunDir.y, 0.0);
-  float sunFacet = mix(sunUp, max(dot(N, uSunDir), 0.0), 0.65 * smoothstep(-0.02, 0.06, uSunDir.y));
+  // (round 2: 0.65 -> 0.9 - the wave relief is what the sea shows from altitude, where the mirror only holds the even zenith sky)
+  float sunFacet = mix(sunUp, max(dot(N, uSunDir), 0.0), 0.9 * smoothstep(-0.02, 0.06, uSunDir.y));
   vec3 Esun = uSunColor * (sunFacet * cshadow) + uMoonColor * (max(uMoonDir.y, 0.0) * mshadow);
   vec3 E = Esun + uAmbientSky;
 
@@ -568,7 +571,8 @@ void main() {
   float bedN = phNoise2(g / 85.0 + 7.3) * 0.6 + phNoise2(g / 23.0 + 1.9) * 0.4;
   body = mix(body, uOcBodyReef.rgb * (0.72 + 0.56 * bedN), exp(-dpos * uOcBodyReef.a) * (1.0 - turb) * (0.62 + 0.38 * smoothstep(0.25, 0.7, bedN)));
   body = mix(body, uOcBodyShoal.rgb, exp(-dpos * uOcBodyShoal.a) * turb);
-  body *= 1.0 + uOcKey.y * (mix(0.30 * broad + 0.10 * gr.z, 0.8 * (gn - 0.5) + 0.4 * broad + 0.3 * streak, turb));
+  // open sea: km-scale patches, wave groups and the windrows (streaks along the wind, 100-200 m apart) that give it texture from altitude
+  body *= 1.0 + uOcKey.y * (mix(0.30 * broad + 0.10 * gr.z + 0.28 * streak + 0.10 * (gn - 0.5), 0.8 * (gn - 0.5) + 0.4 * broad + 0.3 * streak, turb));
   vec3 ext = mix(uOcExtClear, uOcExtTurbid, turb);
   body = mix(body, uOcOilBody, oil * 0.95);
   float cosT = sqrt(1.0 - (1.0 - V.y * V.y) / 1.7689);
@@ -591,8 +595,9 @@ void main() {
   Rv = normalize(Rv + vec3(0.0, 1.8 * sigmaS * graze * graze, 0.0));             // rough water at grazing angles mirrors higher sky
   vec3 refl = phOcSky(Rv);
 #ifdef PH_CLOUD_SHADOW
-  {
-    // the morning's cumulus in the mirror: grey bases overhead, sunlit sides toward the horizon
+  if (F > 0.03) {
+    // the morning's cumulus in the mirror: grey bases overhead, sunlit sides toward the horizon (skipped where the sea is seen
+    // steeply from above: the reflection there is 2 % of a dim zenith and the four texture reads would buy nothing)
     // looked up along the mirror direction of a nearly flat sea: every ripple would throw the lookup kilometres across the
     // layer (pixel noise); the real smear of the image by the waves is what the roughness lift below stands for
     vec3 Nc = normalize(vec3(N.x * 0.12, 1.0, N.z * 0.12));

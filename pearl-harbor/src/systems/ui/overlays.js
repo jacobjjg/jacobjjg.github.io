@@ -67,9 +67,10 @@ export class Opening {
   key(e) {
     const onCta = e.target === this.beginBtn || e.target === this.exploreBtn;
     const onOther = !onCta && e.target && e.target.closest && e.target.closest('button, select, a, input');
-    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
       if (onOther) return false;
-      const to = e.target === this.beginBtn ? this.exploreBtn : this.beginBtn;
+      // by direction (the two buttons sit side by side, or one above the other on a narrow screen)
+      const to = e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? this.beginBtn : this.exploreBtn;
       try { to.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
       return true;
     }

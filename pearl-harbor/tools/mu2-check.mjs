@@ -108,7 +108,11 @@ for (const e of all) {
   const w = e.id;
   const texts = [labelName(e), displayName(e), kindLine(e), classLine(e), subLine(e, app)];
   ok(texts[0].length > 0 && texts[2].length > 0, `empty name or kind line: ${e.id}`);
-  for (const r of infoRows(e)) { texts.push(r.label, r.value); }
+  for (const r of infoRows(e)) {
+    texts.push(r.label, r.value);
+    // a raw number with decimals (sim seconds, metres) or a bare snake_case id is plumbing, not words
+    if (/^-?\d{3,}\.\d+$/.test(r.value) || /^[a-z]+_[a-z0-9_]+$/.test(r.value)) badStrings.push(`${w}: row "${r.label}" shows a raw value "${r.value}"`);
+  }
   const pv = provenance(app, e); texts.push(pv.tag, ...pv.lines);
   ok(pv.tag.length > 0 && pv.lines.length > 0 && ['documented', 'reconstructed', 'mixed'].includes(pv.kind), `provenance of ${e.id}`);
   const vr = isVignette(e) ? vignetteRows(app, e) : null;

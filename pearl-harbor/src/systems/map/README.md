@@ -54,8 +54,8 @@ about 2.3 the globe's limb enters the frame), `tilt` = degrees the camera leans 
 |---|---|---|
 | `pacific_overview` | 29 N 176 W, alt 2.75 -> 33 N 172 W, alt 2.35 | graticule, places `core`; territory fades in over u 0.25-0.55 (all stages, 80 %). Track off (switch on with `show: ['kido_butai_track']`) |
 | `japan_expansion` | Japan (alt 1.05) -> pulls back to East Asia and the Mandates (alt 2.05) | places `asia`; territory revealed in four stages over u 0.04-0.86: empire before 1931, Manchuria 1931-33, China 1937-41, Indochina 1940-41, with dated notes |
-| `voyage` | Hitokappu Bay (alt 0.8) -> mid-Pacific -> north of Hawaii (alt 1.55) | track draws itself over u 0.06-0.94 from the sortie to 06:00 on 7 December with noon date ticks, the fleet marker, three notes; running date (no clock time) |
-| `hawaii_approach` | 23.5 N 158.3 W, alt 0.27 -> 0.25 | one clock 05:55 -> 09:00 over u 0.08-0.95 drives: fleet marker and launch manoeuvres, both waves with arrowheads, Enterprise; radar ring fades in at u 0.22-0.36, the 07:02 contact appears at its time; distance scale; 1 deg graticule |
+| `voyage` | Hitokappu Bay (alt 0.8) -> mid-Pacific -> north of Hawaii (29 N 164 W, alt 1.7: Pearl Harbor clear of the subtitle band) | track draws itself over u 0.06-0.94 from the sortie to 06:00 on 7 December with noon date ticks, the fleet marker, three notes; running date (no clock time) |
+| `hawaii_approach` | 23.0 N 158.25 W, alt 0.34 -> 22.85 N 158.2 W, alt 0.32 (framed for the film's 2.39:1 letterbox: Oahu about a fifth of the picture above the bottom bar, clear of two subtitle lines) | one clock 05:55 -> 09:00 over u 0.08-0.95 drives: fleet marker and launch manoeuvres, both waves with arrowheads, Enterprise; radar ring fades in at u 0.22-0.36, the 07:02 contact appears at its time; distance scale; 1 deg graticule |
 | `simultaneous_ops` | 17 N 150 E, alt 2.75 -> 2.6 | clock 05:30 -> 22:30 (7 Dec, Hawaii) over u 0.06-0.94: each operation's arrow grows during the 7 % of the window before its time, then burst + `HH:MM place` label (Hawaii time); territory 75 % |
 | `aftermath` | Hawaii (alt 0.9) -> whole North Pacific (alt 2.2) | approach track as a faint ghost; clock 13:30 7 Dec -> 23 Dec over u 0.05-0.92: withdrawal (solid, research), return to Hashirajima (dashed, schematic), Wake detachment, Midway shelling; US carriers |
 
@@ -86,9 +86,17 @@ shots (`clock: false` on the director shot) unless the shot's sim-time mapping m
   + `from` origin with its basis), `waves`, `radar`, `routes` (research group routes, fallback for the overlay). `t` = sim seconds.
 - `assets/geo/ne_land.json` (`node tools/map-data.mjs --atlas <node_modules with world-atlas + topojson-client>`): Natural Earth
   1:50m land (1:10m for Hawaii, Midway, the Kurils, Wake, the Marianas) and 15 country outlines, delta-encoded integer rings. 414 KB.
+- `data/coast1941.json` (`node --import ./tools/node-three.mjs tools/map-oahu.mjs`, `--check` exits 1 when stale, `--svg DIR` QA plots):
+  the **1941 coast of Oahu**, traced by marching squares on the corrected height field the 3D world uses (present-day rasters +
+  `assets/geo/harbor1941.json`: no Missouri pier, no wartime / post-war wharves or fill, 1941 quays and dry-dock basins). Three
+  levels: `harbor` (8 m grid, Pearl Harbor), `island` (40 m grid, all of Oahu) for the HUD chart, and `globe` (lon / lat rings like
+  `ne_land.json`) which `logic.landWith1941()` swaps for Natural Earth's present-day Oahu on this map. Optional: without the file
+  the Natural Earth outline stays. Bake order after a shoreline change: `h41-build -> ins-check --write -> shp-build -> map-oahu`.
 - `assets/geo/pacific_relief.jpg` (`python3 -I tools/map-relief.py <tiles_dir>`): 4096 x 2048 plate carree, lon 85 E..85 W,
   lat 70 N..25 S, from zoom-5 terrarium elevation tiles. R = elevation code, G = hill-shade, B = local relief. 3.4 MB.
-- Checks: `node --import ./tools/node-three.mjs tools/map-check.mjs` (voyage table, distances, views, land mesh, routes);
+- Checks: `node --import ./tools/node-three.mjs tools/map-check.mjs` (voyage table, distances, views, land mesh, routes, the 1941
+  Oahu on the globe: channel off Battleship Row, East Loch, Middle Loch and the entrance are water); `tools/mu2-check.mjs` (section A:
+  the coast file against the height field, every moored ship in water on the chart, Battleship Row along Ford Island's south-east shore);
   `python3 tools/map-plot.py <dir>` (2D QA plots: coastline over raster land, voyage / ops / polygons, routes over Oahu).
 
 ## 4. Tactical overlays
@@ -126,6 +134,8 @@ Map scene: 5-8 draw calls (sea sphere, land, coast, graticule, date line, ribbon
 
 ## Reconstruction notes
 
+- **Oahu's outline** on the globe and on the HUD chart is the 3D world's own 1941 shoreline (`data/coast1941.json`), so the two can
+  never disagree; where `harbor1941.json` interpolates a quay line, so does the map.
 - **Voyage.** Every position between the sortie and the launch is the research's dead-reckoned estimate (confidence low; see each
   point in `data/map.json`); the map interpolates between them along great circles. Sortie to launch = 3,093 nm, 10.9 kn made good.
 - **Dates.** Track ticks are 12:00 positions labelled with Hawaii dates; the sortie note gives Tokyo time (06:00, 26 November =

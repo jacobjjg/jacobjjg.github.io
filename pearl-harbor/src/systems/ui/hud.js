@@ -241,9 +241,15 @@ const hud = {
   /** The sheet that says what is record and what is reconstruction (title screen, help, info panels, end card). */
   toggleAbout(on) {
     const open = on == null ? !this.about.shown : on;
+    const was = this.about.shown;
     this.about.show(open);
     if (open && this.help.shown) this.help.show(false);
     ui.modal = open || this.help.shown || this.opening.shown;
+    // closing: the keyboard focus goes back to where the sheet was opened from (it sat on the sheet's close button)
+    if (was && !open) {
+      const to = this.opening.shown ? this.opening.beginBtn : this.endCard.shown ? this.endCard.replayBtn : null;
+      try { if (to && !to.disabled) to.focus({ preventScroll: true }); else if (document.activeElement && this.about.node.contains(document.activeElement)) document.activeElement.blur(); } catch (e) { /* ignore */ }
+    }
   },
   togglePlay() { const app = this.app; if (app.time.playing) app.pause(); else app.play(); },
   panelOpen(name) { return this.panel === name; },

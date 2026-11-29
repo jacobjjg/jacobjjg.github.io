@@ -42,7 +42,7 @@ for (const f of plan.flights) {
     f.getPosition(t + dt, p2);
     const d2 = Math.hypot(p2.x - 2 * p1.x + p0.x, p2.y - 2 * p1.y + p0.y, p2.z - 2 * p1.z + p0.z);
     if (d2 > r.g * 9.80665 * dt * dt || d2 > lim) {
-      const g = d2 / (dt * dt) / 9.80665, crashing = f.phaseAt(t) === 'crashing';
+      const g = d2 / (dt * dt) / 9.80665, ph = f.phaseAt(t), crashing = ph === 'crashing' || (ph === 'deck' && !flag('deck'));      // (on deck: the ship's own motion, ranked with the crashes unless --deck)
       if (crashing) { if (g > r.gc) { r.gc = g; r.tgc = t; } }
       else { if (g > r.g) { r.g = g; r.tg = t; } if (d2 > lim) r.over++; }
     }
@@ -81,7 +81,7 @@ list('LARGEST POSITION ACCELERATION (g), outside crashes', 'g', 'tg', (x) => x.t
 list('LARGEST ROLL RATE (deg/s)', 'roll', 'troll', (x) => x.toFixed(0));
 list('LARGEST ROLL ACCELERATION (deg/s^2)', 'racc', 'tracc', (x) => x.toFixed(0));
 list('LARGEST TWITCH (change of the attitude step between frames, deg)', 'tw', 'ttw', (x) => x.toFixed(2));
-list('WHILE CRASHING: largest position acceleration (g) - documented hits and falls', 'gc', 'tgc', (x) => x.toFixed(1), 12);
+list('WHILE CRASHING OR ON DECK: largest position acceleration (g) - documented hits and falls; ship motion under parked aircraft', 'gc', 'tgc', (x) => x.toFixed(1), 12);
 const bad = rows.filter((r) => r.over);
 if (flag('list')) { console.log('\n== EVERY FLIGHT ABOVE ITS LIMIT =='); for (const r of bad.sort((x, y) => y.g - x.g)) console.log(`${r.id.padEnd(28)} ${r.type.padEnd(5)} ${r.g.toFixed(1).padStart(7)} g at ${clock(r.tg)} (${r.over} samples)  ${where(fl(r.id), r.tg)}`); }
 if (val('json')) fs.writeFileSync(val('json'), JSON.stringify({ fps, perType, rows }, null, 1));

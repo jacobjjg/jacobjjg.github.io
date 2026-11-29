@@ -11,7 +11,8 @@
 //   scene=dev/scenes/foo.js   run a dev fixture module after init: export default async (app) => {}
 //   play=1           keep the clock running in dev mode          rate=60   explore-mode sim seconds per second
 //   manual=1         no animation loop; frames are driven through window.__ph.frames() (screenshot tool); nothing adaptive runs
-//   warm=0           skip the shader warm-up frames behind the loader (production boot only)      preload=0   no early asset downloads
+//   warm=0           skip the shader precompile + warm-up views behind the loader (production boot only); warm=all  do them even on a slow device
+//   preload=0        no early asset downloads
 //   ctxreload=0      after a lost WebGL context, carry on in place instead of reloading (diagnosis)
 import * as THREE from 'three';
 import { App } from './core/app.js';
@@ -109,7 +110,9 @@ const bootMarks = { mainAt: Math.round(performance.now()), importMs: 0, warmMs: 
 // ---- loader: real progress -------------------------------------------------------------------------------
 // The bar moves in proportion to where the time goes (typical init cost of each system, measured with
 // tools/pf-boot.mjs), not in equal steps; a system missing from the table counts as 2.
-const WEIGHT = { 'terrain data': 4, director: 1, controls: 1, sky: 4, clouds: 5, terrain: 18, ocean: 6, installations: 9, vegetation: 12, ships: 7, battle: 14, aircraft: 6, people: 2, radar: 2, weapons: 1, fx: 1, map: 8, audio: 1, hud: 1, post: 1, 'the first frame': 6 };
+// Units of about 0.1 s: medians of three cold boots at 'low' (tools/pf-boot.mjs, software GL, 2026-11-29); 'the first
+// frame' is the opening frame + shader precompile + one view per chapter behind the loader.
+const WEIGHT = { 'terrain data': 3, director: 1, controls: 1, sky: 4, clouds: 5, terrain: 14, ocean: 6, installations: 4, vegetation: 12, ships: 5, battle: 17, aircraft: 6, people: 1, radar: 2, weapons: 1, fx: 1, map: 5, audio: 1, hud: 1, post: 1, 'the first frame': 24 };
 const weightOf = (label) => WEIGHT[label] || 2;
 let progressTotal = 1, progressDone = 0;
 function setProgress(label, fraction) {
@@ -185,6 +188,13 @@ async function boot() {
     return;
   }
 
+  // a system that is not essential and failed: the film plays without it; say which in the console and to the HUD
+  bootMarks.failed = [...new Set(missing.concat(app.systems.filter((s) => s.failed).map((s) => s.id)))];
+  if (bootMarks.failed.length) {
+    console.warn('[boot] running without:', bootMarks.failed.join(', '), '- reloading the page may bring them back');
+    app.events.emit('boot-degraded', { failed: bootMarks.failed.slice() });
+  }
+
   // ---- warm-up behind the loader (production only) ----------------------------------------
   // The first frame of a view compiles its shaders and uploads its textures: seconds of stall on some drivers.
   // Spend that time while the loading screen is still up, on the opening view and on a few views the film cuts to
@@ -214,33 +224,90 @@ async function boot() {
 
 const paint = () => new Promise((r) => { let d = false; const f = () => { if (!d) { d = true; r(); } }; if (!document.hidden) requestAnimationFrame(() => setTimeout(f, 0)); setTimeout(f, 120); });
 
+/**
+ * Hand every material of the world to the shader compiler at once (three.js compileAsync: with
+ * KHR_parallel_shader_compile the driver links them on its own threads while the loader animates).  A material seen
+ * for the first time at a cut otherwise compiles synchronously on that frame - the worst hitch a real GPU has
+ * (50 - 500 ms per program on Windows / D3D).  Compiling changes nothing in the picture.  Resolves with the number of
+ * programs added; gives up waiting after budgetMs (whatever is still linking finishes in the background).
+ */
+async function precompile(budgetMs = 4000) {
+  const r = app.renderer, progs = () => r.info.programs || [];
+  const n0 = progs().length, t0 = performance.now();
+  let linked = 0;
+  try {
+    app.world.updateMatrixWorld(true);
+    // compile for the target the world is really drawn into: with the post system that is its linear HDR target, and
+    // three.js builds a different program variant for it (no tone mapping, linear output) than for the canvas
+    const post = app.getSystem('post');
+    const rt = post && !post.failed && post.sceneRT && (!post.getState || post.getState().enabled) ? post.sceneRT : null;
+    const prevRT = r.getRenderTarget();
+    let ready;
+    r.setRenderTarget(rt);
+    try { ready = r.compileAsync(app.scene, app.camera); } finally { r.setRenderTarget(prevRT); }
+    await Promise.race([ready, new Promise((res) => setTimeout(res, budgetMs))]);
+    // Without KHR_parallel_shader_compile (Safari, software GL) the link completes at a program's first use: take that
+    // stall here, behind the loader and within the budget, instead of on the first frame of a shot.  With the
+    // extension the links are done by now and this costs nothing.
+    let lastPaint = performance.now();
+    for (const p of progs().slice()) {
+      if (performance.now() - t0 > budgetMs) break;
+      if (p && typeof p.getUniforms === 'function') { p.getUniforms(); linked++; }
+      if (performance.now() - lastPaint > 100) { await paint(); lastPaint = performance.now(); }
+    }
+  } catch (e) { console.warn('[boot] precompile skipped:', e && e.message ? e.message : e); }
+  bootMarks.compileMs = Math.round(performance.now() - t0);
+  bootMarks.linked = linked;
+  return (bootMarks.compiled = progs().length - n0);
+}
+ph.precompile = precompile;
+
+const WARM_TOTAL_MS = 7000;   // the whole warm-up (precompile + views) stops starting new work after this
+const WARM_SLOW_MS = 1500;    // an opening frame slower than this: no precompile, no extra views
+
 async function warmUp() {
   const t0 = performance.now();
   setProgress('the first frame', progressDone / progressTotal);
   await paint();
   const dir = app.getSystem('director');
   const saved = { mode: app.time.mode, sim: app.time.sim, doc: app.time.doc, playing: app.time.playing, pos: app.camera.position.clone(), quat: app.camera.quaternion.clone(), fov: app.camera.fov };
-  const budgetMs = 2500;                       // never hold the title card back for longer than this
+  let moved = false;
   try {
+    // the opening view first (lights and shadows in the state the film starts with), then everything else in parallel
+    const tf = performance.now();
+    app.frame(0); bootMarks.warmFrames++;
+    const openMs = performance.now() - tf;
+    // A device that needs more than WARM_SLOW_MS for the opening frame (software GL, a very weak GPU) would spend tens of
+    // seconds here compiling programs and building views that only some later cuts need: let it start the film now.
+    if (openMs > WARM_SLOW_MS && P.str('warm') !== 'all') { bootMarks.warmSkipped = `opening frame ${Math.round(openMs)} ms`; throw null; }
+    await precompile(Math.min(4000, WARM_TOTAL_MS));
+    await paint();
     // film views first (they are what would otherwise hitch at a cut), the opening view last so it is what the card shows
     const shots = dir && !dir.failed && Array.isArray(dir.shots) ? dir.shots : [];
     const picks = [];
     if (shots.length) {
-      // the first shot of each chapter's opening: different places, different materials
-      const seen = new Set();
-      for (const s of shots) { if (s && s.chapter != null && !seen.has(s.chapter) && typeof s.start === 'number') { seen.add(s.chapter); picks.push(s.start + Math.min(1, (s.dur || 2) * 0.5)); } }
+      // every shot of the cold open (the viewer's first minute: pf-check found its cuts to be the worst first-visit
+      // hitches of the film - hero hulls, crowds, terrain tiles built on the cut frame), then the first shot of each
+      // later chapter (the chapter menu jumps there; different places, different materials)
+      const at = (s) => s.start + Math.min(1, (s.dur || 2) * 0.5), seen = new Set();
+      const first = shots[0] && shots[0].chapter;
+      for (const s of shots) if (s && typeof s.start === 'number' && s.chapter === first) picks.push(at(s));
+      seen.add(first);
+      for (const s of shots) { if (s && s.chapter != null && !seen.has(s.chapter) && typeof s.start === 'number') { seen.add(s.chapter); picks.push(at(s)); } }
     }
     for (const t of picks) {
-      if (performance.now() - t0 > budgetMs) break;
-      app.seekDoc(t); app.frame(0); bootMarks.warmFrames++;
+      if (performance.now() - t0 > WARM_TOTAL_MS) break;     // never hold the title card back for longer than this
+      moved = true; app.seekDoc(t); app.frame(0); bootMarks.warmFrames++;
       await paint();
     }
-  } catch (e) { console.warn('[boot] warm-up skipped:', e && e.message ? e.message : e); }
-  // back to the opening state
-  if (saved.mode === 'doc') app.seekDoc(saved.doc); else { app.seekSim(saved.sim); }
-  if (!saved.playing) app.pause(); else app.time.playing = true;
-  app.camera.position.copy(saved.pos); app.camera.quaternion.copy(saved.quat); app.camera.fov = saved.fov; app.camera.updateProjectionMatrix();
-  try { app.frame(0); bootMarks.warmFrames++; } catch (e) { app._err('warm-up', e); }
+  } catch (e) { if (e) console.warn('[boot] warm-up skipped:', e && e.message ? e.message : e); }
+  // back to the opening state (nothing to restore when no other view was visited)
+  if (moved) {
+    if (saved.mode === 'doc') app.seekDoc(saved.doc); else { app.seekSim(saved.sim); }
+    if (!saved.playing) app.pause(); else app.time.playing = true;
+    app.camera.position.copy(saved.pos); app.camera.quaternion.copy(saved.quat); app.camera.fov = saved.fov; app.camera.updateProjectionMatrix();
+    try { app.frame(0); bootMarks.warmFrames++; } catch (e) { app._err('warm-up', e); }
+  }
   progressDone += weightOf('the first frame');
   if (loaderBar) loaderBar.style.width = '100%';
   await paint();

@@ -19,6 +19,9 @@ const VIEWS = {
   reefdown: { cam: [[0, 7000, 2600], [0, 6990, 0], 50] },               // harbor entrance channel through the reef flats and the drop-off, straight down
   sea300: { cam: [[-16000, 26000, 300], [-14000, 22000, 0], 50] },      // open sea from 300 m, toward the island
   sea30k: { cam: [[-30000, 40000, 30000], [-30000, 39900, 0], 45] },    // open sea straight down from 30 km
+  sea900: { cam: [[-20000, 30000, 900], [-20000, 29990, 0], 45] },      // open sea straight down from 900 m (below the cloud base; seadown at 2 km is often inside the layer)
+  sea900w: { cam: [[40000, -35000, 900], [40000, -35010, 0], 45] },      // windward open sea (trade-wind whitecaps) straight down from 900 m
+  shadeside: { look: ['nevada', 150, 320, 10, 35] },                      // shadow side of a battleship (Measure 1 5-D) against the light
   rowtop: { cam: [[250, 420, 900], [250, 410, 0], 50] },                // Battleship Row straight down from 900 m
   glitter: { cam: [[-9000, 12000, 600], [3000, 4000, 0], 45] },         // toward the morning sun over the sea south of the entrance
   entrance: { cam: [[-2200, 9200, 350], [-1000, 5500, 0], 50] },        // reef flats and the entrance channel, oblique

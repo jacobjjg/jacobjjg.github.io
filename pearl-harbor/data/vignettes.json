@@ -1,7 +1,7 @@
 {
  "meta": {
   "generatedBy": "tools/ppl-build.mjs from research/people.json (facts) + the STAGING table in that tool (what is drawn)",
-  "fields": "id, researchId, title, t0, t1 (HST clock strings; staged window), research { t, tEnd, place, count, countNote, actions, dress, who, outcome, confidence, posConfidence, source }, frame { entity + spot | world }, anchor { lat, lon, x, z }, radius, cast, directives, camera { dist, az, el, fov, t }, staged, basis, notes",
+  "fields": "id, researchId, title (proper title, from src/systems/ui/titles.js), t0, t1 (HST clock strings; staged window), research { t, tEnd, place, count, countNote, actions, dress, who, outcome, confidence, posConfidence, source }, frame { entity + spot | world }, anchor { lat, lon, x, z }, radius, cast, directives, camera { dist, az, el, fov, t }, staged, basis, notes",
   "counts": {
    "research": 88,
    "staged": 41
@@ -279,7 +279,7 @@
   {
    "id": "kido_butai_launch_deck_crews",
    "researchId": "kido_butai_launch_deck_crews",
-   "title": "kido butai launch deck crews",
+   "title": "Deck crews cheer the first wave off",
    "t0": "05:40:00",
    "t1": "07:40:00",
    "research": {
@@ -472,7 +472,7 @@
   {
    "id": "ward_first_shot",
    "researchId": "ward_first_shot",
-   "title": "ward first shot",
+   "title": "USS Ward fires the first shot",
    "t0": "06:30:00",
    "t1": "06:56:00",
    "research": {
@@ -647,7 +647,7 @@
   {
    "id": "opana_radar_detection",
    "researchId": "opana_radar_detection",
-   "title": "opana radar detection",
+   "title": "Lockard and Elliott at the Opana radar",
    "t0": "06:45:00",
    "t1": "07:42:00",
    "research": {
@@ -730,7 +730,7 @@
   {
    "id": "information_center_tyler",
    "researchId": "information_center_tyler",
-   "title": "information center tyler",
+   "title": "Lt Tyler at the Information Center",
    "t0": "07:02:00",
    "t1": "07:45:00",
    "research": {
@@ -891,7 +891,7 @@
   {
    "id": "opana_truck_to_breakfast",
    "researchId": "opana_truck_to_breakfast",
-   "title": "opana truck to breakfast",
+   "title": "The Opana crew leaves for breakfast",
    "t0": "07:39:00",
    "t1": "08:10:00",
    "research": {
@@ -963,7 +963,7 @@
   {
    "id": "fuchida_flares_and_tora",
    "researchId": "fuchida_flares_and_tora",
-   "title": "fuchida flares and tora",
+   "title": "Fuchida: the flares and “Tora, Tora, Tora”",
    "t0": "07:40:00",
    "t1": "07:53:00",
    "research": {
@@ -1066,7 +1066,7 @@
   {
    "id": "kaneohe_first_strafing",
    "researchId": "kaneohe_first_strafing",
-   "title": "kaneohe first strafing",
+   "title": "Kaneohe: the first strafing",
    "t0": "07:46:00",
    "t1": "08:30:00",
    "research": {
@@ -1168,7 +1168,7 @@
   {
    "id": "cornelia_fort_john_rodgers",
    "researchId": "cornelia_fort_john_rodgers",
-   "title": "cornelia fort john rodgers",
+   "title": "Cornelia Fort over John Rodgers Airport",
    "t0": "07:50:00",
    "t1": "08:00:00",
    "research": {
@@ -1250,7 +1250,7 @@
   {
    "id": "prep_flag_morning_colors",
    "researchId": "prep_flag_morning_colors",
-   "title": "prep flag morning colors",
+   "title": "The “prep” flag: five minutes to colours",
    "t0": "07:55:00",
    "t1": "08:00:00",
    "research": {
@@ -1323,7 +1323,7 @@
   {
    "id": "church_parties_and_liberty_boats",
    "researchId": "church_parties_and_liberty_boats",
-   "title": "church parties and liberty boats",
+   "title": "Church parties and liberty boats",
    "t0": "07:20:00",
    "t1": "08:00:00",
    "research": {
@@ -1568,7 +1568,7 @@
   {
    "id": "ramsey_air_raid_message",
    "researchId": "ramsey_air_raid_message",
-   "title": "ramsey air raid message",
+   "title": "Ramsey: “Air raid, Pearl Harbor”",
    "t0": "07:55:00",
    "t1": "07:58:00",
    "research": {
@@ -1650,7 +1650,7 @@
   {
    "id": "ford_island_seaplane_ramp",
    "researchId": "ford_island_seaplane_ramp",
-   "title": "ford island seaplane ramp",
+   "title": "Ford Island seaplane ramp",
    "t0": "07:53:00",
    "t1": "08:45:00",
    "research": {
@@ -1742,7 +1742,7 @@
   {
    "id": "oglala_furlong_sortie_signal",
    "researchId": "oglala_furlong_sortie_signal",
-   "title": "oglala furlong sortie signal",
+   "title": "Rear Adm. Furlong signals the fleet to sortie",
    "t0": "07:55:00",
    "t1": "10:00:00",
    "research": {
@@ -1811,7 +1811,7 @@
   {
    "id": "nevada_band_national_anthem",
    "researchId": "nevada_band_national_anthem",
-   "title": "nevada band national anthem",
+   "title": "Nevada’s band plays the anthem",
    "t0": "07:52:00",
    "t1": "08:04:00",
    "research": {
@@ -2002,7 +2002,7 @@
   {
    "id": "arizona_band_last_colors",
    "researchId": "arizona_band_last_colors",
-   "title": "arizona band last colors",
+   "title": "Arizona’s band at morning colours",
    "t0": "07:52:00",
    "t1": "07:58:00",
    "research": {
@@ -2112,7 +2112,7 @@
   {
    "id": "west_virginia_away_fire_and_rescue",
    "researchId": "west_virginia_away_fire_and_rescue",
-   "title": "west virginia away fire and rescue",
+   "title": "West Virginia: “Away fire and rescue party”",
    "t0": "07:55:00",
    "t1": "08:15:00",
    "research": {
@@ -2209,7 +2209,7 @@
   {
    "id": "maryland_leslie_short_machine_gun",
    "researchId": "maryland_leslie_short_machine_gun",
-   "title": "maryland leslie short machine gun",
+   "title": "Seaman Short’s machine gun, USS Maryland",
    "t0": "07:50:00",
    "t1": "08:05:00",
    "research": {
@@ -2306,7 +2306,7 @@
   {
    "id": "oklahoma_capsizes_men_walk_the_hull",
    "researchId": "oklahoma_capsizes_men_walk_the_hull",
-   "title": "oklahoma capsizes men walk the hull",
+   "title": "Oklahoma capsizes; men walk the hull",
    "t0": "07:56:30",
    "t1": "10:00:00",
    "research": {
@@ -2403,7 +2403,7 @@
   {
    "id": "oklahoma_father_schmitt_porthole",
    "researchId": "oklahoma_father_schmitt_porthole",
-   "title": "oklahoma father schmitt porthole",
+   "title": "Father Schmitt at the porthole",
    "t0": "08:00:00",
    "t1": "08:10:00",
    "research": {
@@ -2469,7 +2469,7 @@
   {
    "id": "oklahoma_flaherty_and_ward_flashlights",
    "researchId": "oklahoma_flaherty_and_ward_flashlights",
-   "title": "oklahoma flaherty and ward flashlights",
+   "title": "Flaherty and Ward hold the lights",
    "t0": "08:00:00",
    "t1": "08:08:00",
    "research": {
@@ -2544,7 +2544,7 @@
   {
    "id": "utah_capsizes_tomich_stays_below",
    "researchId": "utah_capsizes_tomich_stays_below",
-   "title": "utah capsizes tomich stays below",
+   "title": "Utah capsizes; Tomich stays below",
    "t0": "07:55:00",
    "t1": "10:00:00",
    "research": {
@@ -2674,7 +2674,7 @@
   {
    "id": "utah_vaessen_cut_from_hull",
    "researchId": "utah_vaessen_cut_from_hull",
-   "title": "utah vaessen cut from hull",
+   "title": "Vaessen is cut out of Utah’s hull",
    "t0": "08:40:00",
    "t1": "12:00:00",
    "research": {
@@ -2795,7 +2795,7 @@
   {
    "id": "raleigh_captain_in_pyjamas",
    "researchId": "raleigh_captain_in_pyjamas",
-   "title": "raleigh captain in pyjamas",
+   "title": "Raleigh’s captain fights in pyjamas",
    "t0": "07:56:00",
    "t1": "12:00:00",
    "research": {
@@ -2863,7 +2863,7 @@
   {
    "id": "arizona_kidd_and_van_valkenburgh",
    "researchId": "arizona_kidd_and_van_valkenburgh",
-   "title": "arizona kidd and van valkenburgh",
+   "title": "Kidd and Van Valkenburgh on Arizona’s bridge",
    "t0": "07:55:00",
    "t1": "08:06:00",
    "research": {
@@ -2950,7 +2950,7 @@
   {
    "id": "arizona_fuqua_on_the_quarterdeck",
    "researchId": "arizona_fuqua_on_the_quarterdeck",
-   "title": "arizona fuqua on the quarterdeck",
+   "title": "Lt Cdr Fuqua on Arizona’s quarterdeck",
    "t0": "07:56:00",
    "t1": "09:15:00",
    "research": {
@@ -3238,7 +3238,7 @@
   {
    "id": "arizona_six_men_cross_the_line_to_vestal",
    "researchId": "arizona_six_men_cross_the_line_to_vestal",
-   "title": "arizona six men cross the line to vestal",
+   "title": "Six men cross the line to Vestal",
    "t0": "08:10:00",
    "t1": "08:40:00",
    "research": {
@@ -3365,7 +3365,7 @@
   {
    "id": "arizona_marines_shapley_swims",
    "researchId": "arizona_marines_shapley_swims",
-   "title": "arizona marines shapley swims",
+   "title": "Major Shapley and the Marines of the mainmast",
    "t0": "08:06:30",
    "t1": "08:40:00",
    "research": {
@@ -3479,7 +3479,7 @@
   {
    "id": "vestal_cassin_young_swims_back",
    "researchId": "vestal_cassin_young_swims_back",
-   "title": "vestal cassin young swims back",
+   "title": "Cdr Young swims back to Vestal",
    "t0": "08:01:00",
    "t1": "08:40:00",
    "research": {
@@ -3577,7 +3577,7 @@
   {
    "id": "west_virginia_captain_bennion",
    "researchId": "west_virginia_captain_bennion",
-   "title": "west virginia captain bennion",
+   "title": "Captain Bennion on West Virginia’s bridge",
    "t0": "08:00:00",
    "t1": "08:35:00",
    "research": {
@@ -3828,7 +3828,7 @@
   {
    "id": "west_virginia_doris_miller",
    "researchId": "west_virginia_doris_miller",
-   "title": "west virginia doris miller",
+   "title": "Doris Miller, USS West Virginia",
    "t0": "08:09:00",
    "t1": "08:40:00",
    "research": {
@@ -4021,7 +4021,7 @@
   {
    "id": "tennessee_fights_burning_oil",
    "researchId": "tennessee_fights_burning_oil",
-   "title": "tennessee fights burning oil",
+   "title": "Tennessee fights the burning oil",
    "t0": "08:10:00",
    "t1": "12:00:00",
    "research": {
@@ -4138,7 +4138,7 @@
   {
    "id": "california_ammunition_by_hand",
    "researchId": "california_ammunition_by_hand",
-   "title": "california ammunition by hand",
+   "title": "California: ammunition passed by hand",
    "t0": "08:05:00",
    "t1": "10:15:00",
    "research": {
@@ -4303,7 +4303,7 @@
   {
    "id": "nevada_taussig_at_the_director",
    "researchId": "nevada_taussig_at_the_director",
-   "title": "nevada taussig at the director",
+   "title": "Ensign Taussig at Nevada’s AA director",
    "t0": "07:45:00",
    "t1": "08:40:00",
    "research": {
@@ -4371,7 +4371,7 @@
   {
    "id": "nevada_ross_in_the_dynamo_room",
    "researchId": "nevada_ross_in_the_dynamo_room",
-   "title": "nevada ross in the dynamo room",
+   "title": "Machinist Ross in the dynamo room",
    "t0": "08:10:00",
    "t1": "09:30:00",
    "research": {
@@ -4438,7 +4438,7 @@
   {
    "id": "nevada_hill_casts_off",
    "researchId": "nevada_hill_casts_off",
-   "title": "nevada hill casts off",
+   "title": "Chief Boatswain Hill casts off Nevada",
    "t0": "08:30:00",
    "t1": "08:42:00",
    "research": {
@@ -4552,7 +4552,7 @@
   {
    "id": "nevada_sortie_and_grounding",
    "researchId": "nevada_sortie_and_grounding",
-   "title": "nevada sortie and grounding",
+   "title": "Nevada’s sortie and grounding",
    "t0": "08:40:00",
    "t1": "09:10:00",
    "research": {
@@ -4651,7 +4651,7 @@
   {
    "id": "hoga_yard_tug",
    "researchId": "hoga_yard_tug",
-   "title": "hoga yard tug",
+   "title": "The yard tug Hoga",
    "t0": "08:05:00",
    "t1": "16:00:00",
    "research": {
@@ -4719,7 +4719,7 @@
   {
    "id": "solace_boats_and_stretcher_parties",
    "researchId": "solace_boats_and_stretcher_parties",
-   "title": "solace boats and stretcher parties",
+   "title": "Solace: boats and stretcher parties",
    "t0": "08:00:00",
    "t1": "10:30:00",
    "research": {
@@ -5011,7 +5011,7 @@
   {
    "id": "small_boats_in_the_oil_fires",
    "researchId": "small_boats_in_the_oil_fires",
-   "title": "small boats in the oil fires",
+   "title": "Small boats in the oil fires",
    "t0": "08:08:00",
    "t1": "10:30:00",
    "research": {
@@ -5345,7 +5345,7 @@
   {
    "id": "sub_base_tautog_and_pt_boats",
    "researchId": "sub_base_tautog_and_pt_boats",
-   "title": "sub base tautog and pt boats",
+   "title": "Submarine Base: Tautog and the PT boats",
    "t0": "07:58:00",
    "t1": "08:10:00",
    "research": {
@@ -5431,7 +5431,7 @@
   {
    "id": "monaghan_rams_midget_submarine",
    "researchId": "monaghan_rams_midget_submarine",
-   "title": "monaghan rams midget submarine",
+   "title": "Monaghan rams a midget submarine",
    "t0": "08:27:00",
    "t1": "08:45:00",
    "research": {
@@ -5498,7 +5498,7 @@
   {
    "id": "curtiss_plane_crashes_on_crane",
    "researchId": "curtiss_plane_crashes_on_crane",
-   "title": "curtiss plane crashes on crane",
+   "title": "A plane crashes into Curtiss’s crane",
    "t0": "09:05:00",
    "t1": "09:15:00",
    "research": {
@@ -5564,7 +5564,7 @@
   {
    "id": "drydock_one_crane_operator_walters",
    "researchId": "drydock_one_crane_operator_walters",
-   "title": "drydock one crane operator walters",
+   "title": "George Walters and the drydock crane",
    "t0": "08:00:00",
    "t1": "09:10:00",
    "research": {
@@ -5631,7 +5631,7 @@
   {
    "id": "tai_sing_loo_at_the_drydock",
    "researchId": "tai_sing_loo_at_the_drydock",
-   "title": "tai sing loo at the drydock",
+   "title": "Tai Sing Loo at the drydock",
    "t0": "08:00:00",
    "t1": "12:00:00",
    "research": {
@@ -5692,7 +5692,7 @@
   {
    "id": "new_orleans_forgy_pass_the_ammunition",
    "researchId": "new_orleans_forgy_pass_the_ammunition",
-   "title": "new orleans forgy pass the ammunition",
+   "title": "Chaplain Forgy, USS New Orleans",
    "t0": "07:57:00",
    "t1": "09:45:00",
    "research": {
@@ -5849,7 +5849,7 @@
   {
    "id": "navy_yard_workers_report_in",
    "researchId": "navy_yard_workers_report_in",
-   "title": "navy yard workers report in",
+   "title": "Navy Yard workers report in",
    "t0": "08:00:00",
    "t1": "17:00:00",
    "research": {
@@ -5920,7 +5920,7 @@
   {
    "id": "marine_barracks_parade_ground",
    "researchId": "marine_barracks_parade_ground",
-   "title": "marine barracks parade ground",
+   "title": "Marine Barracks parade ground",
    "t0": "07:52:00",
    "t1": "10:00:00",
    "research": {
@@ -6085,7 +6085,7 @@
   {
    "id": "naval_hospital_nurses",
    "researchId": "naval_hospital_nurses",
-   "title": "naval hospital nurses",
+   "title": "Nurses of the Naval Hospital",
    "t0": "07:55:00",
    "t1": "11:00:00",
    "research": {
@@ -6283,7 +6283,7 @@
   {
    "id": "kimmel_on_the_lawn_at_makalapa",
    "researchId": "kimmel_on_the_lawn_at_makalapa",
-   "title": "kimmel on the lawn at makalapa",
+   "title": "Admiral Kimmel on the lawn at Makalapa",
    "t0": "07:55:30",
    "t1": "08:03:00",
    "research": {
@@ -6436,7 +6436,7 @@
   {
    "id": "kimmel_spent_bullet",
    "researchId": "kimmel_spent_bullet",
-   "title": "kimmel spent bullet",
+   "title": "Kimmel and the spent bullet",
    "t0": "09:00:00",
    "t1": "09:10:00",
    "research": {
@@ -6507,7 +6507,7 @@
   {
    "id": "bloch_fourteenth_naval_district",
    "researchId": "bloch_fourteenth_naval_district",
-   "title": "bloch fourteenth naval district",
+   "title": "Rear Adm. Bloch, Fourteenth Naval District",
    "t0": "07:55:00",
    "t1": "08:30:00",
    "research": {
@@ -6578,7 +6578,7 @@
   {
    "id": "short_at_fort_shafter",
    "researchId": "short_at_fort_shafter",
-   "title": "short at fort shafter",
+   "title": "Lt Gen. Short at Fort Shafter",
    "t0": "07:55:00",
    "t1": "08:30:00",
    "research": {
@@ -6650,7 +6650,7 @@
   {
    "id": "hickam_first_bombs_on_the_flight_line",
    "researchId": "hickam_first_bombs_on_the_flight_line",
-   "title": "hickam first bombs on the flight line",
+   "title": "Hickam: first bombs on the flight line",
    "t0": "07:53:00",
    "t1": "08:30:00",
    "research": {
@@ -6755,7 +6755,7 @@
   {
    "id": "hickam_mess_hall_bombed",
    "researchId": "hickam_mess_hall_bombed",
-   "title": "hickam mess hall bombed",
+   "title": "Hickam: the mess hall is bombed",
    "t0": "07:59:00",
    "t1": "08:45:00",
    "research": {
@@ -6967,7 +6967,7 @@
   {
    "id": "hickam_parade_ground_guns",
    "researchId": "hickam_parade_ground_guns",
-   "title": "hickam parade ground guns",
+   "title": "Hickam: guns on the parade ground",
    "t0": "07:58:00",
    "t1": "09:30:00",
    "research": {
@@ -7178,7 +7178,7 @@
   {
    "id": "hickam_hunt_guns_in_bomb_craters",
    "researchId": "hickam_hunt_guns_in_bomb_craters",
-   "title": "hickam hunt guns in bomb craters",
+   "title": "Sgt Hunt’s guns in the bomb craters",
    "t0": "08:20:00",
    "t1": "09:45:00",
    "research": {
@@ -7482,7 +7482,7 @@
   {
    "id": "b17s_arrive_under_fire",
    "researchId": "b17s_arrive_under_fire",
-   "title": "b17s arrive under fire",
+   "title": "The B-17s arrive under fire",
    "t0": "08:00:00",
    "t1": "08:30:00",
    "research": {
@@ -7604,7 +7604,7 @@
   {
    "id": "hickam_firemen_and_honolulu_fire_department",
    "researchId": "hickam_firemen_and_honolulu_fire_department",
-   "title": "hickam firemen and honolulu fire department",
+   "title": "Hickam firemen and the Honolulu Fire Department",
    "t0": "08:05:00",
    "t1": "10:00:00",
    "research": {
@@ -7707,7 +7707,7 @@
   {
    "id": "hickam_hospital_annie_fox",
    "researchId": "hickam_hospital_annie_fox",
-   "title": "hickam hospital annie fox",
+   "title": "Lt Annie Fox, Hickam station hospital",
    "t0": "07:58:00",
    "t1": "10:30:00",
    "research": {
@@ -7955,7 +7955,7 @@
   {
    "id": "wheeler_dive_bombing_and_tent_city",
    "researchId": "wheeler_dive_bombing_and_tent_city",
-   "title": "wheeler dive bombing and tent city",
+   "title": "Wheeler: dive bombing and the tent city",
    "t0": "07:50:00",
    "t1": "08:25:00",
    "research": {
@@ -8148,7 +8148,7 @@
   {
    "id": "welch_and_taylor_drive_to_haleiwa",
    "researchId": "welch_and_taylor_drive_to_haleiwa",
-   "title": "welch and taylor drive to haleiwa",
+   "title": "Welch and Taylor drive to Haleiwa",
    "t0": "08:10:00",
    "t1": "08:32:00",
    "research": {
@@ -8324,7 +8324,7 @@
   {
    "id": "wheeler_p36_flight_rasmussen_in_pyjamas",
    "researchId": "wheeler_p36_flight_rasmussen_in_pyjamas",
-   "title": "wheeler p36 flight rasmussen in pyjamas",
+   "title": "The Wheeler P-36 flight; Rasmussen in pyjamas",
    "t0": "08:50:00",
    "t1": "09:30:00",
    "research": {
@@ -8417,7 +8417,7 @@
   {
    "id": "schofield_barracks_quadrangles",
    "researchId": "schofield_barracks_quadrangles",
-   "title": "schofield barracks quadrangles",
+   "title": "Schofield Barracks quadrangles",
    "t0": "07:54:00",
    "t1": "09:00:00",
    "research": {
@@ -8573,7 +8573,7 @@
   {
    "id": "kaneohe_john_finn_machine_gun",
    "researchId": "kaneohe_john_finn_machine_gun",
-   "title": "kaneohe john finn machine gun",
+   "title": "Chief Finn’s machine gun, Kaneohe",
    "t0": "08:00:00",
    "t1": "10:15:00",
    "research": {
@@ -8670,7 +8670,7 @@
   {
    "id": "kaneohe_iida_deliberate_crash",
    "researchId": "kaneohe_iida_deliberate_crash",
-   "title": "kaneohe iida deliberate crash",
+   "title": "Lt Iida’s crash at Kaneohe",
    "t0": "09:20:00",
    "t1": "09:30:00",
    "research": {
@@ -8742,7 +8742,7 @@
   {
    "id": "ewa_alarm_and_strafing",
    "researchId": "ewa_alarm_and_strafing",
-   "title": "ewa alarm and strafing",
+   "title": "Ewa: the alarm and the strafing",
    "t0": "07:53:00",
    "t1": "08:30:00",
    "research": {
@@ -8855,7 +8855,7 @@
   {
    "id": "ewa_larkin_in_his_plymouth",
    "researchId": "ewa_larkin_in_his_plymouth",
-   "title": "ewa larkin in his plymouth",
+   "title": "Lt Col. Larkin on the road to Ewa",
    "t0": "07:58:00",
    "t1": "08:10:00",
    "research": {
@@ -8916,7 +8916,7 @@
   {
    "id": "ewa_peters_and_turner_sbd_gun",
    "researchId": "ewa_peters_and_turner_sbd_gun",
-   "title": "ewa peters and turner sbd gun",
+   "title": "Peters and Turner man an SBD’s gun",
    "t0": "08:35:00",
    "t1": "09:30:00",
    "research": {
@@ -8988,7 +8988,7 @@
   {
    "id": "bellows_field_pilots_cut_down",
    "researchId": "bellows_field_pilots_cut_down",
-   "title": "bellows field pilots cut down",
+   "title": "Bellows Field: pilots cut down",
    "t0": "08:28:00",
    "t1": "09:15:00",
    "research": {
@@ -9178,7 +9178,7 @@
   {
    "id": "enterprise_sbd_gonzalez_radio_call",
    "researchId": "enterprise_sbd_gonzalez_radio_call",
-   "title": "enterprise sbd gonzalez radio call",
+   "title": "Ensign Gonzalez’s last radio call",
    "t0": "08:20:00",
    "t1": "08:35:00",
    "research": {
@@ -9259,7 +9259,7 @@
   {
    "id": "fuchida_over_the_harbor",
    "researchId": "fuchida_over_the_harbor",
-   "title": "fuchida over the harbor",
+   "title": "Fuchida over the harbor",
    "t0": "07:55:00",
    "t1": "11:00:00",
    "research": {
@@ -9341,7 +9341,7 @@
   {
    "id": "army_antiaircraft_draws_ammunition",
    "researchId": "army_antiaircraft_draws_ammunition",
-   "title": "army antiaircraft draws ammunition",
+   "title": "Army anti-aircraft batteries draw ammunition",
    "t0": "08:00:00",
    "t1": "10:15:00",
    "research": {
@@ -9413,7 +9413,7 @@
   {
    "id": "fort_kamehameha_zero_crash",
    "researchId": "fort_kamehameha_zero_crash",
-   "title": "fort kamehameha zero crash",
+   "title": "A Zero crashes at Fort Kamehameha",
    "t0": "08:10:00",
    "t1": "08:12:00",
    "research": {
@@ -9473,7 +9473,7 @@
   {
    "id": "kgmb_webley_edwards_real_mccoy",
    "researchId": "kgmb_webley_edwards_real_mccoy",
-   "title": "kgmb webley edwards real mccoy",
+   "title": "KGMB: “This is the real McCoy”",
    "t0": "08:04:00",
    "t1": "08:40:00",
    "research": {
@@ -9535,7 +9535,7 @@
   {
    "id": "honolulu_struck_by_american_shells",
    "researchId": "honolulu_struck_by_american_shells",
-   "title": "honolulu struck by american shells",
+   "title": "Honolulu struck by falling shells",
    "t0": "08:10:00",
    "t1": "10:30:00",
    "research": {
@@ -9608,7 +9608,7 @@
   {
    "id": "mccully_fire",
    "researchId": "mccully_fire",
-   "title": "mccully fire",
+   "title": "The McCully fire",
    "t0": "09:15:00",
    "t1": "12:00:00",
    "research": {
@@ -9680,7 +9680,7 @@
   {
    "id": "lunalilo_school_aid_station_inouye",
    "researchId": "lunalilo_school_aid_station_inouye",
-   "title": "lunalilo school aid station inouye",
+   "title": "Lunalilo School aid station",
    "t0": "08:30:00",
    "t1": "23:59:00",
    "research": {
@@ -9742,7 +9742,7 @@
   {
    "id": "sunday_church_goers",
    "researchId": "sunday_church_goers",
-   "title": "sunday church goers",
+   "title": "Sunday churchgoers",
    "t0": "07:30:00",
    "t1": "09:30:00",
    "research": {
@@ -9843,7 +9843,7 @@
   {
    "id": "ford_island_families_in_the_dungeon",
    "researchId": "ford_island_families_in_the_dungeon",
-   "title": "ford island families in the dungeon",
+   "title": "Ford Island families take shelter",
    "t0": "07:57:00",
    "t1": "12:00:00",
    "research": {
@@ -9915,7 +9915,7 @@
   {
    "id": "children_among_the_civilian_dead",
    "researchId": "children_among_the_civilian_dead",
-   "title": "children among the civilian dead",
+   "title": "Children among the civilian dead",
    "t0": "08:10:00",
    "t1": "10:30:00",
    "research": {
@@ -9975,7 +9975,7 @@
   {
    "id": "tripler_hospital_surgeons_called",
    "researchId": "tripler_hospital_surgeons_called",
-   "title": "tripler hospital surgeons called",
+   "title": "Tripler Hospital: the surgeons are called",
    "t0": "09:00:00",
    "t1": "11:30:00",
    "research": {
@@ -10230,7 +10230,7 @@
   {
    "id": "nisei_soldiers_and_territorial_guard",
    "researchId": "nisei_soldiers_and_territorial_guard",
-   "title": "nisei soldiers and territorial guard",
+   "title": "Nisei soldiers and the Territorial Guard",
    "t0": "08:00:00",
    "t1": "18:00:00",
    "research": {
@@ -10312,7 +10312,7 @@
   {
    "id": "arrests_and_the_japanese_consulate",
    "researchId": "arrests_and_the_japanese_consulate",
-   "title": "arrests and the japanese consulate",
+   "title": "Arrests and the Japanese consulate",
    "t0": "11:00:00",
    "t1": "23:59:00",
    "research": {
@@ -10393,7 +10393,7 @@
   {
    "id": "poindexter_and_martial_law",
    "researchId": "poindexter_and_martial_law",
-   "title": "poindexter and martial law",
+   "title": "Governor Poindexter and martial law",
    "t0": "11:15:00",
    "t1": "16:25:00",
    "research": {
@@ -10465,7 +10465,7 @@
   {
    "id": "niihau_zero_pilot",
    "researchId": "niihau_zero_pilot",
-   "title": "niihau zero pilot",
+   "title": "The Zero pilot on Niihau",
    "t0": "14:00:00",
    "t1": null,
    "research": {
@@ -10557,7 +10557,7 @@
   {
    "id": "sakamaki_captured_at_bellows",
    "researchId": "sakamaki_captured_at_bellows",
-   "title": "sakamaki captured at bellows",
+   "title": "Ensign Sakamaki is captured",
    "t0": "05:40:00",
    "t1": "06:30:00",
    "research": {
@@ -10647,7 +10647,7 @@
   {
    "id": "oklahoma_decastro_cutting_parties",
    "researchId": "oklahoma_decastro_cutting_parties",
-   "title": "oklahoma decastro cutting parties",
+   "title": "DeCastro’s cutting parties on Oklahoma",
    "t0": "09:30:00",
    "t1": "02:30:00",
    "research": {
@@ -10735,7 +10735,7 @@
   {
    "id": "west_virginia_three_trapped_until_23_december",
    "researchId": "west_virginia_three_trapped_until_23_december",
-   "title": "west virginia three trapped until 23 december",
+   "title": "Three men trapped in West Virginia",
    "t0": "08:00:00",
    "t1": null,
    "research": {

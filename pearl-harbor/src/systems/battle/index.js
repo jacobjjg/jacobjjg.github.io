@@ -84,6 +84,9 @@ function mergeShips(app, plan) {
  */
 export async function buildPlan(app, o = {}) {
   const plan = new BattlePlan({ strict: !!o.strict });
+  // diagnostics: the plan exactly as the builders leave it, without the kinematic finish (Flight.finalize: C1 joins, rate-limited
+  // bank) and the bt2 round's egress fix - o.raw, ?kin=raw in the browser, BT2_RAW=1 in node.  Before / after comparisons only.
+  plan.raw = o.raw != null ? !!o.raw : ((app.params && app.params.str ? app.params.str('kin') === 'raw' : false) || (isNode && typeof process !== 'undefined' && process.env && process.env.BT2_RAW === '1'));
   const kit = createKit(app, plan);
   const mode = o.mode != null ? o.mode : (app.params && app.params.str ? app.params.str('battle') : null);
   const only = mode && mode !== 'demo' && mode !== 'none' ? String(mode).split(',').map((s) => s.trim()) : null;

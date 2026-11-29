@@ -245,6 +245,7 @@ export const PHASE_TEXT = {
 export const LOAD_TEXT = {
   torpedo: 'one Type 91 aerial torpedo', bomb800: 'one 800 kg armour-piercing bomb', bomb250: 'one 250 kg bomb',
   bomb60: '60 kg bombs', guns: 'guns only',
+  tank: 'a 330-litre drop tank',      // A6M2 centre-line tank until it is dropped before combat (battle/crews.js)
 };
 export const IMPACT_TEXT = {
   torpedo_hit: 'Torpedo hit', bomb_hit: 'Bomb hit', bomb_water: 'Near miss', bomb_ground: 'Bomb strike', magazine_explosion: 'Magazine explosion',

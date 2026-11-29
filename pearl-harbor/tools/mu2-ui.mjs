@@ -277,9 +277,10 @@ async function prod() {
   ok(Math.abs(half.doc / half.dur - 0.5) < 0.03, `a click in the middle of the progress bar seeks there (${(half.doc / half.dur * 100).toFixed(1)} %)`);
   // the ending: closing cards first, the HUD end card only after them
   await page.evaluate(() => { const app = window.__ph.app, d = app.getSystem('director'); app.seekDoc(d.duration - 9); app.play(); app.time.rate = 2; });
-  await sleep(1200);
-  const closing = await page.evaluate(() => ({ title: window.__ph.app.getSystem('director').state.title, end: document.querySelector('.ph-end').classList.contains('ph-on') }));
-  ok(closing.title && !closing.end, `closing card of the script on screen, HUD end card not yet (${JSON.stringify(closing)})`);
+  // sampled a few times: the script's cards have short black gaps between them
+  const closing = [];
+  for (let k = 0; k < 6; k++) { await sleep(300); closing.push(await page.evaluate(() => { const app = window.__ph.app, d = app.getSystem('director'); return { doc: +app.time.doc.toFixed(1), title: d.state.title ? d.state.title.text : null, ended: !!d.state.ended, end: document.querySelector('.ph-end').classList.contains('ph-on') }; })); }
+  ok(closing.some((c) => c.title) && closing.every((c) => c.ended || !c.end), `closing card of the script on screen, HUD end card not before the film has ended (${JSON.stringify(closing)})`);
   await page.waitForSelector('.ph-end.ph-on', { timeout: TIMEOUT });
   await sleep(2600);
   const endc = await page.evaluate(() => ({ doc: window.__ph.app.time.doc, dur: window.__ph.app.getSystem('director').duration, text: document.querySelector('.ph-end').textContent, focus: document.activeElement ? document.activeElement.textContent : '', ev: window.__ev.filter((e) => e[0] === 'ended').length }));

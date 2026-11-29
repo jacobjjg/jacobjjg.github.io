@@ -125,9 +125,77 @@ Fixed in the integration round (all checks re-run):
 - torpedo misses: `makeTorpedo` grounds a miss sent to a point (`runTo`) where the bottom shoals first.
 - perf.js: `b17e` (the arriving B-17Es are now that type), `b17d`, `cub` (aliases) and the types that only stand parked (`os2u`, `soc`, `j2f`).
 
-Known kit limits: a rigid lateral offset on a leader whose track has a curvature step shows as a speed step (keep formation laterals under
-about 250 m where the leader turns sharply, or let the leader roll into its circle tangentially); `validate.js` reports aircraft closer than half a
+Known kit limits: a rigid lateral offset on a leader whose track has a curvature step showed as a speed step (the chord frame of the
+finished plan smooths it; still keep formation laterals under about 250 m where the leader turns sharply); `validate.js` reports aircraft closer than half a
 span as errors - none remain in the whole plan.
+
+## The finished plan: kinematics, drop tanks, command (second round, `bt2`)
+
+**Kinematic finish** (`Flight.finalize()`, run for every flight by `BattlePlan.freeze()`, leaders first). While the plan is being BUILT every
+getter behaves exactly as before, so no builder decision (join time, connector, release point) depends on any of this; `?kin=raw` in the
+browser, `BT2_RAW=1` in node or `buildPlan(app, { raw: true })` gives the plan as the builders leave it (it reproduces the round's
+baseline snapshot exactly: diagnostics and before / after comparisons only). Once frozen, all pure functions of t:
+- **Bank schedule** (free-flight path segments): `bank(t) = B-spline(box(E_p(E_2p(raw))))`, `E_L` = mean of the largest L-Lipschitz function
+  below and the smallest above the raw demanded bank, sampled every 1/8 s, so a step becomes a ramp centred on the turn point and the roll
+  rate is capped at `perf[type].rollRate` (deg/s: a6m 140, p40 135, p36 150, f4f 130, d3a / sbd 75, sb2u 70, b5n 65, a20 55, e13a 45,
+  os2u / soc / j2f 50, civil 60, b17 / b17e 32, b18 34, pby 30); box + cubic B-spline bound the roll acceleration. The angle of attack goes
+  through the same box + spline. Near a join with a formation or deck segment the schedule stays inside a cone of the roll rate opening from
+  that segment's bank. Evaluated in 4 s chunks cached per path segment (a cache of a pure function; ring of 4096 chunks, recycled arrays).
+  `getQuaternion(t, out, res)`: `res` still carries the raw demand (`bank`, `n`, `aoa`) for the checkers, plus `res.bankDrawn`.
+- **Attitude blend at segment joins**: the attitude difference at the join is a constant laid over the new segment's own attitude and faded
+  out over the time the type needs to roll through it (blending toward a moving target rolled aircraft at 200+ deg/s).
+- **C1 joins**: formation segments (follow, trail) and the airborne landing groove (attach, `frame: 'level'`) get a cubic Hermite correction
+  over their first / last `JOIN_TAU` (5 s, at most half the segment) that lands them on the position AND velocity of the neighbouring segment;
+  the formation frame takes its direction from the chord of the leader's track over +-`FRAME_LAG` (2 s); vertical kinks of air paths (a
+  climb handed to a level leg inside half a second) are spread over the seconds before the knot (`easeVerticalKinks`); numeric velocities of
+  formation / ship-frame segments are one-sided within 0.1 s of their ends.
+- Measured (tools/bt2-jitter.mjs, every flight 05:20-13:10 at 24 fps, 172 M samples): roll rate at most 143 deg/s (P-36), Zeros 140, D3A 76,
+  B5N 65-80, SBD 49, B-17 17, PBY 16 (raw plan: 345 deg/s, one-frame bank steps of 14.4 degrees at strafing roll-ins); position acceleration
+  outside crashes under 9 g (fighters, dive bombers) / 4 g (others) everywhere except (a) every aircraft standing on a carrier deck at 05:50:00
+  and 07:05:00 - the carriers' own tracks kink there (ships system) - and (b) Murata's trap at 10:10:00 (5.3 g, sink rate arrested in one frame).
+  Raw plan: 30-60 g one-frame velocity steps at formation joins, 31 g where Murata's approach met the landing groove.
+- Getter cost: random access 10-11 microseconds per aircraft (position + quaternion + state; a chunk fill per call), frame-order access is the
+  cheap case (one chunk per aircraft every 4 s). Build +40 ms.
+
+**Drop tanks and command** (`crews.js`, after freeze): every Japanese A6M2 has `state(t).load === 'tank'` from the deck until `info.tankRelease`
+(event `drop_tank`), `null` after; `info.tank: true`, `info.tankBasis`. Release = 40 s before the first attack phase or first burst of fire,
+whichever is earlier (no time is recorded; the renderer's convention); a flight that never attacks keeps it (the Hiryu abort). 78 release, 1 keeps.
+`info.command` ('hikotaicho' | 'buntaicho' | 'shotaicho'), `info.commandNote`, `info.commandBasis` on 29 named leaders: hikotaicho Fuchida
+`w1_akagi_level_01`, Murata `w1_akagi_torp_01`, Itaya `w1_akagi_fighter_01`, Takahashi `w1_shokaku_dive_01`, Hashiguchi `w1_kaga_level_01`,
+Kusumi `w1_hiryu_level_01`, Shimazaki `w2_zuikaku_level_01`, Egusa `w2_soryu_dive_01`; buntaicho the Lieutenants leading the other units /
+chutai (Kitajima, Nagai, Matsumura, Abe, Sakamoto, Shiga, Suganami, Okajima, Kaneko, Sato, Ichihara, Irikiin, Kobayashi, Chihaya, Zenji Abe,
+Makino, Shindo, Nikaido, Iida, Nono); shotaicho Lt (jg) Fujita `w2_soryu_ftr_04`. `plan.crews` = `{ tanks, kept, command, problems }`.
+
+**Second wave egress** (`wave2.js flyBack`): a first egress leg too short for its (modelled) time is flown as a left-hand dog-leg at about
+cruise (`W.arrive`) instead of at the speed floor: Shokaku's two Kaneohe divisions (18 B5N) no longer brake from 130 to 80 kn after their runs
+(the inside of each vee had fallen below the stall in the turn - the plan's one error). Their tracks change 08:55:40-09:01 only.
+
+**Build** (node, CPU, machine load about 10 on 4 cores): 2.0-2.3 s -> 1.7-1.9 s (wave1 0.93 -> 0.73 s, wave2 0.67-0.83 -> 0.56-0.61 s,
+usair 0.2-0.3 s, closing steps incl. finalize 0.11-0.17 s). `_asap` (earliest-arrival search, 0.49 -> 0.17 s): a straight-line lower bound
+skips the Dubins solve where it cannot succeed, and a state function without parameters is solved once - the same grid points and answers.
+
+**Tools**: `tools/bt2-jitter.mjs [--from --to --fps --match --list --json]` (acceleration, roll rate / acceleration, twitch per type),
+`bt2-snapshot.mjs --write | --compare FILE` (ids, event times, ordnance, impacts, strafes, fires, parked fates, tracks every 20 s),
+`bt2-framing.mjs --write F | --compare A B` (camera, target and subjects at the three instants script-check judges), `bt2-trace.mjs`,
+`bt2-probe.mjs`, `bt2-slow.mjs` (formations below the stall after their runs), `bt2-hits.mjs` (ship hit records without a delivering aircraft).
+
+**Loose ends checked and left** (nothing in the plan can deliver them without moving pinned events):
+- Ship hit records without an aircraft: no plan bomb falls within 600 m and 10 min of any of them. `hit_detroit_1` 07:56:19, `hit_oglala_1`
+  08:00:06, `hit_tangier_1` 08:00:19 (near misses, medium / interpolated): only bomb-less dive bombers and torpedo planes are near.
+  `hit_california_3` 08:25:08, `hit_medusa_1` 08:35:05, `hit_curtiss_1` 08:40:18 and the bomb `hit_california_4` 08:45:14 (the ships dossier's
+  timeline, high confidence: "Bomb hits California, starboard, frame 59"): no Japanese aircraft within 3 km - the lull between the waves.
+- The civil Cubs (07:55:24, 07:56:13; dossier "shot down by fighters", low confidence): the nearest Japanese aircraft are Akagi's torpedo planes
+  1.6-2.1 km away; every Zero is committed to pinned strafing passes then.
+- American bursts without an opponent: Taylor over Ewa 09:35 (Akagi's dive bombers strafed within 200 m of the point until 09:28); Moore and
+  Webster off the north shore 09:40 - Akagi's retiring fighters pass 8-11 km from Kaena Point, found by the target search, but a P-36 cannot get
+  onto a Zero's tail in the 35 s the fire window leaves, so the mock fight stands ("fires on a retiring aircraft").
+- 14 wingman 800 kg bombs bent 60-125 m onto their recorded strike points (release points and strike points are both pinned).
+
+**Reconstruction notes (bt2)**: drop-tank release times (40 s before the first attack) are interpolated; that the second wave's Zeros carried
+tanks is interpolated (same distance flown; the dossier names the first wave only). The command titles follow the dossiers' ranks and posts
+(Lt Cdr / Cdr leading an attack unit or the wave: hikotaicho; Lt leading a carrier's unit or chutai: buntaicho). Roll rates per type are
+estimates (fighters 130-150 deg/s at their fighting speeds, dive and torpedo bombers 65-75, twins and floatplanes 45-55, four-engined
+aircraft and flying boats about 30). The Kaneohe divisions' dog-leg after their runs is interpolated (the waypoint and its time are modelled).
 
 ## Carrier deck operations (`fleetops.js`)
 

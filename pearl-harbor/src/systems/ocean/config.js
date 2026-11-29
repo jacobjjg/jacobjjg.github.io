@@ -107,9 +107,9 @@ export const DETAIL = {
 // deep ocean "#0E3E73" (all estimates of APPEARANCE; the values below are scattering albedos that produce it).
 export const OPTICS = {
   // diffuse upwelling albedo of the water body (linear RGB, radiance = albedo * irradiance / pi)
-  bodyDeep: [0.0045, 0.030, 0.082],      // open Pacific, ink blue
+  bodyDeep: [0.0045, 0.038, 0.118],      // open Pacific, ink blue (round 2: 0.030, 0.082 - a near-black navy void from overhead; research appearance "#0E3E73")
   bodyCoast: [0.006, 0.060, 0.090],      // clear water over the island shelf (20-80 m), slightly greener
-  bodyTurbid: [0.062, 0.088, 0.066],     // Pearl Harbor: grey-green over mud (round 2: was 0.050, 0.072, 0.050 - near black from above at a low sun)
+  bodyTurbid: [0.052, 0.084, 0.078],     // Pearl Harbor: grey-green over mud (round 2: 0.050, 0.072, 0.050 was near black from above at a low sun; 0.062, 0.088, 0.066 read olive in the low morning sun - now a greyer blue-green)
   // Shallows (round 2): the bed lights the water from below.  Blended in with exp(-depth / e-folding depth).
   bodyReef: [0.045, 0.200, 0.170],       // clear water over reef flats and coral sand: turquoise (research: outside the reef "#2FA39B")
   reefDepth: 7,                          // m
@@ -119,7 +119,7 @@ export const OPTICS = {
   // (the sun term is pulled half-way to neutral: cloud is white); depth = opacity scale of the cloud mask (soft on purpose)
   // max = cap of the mirrored cloud's opacity (a ruffled sea smears and dims the image; round-2 lighting review: at 1 the
   // harbor showed hard white "ice floes" from every low camera)
-  cloudMirror: { lit: 0.30, base: 0.12, sky: 0.9, depth: 0.9, max: 0.55 },
+  cloudMirror: { lit: 0.36, base: 0.13, sky: 0.9, depth: 1.0, max: 0.75 },
   // extinction per metre used for the transparency of shallow water (RGB)
   extClear: [0.30, 0.060, 0.040],
   extTurbid: [1.7, 1.25, 1.6],

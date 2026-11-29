@@ -40,7 +40,11 @@ export const LOOK = {
   // env.shadowLift by sun elevation (deg): strength S of the post system's shadow lift (post/tone.js).  Day: the shadow side
   // of things is opened by 1.75x; night and twilight are graded flatter still (the way film is printed for night), so that a
   // moonlit deck and the water under it hold detail.
-  shadowLiftKeys: [[-18, 3.0], [-9, 2.8], [-4, 2.3], [0, 1.6], [6, 1.25], [17.2, 1.0], [90, 1.0]],
+  // Round 2 (second pass): the day value 1.0 -> 1.5.  Measured with tools/lit-probe.mjs at 07:55: the shadow side of the ships'
+  // 5-D Dark Gray printed at 17-21 / 255 (-4.2 stops under mid grey, physically right for a 6 % paint lit by a fifth of the sun's
+  // light) - lost in the ACES toe, which also widens its blue cast; 1.5 opens it to about 24 / 255 and leaves mid grey and
+  // everything brighter where it was.
+  shadowLiftKeys: [[-18, 3.0], [-9, 2.8], [-4, 2.3], [0, 1.85], [6, 1.65], [17.2, 1.5], [90, 1.5]],
   // env.nightGrade by sun elevation (deg): how far the post system takes the picture toward a day-for-night print
   // (desaturated; post.tuning.nightSaturation).  1 in moonlight and deep twilight, 0 once the sun is up.
   nightGradeKeys: [[-18, 1.0], [-10, 1.0], [-5, 0.8], [-1, 0.35], [3, 0.0]],
@@ -88,9 +92,18 @@ export const LOOK = {
   // = 60 km) + a little night / dawn haze over the harbor that burns off as the sun climbs to 32 deg.
   fogDensity: 6.5e-5,
   fogHazeExtra: 2.0e-5,
-  fogHeightFalloff: 1 / 2000,       // 1/m
+  // 1/m.  (Round 2 tried 1/1300 - haze under the trade-wind inversion: it barely cleared the views from 1-3 km, and from 35 km
+  // up it took away the blue air light the single fog layer also stands for (Rayleigh, 8 km scale height), so the ocean around
+  // the island went from ultramarine to slate.  Kept at 1/2000.)
+  fogHeightFalloff: 1 / 2000,
   fogProbeDistance: 40,             // km of near air whose in-scatter defines the fog colour in twilight
   fogGlowMax: 8.0,                  // cap of fogSunColor relative to fogColor (luminance)
+  // Round 2: hue of the base fog colour (the haze away from the sun) pulled toward a grey-blue haze tint by fogHazeMix (luminance
+  // kept; sunlit hours only - twilight and moonlight are left alone).  With a low sun the model's air light is olive (R ~ G > B:
+  // the reddened beam scattered by haze; the clear-sky model's horizon itself is green-grey), which veiled every 06:40-07:20 view
+  // from altitude in a yellow-green cast; morning haze away from the sun is grey-white to bluish in photographs and to the eye.
+  // The glow toward the sun (fogSunColor = fogColor + the model's excess toward the sun) keeps its warm colour.
+  fogHazeTint: [0.88, 1.0, 1.15], fogHazeMix: 0.45,
 };
 
 /** Illuminance of the moon relative to the full moon for an illuminated fraction k (Allen's phase law). */
@@ -338,6 +351,13 @@ export class SkyState {
       const s = KB * wb[c], n = s * mt[c], sg = this.glowIsMoon ? n : s;
       const sunSide = lerp(sun.nearSide[c], sun.farSide[c], fm), moonSide = lerp(moon.nearSide[c], moon.farSide[c], fm);
       this.fogColor[c] = s * sunFade * sunSide + n * (moonSky * moonSide + 1.3 * L.nightFloor[c]);
+    }
+    {
+      const kH = L.fogHazeMix * fm * sstep(-2, 2, sunEl), fl = lum(this.fogColor), ht = L.fogHazeTint, hl = lum(ht);
+      if (kH > 0 && fl > 0) for (let c = 0; c < 3; c++) this.fogColor[c] = lerp(this.fogColor[c], ht[c] * (fl / hl), kH);
+    }
+    for (let c = 0; c < 3; c++) {
+      const s = KB * wb[c], n = s * mt[c], sg = this.glowIsMoon ? n : s;
       const gSide = lerp(g.nearSide[c], g.farSide[c], fm);
       ex0[c] = sg * gScale * (lerp(g.near0[c], g.far0[c], fm) - gSide);         // excess toward the source on a level view
       ex45[c] = sg * gScale * (lerp(g.near45[c], g.far45[c], fm) - gSide);

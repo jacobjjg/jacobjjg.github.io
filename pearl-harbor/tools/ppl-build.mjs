@@ -7,6 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './node-env.mjs';
 import { toWorld } from '../src/core/geo.js';
+// Proper titles: the interface engineer's hand-written table (src/systems/ui/titles.js, read only here) is the editorial source;
+// the data carries a copy so that every consumer (labels, the index, audio cues, the director) sees the same name.
+import { VIGNETTE_TITLES, titleFromId } from '../src/systems/ui/titles.js';
 
 const J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const people = J('research/people.json'), usShips = J('research/us_ships.json');
@@ -377,7 +380,7 @@ const AMBIENT = {
 
 const out = { meta: {
   generatedBy: 'tools/ppl-build.mjs from research/people.json (facts) + the STAGING table in that tool (what is drawn)',
-  fields: 'id, researchId, title, t0, t1 (HST clock strings; staged window), research { t, tEnd, place, count, countNote, actions, dress, who, outcome, confidence, posConfidence, source }, frame { entity + spot | world }, anchor { lat, lon, x, z }, radius, cast, directives, camera { dist, az, el, fov, t }, staged, basis, notes',
+  fields: 'id, researchId, title (proper title, from src/systems/ui/titles.js), t0, t1 (HST clock strings; staged window), research { t, tEnd, place, count, countNote, actions, dress, who, outcome, confidence, posConfidence, source }, frame { entity + spot | world }, anchor { lat, lon, x, z }, radius, cast, directives, camera { dist, az, el, fov, t }, staged, basis, notes',
   counts: {},
 }, ambient: AMBIENT, vignettes: [] };
 
@@ -385,7 +388,7 @@ for (const v of people.vignettes) {
   const st = STAGING[v.id] || null, p = v.place || {};
   const w = p.lat != null ? toWorld(p.lat, p.lon) : null;
   const rec = {
-    id: v.id, researchId: v.id, title: v.id.replace(/_/g, ' '),
+    id: v.id, researchId: v.id, title: VIGNETTE_TITLES[v.id] || titleFromId(v.id),
     t0: st && st.window ? st.window[0] : v.t.length === 5 ? v.t + ':00' : v.t, t1: st && st.window ? st.window[1] : (v.tEnd ? (v.tEnd.length === 5 ? v.tEnd + ':00' : v.tEnd) : null),
     research: { t: v.t, tEnd: v.tEnd || null, shipId: p.shipId || null, baseId: p.baseId || null, detail: p.detail, count: v.count, countNote: v.countNote || null, actions: v.actions, dress: v.dress, who: v.who, outcome: v.outcome || null, medal: v.medal || null, confidence: v.confidence, posConfidence: p.posConfidence, posUncertaintyM: p.posUncertaintyM ?? null, source: v.source },
     frame: st && st.frame ? st.frame : (p.shipId ? { entity: p.shipId } : { world: { ll: true } }),
