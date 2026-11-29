@@ -96,17 +96,20 @@ function paintPolygon(r, c, water) {
   const i0 = Math.max(0, Math.floor((x0 - band - r.rect.x0) / px)), i1 = Math.min(r.w - 1, Math.ceil((x1 + band - r.rect.x0) / px));
   const j0 = Math.max(0, Math.floor((z0 - band - r.rect.z0) / pz)), j1 = Math.min(r.h - 1, Math.ceil((z1 + band - r.rect.z0) / pz));
   const K = 0.25, shelf = Math.min(8, bank * 0.5), shelfD = Math.max(0.5, K * shelf), depth = Math.max(0.6, c.depth ?? 12), elev = Math.max(0.5, c.elevation ?? 2);
+  // edges once: start, vector, 1 / length^2, and the slope used by the even-odd crossing test
+  const E = new Float64Array(n * 6);
+  for (let a = 0, b = n - 1; a < n; b = a++) { const ex = P[b][0] - P[a][0], ez = P[b][1] - P[a][1], l2 = ex * ex + ez * ez; E.set([P[a][0], P[a][1], ex, ez, l2 > 0 ? 1 / l2 : 0, ez !== 0 ? ex / ez : 0], a * 6); }
   let changed = 0;
   for (let j = j0; j <= j1; j++) {
     const z = r.rect.z0 + (j + 0.5) * pz;
     for (let i = i0; i <= i1; i++) {
       const x = r.rect.x0 + (i + 0.5) * px;
       let ins = false, d2 = Infinity;
-      for (let a = 0, b = n - 1; a < n; b = a++) {
-        const ax = P[a][0], az = P[a][1], bx = P[b][0], bz = P[b][1];
-        if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) ins = !ins;
-        const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)) : 0;
-        const qx = ax + ex * t - x, qz = az + ez * t - z, q2 = qx * qx + qz * qz;
+      for (let e = 0; e < n * 6; e += 6) {
+        const dx = x - E[e], dz = z - E[e + 1], ex = E[e + 2], ez = E[e + 3];
+        if ((dz < 0) !== (dz < ez) && dx < E[e + 5] * dz) ins = !ins;
+        let t = (dx * ex + dz * ez) * E[e + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const qx = ex * t - dx, qz = ez * t - dz, q2 = qx * qx + qz * qz;
         if (q2 < d2) d2 = q2;
       }
       const d = Math.sqrt(d2), k = j * r.w + i;

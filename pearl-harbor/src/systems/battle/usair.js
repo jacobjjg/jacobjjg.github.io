@@ -11,7 +11,7 @@
 // and place and the meeting point is listed in plan.usair.meetings for the wave builders.
 // Renderer-free (ARCHITECTURE section 11).
 import * as THREE from 'three';
-import { T } from '../../core/timeutil.js';
+import { T, fmtClock } from '../../core/timeutil.js';
 import { toWorld, vecToHeading } from '../../core/geo.js';
 import { hashString } from '../../core/math.js';
 import { FIGHTERS } from './usair_fighters.js';
@@ -36,7 +36,44 @@ export async function build(app, plan, kit) {
       if (plan.strict) throw e;
     }
   }
+  try { japaneseAttackers(C); } catch (e) { plan.problems.push({ severity: 'error', code: 'usair', id: 'encounters', t: null, msg: `usair encounters failed: ${e && e.message}` }); }
   return U;
+}
+
+/**
+ * The American aircraft that Japanese fighters attacked in the air between the waves get a real attacker: a fighter the
+ * first wave held back (plan.wave1.encounters.engage) comes onto the victim's tail and fires as the damage / the fatal
+ * hit happens.  U.attackers lists what was arranged; a victim nobody could reach is listed with by: null.
+ * Which Japanese aircraft did it is interpolated; that fighters did, and when, is the research's (data/usair.json).
+ */
+const JP_ATTACKED = [   // [flight id, 'crash' (fate.tHit) | 'damage' (first damage event), note]
+  ['us_b17_swenson', 'damage', 'B-17C of Capt Raymond Swenson: strafed on final, the flare box set alight'], ['us_b17_richards', 'damage', "B-17C of 1st Lt Robert Richards: chased off Hickam's approach, lands downwind at Bellows"],
+  ['us_sbd_6s2_teaff', 'damage', 'SBD 6-S-2 (Ens Teaff): attacked from astern off Barbers Point; the fighter breaks off'], ['us_sbd_6s15_willis', 'crash', 'SBD 6-S-15 (Ens Willis): last seen with fighters on the section'],
+  ['us_b17_thacker', 'damage', 'B-17 of 1st Lt Robert Thacker: hit in the landing gear on the approach to Hickam'], ['us_sbd_6s9_mccarthy', 'crash', 'SBD 6-S-9 (Ens McCarthy): set on fire by fighters'],
+  ['us_sbd_6s4_dickinson', 'crash', 'SBD 6-S-4 (Lt Dickinson): several fighters; set on fire'], ['us_sbd_6s3_vogt', 'crash', 'SBD 6-S-3 (Ens Vogt): turning with fighters over Ewa'],
+  ['us_b17_bostrom', 'damage', 'B-17E of 1st Lt Frank Bostrom: chased along the south shore'], ['us_sbd_6b3_gonzalez', 'crash', 'SBD 6-B-3 (Ens Gonzalez): "Please don\'t shoot! This is an American plane"'],
+];
+function japaneseAttackers(C) {
+  const { plan, U } = C, enc = plan.wave1 && plan.wave1.encounters;
+  U.attackers = [];
+  if (!enc || typeof enc.engage !== 'function') return;
+  const jobs = [];
+  for (const [id, mode, note] of JP_ATTACKED) {
+    const f = plan.flightById.get(id);
+    if (!f) continue;
+    const dmg = f.events.find((e) => e.type === 'damage');
+    const t = mode === 'crash' ? (f.fate && Number.isFinite(f.fate.tHit) ? f.fate.tHit : dmg ? dmg.t : null) : dmg ? dmg.t : null;
+    if (t == null) continue;
+    // the attack that sets an aircraft on fire comes first (its damage event), the fatal burst is the same pass
+    jobs.push({ f, t: mode === 'crash' && dmg && dmg.t < t - 4 && dmg.t > t - 150 ? dmg.t : t, tFate: t, mode, note });
+  }
+  jobs.sort((a, b) => a.t - b.t);
+  for (const j of jobs) {
+    const r = enc.engage(j.f, j.t, { kill: j.mode === 'crash', burst: j.mode === 'crash' ? 3.5 : 2.5, note: j.note });
+    U.attackers.push({ victim: j.f.id, t: j.t, mode: j.mode, by: r ? r.by : null, range: r ? r.range : null, note: j.note });
+    if (r) U.firing.push({ by: r.by, target: j.f.id, t0: j.t - 3, t1: j.t, kill: j.mode === 'crash' });
+    else U.notes.push(`${j.f.id}: no held-back first-wave fighter could reach it by ${fmtClock(j.t, true)} - it is hit with no attacker in sight`);
+  }
 }
 
 // ---- shared helpers ---------------------------------------------------------------------------------------------------
@@ -60,7 +97,7 @@ function makeContext(app, plan, kit, D, U) {
     meta(F, o = {}) {
       const S = F.script, id = o.id || C.fid(F.id), civ = /^civ_/.test(id);
       return {
-        id, type: o.type || S.type, side: civ ? 'civ' : 'us', name: o.name || `${F.aircraft.split(' (')[0]} - ${F.crew.split(';')[0].split(' and ')[0]}`, unit: F.unit, group: o.group || null, wave: null,
+        id, type: o.type || (S.variant === 'b17e' ? 'b17e' : S.type), side: civ ? 'civ' : 'us', name: o.name || `${F.aircraft.split(' (')[0]} - ${F.crew.split(';')[0].split(' and ')[0]}`, unit: F.unit, group: o.group || null, wave: null,
         role: o.role || F.kind, tail: o.tail != null ? o.tail : S.tail != null ? S.tail : 10 + (hashString(id) % 80), leader: o.leader || null,
         info: { crew: F.crew, model: F.aircraft, research: F.id, outcome: F.outcome, confidence: F.confidence, unitCode: o.unitCode || S.unitCode || null, variant: S.variant || null, ...(S.variant === 'b17e' ? { scheme: 'army_od' } : {}) },
       };

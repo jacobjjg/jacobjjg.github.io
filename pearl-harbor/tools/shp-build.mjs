@@ -4,7 +4,8 @@
 //   node --import ./tools/node-three.mjs tools/shp-build.mjs [--quiet]
 //
 // Derives the runtime ship list from the research dossiers and VERIFIES / CORRECTS every position against the
-// terrain the app actually draws (assets/geo water mask, 8 m per pixel, present-day shoreline):
+// terrain the app actually draws (assets/geo water mask, 8 m per pixel, with the 1941 shoreline corrections of
+// assets/geo/harbor1941.json applied - tools/h41-build.mjs; re-run this tool after changing them):
 //   - nests are rebuilt side by side from the nest order with a fender gap;
 //   - every moored group is moved by the smallest translation that puts every hull in water clear of other hulls;
 //   - track knots near a corrected berth move with it, knots on land are moved to the nearest clear water, and
@@ -140,7 +141,7 @@ for (const rec of recs) {
   if (s.nest && s.nest.order && s.nest.order.length > 1) { m.order = s.nest.order.filter((id) => byId.has(id)); m.with = m.order.filter((id) => id !== rec.id); m.side = s.nest.side || null; }
   if (/drydock no\. 1/.test(b)) { m.kind = 'drydock'; m.dock = 'drydock1'; }
   else if (s.onDeckOf) m.kind = 'cargo';
-  else if (s.ashore || /on the pier/.test(b)) m.kind = 'ashore';
+  else if (s.ashore || /on the pier/.test(b) || /marine railway/.test(b)) m.kind = 'ashore';
   else if (rec.id !== 'yfd_2' && /yfd-2/.test(b)) m.kind = 'floating_dock';
   else if (s.underway || /under way|at sea|offshore|off the entrance|arriving|on her rounds/.test(b)) m.kind = 'underway';
   else if (m.order && m.order[0] !== rec.id) m.kind = 'nest';
@@ -190,7 +191,7 @@ function groupCost(g, dx, dz) {
     const q = quad(r.x + dx, r.z + dz, r.headingDeg, r.length, r.beam, 0.8);
     for (const o of placed) if (quadsOverlap(q, o.q)) return Infinity;
     shallow = Math.max(shallow, Math.min(r.draught, 3) - w.minDepth);
-    if ((dx || dz) && !r._s.movement?.length && blocksCorridor(g, r, r.x + dx, r.z + dz)) block = 120;
+    if (Math.hypot(dx, dz) > 15 && !r._s.movement?.length && blocksCorridor(g, r, r.x + dx, r.z + dz)) block = 120; // a nudge off a quay wall does not change who blocks whom
   }
   const [fx, fz] = fwd(g[0].headingDeg);
   return Math.hypot(dx, dz) + 0.25 * Math.abs(dx * fx + dz * fz) + Math.max(0, shallow) * 4 + block;
@@ -218,13 +219,14 @@ for (const g of groups) {
 const penn = byId.get('pennsylvania'), cas = byId.get('cassin'), dow = byId.get('downes');
 const dockAxis = US.meta.geometry.drydock1AxisDeg;
 const docks = [];
-{ // Dry Dock No. 1: rectangle around the three ships along the measured axis
-  const [fx, fz] = fwd(dockAxis + 180); // bows point 209.3: toward the head of the dock (south-west)
-  const head = { x: (cas.x + dow.x) / 2 + fx * (cas.length / 2 + 5), z: (cas.z + dow.z) / 2 + fz * (cas.length / 2 + 5) };
-  const len = 305, cx = head.x - fx * len / 2, cz = head.z - fz * len / 2;
-  docks.push({ id: 'drydock1', name: 'Dry Dock No. 1', x: r1(cx), z: r1(cz), axisDeg: dockAxis, length: len, width: 42, floorY: -10.4, blocksM: 1.4,
+{ // Dry Dock No. 1: the researched head and caisson (the same points the installations system builds the dock from)
+  const bh = US.berths.find((b) => b.id === 'drydock_1_head'), bc = US.berths.find((b) => b.id === 'drydock_1_caisson');
+  const head = toWorld(bh.lat, bh.lon), cais = toWorld(bc.lat, bc.lon), len = r1(Math.hypot(cais.x - head.x, cais.z - head.z)), [fx, fz] = fwd(dockAxis), [rx, rz] = right(dockAxis);
+  docks.push({ id: 'drydock1', name: 'Dry Dock No. 1', x: r1((head.x + cais.x) / 2), z: r1((head.z + cais.z) / 2), axisDeg: dockAxis, length: len, width: 42, floorY: -10.4, blocksM: 1.4,
     water: [['00:00:00', -10.4], ['09:20:00', -10.4], ['09:45:00', -4.6], ['12:00:00', -4.6]],
-    basis: 'interpolated', note: 'Dock dry with the three ships on keel blocks until it was flooded (about 09:20) to fight the fires; level and rate are estimates. Length 1,001 ft; the head is placed 5 m ahead of the destroyers.' });
+    basis: 'interpolated', note: 'Position: us_ships.json drydock_1_head / drydock_1_caisson (axis 029.3). Dock dry with the three ships on keel blocks until it was flooded (about 09:20) to fight the fires; level and rate are estimates: at -4.6 m the destroyers (draught 3.6 m) are afloat and Pennsylvania (9.2 m) stays on the blocks.' });
+  for (const r of [penn, cas, dow]) { const u = (r.x - head.x) * fx + (r.z - head.z) * fz, v = (r.x - head.x) * rx + (r.z - head.z) * rz;
+    if (u - r.length / 2 < 2 || u + r.length / 2 > len - 2 || Math.abs(v) + r.beam / 2 > 20.5) corrections.push({ id: r.id, kind: 'unresolved', reason: `outside the Dry Dock No. 1 rectangle (along ${r1(u)} m, across ${r1(v)} m)` }); }
 }
 for (const rec of recs) {
   const m = rec.mooring, s = rec._s;
@@ -233,6 +235,8 @@ for (const rec of recs) {
     const dx = rec.research.x - host.research.x, dz = rec.research.z - host.research.z;
     rec.attach = { to: host.id, local: [r1(Math.max(-host.beam * 0.22, Math.min(host.beam * 0.22, dx * rx + dz * rz))), 4.2 + 0.5 + rec.draught, r1(-(dx * fx + dz * fz))], headingOffset: 0 };
     rec.x = host.x; rec.z = host.z; m.with = [host.id];
+  } else if (m.kind === 'ashore' && /marine railway/.test((s.berth || '').toLowerCase())) { // hauled out: level on the cradle, keel 2.2 m above the water
+    rec.y = r2(2.2 + rec.draught); m.dock = 'marine_railway'; m.note = (m.note ? m.note + ' ' : '') + '(drawn on the cradle of the marine railway at the research position; keel height interpolated)';
   } else if (m.kind === 'ashore') { // on the pier in cradles: the nearest dry ground beside Ramapo
     const host = byId.get('ramapo'), dx = rec.research.x + host.shift[0], dz = rec.research.z + host.shift[1];
     let best = null;
@@ -373,7 +377,7 @@ function settleTrack(rec, K) {
 // ---------------------------------------------------------------------------------------------------------
 const EXTRA_STATE = { // values the research leaves open (basis: interpolated)
   shaw: [['09:12:00', 0, 0, 0], ['09:30:00', 0, 0, 0], ['09:32:00', -6, 5, 3]], yfd_2: [['09:15:00', 0, 0, 0], ['09:35:00', 5, 1.5, 5]], sotoyomo: [['09:15:00', 0, 0, 0], ['09:35:00', 0, 0, 3.5]],
-  downes: [['09:06:00', 0, 0, 0], ['09:41:00', 3, 0, 0]],
+  downes: [['09:06:00', 0, 0, 0], ['09:20:00', 0, 0, 0], ['09:41:00', 3, 0, 0.7], ['09:45:00', 3, 0, 0.8]], // flooded and wrecked: stays on the dock floor when the water would float her
 };
 function buildState(rec) {
   const s = rec._s; let keys = [];

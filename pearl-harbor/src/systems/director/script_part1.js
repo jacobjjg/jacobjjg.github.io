@@ -1,0 +1,447 @@
+// PEARL HARBOR - 7 DECEMBER 1941.  The film, part 1 of 2: cold open to "Tora, Tora, Tora" (chapters 0 - 6).
+// Authoring format: README.md of this directory.  Narration is written as `say` and laid out by script_lib.finalize().
+// Every factual statement is traced in docs/SOURCES.md (section "Narration fact check").
+//
+// Camera rule of this film: over Oahu the camera stays below the cloud base (about 1,000 m) or far above the
+// weather (map-like overheads from 60 km and more); between the two it would sit inside the cloud layer.
+import { chapter, orbit, chase, vig } from './script_lib.js';
+
+const ROW = ['maryland', 'oklahoma', 'tennessee', 'west_virginia'];
+const CARRIERS = ['akagi', 'kaga', 'soryu', 'hiryu', 'shokaku', 'zuikaku'];
+const FUCHIDA = 'w1_akagi_level_01';     // Cdr Mitsuo Fuchida, B5N2 AI-301
+const MURATA = 'w1_akagi_torp_01';       // Lt Cdr Shigeharu Murata, B5N2 AI-311
+const TAKAHASHI = 'w1_shokaku_dive_01';  // Lt Cdr Kakuichi Takahashi, D3A1 EI-238
+const TITLE = { chapter: true, at: 0.4, dur: 3.2 };   // chapter card; narration starts at 3.6 s
+
+// ---------------------------------------------------------------------------------------------------
+// 0. COLD OPEN - Sunday morning
+// ---------------------------------------------------------------------------------------------------
+const coldOpen = chapter('cold_open', [
+  {
+    id: 'co_island', dur: 9, sim: ['07:46:00', '07:46:30'],
+    rig: orbit('ford_island_nas', [9500, 8000], 186, [4.6, 4.2], 30),
+    transitionIn: { fade: 3 }, music: 'dawn',
+    caption: { place: 'Oahu, Territory of Hawaii', time: 'auto', sub: 'Sunday, 7 December 1941', at: 1.2 },
+    say: [[2.0, 'Oahu, Territory of Hawaii. Sunday, the seventh of December, 1941.']],
+  },
+  {
+    id: 'co_harbor', dur: 7.5, sim: { from: '07:48:00' },
+    rig: orbit('battleship_row', [2900, 2300], { start: 150, rate: 1.2 }, [16, 13], 32),
+    caption: { place: 'Pearl Harbor', time: 'auto' },
+    say: 'About a hundred ships of the United States Pacific Fleet lie in Pearl Harbor.',
+  },
+  {
+    id: 'co_row', dur: 9.5, sim: 'continue',
+    rig: orbit('battleship_row', [1500, 1200], [126, 141], [9, 7], 30),
+    caption: { place: 'Battleship Row', time: 'auto' },
+    labels: ['california', 'oklahoma', 'west_virginia', 'arizona', 'nevada'],
+    say: 'Seven battleships are moored in a line along Ford Island. An eighth is in dry dock across the channel.',
+  },
+  {
+    id: 'co_arizona_band', dur: 8.5, sim: { from: '07:53:40' },
+    rig: vig('arizona_band_last_colors', [70, 52], [44, 60], [13, 10], 30),
+    caption: { place: 'USS Arizona', time: 'auto' }, labels: ['arizona'],
+    say: 'On their fantails, bands and colour guards are forming up. The flag is raised at eight.',
+  },
+  {
+    id: 'co_nevada_band', dur: 6, sim: { from: '07:54:20' },
+    rig: vig('nevada_band_national_anthem', [62, 48], [66, 54], 12, 30),
+    caption: { place: 'USS Nevada', time: 'auto' }, labels: ['nevada'],
+    say: 'It is a quiet Sunday morning, in a fleet at peace.',
+  },
+  {
+    id: 'co_prep', dur: 6, sim: { from: '07:54:44' },
+    rig: { type: 'fixed', pos: { entity: 'west_virginia', offset: [-620, 3, 60], ground: 2.2 }, target: { centroid: ROW, world: [0, 14, 0] }, fov: [26, 23] },
+    say: [[1.4, 'It is five minutes to eight.']],
+  },
+  {
+    id: 'co_black', dur: 2, sim: { at: '07:54:50' }, black: true, clock: false, music: 'silence',
+    rig: orbit('battleship_row', 1500, 135, 9, 30),
+  },
+  {
+    id: 'co_title', dur: 7, sim: { at: '07:54:50' }, black: true, clock: false,
+    rig: orbit('battleship_row', 1500, 135, 9, 30),
+    title: { kicker: '7 DECEMBER 1941', text: 'PEARL HARBOR', sub: 'A reconstruction from the historical record', at: 0.3, dur: 6.4 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 1. THE ROAD TO WAR - maps
+// ---------------------------------------------------------------------------------------------------
+const road = chapter('road', [
+  {
+    id: 'rd_expansion', dur: 33, sim: { at: '07:00' }, clock: false, music: 'tension',
+    map: { view: 'japan_expansion' },
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    say: [
+      [3.6, 'The road to this morning begins in China.'],
+      'Japan seized Manchuria in 1931. Since 1937 it has been at war with China itself, a war it cannot end.',
+      'In 1940 its troops move into northern Indochina, and Tokyo signs a pact with Germany and Italy.',
+      'In July 1941 they take the south, within bombing range of Malaya and the Philippines.',
+    ],
+  },
+  {
+    id: 'rd_embargo', dur: 23.5, sim: { at: '07:00' }, clock: false,
+    map: { view: 'japan_expansion', layers: { territory: { all: true, strength: 0.8 } }, camera: [[0, 24, 124, 2.05, 0], [1, 8, 118, 1.75, 0]] },
+    say: [
+      'President Roosevelt freezes Japanese assets. By August, no American oil is reaching Japan.',
+      'Japan imports about nine-tenths of its oil. Its reserves will last two years at most.',
+      'Its leaders see two choices: give up China, or seize the oilfields of the Netherlands East Indies, and fight whoever stands in the way.',
+    ],
+  },
+  {
+    id: 'rd_fleet', dur: 10.5, sim: ['07:30:00', '07:30:40'], clock: false,
+    rig: orbit('ford_island_nas', [5600, 4900], [222, 214], [8.5, 7.5], 30),
+    transitionIn: { dissolve: 1.2 },
+    caption: { place: 'Pearl Harbor', time: 'Base of the Pacific Fleet since May 1940' },
+    say: 'On the flank of that advance stands the United States Pacific Fleet, based since May 1940 at Pearl Harbor, as a deterrent.',
+  },
+  {
+    id: 'rd_yamamoto', dur: 22.5, sim: { at: '07:00' }, clock: false,
+    map: { view: 'pacific_overview', show: ['kido_butai_track'], camera: [[0, 35, 138, 1.15, 0], [0.45, 36, 160, 2.2, 0], [1, 32, 184, 2.5, 0]], layers: { territory: false } },
+    transitionIn: { dissolve: 1.2 },
+    say: [
+      'Admiral Isoroku Yamamoto, who commands Japan\'s Combined Fleet, opposes war with the United States.',
+      'If it must come, he argues, the American fleet must be crippled on the first day.',
+      'His plan: six aircraft carriers, a secret crossing of the North Pacific, and an attack from the air at dawn.',
+    ],
+  },
+  {
+    id: 'rd_shallow', dur: 14.8, sim: { from: '07:41:00' }, clock: false,
+    rig: { type: 'dolly', frame: 'west_virginia', path: [[-1250, 16, 40], [-640, 7, 20]], lookAt: { centroid: ROW, world: [0, 10, 0] }, fov: 34 },
+    transitionIn: { dissolve: 1.2 },
+    caption: { place: 'Southeast Loch, Pearl Harbor', time: 'Depth about 12 metres' },
+    say: [
+      'The harbor is only twelve metres deep. Torpedoes are fitted with wooden fins to keep them out of the mud, weeks before the fleet sails.',
+      'Battleship shells are machined into armour-piercing bombs.',
+    ],
+    transitionOut: { fade: 1.5 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 2. KIDO BUTAI - the voyage
+// ---------------------------------------------------------------------------------------------------
+const kido = chapter('kido', [
+  {
+    id: 'kb_voyage', dur: 30.5, sim: { at: '07:00' }, clock: false, music: 'fleet',
+    map: { view: 'voyage' },
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    say: [
+      [3.6, 'The twenty-sixth of November, Tokyo time. The strike force, the Kido Butai, leaves Hitokappu Bay in the Kuril Islands.'],
+      'Six carriers, two battleships, three cruisers and nine destroyers, with tankers to fuel them.',
+      'It keeps radio silence, and crosses three and a half thousand miles of empty ocean.',
+      'In Washington the talks go on. The fleet can still be recalled.',
+    ],
+  },
+  {
+    id: 'kb_niitaka', dur: 11.8, sim: ['1941-12-06 15:40', '1941-12-06 15:41'], clock: false,
+    rig: { type: 'topdown', target: { centroid: ['akagi', 'kaga', 'soryu', 'hiryu'] }, height: [2600, 2200], tilt: 66, heading: 150, fov: 34 },
+    transitionIn: { dissolve: 1.2 },
+    caption: { place: 'North Pacific', time: '6 December 1941' }, labels: ['akagi', 'kaga', 'soryu', 'hiryu'],
+    say: 'On the second of December, Tokyo time, a signal from the flagship of the Combined Fleet: "Climb Mount Niitaka, 1208." The attack is on.',
+  },
+  {
+    id: 'kb_akagi', dur: 10.2, sim: { from: '1941-12-06 15:41' }, clock: false,
+    rig: orbit({ entity: 'akagi', offset: [0, 12, 0] }, [520, 380], [-42, -64], [5, 8], 30, { relative: true }),
+    caption: { place: 'Carrier Akagi, flagship of the strike force', time: '6 December 1941' }, labels: ['akagi'],
+    say: 'On the sixth the tankers are sent away. The force turns south and works up to twenty-four knots for the final run.',
+  },
+  {
+    id: 'kb_carriers', dur: 12.5, sim: { at: '07:00' }, clock: false,
+    map: { view: 'pacific_overview', show: ['us_carriers'], layers: { territory: false }, camera: [[0, 22, 196, 1.2, 0], [1, 25, 190, 1.75, 0]] },
+    transitionIn: { dissolve: 1.2 },
+    say: [
+      'At Pearl Harbor, no aircraft carrier is in port. Enterprise and Lexington are at sea, ferrying aircraft to Wake and Midway.',
+      'Saratoga is on the West Coast.',
+    ],
+  },
+  {
+    id: 'kb_saturday', dur: 13, sim: ['1941-12-06 17:02', '1941-12-06 17:09'],
+    rig: orbit('battleship_row', [2100, 1700], [62, 74], [8, 6], 30),
+    transitionIn: { dissolve: 1.2 }, transitionOut: { fade: 1.5 },
+    caption: { place: 'Pearl Harbor', time: 'Saturday 6 December, sunset' }, clock: false,
+    say: [
+      'Saturday evening. Washington expects war within days, and expects it in South-East Asia.',
+      'A war warning has gone to the Pacific commands. It does not name Hawaii.',
+    ],
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 3. FIRST SHOTS - Condor, Ward, the report
+// ---------------------------------------------------------------------------------------------------
+const firstShots = chapter('first_shots', [
+  {
+    id: 'fs_condor', dur: 11, sim: ['03:42:00', '03:43:00'], music: 'tension',
+    rig: orbit({ entity: 'condor', offset: [0, 4, 0] }, [240, 160], [70, 96], [5, 4], 30),
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    caption: { place: 'Off the harbor entrance', time: 'auto', at: 3.6 }, labels: ['condor'],
+    say: [[3.6, '03:42. In the dark off the harbor entrance, the minesweeper Condor sights a periscope.']],
+  },
+  {
+    id: 'fs_ward_search', dur: 8.5, sim: ['04:10:00', '04:12:00'],
+    rig: orbit({ entity: 'ward', offset: [0, 5, 0] }, [280, 210], [120, 140], 5, 30, { relative: true }),
+    caption: { place: 'USS Ward, patrol destroyer', time: 'auto' }, labels: ['ward'],
+    say: 'She signals the patrol destroyer Ward. Ward searches for an hour, finds nothing, and makes no report.',
+  },
+  {
+    id: 'fs_gate', dur: 10, sim: ['05:36:00', '05:56:00'],
+    rig: orbit({ entity: 'yng_17', offset: [0, 3, 0] }, [420, 340], [170, 186], [9, 7], 32),
+    caption: { place: 'Anti-torpedo net, entrance channel', time: 'auto' }, labels: ['yng_17'],
+    say: 'The anti-torpedo net across the entrance channel is opened for the returning minesweepers. It will stay open for nearly four hours.',
+  },
+  {
+    id: 'fs_antares', dur: 10, sim: ['06:33:00', '06:33:40'],
+    rig: orbit({ entity: 'antares', offset: [0, 8, 60] }, [520, 400], [150, 168], [7, 5], 30, { relative: true }),
+    caption: { place: 'USS Antares, with a lighter in tow', time: 'auto' }, labels: ['antares'],
+    say: 'At 06:30 the stores ship Antares, towing a barge toward the entrance, reports a small conning tower in her wake.',
+  },
+  {
+    id: 'fs_midget', dur: 8.5, sim: { from: '06:42:30' },
+    rig: chase('i20_tou', [46, 30], [6, 3.5], [-14, 10], { lookAhead: 10, lag: 1.2, fov: 34, safety: { clearance: 1.2 } }),
+    caption: { place: 'Type A midget submarine', time: 'auto' },
+    say: 'It is a two-man midget submarine, one of five launched in the night from larger submarines offshore.',
+  },
+  {
+    id: 'fs_ward_closes', dur: 6, sim: { from: '06:44:51' },
+    rig: orbit({ entity: 'ward', offset: [0, 6, 0] }, [230, 170], [248, 262], [4, 5], 30, { relative: true, handheld: 0.4 }),
+    caption: { place: 'USS Ward', time: 'auto:s' }, labels: ['ward'], music: 'attack',
+    say: 'Ward goes to general quarters and closes to point-blank range.',
+  },
+  {
+    id: 'fs_ward_fires', dur: 10.5,
+    sim: { keys: [[0, '06:44:57'], [3.5, '06:45:00.5'], [6.2, '06:45:05.2'], [10.5, '06:45:09.5']], unit: 's', interp: 'linear' },
+    rig: { type: 'fixed', pos: { entity: 'ward', offset: [-150, 5, -70], ground: 2 }, target: { blend: [{ entity: 'ward', offset: [0, 6, 0] }, 'midget_ward'], k: [[0.3, 0.1], [0.7, 0.8, 'inOutSine']] }, fov: [24, 17], handheld: 0.7 },
+    caption: { place: 'USS Ward', time: 'auto:s' },
+    say: [[2.2, '06:45. Her first shot passes over.'], [6.1, 'Her second holes the conning tower.']],
+  },
+  {
+    id: 'fs_depth', dur: 8, sim: { from: '06:45:22' },
+    rig: orbit({ entity: 'ward', offset: [0, 4, 30] }, [330, 380], [160, 150], [7, 9], 30, { relative: true }),
+    say: 'Depth charges follow. The submarine sinks in four hundred metres of water.',
+  },
+  {
+    id: 'fs_first', dur: 11, sim: ['06:46:30', '06:47:30'], music: 'tension',
+    rig: orbit('ward', [1700, 2300], [176, 184], [5, 7], 28),
+    caption: { place: 'Two miles off Pearl Harbor', time: 'auto' },
+    say: 'These are the first American shots of the Pacific war. The first bomb on Pearl Harbor is still an hour and ten minutes away.',
+  },
+  {
+    id: 'fs_report', dur: 9.5, sim: { from: '06:53:00' },
+    rig: chase('ward', [150, 190], [18, 26], [40, -30], { lookAhead: 60, lag: 2, fov: 32 }),
+    caption: { place: 'USS Ward', time: 'auto' },
+    say: 'Ward reports by radio: "We have attacked, fired upon, and dropped depth charges upon submarine operating in defensive sea area."',
+  },
+  {
+    id: 'fs_chain', dur: 14.5, sim: ['07:12:00', '07:16:00'],
+    rig: orbit('navy_yard', [1500, 1250], [205, 190], [20, 17], 32),
+    caption: { place: 'Fourteenth Naval District, Navy Yard', time: 'auto' },
+    say: [
+      'The message is delayed in decoding. After months of false submarine alarms, the duty officers wait for confirmation.',
+      'It reaches the fleet\'s commander, Admiral Husband Kimmel, at about 07:40.',
+    ],
+    transitionOut: { fade: 1.5 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 4. LAUNCH - 230 nautical miles north
+// ---------------------------------------------------------------------------------------------------
+const launch = chapter('launch', [
+  {
+    id: 'ln_turn', dur: 11.8, sim: ['05:49:00', '05:56:30'], music: 'fleet',
+    rig: { type: 'topdown', target: 'akagi', height: [1300, 1000], tilt: 56, heading: 135, fov: 34 },
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    caption: { place: 'About 230 nautical miles north of Oahu', time: 'auto', at: 3.6 }, tokyoClock: true, labels: ['akagi'],
+    say: [[3.6, 'Before dawn, about 230 nautical miles north of Oahu, the six carriers turn east into the wind.']],
+  },
+  {
+    id: 'ln_deck', dur: 12.3, sim: { from: '05:58:10' },
+    rig: orbit({ entity: 'akagi', offset: [0, 16, 55] }, [170, 120], [150, 172], [7, 9], 32, { relative: true }),
+    caption: { place: 'Akagi, flight deck', time: 'auto' }, tokyoClock: true,
+    say: [
+      'The sea is rough. The decks are pitching in a heavy swell.',
+      'Vice Admiral Chuichi Nagumo commands. His six carriers hold about four hundred aircraft.',
+    ],
+  },
+  {
+    id: 'ln_first', dur: 10, sim: ['05:59:55', '06:00:05'],
+    rig: { type: 'mount', entity: 'akagi', pos: [17, 17, -112], lookAt: 'w1_akagi_fighter_01', level: 1, fov: [38, 30], handheld: 0.5 },
+    caption: { place: 'Akagi', time: 'auto:s' }, tokyoClock: true,
+    say: [[3.4, '06:00. The first wave begins to launch, fighters first.']],
+  },
+  {
+    id: 'ln_stream', dur: 10.8, sim: ['06:03:00', '06:10:00'],
+    rig: orbit({ entity: 'akagi', offset: [0, 10, 0] }, [700, 560], [205, 225], [22, 16], 32, { relative: true }),
+    labels: ['akagi'],
+    say: 'In fifteen minutes 183 aircraft are in the air: 49 level bombers, 40 torpedo bombers, 51 dive bombers and 43 fighters.',
+  },
+  {
+    id: 'ln_formup', dur: 9, sim: { from: '06:19:40' },
+    rig: chase(FUCHIDA, [70, 48], [14, 9], [-22, 14], { lookAhead: 120, lag: 0.9, bank: 0.3, fov: 40 }),
+    caption: { place: 'First wave', time: 'auto' }, labels: [FUCHIDA],
+    say: 'Commander Mitsuo Fuchida leads them. At 06:20, formed up behind him, they turn south for Oahu.',
+  },
+  {
+    id: 'ln_sunrise', dur: 8.5, sim: ['06:27:00', '06:31:00'], music: 'dawn',
+    rig: orbit(FUCHIDA, [330, 240], [296, 312], [7, 4], 38),
+    caption: { place: 'Sunrise, 06:26', time: null },
+    say: [[1.8, 'Sunrise finds them climbing above a layer of cloud.']],
+  },
+  {
+    id: 'ln_kgmb', dur: 10.8, sim: { from: '07:00:00' },
+    rig: { type: 'mount', entity: FUCHIDA, pos: [0.1, 1.25, -1.2], look: [0, -0.06, -1], yaw: [-10, 14], level: 0.4, fov: 60, handheld: 0.5 },
+    caption: { place: 'Aboard the lead aircraft', time: 'auto' },
+    say: 'At seven, by his own account, Fuchida tunes his direction finder to a Honolulu radio station, and corrects his course by five degrees.',
+  },
+  {
+    id: 'ln_second_spot', dur: 7, sim: ['06:55:00', '06:56:00'], music: 'fleet',
+    rig: orbit({ entity: 'zuikaku', offset: [0, 14, 30] }, [300, 230], [140, 160], [12, 9], 32, { relative: true }),
+    caption: { place: 'Carrier Zuikaku', time: 'auto' }, labels: ['zuikaku'],
+    say: 'Behind them, the carriers are already ranging a second wave on deck.',
+    transitionOut: { fade: 1.5 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 5. A BLIP AT OPANA - radar
+// ---------------------------------------------------------------------------------------------------
+const RADAR_ALL = { radar: { rings: true, lobe: true, plots: true, bearing: true, labels: true } };
+const opana = chapter('opana', [
+  {
+    id: 'op_site', dur: 11.5, sim: { from: '06:58:00' }, music: 'tension',
+    rig: orbit({ entity: 'opana_radar', world: [0, 4, 0] }, [170, 95], [205, 172], [9, 6], 34),
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    caption: { place: 'Opana, north shore of Oahu', time: 'auto', at: 3.6 }, labels: ['opana_radar'],
+    say: [[3.6, 'Near the northern tip of Oahu the Army has a mobile radar set, on a hill called Opana.']],
+  },
+  {
+    id: 'op_operators', dur: 8.5, sim: { from: '07:00:20' },
+    rig: vig('opana_radar_detection', [34, 24], [140, 164], [10, 8], 32),
+    caption: { place: 'SCR-270 radar, Opana', time: 'auto' },
+    say: 'Its watch ends at seven. Privates Joseph Lockard and George Elliott keep the set running, for practice.',
+  },
+  {
+    id: 'op_echo', dur: 10.8, sim: ['07:01:52', '07:02:28'],
+    rig: orbit({ entity: 'opana_radar', world: [0, 9, 0] }, [46, 38], [196, 214], [-6, -2], 40),
+    overlay: { scope: { visible: true, board: false, anchor: 'br', x: 0.03, y: 0.2, size: 0.46 } },
+    caption: { place: 'Opana', time: 'auto:s' },
+    say: [[1.0, '07:02. An echo larger than either man has ever seen: 132 miles out, three degrees east of north.']],
+  },
+  {
+    id: 'op_overlay', dur: 12, sim: ['07:02:30', '07:14:00'],
+    rig: { type: 'topdown', target: { blend: ['opana_radar', 'opana_contact'], k: 0.5 }, span: [330000, 250000], heading: 3, tilt: 30, fov: 30 },
+    overlay: RADAR_ALL,
+    labels: ['opana_radar', 'opana_contact'],
+    say: [
+      'Elliott telephones the Information Center at Fort Shafter. The plotters have just gone off duty.',
+      'The echo is near the limit of the set\'s range.',
+    ],
+  },
+  {
+    id: 'op_shafter', dur: 11, sim: { from: '07:19:30' },
+    rig: orbit('info_center', [420, 330], [215, 196], [16, 13], 32),
+    caption: { place: 'Information Center, Fort Shafter', time: 'auto' }, labels: ['info_center'],
+    say: 'The one officer there is Lieutenant Kermit Tyler, a fighter pilot, untrained for the post and on only his second tour in the Center.',
+  },
+  {
+    id: 'op_map', dur: 21, sim: { at: '07:20' }, clock: false,
+    map: { view: 'hawaii_approach', from: '06:55', to: '07:40', layers: { carriers: false } },
+    say: [
+      'He knows that a flight of B-17 bombers is due from California, on almost the same bearing.',
+      'At about 07:20 he tells Opana: "Well, don\'t worry about it."',
+      'He has no way to tell friend from foe, and no one to pass a report to.',
+    ],
+  },
+  {
+    id: 'op_plot', dur: 8, sim: ['07:15:00', '07:31:00'],
+    rig: orbit({ entity: 'opana_radar', world: [0, 5, 0] }, [80, 64], [160, 185], [7, 9], 34),
+    overlay: { scope: { visible: true, board: true, anchor: 'br', x: 0.03, y: 0.2, size: 0.36 } },
+    caption: { place: 'Opana', time: 'auto' },
+    say: [[1.5, 'The operators go on plotting. Ninety-two miles. Sixty-two. Forty-seven.']],
+  },
+  {
+    id: 'op_lost', dur: 9.8, sim: ['07:33:00', '07:38:50'],
+    rig: { type: 'topdown', target: { blend: ['opana_radar', 'opana_contact'], k: 0.5 }, span: [130000, 90000], heading: 3, tilt: 35, fov: 30 },
+    overlay: RADAR_ALL,
+    labels: ['opana_radar', 'opana_contact'],
+    say: 'At 07:39, about twenty miles out, the echo is lost in the clutter of the island\'s own mountains.',
+  },
+  {
+    id: 'op_second', dur: 11, sim: { from: '07:15:20' }, music: 'fleet',
+    rig: orbit({ entity: 'zuikaku', offset: [0, 12, 0] }, [420, 300], [28, 52], [6, 9], 30, { relative: true }),
+    caption: { place: 'Carrier Zuikaku, 200 miles north', time: 'auto' }, labels: ['zuikaku'], tokyoClock: true,
+    say: 'Far to the north, at 07:15, the second wave has begun to launch: 167 aircraft, under Lieutenant Commander Shigekazu Shimazaki.',
+    transitionOut: { fade: 1.5 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 6. TORA, TORA, TORA - landfall and deployment
+// ---------------------------------------------------------------------------------------------------
+const tora = chapter('tora', [
+  {
+    id: 'tr_landfall', dur: 11.2, sim: { from: '07:39:42' }, music: 'tension',
+    rig: chase(FUCHIDA, [60, 44], [11, 8], [16, -10], { lookAhead: 400, lag: 0.9, bank: 0.3, fov: 42 }),
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    caption: { place: 'Off Kahuku Point', time: 'auto', at: 3.6 },
+    say: [[3.6, '07:40. The first wave makes its landfall off Kahuku Point, the northern tip of Oahu.']],
+  },
+  {
+    id: 'tr_flare', dur: 10, sim: ['07:39:58', '07:40:13'],
+    rig: orbit(FUCHIDA, [44, 34], [50, 96], [4, 9], 40, { relative: true }),
+    caption: { place: 'Fuchida\'s aircraft', time: 'auto:s' }, labels: [FUCHIDA],
+    say: 'Fuchida fires one flare: surprise achieved, torpedo planes first. The fighters do not respond. He fires again.',
+  },
+  {
+    id: 'tr_dive_lead', dur: 10.3, sim: { from: '07:41:20' },
+    rig: chase(TAKAHASHI, [40, 30], [7, 5], [-12, 9], { lookAhead: 80, lag: 0.8, bank: 0.35, fov: 42 }),
+    caption: { place: 'Dive bombers, carrier Shokaku', time: 'auto' }, labels: [TAKAHASHI],
+    say: 'The dive-bomber leader reads two flares as the other signal, surprise lost, and takes his aircraft in ahead of the torpedo planes.',
+  },
+  {
+    id: 'tr_routes', dur: 21, sim: ['07:40:00', '07:55:00'],
+    rig: { type: 'topdown', target: 'wheeler_field', span: [100000, 84000], northUp: true, tilt: 16, fov: 30 },
+    overlay: { routes: { routes: 'wave1', mode: 'flown', width: 6 } },
+    labels: ['wheeler_field', 'kaneohe_nas', 'hickam_field', 'ewa_mcas', 'ford_island_nas'],
+    caption: { place: 'Oahu', time: 'auto' },
+    say: [
+      'The formation divides. Dive bombers and fighters cross the central plain toward Wheeler Field and the harbor.',
+      'Torpedo planes and level bombers run down the west coast, to come in from the south and west.',
+      'None of them, whatever the legend says, flies through Kolekole Pass.',
+    ],
+  },
+  {
+    id: 'tr_toto', dur: 7.8, sim: { from: '07:48:57' },
+    rig: chase(MURATA, [36, 26], [6, 4], [10, -8], { lookAhead: 120, lag: 0.8, bank: 0.35, fov: 44 }),
+    caption: { place: 'Torpedo bombers, carrier Akagi', time: 'auto' }, labels: [MURATA],
+    say: [[0.8, '07:49. Fuchida\'s radioman taps out "To, to, to": the order to attack.']],
+  },
+  {
+    id: 'tr_tora', dur: 10.8, sim: { from: '07:52:55' },
+    rig: { type: 'mount', entity: FUCHIDA, pos: [0.1, 1.25, -1.2], lookAt: 'ford_island_nas', level: 0.5, fov: [56, 44], handheld: 0.5 },
+    caption: { place: 'Aboard the lead aircraft', time: 'auto:s' },
+    say: [[0.8, '07:53. The harbor is in sight, and nothing is stirring. Fuchida sends the code for surprise achieved: "Tora, tora, tora."']],
+  },
+  {
+    id: 'tr_church', dur: 9, sim: { from: '07:53:20' },
+    rig: vig('church_parties_and_liberty_boats', [230, 180], [196, 214], [9, 7], 30),
+    caption: { place: 'Pearl Harbor', time: 'auto' },
+    say: 'In the harbor, boats are carrying church parties ashore. The blue "prep" flag goes up: five minutes to colours.',
+  },
+  {
+    id: 'tr_kaneohe', dur: 10, sim: { from: '07:49:30' },
+    rig: vig('kaneohe_first_strafing', [200, 150], [140, 162], [15, 12], 32),
+    caption: { place: 'Naval Air Station Kaneohe Bay', time: 'auto' }, labels: ['kaneohe_nas'], music: 'attack',
+    say: 'On the far side of the island, at Kaneohe, the attack has already begun. Fighters are strafing the Navy\'s flying boats.',
+  },
+  {
+    id: 'tr_wheeler_dive', dur: 10, sim: { from: '07:50:52' },
+    rig: chase('w1_zuikaku_dive_01', [34, 26], [7, 5], [9, -6], { lookAhead: 60, lag: 0.5, bank: 0.5, frame: 'body', fov: 46 }),
+    caption: { place: 'Over Wheeler Field', time: 'auto:s' },
+    say: [[1.0, 'At about 07:51, dive bombers fall on Wheeler Field, in the middle of the island.']],
+  },
+]);
+
+export default [...coldOpen, ...road, ...kido, ...firstShots, ...launch, ...opana, ...tora];

@@ -12,7 +12,9 @@
 //
 // Renderer-free: buildPlan(app) also runs in node (tools/plan-check.mjs).
 import { BattlePlan } from './plan.js';
+import * as THREE from 'three';
 import { createKit } from './flightkit.js';
+import { summarise } from './summary.js';
 
 export const BUILDERS = ['ground', 'fleetops', 'wave1', 'wave2', 'usair'];
 const isNode = typeof window === 'undefined';
@@ -47,7 +49,24 @@ function mergeShips(app, plan) {
       if (!pos) continue;
       const dup = plan.impacts.find((i) => i.targetId === targetId && i.kind === kind && Math.abs(i.t - t) < 25 && Math.hypot(i.pos[0] - pos[0], i.pos[2] - pos[2]) < 45);
       if (dup) continue;
-      if (plan.addImpact({ id: h.id && !has(h.id) ? h.id : undefined, t, kind, pos, local: h.local, targetId, surface: h.surface || (kind === 'bomb_water' ? 'water' : 'ship'), size: h.size, note: h.note || 'from the ships system', by: h.by })) n.hits++;
+      let k2 = kind;
+      if (kind === 'magazine_explosion') {
+        // the blast of a neighbour's magazine sweeping this ship (Vestal beside Arizona) is that explosion's effect, not a second one
+        const big = (ships.hits || []).find((q) => q !== h && KIND[q.kind] === 'magazine_explosion' && Math.abs(q.t - t) < 3 && (q.size || 0) > (h.size || 0) && (q.targetId || q.shipId || q.ship) !== targetId);
+        const be = big ? app.registry.get(big.targetId || big.shipId || big.ship) : null;
+        if (be && e && be.getPosition(t).distanceTo(e.getPosition(t)) < 180) { n.skipped = (n.skipped || 0) + 1; (plan.mergeNotes = plan.mergeNotes || []).push(`${h.id}: blast of ${big.id} on ${targetId} - not merged as an explosion of its own`); continue; }
+        if (plan.impacts.some((i) => i.kind === kind && i.targetId === targetId && Math.abs(i.t - t) < 25)) continue;
+      }
+      if (kind === 'aircraft_crash') {
+        // the aircraft that fell there is in the plan (its own crash Impact stands, wherever beside the ship it came down)
+        const P = new THREE.Vector3(), sp = e ? e.getPosition(t) : new THREE.Vector3(pos[0], pos[1], pos[2]);
+        const fell = plan.flights.find((f) => f.fate && (f.fate.kind === 'shot_down' || f.fate.kind === 'crashed') && Math.abs(f.fate.t - t) < 50 && P.set(f.fate.pos[0], f.fate.pos[1], f.fate.pos[2]).distanceTo(sp) < 350);
+        if (fell) { n.matchedCrashes = (n.matchedCrashes || 0) + 1; continue; }
+        // no aircraft came down here: a ship under way striking something is a ramming (Monaghan and the midget submarine)
+        const st = e && e.state ? e.state(t) : null;
+        if (st && st.underway && !/aircraft|plane|bomber|fighter/i.test(h.note || '')) k2 = 'ramming';
+      }
+      if (plan.addImpact({ id: h.id && !has(h.id) ? h.id : undefined, t, kind: k2, pos, local: h.local, targetId, surface: h.surface || (kind === 'bomb_water' ? 'water' : 'ship'), size: k2 === 'ramming' ? undefined : h.size, note: h.note || 'from the ships system', by: h.by })) n.hits++;
     } catch (err) { plan.problems.push({ severity: 'warning', code: 'ships_hit', id: h && h.id, t: null, msg: `could not merge a ships hit: ${err.message}` }); }
   }
   return n;
@@ -88,9 +107,11 @@ export async function buildPlan(app, o = {}) {
     await m.build(app, plan, kit);
     plan.sources.push('demo');
   }
+  if (plan.wave1 && plan.wave1.encounters) { try { plan.wave1.encounters.finish(); } catch (e) { plan.problems.push({ severity: 'error', code: 'builder', id: 'encounters', t: null, msg: `finishing the held-back aircraft failed: ${e.message}` }); } }
   plan.merged = mergeShips(app, plan);
   plan.freeze();
   plan.registerEntities(app.registry);
+  try { summarise(app, plan); } catch (e) { plan.problems.push({ severity: 'warning', code: 'summary', id: null, t: null, msg: `plan summary failed: ${e.message}` }); }
   plan.buildMs = typeof performance !== 'undefined' ? performance.now() - t0 : 0;
   app.plan = plan;
   if (app.events) app.events.emit('plan-ready', plan);

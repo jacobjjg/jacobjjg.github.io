@@ -107,7 +107,7 @@ export function resolveVariant(typeId, variant) {
     marks = packMarks({ nat: 2, codeColor: metal ? MC.black : MC.usYellow, rudder: metal, noFuseRoundel: metal });
   } else if (meta.nat === 'navy') {
     if (!scheme) scheme = meta.schemes[0];
-    code1 = typeof v.code === 'string' ? v.code.toUpperCase() : (rawNum !== '' ? `${(v.unit || meta.defaultUnit || '').toUpperCase()}${rawNum}` : '');
+    code1 = typeof v.code === 'string' ? v.code.toUpperCase() : (rawNum !== '' ? navyCode(String(v.unit || meta.defaultUnit || '').toUpperCase(), String(rawNum)) : '');
     marks = packMarks({ nat: 2, codeColor: scheme === 'navy_bluegray' ? MC.usWhite : MC.black });
   } else {
     if (!scheme) scheme = meta.schemes[0];
@@ -124,6 +124,22 @@ export function resolveVariant(typeId, variant) {
   };
   if (variant) Object.defineProperty(variant, '__ac', { value: r, enumerable: false, configurable: true, writable: true });
   return r;
+}
+/**
+ * Side code of a US Navy / Marine aircraft, at most eight glyphs: squadron-type-number.
+ *   '6-S' + 4 -> '6-S-4', '14-P' + 1 -> '14-P-1';  Marine squadrons given by number only ('232') take the mission
+ *   letters of their designation (VMSB-232 -> '232-MB-4'; two-digit numbers drop the first hyphen to fit).
+ */
+const MARINE = { 211: 'MF', 221: 'MF', 231: 'MB', 232: 'MB', 252: 'MJ' };
+export function navyCode(unit, num) {
+  if (!unit) return num;
+  let c;
+  const m = /^(\d+)([A-Z]{1,2})$/.exec(unit);                 // '21P' -> '21-P-n'
+  if (m) c = `${m[1]}-${m[2]}-${num}`;
+  else if (/^\d+-[A-Z]+$/.test(unit)) c = `${unit}-${num}`;
+  else if (/^\d+$/.test(unit) && MARINE[unit]) { c = `${unit}-${MARINE[unit]}-${num}`; if (c.length > 8) c = `${unit}${MARINE[unit]}-${num}`; }
+  else c = /[-]$/.test(unit) ? unit + num : `${unit}-${num}`;
+  return c.length > 8 ? c.replace(/-/g, '').slice(0, 8) : c;
 }
 const DEFAULT_VARIANTS = new Map();
 function variantOf(typeId, variant) {

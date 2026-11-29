@@ -117,6 +117,26 @@ export function recover(kit, carrier, builders, o = {}) {
   return out;
 }
 
+/** Book the next free trap on a deck without flying it yet (an aircraft whose way home is decided later): returns the touchdown time. */
+export function reserve(kit, carrier, o = {}) {
+  const { E } = deckInfo(kit, carrier), st = state(kit.plan), interval = o.interval || 45;
+  const last = st.queue[E.id] != null ? st.queue[E.id] : -Infinity;
+  const t = Math.max(last + interval, o.tFirst != null ? T(o.tFirst) : -Infinity);
+  st.queue[E.id] = t;
+  return t;
+}
+/** Fly a recovery booked with reserve(): touchdown at the reserved time (later only if the aircraft cannot be there). */
+export function recoverAt(kit, carrier, b, tReserved, o = {}) {
+  const { E, deck } = deckInfo(kit, carrier), st = state(kit.plan);
+  if (!b.c || b.c.on !== 'air') return null;
+  const earliest = b.earliestCarrierLanding(E), tTd = Math.max(earliest, tReserved);
+  const k = (st.park[E.id] = ((st.park[E.id] != null ? st.park[E.id] : -1) + 1) % 8);
+  const spot = [(k % 2 ? 1 : -1) * 6.2, deck.y, deck.zMin + 13 + Math.floor(k / 2) * 12.5];
+  b.carrierLanding(E, tTd, { spot, until: tTd + (o.strikeBelow || 240) + 12 * (k % 3) });
+  if (tTd > (st.queue[E.id] != null ? st.queue[E.id] : -Infinity)) st.queue[E.id] = tTd;
+  return { b, tTouchdown: tTd, waited: tTd - earliest, late: tTd - tReserved };
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The two reconnaissance seaplanes (research/kido_butai.json scoutPlanes): catapulted at 05:30, Chikuma's to Pearl
 // Harbor, Tone's to Lahaina Roads.  Routes are the dossier's dead-reckoned schematics ("confidence": low).

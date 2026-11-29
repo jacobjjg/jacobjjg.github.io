@@ -38,11 +38,15 @@ const system = {
   async init(app) {
     const t0 = performance.now(), P = app.params;
     initShipKit(app);
-    // Dry Dock No. 1 is water in the terrain mask: the dock is only modelled dry when some system can drain it
+    // Dry Dock No. 1: the basin is cut into the terrain (assets/geo/harbor1941.json) and the ocean shuts the sea out of a
+    // "dry rectangle" on our schedule, so the dock is modelled dry by default (?dockdry=0 floats the ships at sea level).
     const ocean = app.getSystem('ocean'), inst = app.getSystem('installations');
-    const canDrain = !!((ocean && typeof ocean.setDryRects === 'function') || (inst && inst.dryDocks));
+    const canDrain = !!((ocean && typeof ocean.setDryRects === 'function') || (inst && inst.data && inst.data.dryDocks) || !ocean);
     const fleet = this.fleet = await createFleet(app, { dockDry: P.has('dockdry') ? P.bool('dockdry') : canDrain });
-    if (canDrain && ocean && ocean.setDryRects) try { ocean.setDryRects(fleet.docks.map((d) => ({ id: d.id, x: d.x, z: d.z, axisDeg: d.axisDeg, length: d.length, width: d.width, floorY: d.floorY, water: d._water }))); } catch (e) { console.warn('[ships] ocean.setDryRects failed', e); }
+    if (fleet.options.dockDry && ocean && ocean.setDryRects) try {
+      // the rectangle the sea is kept out of: 2.5 m behind the walls and the head, up to the middle of the caisson
+      ocean.setDryRects(fleet.docks.map((d) => { const a = d.axisDeg * DEG, sh = -2.75; return { id: d.id, x: d.x + Math.sin(a) * sh, z: d.z - Math.cos(a) * sh, axisDeg: d.axisDeg, length: d.length - 0.5, width: d.width + 5, floorY: d.floorY, water: d._water }; }));
+    } catch (e) { console.warn('[ships] ocean.setDryRects failed', e); }
     const cat = P.bool('shipsgeneric') ? null : await loadCatalogue(app, fleet.data.classModules);
     const group = this.group = new THREE.Group(); group.name = 'ships'; app.world.add(group);
     const generic = [], failed = [];
@@ -72,10 +76,11 @@ const system = {
     console.info(`[ships] ${this.items.length} ships (${fleet.list('us').length} US, ${fleet.list('jp').length} Japanese) in ${this.initMs.toFixed(0)} ms; catalogue modules: ${cat ? cat.modules.join(', ') : 'off'}; generic stand-ins for ${generic.length}: ${generic.join(' ')}`);
     if (failed.length) console.info('[ships] fallbacks: ' + failed.join(' | '));
     if (cat && cat.problems.length) console.info('[ships] catalogue problems: ' + cat.problems.join(' | '));
-    if (!fleet.options.dockDry) console.info('[ships] Dry Dock No. 1 is drawn flooded to sea level (no system drains it): docked ships float at their normal waterline');
+    if (!fleet.options.dockDry) console.info('[ships] Dry Dock No. 1 is drawn flooded to sea level (dockdry=0 or no draining system): docked ships float at their normal waterline');
   },
 
-  /** mooring lines: nest-to-nest breast lines, lines to the quay where the terrain has one, bow / stern lines to buoys. */
+  /** mooring lines: nest-to-nest breast lines, lines to the bollards of the berth's mooring quays / wharf (installations data),
+   *  lines to the quay wall where the terrain has one, bow / stern lines to buoys otherwise. */
   _buildMoorings(app) {
     const fleet = this.fleet, H = app.height, byId = new Map(this.items.map((it) => [it.e.id, it])), t0 = T('05:00');
     // the moment a ship's lines part: she gets under way, capsizes or sinks deep
@@ -87,6 +92,17 @@ const system = {
     }
     const chock = (it, station, side, out) => { const m = (it.e.anchors.mooring || []).find((q) => q.station === station && q.side === side); return m ? it.e.localToWorld(t0, m.pos, out) : null; };
     const buoys = [], staticPairs = [], A = new THREE.Vector3(), B = new THREE.Vector3();
+    // bollards of the researched berths: the installations system's quays[] (F-1 .. F-13, B-1 .. B-3, S-1 .. S-4) and their blocks
+    const inst = app.getSystem('installations'), quays = inst && inst.data && inst.data.quays ? inst.data.quays : null;
+    const bollards = (rec) => {
+      const m = quays && /^([FBS]-\d+)/.exec(rec.berth || ''), q = m && quays.find((k) => k.id === m[1]); if (!q) return null;
+      const out = [];
+      for (const id of new Set(q.blocks)) { const o = inst.getObject ? inst.getObject(id) : null; if (!o) continue;
+        const hr = o.h * DEG, ax = Math.sin(hr), az = -Math.cos(hr), bx = Math.cos(hr), bz = Math.sin(hr), l = o.L / 2, w = o.W / 2;
+        if (o.type === 'quay') for (const u of [-l + 2.2, l - 2.2]) out.push([o.x + ax * u, o.H + 0.7, o.z + az * u]);
+        else { const top = Math.max((o.y || 0) + 0.12, o.wood ? o.H * 0.8 : o.H) + 0.55; for (let u = -l + 8; u <= l - 8; u += 24) for (const sd of [-1, 1]) out.push([o.x + ax * u + bx * sd * (w - 1.2), top, o.z + az * u + bz * sd * (w - 1.2)]); } }
+      return out.length ? out : null;
+    };
     for (const it of this.items) {
       if (it.partT === -Infinity) continue;
       const e = it.e, rec = it.rec, pairs = [], p = e._pose(t0), hr = p.heading * DEG, fx = Math.sin(hr), fz = -Math.cos(hr), rx = Math.cos(hr), rz = Math.sin(hr);
@@ -98,10 +114,21 @@ const system = {
           const same = Math.cos((q.heading - p.heading) * DEG) > 0, oside = (side === 'starboard') === same ? 'port' : 'starboard';
           for (const [sa, sb] of [['bow', same ? 'bow' : 'stern'], ['fwd', same ? 'fwd' : 'aft'], ['aft', same ? 'aft' : 'fwd'], ['stern', same ? 'stern' : 'bow']]) { const a = chock(it, sa, side, A), b = a && chock(partner, sb, oside, B); if (a && b && a.distanceTo(b) < 60) pairs.push({ a: a.toArray(), b: b.toArray(), sag: 0.5 + a.distanceTo(b) * 0.05, segments: 5 }); } }
       } else if (rec.mooring.kind !== 'drydock') {
+        // the berth's own mooring quays / wharf bollards (bow line + spring to one, spring + stern line to the other)
+        const bol = (rec.mooring.kind === 'quay' || rec.mooring.kind === 'pier') ? bollards(rec) : null;
+        if (bol) {
+          let lat = 0; for (const b of bol) lat += (b[0] - p.x) * rx + (b[2] - p.z) * rz;
+          const side = lat > 0 ? 'starboard' : 'port', got = [];
+          for (const st of ['bow', 'fwd', 'aft', 'stern']) { const a = chock(it, st, side, A); if (!a) continue;
+            let best = null, bd = 75; for (const b of bol) { const d = Math.hypot(b[0] - a.x, b[2] - a.z); if (d < bd && ((b[0] - p.x) * rx + (b[2] - p.z) * rz) * (lat > 0 ? 1 : -1) > e.beam / 2 - 1) { bd = d; best = b; } }
+            if (best) got.push({ a: a.toArray(), b: best, sag: 0.6 + bd * 0.035, segments: 6 }); }
+          if (got.length >= 2) pairs.push(...got);
+        }
         // a quay within reach?  probe the terrain abeam on both sides
         let quay = 0, dq = 0;
+        if (pairs.length) { /* moored to her quays */ } else
         if (rec.mooring.kind === 'quay' || rec.mooring.kind === 'pier') for (const s of [1, -1]) { for (let d = e.beam / 2 + 2; d <= e.beam / 2 + 26 && !quay; d += 2) { let land = 0; for (const a of [-0.3, 0, 0.3]) if (!H.isWater(p.x + fx * a * e.length + rx * s * d, p.z + fz * a * e.length + rz * s * d)) land++; if (land >= 2) { quay = s; dq = d + 1.5; } } if (quay) break; }
-        if (quay) {
+        if (pairs.length) { /* done */ } else if (quay) {
           const side = quay > 0 ? 'starboard' : 'port';
           for (const [st, da] of [['bow', -0.12], ['fwd', 0.06], ['aft', -0.06], ['stern', 0.12]]) { const a = chock(it, st, side, A); if (!a) continue; const al = (a.x - p.x) * fx + (a.z - p.z) * fz - da * e.length, bx = p.x + fx * al + rx * quay * dq, bz = p.z + fz * al + rz * quay * dq; pairs.push({ a: a.toArray(), b: [bx, Math.max(1.2, H.at(bx, bz) + 0.4), bz], sag: 1.2, segments: 6 }); }
         } else { // buoys (or the mooring quays of Battleship Row, which the terrain does not have): bow and stern lines

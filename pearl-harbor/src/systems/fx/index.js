@@ -286,13 +286,18 @@ const fx = {
     if (plan !== this._plan) this._bindPlan(plan);
     if (!plan) return;
     const pf = this._planFires;
+    // release first, then create: after a seek the fires of the old time must not hold the emitter rows the new ones need
+    // (the picture after a jump has to be complete on its first frame - THE STATELESS RULE)
     for (let i = 0; i < pf.length; i++) {
-      const r = pf[i], on = t >= r.tStart && t <= r.tEnd;
-      if (on && !r.group) {
-        if (r.failed && (app.time.frame & 63) !== 0) continue;
-        r.group = this._createFire(r.fire, 'plan:fire:' + (r.fire.id != null ? r.fire.id : i));
-        r.failed = r.group ? 0 : 1;
-      } else if (!on && r.group) { this.field.removeGroup(r.group.id); r.group = null; }
+      const r = pf[i];
+      if (r.group && !(t >= r.tStart && t <= r.tEnd)) { this.field.removeGroup(r.group.id); r.group = null; }
+    }
+    for (let i = 0; i < pf.length; i++) {
+      const r = pf[i];
+      if (r.group || !(t >= r.tStart && t <= r.tEnd)) continue;
+      if (r.failed && !jumped && (app.time.frame & 63) !== 0) continue;
+      r.group = this._createFire(r.fire, 'plan:fire:' + (r.fire.id != null ? r.fire.id : i));
+      r.failed = r.group ? 0 : 1;
     }
     const key = Math.floor(t * 4);
     if (key === this._impKey && !jumped) return;
@@ -301,22 +306,25 @@ const fx = {
     const list = plan.impactsBetween ? plan.impactsBetween(t0, t1) : (plan.impacts || []).filter((i) => i.t >= t0 && i.t <= t1);
     const cur = this._planImpacts;
     for (const g of cur.values()) g._seen = false;
+    const idOf = (imp) => (imp.id != null ? String(imp.id) : `${imp.kind}@${imp.t}`);
     for (let i = 0; i < list.length; i++) {
       const imp = list[i];
       if (t > imp.t + impactLinger(imp)) continue;
-      const id = imp.id != null ? String(imp.id) : `${imp.kind}@${imp.t}`;
-      let g = cur.get(id);
-      if (!g) {
-        g = this._createImpact(imp, 'plan:impact:' + id, true);
-        if (!g) continue;
-        cur.set(id, g);
-      }
-      g._seen = true;
+      const g = cur.get(idOf(imp));
+      if (g) g._seen = true;
     }
-    for (const [id, g] of cur) {
+    for (const [id, g] of cur) {              // release before creating (see the fires above)
       if (g._seen) continue;
       if (g.decals.length) this._decalsDirty = true;
       this.field.removeGroup(g.id); cur.delete(id);
+    }
+    for (let i = 0; i < list.length; i++) {
+      const imp = list[i];
+      if (t > imp.t + impactLinger(imp)) continue;
+      const id = idOf(imp);
+      if (cur.has(id)) continue;
+      const g = this._createImpact(imp, 'plan:impact:' + id, true);
+      if (g) cur.set(id, g);
     }
   },
 

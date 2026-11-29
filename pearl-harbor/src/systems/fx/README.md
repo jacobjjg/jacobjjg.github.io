@@ -11,7 +11,7 @@ particles.js   stateless GPU particle field (one draw call), emitter table, bloc
 atlas.js       procedural sprite atlas (4 x 4 tiles, rendered once on the GPU at init)
 presets.js     TUNING: colours, fire recipes per Fire.kind, generic emitter presets
 explosions.js  TUNING + recipes per Impact.kind, MAGAZINE_TIMELINE hooks
-decals.js      scorch marks, foam rings, pressure wave on the water (one draw call)
+decals.js      scorch marks, foam rings, pressure wave, oil slicks, fireball glow on the water (one draw call)
 lights.js      pool of 4 PointLights shared by fires and flashes
 ```
 Dev fixtures: `dev/scenes/fx_common.js` (helpers), `fx_fire.js`, `fx_row.js`, `fx_apron.js`, `fx_explosions.js`,
@@ -33,7 +33,8 @@ fx.autoParkedFires = true                 // see "Data in"; set false BEFORE app
 fx.autoFlightTrails = true
 ```
 Re-exported constants: `fx.MODE`, `fx.TILE`, `fx.DECAL`, `fx.COLOR`, `fx.FIRE_KIND`, `fx.FIRE_TUNING`,
-`fx.EXPLOSION_TUNING`, `fx.MAGAZINE_TIMELINE`, `fx.EMITTER_DEFAULTS`, `fx.IMPACT_KINDS`, `fx.BUDGET`.
+`fx.EXPLOSION_TUNING`, `fx.MAGAZINE_TIMELINE`, `fx.EMITTER_DEFAULTS`, `fx.IMPACT_KINDS`, `fx.BUDGET`,
+`fx.OIL_SLICK`, `fx.SIGNAL_FLARE` (tunables of the two plan-derived effects below; edit before the plan is bound).
 
 Passing an existing `id` replaces that effect. All times are sim seconds.
 
@@ -59,7 +60,10 @@ Passing an existing `id` replaces that effect. All times are sim seconds.
 { id?, t, kind: 'bomb_hit'|'bomb_ground'|'bomb_water'|'shell_splash'|'torpedo_hit'|'depth_charge'|'aircraft_crash'|'magazine_explosion',
   pos: [x,y,z], surface: 'ship'|'water'|'ground'|'building', size /* 1 = 250 kg bomb */, style?: 'arizona'|'shaw', soil?: 'earth' }
 ```
-`magazine_explosion`: `size >= 28` plays the Arizona choreography, smaller sizes the Shaw fan (`style` overrides).
+`magazine_explosion`: `size >= 28` plays the Arizona choreography, `10 <= size < 28` the Shaw fan, smaller sizes a heavy
+secondary explosion (the bomb-hit recipe at size 3.2) - `style: 'arizona' | 'shaw' | 'secondary'` overrides. The plan
+carries two such small records (`hit_vestal_3` at Arizona's second, `hit_downes_3` at Shaw's); drawn as fans they put
+a second starburst beside each hero explosion.
 Strafing hits are not handled here (weapons system).
 
 ### addEmitter
@@ -77,7 +81,8 @@ Defaults and one-line documentation of every field: `EMITTER_DEFAULTS` in `parti
 
 | field | meaning |
 |---|---|
-| `mode` | `MODE.PLUME` continuous, `MODE.BURST` all born at `t0` (+`delay`), `MODE.STREAMER` debris heads with smoke trails (`count` = streamers x 16) |
+| `mode` | `MODE.PLUME` continuous, `MODE.BURST` all born at `t0` (+`delay`), `MODE.STREAMER` debris heads with smoke trails (`count` = streamers x 16 x `segs`) |
+| `segs` | streamers: 16-particle blocks per streamer. One streamer = 1 burning head + `16 x segs - 1` trail puffs laid along its ballistic arc, so `segs: 3` draws a smooth curve where 1 drew fifteen straight sticks |
 | `t0`, `t1`, `keys` | emission window and intensity keyframes `[[simTime, 0..1], ...]` |
 | `life`, `octaves`, `count` | plume: octave z holds `count` particles living `life / 2^(octaves-1-z)`; burst: `count` particles living up to `life` |
 | `radius`, `srcHeight`, `offset` | source disc, its vertical extent, offset from the anchor (world axes) |
@@ -102,8 +107,16 @@ Every frame the system reads `app.plan` (tolerates `null`; a new plan object is 
 - `plan.parked` with `fate.kind === 'burned'` and no plan Fire within 14 m - an automatic aircraft fire (15-25 min).
 - `plan.flights` with `fate.kind` `shot_down` / `crashed` and no plan Fire attached - an automatic smoke/flame trail
   driven by `flight.state(t).smoke / .fire` sampled over the last 90 s before `fate.t`.
-The last two are derived from plan data, never invented; switch them off with the two `auto*` flags if the battle
-system emits those Fire entries itself.
+- `plan.flights[].events` of type `flare` - a signal flare fired from that aircraft at the event time: one streamer
+  with a dark smoke trail (`SIGNAL_FLARE`: muzzle velocity in the aircraft's frame added to its own velocity, drag,
+  burn time, smoke life). Fuchida's two "black dragons" (`w1_akagi_level_01`, 07:40:00 and 07:40:10) are the only ones.
+- `plan.impacts` of kind `torpedo_hit` on a ship, and magazine explosions of size >= 10 - fuel oil on the water: per
+  ship four `SLICK` decals released over 55 minutes that spread and drift down-wind (`OIL_SLICK`; `on: false` disables).
+The last four are derived from plan data, never invented; switch the first two off with the `auto*` flags if the
+battle system emits those Fire entries itself.
+
+After a seek the effects of the old time are released BEFORE those of the new time are created, and a failed creation
+is retried on the next jump, so the first frame after a cut is complete (it used to depend on free emitter rows).
 
 Events: none emitted. Other systems that want the hero timing read `fx.MAGAZINE_TIMELINE`:
 `{ flash: [0, 0.3], hullLift: [0.05, 1.1], fireball: 1.6, cloud300: 7.5, debris: [3.5, 16], column: 40, shockAt(r) }`
@@ -131,17 +144,26 @@ Events: none emitted. Other systems that want the hero timing read `fx.MAGAZINE_
   the sun, crevice AO, fire under-lighting, incandescence that retreats into the crevices as a fireball cools,
   premultiplied "over" blending with an additive share for flames, soft fade at the water / ground plane, global
   fog through the standard chunks, log depth.
-- **Decals**: instanced quads lifted `0.3 m + 0.0011 x distance` above the surface (log-depth safe).
+- **Decals**: instanced quads lifted `0.3 m + 0.0011 x distance` above the surface (log-depth safe), premultiplied
+  blending. Types (`fx.DECAL`): `SCORCH`, `FOAM` `[spread tau, patch share]`, `SHOCK` `[speed, front width, max radius]`
+  (a broken line of ruffled water, not a ring), `SLICK` `[grow time, drift x, drift z (m/s), drift time limit]` (the
+  vertex shader grows and moves the quad from sim time), `GLOW` `[decay tau, rise time]` (additive HDR: the light of a
+  fireball on the water; magazine explosions only).
+- **Fireballs**: emissive smoke particles get a black-body shift per pixel - the lumps of a billow cool to deep red and
+  black first while the crevices between them stay yellow-orange - so a fireball boils instead of reading as one disc.
 - **Lights**: 4 PointLights always present (no recompiles); strongest candidates by camera-weighted score, faded near
   the cut-off so the selection never pops.
 
 ## Tunables (all in one place per file)
 
 - `presets.js`: `COLOR` (sRGB hex albedos), `FIRE_LIGHT`, `FLASH_LIGHT`, `FIRE_KIND` (default blackness, plume height,
-  flame height law, base rise speed per kind), `FIRE_TUNING`, `EMITTER_PRESETS`.
+  flame height law, base rise speed per kind), `FIRE_TUNING`, `EMITTER_PRESETS`. Smoke opacity: `densRef` in
+  `buildFire` (sprite radius above which a puff dilutes: `sSize x (3.5 + 6 x smoke)`, aircraft fires `2.5 + 4 x smoke`)
+  and `erode` (how far old puffs soften into haze); lower `densRef` = a thinner pall with more sky through it.
+- `particles.js`: `flameRamp()` (flame colours by daylight: deep orange, yellow only in the hottest cores).
 - `explosions.js`: `EXPLOSION_TUNING` (size exponent, column heights, fireball radii, shock speed, linger times),
   `MAGAZINE_TIMELINE`, and the recipes themselves.
-- `index.js`: `BUDGET` (pool, rows, paths, decals, lights, `lodPx`, `scorchMax`).
+- `index.js`: `BUDGET` (pool, rows, paths, decals, lights, `lodPx`, `scorchMax`), `OIL_SLICK`, `SIGNAL_FLARE`.
 - Render order: decals 880, particles 900 (after water and other transparents).
 
 ## Performance
@@ -162,27 +184,57 @@ The emitter table (393 KB) is re-uploaded every frame.
 - `env.wind` is assumed steady: a change of wind re-bends every plume at once.
 - Decals assume flat ground / calm water; on slopes a scorch mark floats or clips.
 - Plumes end after one particle lifetime (max 1000 s, ~6-7 km down-wind at 10 kn) instead of filling the island.
+- The pall is drawn by sprites up to 300 m across; from directly underneath it is a soft grey-brown ceiling without
+  the ragged detail of the photographs. Particles are not shadowed, so the ground under the pall stays sunlit.
+- The cloud system composites all clouds either before (camera below the deck) or after (above) every smoke sprite:
+  a column that rises through the cloud deck is not interleaved with it.
+- Oil slicks and the fireball glow are flat decals at sea level: they do not follow the swell, are hidden by land only
+  through the depth test, and the slick does not avoid hulls or the shore while drifting.
+- The oil FIRES on the water are the plan's three static `oil` Fire records; nothing here makes them drift toward
+  California (the slick does; a drifting fire needs a moving record from the ships system).
+- Signal flare: the head burns 50-100 % of `SIGNAL_FLARE.burn` (the streamer hash), not a fixed time.
 - Steady emitters re-seed nothing at their wrap (seamless), but more than 1024 emitter rows or 128 attached anchors
   are refused (the fire is retried later).
 
 ## Reconstruction notes
 
-- Smoke colours, drift and behaviour follow `research/environment.md` section 3: fuel-oil smoke near `#0F0F10` thinning
-  to `#6B6259`, columns rising steeply for a few hundred metres then shearing down-wind toward 225 deg, gasoline fires
-  lower and faster-spreading. The wind itself comes from `env.wind` (sky system).
+- Smoke colours, drift and behaviour follow `research/environment.md` section 3: fuel-oil smoke thinning to `#6B6259`,
+  columns rising steeply for a few hundred metres then shearing down-wind toward 225 deg, gasoline fires lower and
+  faster-spreading. The wind itself comes from `env.wind` (sky system). The dossier's `#0F0F10` for young oil smoke is
+  the colour the shadowed column photographs as; used as an ALBEDO it left the sunlit billows without any relief (a
+  flat black cut-out from every distance), so the albedo is `#403B38` (about 5 %): lit billows render near sRGB 75,
+  shadowed ones near 25. My judgement from the colour stills of the burning Row, not a measurement.
+- Flames by daylight are drawn deep orange and largely masked by the smoke (dossier: flame `#F26A1B`, "largely masked").
 - Plume heights are whatever the plan's `Fire.plume` says; my defaults (ship 700 m, oil 260 m, aircraft 110 m,
   building 170 m, fuel 300 m) are assumptions. The dossier's "about 2,000 m" top for the Arizona column is low
   confidence; the plan should set `plume` if it wants it.
 - Water column heights use `H = 55 m x size^0.68` (250 kg ~55 m, 800 kg ~88 m) as the task brief specifies; the dossier
   estimates an 800 kg near miss at only about 50 m (low confidence). One constant: `EXPLOSION_TUNING.waterColumnH`.
 - Torpedo column 78 m for size 2.5 (dossier: about 80 m, twice cage-mast height). Dirty white with an oil-brown core.
-- Arizona: fireball / dark red cloud to ~150 m within 2 s and past 300 m by ~7 s (dossier: 150 m fireball, smoke to
-  300 m "in the first seconds"); 56 debris streamers reaching 400-700 m; pressure ring at 340 m/s out to 1500 m. The
-  choreography (durations, particle speeds, the low blast cloud, ember rain) is my interpretation of the Solace film
-  and survivor accounts, not measured. It includes a transitional smoke plume for 5 minutes; the permanent column
-  must come from `plan.fires`.
-- Shaw: 96 streamers at 42-125 m/s in a near-hemisphere, yellow-white fireball ~60 m radius, arcs reaching ~250 m
-  (dossier estimate from the photograph). Counts and speeds are fitted by eye to the photograph.
+- Arizona: an orange-red fireball about 150 m across within a second, streaked with black from the start; it rolls up
+  on a stalk into a dark red-brown, then black mushroom (top past 300 m by about 8 s, 450-500 m at half a minute)
+  that leans down-wind; flame jets in the first half second; 36 fragments leaving at 60-230 m/s and stopped by air
+  drag (0.5 /s), so they fly curved arcs 100-300 m high with a burning head, a short glowing stretch and a thin dark
+  trail; dark plating fragments and embers raining for about 13 s; spray torn off the water racing out low; a ruffled
+  pressure front on the water at 340 m/s fading by 1.5 km; an orange glow on the water for about 5 s; a PointLight
+  flash. (Dossier: fireball 150 m, dark red smoke to 300 m "in the first seconds", colours orange-red, then dark
+  red-brown, then black.) All of it - durations, speeds, counts, the drag, the mushroom height - is my reading, from
+  memory, of the film shot from Solace and of survivor accounts; nothing is measured. The recipe also burns the forward
+  half of the ship from +1.5 s and carries a transitional smoke plume for 5 minutes; the permanent column must come
+  from `plan.fires` (which starts at +1 s with intensity 0 and ramps for 90 s).
+- Shaw: a yellow-white fireball about 60 m in radius with an additive white-hot heart for one second, and 72 fragments
+  at 50-215 m/s over a near-hemisphere with drag 0.6 /s: arcs to about 250 m, each with a long luminous trail that
+  pales to light smoke (dossier: "yellow-white core, white-hot fragments trailing long smoke arcs", about 250 m,
+  estimated from the photograph). Counts, speeds and trail brightness are fitted by eye to my memory of the photograph.
+- Camera shake: none is emitted from here; the director already derives it from `plan.impacts` (`rigs.js explosionShake`).
+- Oil on the water (`OIL_SLICK`): the dossier says oil from the torpedoed ships was pushed south-west along the Ford
+  Island shore and reached California about 10:00. Drawn as four patches per leaking ship (released 0, 12, 30 and
+  55 min after its first hit), radius 46 m + 13 m per torpedo, spreading over 25 min and drifting at 0.14 m/s toward
+  the plan wind (Row to California, about 950 m, in the 110 min the dossier allows). Patch sizes, release times and the
+  single drift vector are invented; colour `#16110D` from the dossier.
+- Signal flares: the dossier gives the time, the place and "black dragon" smoke flare; that it left the aircraft
+  upward and to the side at about 65 m/s, burned about 6 s and left a black trail hanging for 50 s is invented.
 - Depth charge, shell splash, bomb crater and scorch sizes, all flash light powers, flame heights and ember rates are
-  plausible estimates with no source.
+  plausible estimates with no source. Depth-charge plumes shrink with the depth of the burst (`pos[1]`): Ward's four
+  charges at 30 m throw about 25 m of water each, a shallow one about 40 m.
 - Automatic parked-aircraft fires burn 15-25 minutes with radius 5.5 m; the duration is an assumption.

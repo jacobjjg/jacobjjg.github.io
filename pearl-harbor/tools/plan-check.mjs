@@ -8,7 +8,9 @@
 //   ... --ref                   print the performance table and the ordnance reference cases
 //   ... --info                  list informational notes too        --max 200      problem lines per severity
 //   ... --flight ID             per-second trace of one flight      --dump FILE    JSON of sampled paths for tools/btl-plot.py
-//   ... --pre FILE.mjs          run `export default async (app) => {}` before building (e.g. to register ship entities)
+//   ... --pre FILE.mjs          run `export default async (app) => {}` before building instead of the default pre-step
+//                               (tools/w2-pre.mjs: the ships fleet and the installations' places, as in the browser);  --bare  no pre-step
+//   ... --codes a,b             list only problems with these codes         --errors   list errors only
 // Exit code 1 when the plan has errors.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,6 +32,7 @@ const DEG = Math.PI / 180;
 
 const app = await createNodeApp();
 if (val('pre')) { const m = await import(path.resolve(val('pre'))); await m.default(app); }
+else if (!flag('demo') && !flag('bare')) { const m = await import('./w2-pre.mjs'); await m.default(app); }      // the whole plan needs the fleet and the installations' places (--bare: without)
 const t0 = performance.now();
 const { plan, kit } = await buildPlan(app, { mode: flag('demo') ? 'demo' : val('only'), strict: flag('strict') });
 const buildMs = performance.now() - t0;

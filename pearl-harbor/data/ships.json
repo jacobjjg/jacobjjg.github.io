@@ -1,12 +1,12 @@
-{ "meta": { "generatedBy": "tools/shp-build.mjs", "sources": ["research/us_ships.json", "research/kido_butai.json"], "conventions": "World frame metres (x east, z south, origin Ford Island). headingDeg = direction of the bow, degrees true. Times: Hawaii time of 7 December 1941 as HH:MM:SS, other days as YYYY-MM-DD HH:MM:SS. listDeg + = starboard down, trimDeg + = bow down, sinkM = metres below normal draught. hits[].local / fires[].local are ship model space (bow -Z, starboard +X, y = 0 at the waterline). track[].depth = metres the boat is submerged below surfaced trim.", "counts": { "ships": 167, "us": 124, "jp": 43, "inScene": 152, "corrections": 220
+{ "meta": { "generatedBy": "tools/shp-build.mjs", "sources": ["research/us_ships.json", "research/kido_butai.json"], "conventions": "World frame metres (x east, z south, origin Ford Island). headingDeg = direction of the bow, degrees true. Times: Hawaii time of 7 December 1941 as HH:MM:SS, other days as YYYY-MM-DD HH:MM:SS. listDeg + = starboard down, trimDeg + = bow down, sinkM = metres below normal draught. hits[].local / fires[].local are ship model space (bow -Z, starboard +X, y = 0 at the waterline). track[].depth = metres the boat is submerged below surfaced trim.", "counts": { "ships": 167, "us": 124, "jp": 43, "inScene": 152, "corrections": 176
   }, "weatherAtLaunch": { "windFromDeg": 70, "windKn": 25, "seaState": "Rough: long heavy swell from the north-east, carriers pitching hard with spray over the forward flight decks; rolls of 11 to 15 degrees reported.", "swellFromDeg": 50
   }
  }, "classModules": ["cat_common", "ijn", "us_auxiliaries", "us_battleships", "us_combatants"], "docks": [
-  { "id": "drydock1", "name": "Dry Dock No. 1", "x": 139.3, "z": 1542.9, "axisDeg": 29.3, "length": 305, "width": 42, "floorY": -10.4, "blocksM": 1.4, "water": [
+  { "id": "drydock1", "name": "Dry Dock No. 1", "x": 140, "z": 1534.6, "axisDeg": 29.3, "length": 304.8, "width": 42, "floorY": -10.4, "blocksM": 1.4, "water": [
     ["00:00:00", -10.4],
     ["09:20:00", -10.4],
     ["09:45:00", -4.6],
-    ["12:00:00", -4.6] ], "basis": "interpolated", "note": "Dock dry with the three ships on keel blocks until it was flooded (about 09:20) to fight the fires; level and rate are estimates. Length 1,001 ft; the head is placed 5 m ahead of the destroyers."
+    ["12:00:00", -4.6] ], "basis": "interpolated", "note": "Position: us_ships.json drydock_1_head / drydock_1_caisson (axis 029.3). Dock dry with the three ships on keel blocks until it was flooded (about 09:20) to fight the fires; level and rate are estimates: at -4.6 m the destroyers (draught 3.6 m) are afloat and Pennsylvania (9.2 m) stays on the blocks."
   } ], "berths": [
   { "id": "F-5", "x": 665.9, "z": 263.5, "headingDeg": 231.5, "note": "Maryland inboard, Oklahoma outboard. Centre on the quay line. Position is on the quay line; an inboard ship's centre-line lies 13 m plus half her beam to the south-east (bearing 141.5).", "confidence": "high"
   },
@@ -198,19 +198,19 @@
   { "id": "entrance_buoys", "name": "Entrance Buoys", "lat": 21.2933, "lon": -157.96, "info": { "note": "Seaward end of the entrance channel as used in warnings.json. Estimate.", "confidence": "low"
    }
   } ], "fires": [
-  { "id": "oil_arizona_fwd", "attach": null, "pos": [1012.7, 0, 49.5], "kind": "oil", "radius": 34, "t0": "08:07:00", "t1": "1941-12-08 12:00:00", "intensity": [
+  { "id": "oil_arizona_fwd", "attach": null, "pos": [1005.2, 0, 62.5], "kind": "oil", "radius": 34, "t0": "08:07:00", "t1": "1941-12-08 12:00:00", "intensity": [
     ["08:07:00", 0],
     ["08:11:00", 1],
     ["1941-12-08 11:00:00", 0.6],
     ["1941-12-08 12:00:00", 0] ], "smoke": 1, "plume": 450, "basis": "interpolated", "note": "burning fuel oil on the water (extent schematic)"
   },
-  { "id": "oil_arizona_wv", "attach": null, "pos": [829.1, 0, 171.9], "kind": "oil", "radius": 26, "t0": "08:15:00", "t1": "1941-12-08 06:00:00", "intensity": [
+  { "id": "oil_arizona_wv", "attach": null, "pos": [802.4, 0, 204.2], "kind": "oil", "radius": 26, "t0": "08:15:00", "t1": "1941-12-08 06:00:00", "intensity": [
     ["08:15:00", 0],
     ["08:19:00", 1],
     ["1941-12-08 05:00:00", 0.6],
     ["1941-12-08 06:00:00", 0] ], "smoke": 1, "plume": 450, "basis": "interpolated", "note": "burning fuel oil on the water (extent schematic)"
   },
-  { "id": "oil_tennessee_stern", "attach": null, "pos": [963.1, 0, 59.8], "kind": "oil", "radius": 16, "t0": "08:20:00", "t1": "13:00:00", "intensity": [
+  { "id": "oil_tennessee_stern", "attach": null, "pos": [936.4, 0, 92.1], "kind": "oil", "radius": 16, "t0": "08:20:00", "t1": "13:00:00", "intensity": [
     ["08:20:00", 0],
     ["08:24:00", 1],
     ["12:00:00", 0.6],
@@ -345,97 +345,39 @@
   },
   { "id": "cassin", "kind": "nest", "dist": 1.8, "reason": "rebuilt abreast of downes: centre-line spacing = half beams + 1.6 m fender gap (research spacing differed by 1.8 m)"
   },
-  { "id": "tennessee", "kind": "berth", "dx": 26.8, "dz": -32.4, "dist": 42, "reason": "research position has 87 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 42 m to the nearest clear water with its nest"
+  { "id": "bagley", "kind": "berth", "dx": 1.5, "dz": -2.6, "dist": 3, "reason": "research position has 98 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 3 m to the nearest clear water"
   },
-  { "id": "west_virginia", "kind": "berth", "dx": 26.8, "dz": -32.4, "dist": 42, "reason": "research position has 97 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 42 m to the nearest clear water with its nest"
+  { "id": "san_francisco", "kind": "berth", "dx": -2.6, "dz": -1.5, "dist": 3, "reason": "research position has 95 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 3 m to the nearest clear water"
   },
-  { "id": "maryland", "kind": "berth", "dx": 31.1, "dz": 36.6, "dist": 48, "reason": "research position has 4 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 48 m to the nearest clear water with its nest"
-  },
-  { "id": "oklahoma", "kind": "berth", "dx": 31.1, "dz": 36.6, "dist": 48, "reason": "research position has 87 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 48 m to the nearest clear water with its nest"
-  },
-  { "id": "arizona", "kind": "berth", "dx": 7.5, "dz": -13, "dist": 15, "reason": "moved 15 m with its nest (arizona, vestal)"
-  },
-  { "id": "vestal", "kind": "berth", "dx": 7.5, "dz": -13, "dist": 15, "reason": "moved 15 m with its nest (arizona, vestal)"
-  },
-  { "id": "pennsylvania", "kind": "berth", "dx": 0, "dz": 9, "dist": 9, "reason": "research position has 98 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water with its nest"
-  },
-  { "id": "downes", "kind": "berth", "dx": 0, "dz": 9, "dist": 9, "reason": "moved 9 m with its nest (pennsylvania, downes, cassin)"
-  },
-  { "id": "cassin", "kind": "berth", "dx": 0, "dz": 9, "dist": 9, "reason": "moved 9 m with its nest (pennsylvania, downes, cassin)"
-  },
-  { "id": "helena", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "research position has 89 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water with its nest"
-  },
-  { "id": "oglala", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "moved 9 m with its nest (helena, oglala)"
-  },
-  { "id": "honolulu", "kind": "berth", "dx": -10.8, "dz": -5.2, "dist": 12, "reason": "research position has 86 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 12 m to the nearest clear water with its nest"
-  },
-  { "id": "st_louis", "kind": "berth", "dx": -10.8, "dz": -5.2, "dist": 12, "reason": "moved 12 m with its nest (honolulu, st_louis)"
-  },
-  { "id": "raleigh", "kind": "berth", "dx": -7.5, "dz": -9.4, "dist": 12, "reason": "research position has 78 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 12 m to the nearest clear water"
-  },
-  { "id": "detroit", "kind": "berth", "dx": -2.6, "dz": -1.5, "dist": 3, "reason": "research position has 95 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 3 m to the nearest clear water"
-  },
-  { "id": "neosho", "kind": "berth", "dx": 2.6, "dz": 14.8, "dist": 15, "reason": "research position has 83 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 15 m to the nearest clear water"
-  },
-  { "id": "tangier", "kind": "berth", "dx": -7.5, "dz": -9.4, "dist": 12, "reason": "research position has 83 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 12 m to the nearest clear water"
-  },
-  { "id": "bagley", "kind": "berth", "dx": 11.3, "dz": -17.7, "dist": 21, "reason": "research position has 23 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 21 m to the nearest clear water"
-  },
-  { "id": "new_orleans", "kind": "berth", "dx": 26, "dz": 15, "dist": 30, "reason": "research position has 20 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 30 m to the nearest clear water"
-  },
-  { "id": "san_francisco", "kind": "berth", "dx": -3, "dz": 0, "dist": 3, "reason": "research position has 97 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 3 m to the nearest clear water"
-  },
-  { "id": "pelias", "kind": "berth", "dx": -11.5, "dz": 9.6, "dist": 15, "reason": "research position has 94 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 15 m to the nearest clear water"
+  { "id": "pelias", "kind": "berth", "dx": 0, "dz": 9, "dist": 9, "reason": "research position has 97 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water"
   },
   { "id": "pyro", "kind": "berth", "dx": 2.7, "dz": -11.7, "dist": 12, "reason": "research position has 90 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 12 m to the nearest clear water"
   },
-  { "id": "ramapo", "kind": "berth", "dx": -7.5, "dz": -9.4, "dist": 12, "reason": "research position has 85 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 12 m to the nearest clear water"
+  { "id": "ramapo", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "research position has 83 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water"
   },
   { "id": "castor", "kind": "berth", "dx": -19.5, "dz": 7.7, "dist": 21, "reason": "research position has 67 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 21 m to the nearest clear water"
   },
-  { "id": "argonne", "kind": "berth", "dx": 50.7, "dz": 5.2, "dist": 51, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 51 m to the nearest clear water with its nest"
+  { "id": "argonne", "kind": "berth", "dx": 7.8, "dz": 4.5, "dist": 9, "reason": "research position has 83 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water with its nest"
   },
-  { "id": "tern", "kind": "berth", "dx": 50.7, "dz": 5.2, "dist": 51, "reason": "research position has 34 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 51 m to the nearest clear water with its nest"
+  { "id": "tern", "kind": "berth", "dx": 7.8, "dz": 4.5, "dist": 9, "reason": "moved 9 m with its nest (argonne, tern)"
   },
-  { "id": "rigel", "kind": "berth", "dx": 34.5, "dz": 10.4, "dist": 36, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 36 m to the nearest clear water"
+  { "id": "rigel", "kind": "berth", "dx": 10.8, "dz": 5.2, "dist": 12, "reason": "research position has 72 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 12 m to the nearest clear water"
   },
-  { "id": "narwhal", "kind": "berth", "dx": 53.2, "dz": 83.5, "dist": 99, "reason": "research position has 13 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 99 m to the nearest clear water"
+  { "id": "dolphin", "kind": "berth", "dx": -3, "dz": -5.2, "dist": 6, "reason": "research position has 78 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 6 m to the nearest clear water"
   },
-  { "id": "cummings", "kind": "berth", "dx": 26, "dz": 15, "dist": 30, "reason": "research position has 2 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 30 m to the nearest clear water with its nest"
+  { "id": "pruitt", "kind": "berth", "dx": -5.2, "dz": -3, "dist": 6, "reason": "research position has 81 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 6 m to the nearest clear water with its nest"
   },
-  { "id": "preble", "kind": "berth", "dx": 26, "dz": 15, "dist": 30, "reason": "research position has 32 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 30 m to the nearest clear water with its nest"
+  { "id": "sicard", "kind": "berth", "dx": -5.2, "dz": -3, "dist": 6, "reason": "moved 6 m with its nest (pruitt, sicard)"
   },
-  { "id": "tracy", "kind": "berth", "dx": 26, "dz": 15, "dist": 30, "reason": "research position has 89 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 30 m to the nearest clear water with its nest"
+  { "id": "thornton", "kind": "berth", "dx": 0, "dz": 6, "dist": 6, "reason": "research position has 84 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 6 m to the nearest clear water"
   },
-  { "id": "dolphin", "kind": "berth", "dx": 0, "dz": 60, "dist": 60, "reason": "research position has 8 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 60 m to the nearest clear water"
+  { "id": "sacramento", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "research position has 69 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water with its nest"
   },
-  { "id": "pruitt", "kind": "berth", "dx": 59.2, "dz": -111.2, "dist": 126, "reason": "research position has 86 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water with its nest"
+  { "id": "mugford", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "moved 9 m with its nest (sacramento, mugford, jarvis)"
   },
-  { "id": "sicard", "kind": "berth", "dx": 59.2, "dz": -111.2, "dist": 126, "reason": "moved 126 m with its nest (pruitt, sicard)"
+  { "id": "jarvis", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "moved 9 m with its nest (sacramento, mugford, jarvis)"
   },
-  { "id": "schley", "kind": "berth", "dx": 0, "dz": -117, "dist": 117, "reason": "research position has 3 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 117 m to the nearest clear water"
-  },
-  { "id": "thornton", "kind": "berth", "dx": -15, "dz": -22.4, "dist": 27, "reason": "research position has 5 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 27 m to the nearest clear water"
-  },
-  { "id": "hulbert", "kind": "berth", "dx": -25.7, "dz": -89.4, "dist": 93, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 93 m to the nearest clear water"
-  },
-  { "id": "tautog", "kind": "berth", "dx": -31, "dz": -119, "dist": 123, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 123 m to the nearest clear water"
-  },
-  { "id": "cachalot", "kind": "berth", "dx": -7.8, "dz": -4.5, "dist": 9, "reason": "research position has 90 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 9 m to the nearest clear water"
-  },
-  { "id": "sacramento", "kind": "berth", "dx": -109.3, "dz": -62.6, "dist": 126, "reason": "research position has 50 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water with its nest"
-  },
-  { "id": "mugford", "kind": "berth", "dx": -109.3, "dz": -62.6, "dist": 126, "reason": "research position has 96 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water with its nest"
-  },
-  { "id": "jarvis", "kind": "berth", "dx": -109.3, "dz": -62.6, "dist": 126, "reason": "research position has 96 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water with its nest"
-  },
-  { "id": "swan", "kind": "berth", "dx": -158.6, "dz": -63.9, "dist": 171, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 171 m to the nearest clear water"
-  },
-  { "id": "grebe", "kind": "berth", "dx": 55.4, "dz": 30, "dist": 63, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 63 m to the nearest clear water"
-  },
-  { "id": "widgeon", "kind": "berth", "dx": 14.3, "dz": 64.4, "dist": 66, "reason": "research position has 6 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 66 m to the nearest clear water"
-  },
-  { "id": "ontario", "kind": "berth", "dx": 97.2, "dz": 59.6, "dist": 114, "reason": "moved 114 m: shallow water or another hull at the research position"
+  { "id": "grebe", "kind": "berth", "dx": 3, "dz": 0, "dist": 3, "reason": "research position has 97 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 3 m to the nearest clear water"
   },
   { "id": "nokomis", "kind": "berth", "dx": -7.5, "dz": -13, "dist": 15, "reason": "research position has 50 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 15 m to the nearest clear water"
   },
@@ -447,29 +389,31 @@
   },
   { "id": "reedbird", "kind": "berth", "dx": -3, "dz": 0, "dist": 3, "reason": "moved 3 m: shallow water or another hull at the research position"
   },
-  { "id": "pt_20", "kind": "berth", "dx": -81, "dz": -2.6, "dist": 81, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 81 m to the nearest clear water"
+  { "id": "pt_20", "kind": "berth", "dx": -55.2, "dz": 41.4, "dist": 69, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 69 m to the nearest clear water"
   },
-  { "id": "pt_21", "kind": "berth", "dx": -109.5, "dz": 18.3, "dist": 111, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 111 m to the nearest clear water"
+  { "id": "pt_21", "kind": "berth", "dx": -97.3, "dz": 18.2, "dist": 99, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 99 m to the nearest clear water"
   },
-  { "id": "pt_22", "kind": "berth", "dx": -120.6, "dz": 60.6, "dist": 135, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 135 m to the nearest clear water"
+  { "id": "pt_22", "kind": "berth", "dx": -103.8, "dz": 71.5, "dist": 126, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water"
   },
-  { "id": "pt_23", "kind": "berth", "dx": -68.5, "dz": 53.7, "dist": 87, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 87 m to the nearest clear water"
+  { "id": "pt_23", "kind": "berth", "dx": -60.7, "dz": 44.1, "dist": 75, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 75 m to the nearest clear water"
   },
-  { "id": "pt_24", "kind": "berth", "dx": -92.8, "dz": 66.2, "dist": 114, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 114 m to the nearest clear water"
+  { "id": "pt_24", "kind": "berth", "dx": -92.2, "dz": 50.2, "dist": 105, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 105 m to the nearest clear water"
   },
-  { "id": "pt_25", "kind": "berth", "dx": -127, "dz": 67.8, "dist": 144, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 144 m to the nearest clear water"
+  { "id": "pt_25", "kind": "berth", "dx": -118.2, "dz": 43.6, "dist": 126, "reason": "research position has 0 % of the hull over water in the present-day terrain mask (modern piers / shoreline); moved 126 m to the nearest clear water"
   },
-  { "id": "pt_28", "kind": "ashore", "dist": 9.4, "reason": "boat in a cradle on the pier: moved to the nearest dry ground of the present-day terrain beside Ramapo"
+  { "id": "pt_26", "kind": "ashore", "dist": 4.5, "reason": "boat in a cradle on the pier: moved to the nearest dry ground of the present-day terrain beside Ramapo"
   },
-  { "id": "oglala", "kind": "track", "t": "09:30:00", "dist": 12, "reason": "track knot on land or too close to the shore in the terrain mask; moved to the nearest clear water"
+  { "id": "pt_28", "kind": "ashore", "dist": 5.9, "reason": "boat in a cradle on the pier: moved to the nearest dry ground of the present-day terrain beside Ramapo"
   },
-  { "id": "tern", "kind": "track", "t": "08:15:00", "reason": "casts off 118 s before the researched time so that the first leg (179 m) can be covered from rest"
+  { "id": "oglala", "kind": "track", "t": "09:30:00", "dist": 6, "reason": "track knot on land or too close to the shore in the terrain mask; moved to the nearest clear water"
   },
-  { "id": "mugford", "kind": "track", "t": "12:14:00", "reason": "casts off 49 s before the researched time so that the first leg (188 m) can be covered from rest"
+  { "id": "tern", "kind": "track", "t": "08:15:00", "reason": "casts off 121 s before the researched time so that the first leg (180 m) can be covered from rest"
   },
-  { "id": "jarvis", "kind": "track", "t": "10:18:00", "reason": "casts off 49 s before the researched time so that the first leg (187 m) can be covered from rest"
+  { "id": "mugford", "kind": "track", "t": "12:14:00", "reason": "casts off 49 s before the researched time so that the first leg (212 m) can be covered from rest"
   },
-  { "id": "cummings", "kind": "track", "t": "10:40:00", "reason": "casts off 48 s before the researched time so that the first leg (238 m) can be covered from rest"
+  { "id": "jarvis", "kind": "track", "t": "10:18:00", "reason": "casts off 49 s before the researched time so that the first leg (207 m) can be covered from rest"
+  },
+  { "id": "cummings", "kind": "track", "t": "10:40:00", "reason": "casts off 50 s before the researched time so that the first leg (240 m) can be covered from rest"
   },
   { "id": "trever", "kind": "track", "t": "09:35:30", "reason": "casts off 81 s before the researched time so that the first leg (513 m) can be covered from rest"
   },
@@ -505,11 +449,9 @@
   },
   { "id": "monaghan", "kind": "track", "t": "08:27:00", "reason": "casts off 222 s before the researched time so that the first leg (597 m) can be covered from rest"
   },
-  { "id": "widgeon", "kind": "track", "t": "09:35:00", "reason": "casts off 184 s before the researched time so that the first leg (212 m) can be covered from rest"
+  { "id": "widgeon", "kind": "track", "t": "09:35:00", "reason": "casts off 154 s before the researched time so that the first leg (197 m) can be covered from rest"
   },
   { "id": "nokomis", "kind": "track", "t": "08:10:00", "reason": "casts off 300 s before the researched time so that the first leg (618 m) can be covered from rest"
-  },
-  { "id": "st_louis", "kind": "track", "t": "09:38:48", "reason": "reconstructed path ran through the hull of pruitt; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "st_louis", "kind": "track", "t": "10:04:45", "reason": "reconstructed path ran through the hull of keosanqua; knot moved / way-point added to pass or lie alongside"
   },
@@ -545,27 +487,15 @@
   },
   { "id": "detroit", "kind": "track", "t": "10:20:40", "reason": "reconstructed path crossed land in the terrain mask; knot moved / way-point added"
   },
-  { "id": "neosho", "kind": "track", "t": "08:44:38", "reason": "reconstructed path ran through the hull of oklahoma; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "neosho", "kind": "track", "t": "09:18:28", "reason": "reconstructed path ran through the hull of widgeon; knot moved / way-point added to pass or lie alongside"
-  },
   { "id": "solace", "kind": "track", "t": "09:18:15", "reason": "reconstructed path ran through the hull of vestal; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "solace", "kind": "track", "t": "09:18:33", "reason": "reconstructed path ran through the hull of vestal; knot moved / way-point added to pass or lie alongside"
   },
-  { "id": "oglala", "kind": "track", "n": 1, "reason": "1 knot(s) moved: hull over land in the terrain mask at the researched point, or stopped inside another hull (now alongside)"
+  { "id": "oglala", "kind": "track", "t": "09:23:15", "reason": "reconstructed path ran through the hull of helena; knot moved / way-point added to pass or lie alongside"
   },
-  { "id": "cummings", "kind": "track", "t": "10:40:20", "reason": "reconstructed path ran through the hull of sicard; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "cummings", "kind": "track", "t": "10:40:25", "reason": "reconstructed path ran through the hull of sicard; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "bagley", "kind": "track", "t": "09:40:15", "reason": "reconstructed path ran through the hull of grebe; knot moved / way-point added to pass or lie alongside"
+  { "id": "oglala", "kind": "track", "t": "09:24:53", "reason": "reconstructed path ran through the hull of helena; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "bagley", "kind": "track", "t": "09:41:40", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "bagley", "kind": "track", "t": "09:41:55", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "bagley", "kind": "track", "t": "09:42:05", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "bagley", "kind": "track", "t": "09:41:55", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
   },
@@ -578,8 +508,6 @@
   { "id": "bagley", "kind": "track", "t": "09:42:18", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "bagley", "kind": "track", "t": "09:42:13", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "bagley", "kind": "track", "t": "09:42:15", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "bagley", "kind": "track", "t": "09:42:15", "reason": "reconstructed path ran through the hull of st_louis; knot moved / way-point added to pass or lie alongside"
   },
@@ -613,19 +541,13 @@
   },
   { "id": "ward", "kind": "track", "t": "10:10:20", "reason": "reconstructed path ran through the hull of perry; knot moved / way-point added to pass or lie alongside"
   },
-  { "id": "tern", "kind": "track", "t": "08:16:50", "reason": "reconstructed path ran through the hull of argonne; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "tern", "kind": "track", "t": "08:17:00", "reason": "reconstructed path ran through the hull of argonne; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "tern", "kind": "track", "t": "08:34:55", "reason": "reconstructed path ran through the hull of oklahoma; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "tern", "kind": "track", "t": "08:36:05", "reason": "reconstructed path ran through the hull of oklahoma; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "widgeon", "kind": "track", "n": 1, "reason": "1 knot(s) moved: hull over land in the terrain mask at the researched point, or stopped inside another hull (now alongside)"
+  { "id": "tern", "kind": "track", "t": "08:16:52", "reason": "reconstructed path ran through the hull of argonne; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "hoga", "kind": "track", "n": 1, "reason": "1 knot(s) moved: hull over land in the terrain mask at the researched point, or stopped inside another hull (now alongside)"
   },
   { "id": "hoga", "kind": "track", "t": "08:06:50", "reason": "reconstructed path crossed land in the terrain mask; knot moved / way-point added"
+  },
+  { "id": "hoga", "kind": "track", "t": "08:50:35", "reason": "reconstructed path ran through the hull of vestal; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "hoga", "kind": "track", "t": "09:11:20", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
@@ -633,9 +555,7 @@
   },
   { "id": "hoga", "kind": "track", "t": "09:05:28", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
-  { "id": "hoga", "kind": "track", "t": "09:00:53", "reason": "reconstructed path ran through the hull of jarvis; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "hoga", "kind": "track", "t": "09:04:38", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
+  { "id": "hoga", "kind": "track", "t": "09:04:35", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "hoga", "kind": "track", "t": "09:05:03", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
@@ -727,7 +647,7 @@
   },
   { "id": "hoga", "kind": "track", "t": "09:29:58", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
-  { "id": "hoga", "kind": "track", "t": "09:28:33", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
+  { "id": "hoga", "kind": "track", "t": "09:28:30", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "hoga", "kind": "track", "t": "09:27:58", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
@@ -753,15 +673,7 @@
   },
   { "id": "hoga", "kind": "track", "t": "09:37:05", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
   },
-  { "id": "hoga", "kind": "track", "t": "09:39:23", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "hoga", "kind": "track", "t": "09:39:55", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "hoga", "kind": "track", "t": "09:38:48", "reason": "reconstructed path ran through the hull of oglala; knot moved / way-point added to pass or lie alongside"
-  },
-  { "id": "nokomis", "kind": "track", "n": 1, "reason": "1 knot(s) moved: hull over land in the terrain mask at the researched point, or stopped inside another hull (now alongside)"
-  },
-  { "id": "nokomis", "kind": "track", "t": "08:26:30", "reason": "reconstructed path ran through the hull of hoga; knot moved / way-point added to pass or lie alongside"
+  { "id": "nokomis", "kind": "track", "t": "08:26:25", "reason": "reconstructed path ran through the hull of hoga; knot moved / way-point added to pass or lie alongside"
   },
   { "id": "condor", "kind": "track", "t": "03:57:00", "reason": "reconstructed path ran through the hull of ward; knot moved / way-point added to pass or lie alongside"
   },
@@ -782,7 +694,7 @@
   { "id": "i20_tou", "kind": "track", "reason": "kido_butai.json and us_ships.json put the midget and Ward about 1 km apart at 06:45; the midget track was laid 75 m off Ward's starboard beam at 06:45 and back along course 020 at 5 kn"
   } ], "ships": [
   { "id": "arizona", "name": "USS Arizona", "hull": "BB-39", "side": "us", "type": "BB", "typeName": "battleship", "classId": "arizona", "className": "Pennsylvania", "options": { "commissioned": true
-   }, "length": 185.3, "beam": 32.4, "draught": 9.2, "berth": "F-7 (inboard)", "x": 1029.1, "z": 5.8, "headingDeg": 231.5, "mooring": { "kind": "quay", "with": ["vestal"], "order": ["arizona", "vestal"], "side": "vestal on arizona port side, moored port side to port side (bows opposed)", "note": "Starboard side to the two F-7 mooring quays, bow south-west. Repair ship Vestal alongside to port. Flagship of Battleship Division One (Rear Adm. Isaac C. Kidd)."
+   }, "length": 185.3, "beam": 32.4, "draught": 9.2, "berth": "F-7 (inboard)", "x": 1021.6, "z": 18.8, "headingDeg": 231.5, "mooring": { "kind": "quay", "with": ["vestal"], "order": ["arizona", "vestal"], "side": "vestal on arizona port side, moored port side to port side (bows opposed)", "note": "Starboard side to the two F-7 mooring quays, bow south-west. Repair ship Vestal alongside to port. Flagship of Battleship Division One (Rear Adm. Isaac C. Kidd)."
    }, "research": { "lat": 21.36483, "lon": -157.95015, "x": 1021.6, "z": 18.8, "headingDeg": 231.5
    }, "state": [
     { "t": "07:55:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "note": "Moored, colours about to be hoisted; air-raid alarm then general quarters."
@@ -832,14 +744,14 @@
    }, "basis": "Centre placed 20 m south-west of the memorial centre (the memorial stands aft of amidships, between the stump of the mainmast and No. 3 barbette); memorial centre and quay line measured on Sentinel-2 imagery registered to the USGS 3DEP shoreline. Heading = measured quay-line bearing 051.5/231.5.", "confidence": "high", "eventConfidence": "high"
   },
   { "id": "vestal", "name": "USS Vestal", "hull": "AR-4", "side": "us", "type": "AR", "typeName": "repair ship", "classId": "gen_ar_vestal", "className": "Vestal", "options": { "template": "auxiliary", "layout": "tender", "commissioned": true
-   }, "length": 142, "beam": 18.3, "draught": 6.6, "berth": "F-7 (outboard of Arizona)", "x": 1056, "z": 18.9, "headingDeg": 51.5, "mooring": { "kind": "nest", "with": ["arizona"], "order": ["arizona", "vestal"], "side": "outboard (south-east, channel side)", "note": "Port side to the port side of Arizona, bow north-east (opposite to the battleships), stern about abreast Arizona's Turret I.", "abreast": "port of arizona"
+   }, "length": 142, "beam": 18.3, "draught": 6.6, "berth": "F-7 (outboard of Arizona)", "x": 1048.5, "z": 31.9, "headingDeg": 51.5, "mooring": { "kind": "nest", "with": ["arizona"], "order": ["arizona", "vestal"], "side": "outboard (south-east, channel side)", "note": "Port side to the port side of Arizona, bow north-east (opposite to the battleships), stern about abreast Arizona's Turret I.", "abreast": "port of arizona"
    }, "research": { "lat": 21.3647, "lon": -157.94988, "x": 1049.6, "z": 33.2, "headingDeg": 51.5
    }, "track": [
-    { "t": "08:45:00", "x": 1056, "z": 18.9, "headingDeg": 51.5, "speedKn": 0.2, "note": "Cast off from Arizona; tug hauls bow out. Steering by engines.", "basis": "documented"
+    { "t": "08:45:00", "x": 1048.5, "z": 31.9, "headingDeg": 51.5, "speedKn": 0.2, "note": "Cast off from Arizona; tug hauls bow out. Steering by engines.", "basis": "documented"
     },
-    { "t": "08:47:00", "x": 1056, "z": 18.9, "headingDeg": 51.5, "speedKn": 0, "note": "Bow swinging out as Nevada passes down the channel.", "basis": "estimated"
+    { "t": "08:47:00", "x": 1048.5, "z": 31.9, "headingDeg": 51.5, "speedKn": 0, "note": "Bow swinging out as Nevada passes down the channel.", "basis": "estimated"
     },
-    { "t": "08:51:00", "x": 1177.8, "z": 57.1, "headingDeg": 60, "speedKn": 2.2, "note": "Clear of Arizona, moving up-channel to the north-east.", "basis": "estimated"
+    { "t": "08:51:00", "x": 1173, "z": 65.3, "headingDeg": 60, "speedKn": 2.2, "note": "Clear of Arizona, moving up-channel to the north-east.", "basis": "estimated"
     },
     { "t": "08:57:00", "x": 1431.3, "z": -243.6, "headingDeg": 20, "speedKn": 2.4, "basis": "estimated"
     },
@@ -974,7 +886,7 @@
    }, "basis": "Berth centre is the midpoint of the two surviving F-8 quays measured on Sentinel-2; centre-line offset from the quay line by 13 m plus half the beam.", "confidence": "high", "eventConfidence": "medium"
   },
   { "id": "tennessee", "name": "USS Tennessee", "hull": "BB-43", "side": "us", "type": "BB", "typeName": "battleship", "classId": "tennessee", "className": "Tennessee", "options": { "commissioned": true
-   }, "length": 190.2, "beam": 29.7, "draught": 9.2, "berth": "F-6 (inboard)", "x": 877.2, "z": 120.4, "headingDeg": 231.5, "mooring": { "kind": "quay", "with": ["west_virginia"], "order": ["tennessee", "west_virginia"], "side": "west_virginia on tennessee port side (channel side)", "note": "Starboard side to the two F-6 quays, bow south-west; West Virginia alongside to port."
+   }, "length": 190.2, "beam": 29.7, "draught": 9.2, "berth": "F-6 (inboard)", "x": 850.5, "z": 152.8, "headingDeg": 231.5, "mooring": { "kind": "quay", "with": ["west_virginia"], "order": ["tennessee", "west_virginia"], "side": "west_virginia on tennessee port side (channel side)", "note": "Starboard side to the two F-6 quays, bow south-west; West Virginia alongside to port."
    }, "research": { "lat": 21.36362, "lon": -157.9518, "x": 850.5, "z": 152.8, "headingDeg": 231.5
    }, "state": [
     { "t": "08:10:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "note": "Fires aft; wedged against the quays by West Virginia."
@@ -1015,7 +927,7 @@
    }, "basis": "Berth centre is the midpoint of the two surviving F-6 quays measured on Sentinel-2.", "confidence": "high", "eventConfidence": "high"
   },
   { "id": "west_virginia", "name": "USS West Virginia", "hull": "BB-48", "side": "us", "type": "BB", "typeName": "battleship", "classId": "west_virginia", "className": "Colorado", "options": { "commissioned": true
-   }, "length": 190.2, "beam": 29.7, "draught": 9.2, "berth": "F-6 (outboard)", "x": 897.6, "z": 145.5, "headingDeg": 231.5, "mooring": { "kind": "nest", "with": ["tennessee"], "order": ["tennessee", "west_virginia"], "side": "outboard (south-east, channel side)", "note": "Port side to the channel, starboard side to Tennessee, bow south-west.", "abreast": "port of tennessee"
+   }, "length": 190.2, "beam": 29.7, "draught": 9.2, "berth": "F-6 (outboard)", "x": 870.8, "z": 177.9, "headingDeg": 231.5, "mooring": { "kind": "nest", "with": ["tennessee"], "order": ["tennessee", "west_virginia"], "side": "outboard (south-east, channel side)", "note": "Port side to the channel, starboard side to Tennessee, bow south-west.", "abreast": "port of tennessee"
    }, "research": { "lat": 21.36339, "lon": -157.9516, "x": 871.2, "z": 178.3, "headingDeg": 231.5
    }, "state": [
     { "t": "07:57:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "note": "First hits."
@@ -1072,7 +984,7 @@
    }, "basis": "Offset from Tennessee by the two half-beams plus 3 m.", "confidence": "high", "eventConfidence": "high"
   },
   { "id": "maryland", "name": "USS Maryland", "hull": "BB-46", "side": "us", "type": "BB", "typeName": "battleship", "classId": "maryland", "className": "Colorado", "options": { "commissioned": true
-   }, "length": 190.2, "beam": 32.9, "draught": 9.2, "berth": "F-5 (inboard)", "x": 715.6, "z": 323.4, "headingDeg": 231.5, "mooring": { "kind": "quay", "with": ["oklahoma"], "order": ["maryland", "oklahoma"], "side": "oklahoma on maryland port side (channel side)", "note": "Starboard side to the two F-5 quays, bow south-west; Oklahoma alongside to port."
+   }, "length": 190.2, "beam": 32.9, "draught": 9.2, "berth": "F-5 (inboard)", "x": 684.5, "z": 286.8, "headingDeg": 231.5, "mooring": { "kind": "quay", "with": ["oklahoma"], "order": ["maryland", "oklahoma"], "side": "oklahoma on maryland port side (channel side)", "note": "Starboard side to the two F-5 quays, bow south-west; Oklahoma alongside to port."
    }, "research": { "lat": 21.36241, "lon": -157.9534, "x": 684.5, "z": 286.8, "headingDeg": 231.5
    }, "state": [
     { "t": "08:14:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
@@ -1099,7 +1011,7 @@
    }, "basis": "F-5 centre is 213 m (one berth spacing) south-west of F-6 on the measured quay line; it coincides with the wharf drawn at F-5 on the 1953 USGS sheet and with Missouri's present berth.", "confidence": "high", "eventConfidence": "medium"
   },
   { "id": "oklahoma", "name": "USS Oklahoma", "hull": "BB-37", "side": "us", "type": "BB", "typeName": "battleship", "classId": "oklahoma", "className": "Nevada", "options": { "commissioned": true
-   }, "length": 177.7, "beam": 32.9, "draught": 9.2, "berth": "F-5 (outboard)", "x": 738.2, "z": 350.7, "headingDeg": 231.5, "mooring": { "kind": "nest", "with": ["maryland"], "order": ["maryland", "oklahoma"], "side": "outboard (south-east, channel side)", "note": "Port side to the channel, starboard side to Maryland, bow south-west.", "abreast": "port of maryland"
+   }, "length": 177.7, "beam": 32.9, "draught": 9.2, "berth": "F-5 (outboard)", "x": 707.1, "z": 314.1, "headingDeg": 231.5, "mooring": { "kind": "nest", "with": ["maryland"], "order": ["maryland", "oklahoma"], "side": "outboard (south-east, channel side)", "note": "Port side to the channel, starboard side to Maryland, bow south-west.", "abreast": "port of maryland"
    }, "research": { "lat": 21.36216, "lon": -157.95318, "x": 707.3, "z": 314.4, "headingDeg": 231.5
    }, "state": [
     { "t": "07:57:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "note": "First hits; abandon ship ordered over the starboard side within minutes."
@@ -1192,14 +1104,12 @@
    }, "basis": "Three mooring quays survive off the south-east shore of Ford Island on a 030/210 line; the northern pair (74 m apart, the same spacing as F-6 to F-8) is taken as F-3. If F-3 was the next pair the ship lay about 220 m further south-south-west. Heading follows this quay line.", "confidence": "medium", "eventConfidence": "high"
   },
   { "id": "neosho", "name": "USS Neosho", "hull": "AO-23", "side": "us", "type": "AO", "typeName": "fleet oiler", "classId": "gen_ao_cimarron", "className": "Cimarron", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
-   }, "length": 168.6, "beam": 22.9, "draught": 8.6, "berth": "F-4 (gasoline wharf)", "x": 493.2, "z": 427.8, "headingDeg": 259, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to the head of the F-4 gasoline wharf, bow west-south-west, between California and Maryland/Oklahoma. Finished pumping aviation gasoline to Ford Island at about 07:50."
+   }, "length": 168.6, "beam": 22.9, "draught": 8.6, "berth": "F-4 (gasoline wharf)", "x": 490.6, "z": 413, "headingDeg": 259, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to the head of the F-4 gasoline wharf, bow west-south-west, between California and Maryland/Oklahoma. Finished pumping aviation gasoline to Ford Island at about 07:50."
    }, "research": { "lat": 21.36127, "lon": -157.95527, "x": 490.6, "z": 413, "headingDeg": 259
    }, "track": [
-    { "t": "08:42:00", "x": 493.2, "z": 427.8, "headingDeg": 259, "speedKn": 0, "astern": true, "note": "Lines cut; backs clear of F-4 so that Maryland can move and to take her cargo away from the fires.", "basis": "documented"
+    { "t": "08:42:00", "x": 490.6, "z": 413, "headingDeg": 259, "speedKn": 0, "astern": true, "note": "Lines cut; backs clear of F-4 so that Maryland can move and to take her cargo away from the fires.", "basis": "documented"
     },
-    { "t": "08:44:38", "x": 592.5, "z": 458.2, "headingDeg": 261.2, "speedKn": 2.3, "note": "way-point added to pass clear of oklahoma", "basis": "interpolated"
-    },
-    { "t": "08:46:00", "x": 706.2, "z": 470.5, "headingDeg": 262, "speedKn": 2.9, "astern": true, "note": "Backing east-south-east into the channel, stern passing the capsized Oklahoma.", "basis": "estimated"
+    { "t": "08:46:00", "x": 705.3, "z": 465, "headingDeg": 262, "speedKn": 2.9, "astern": true, "note": "Backing east-south-east into the channel, stern passing the capsized Oklahoma.", "basis": "estimated"
     },
     { "t": "08:49:00", "x": 912.7, "z": 631.1, "headingDeg": 215, "speedKn": 0.8, "note": "Across the channel and swinging, clear before Nevada comes down.", "basis": "estimated"
     },
@@ -1210,8 +1120,6 @@
     { "t": "09:07:00", "x": 1369, "z": 1217.9, "headingDeg": 115, "speedKn": 1.3, "basis": "estimated"
     },
     { "t": "09:13:00", "x": 1597.2, "z": 1306.5, "headingDeg": 110, "speedKn": 0.5, "basis": "estimated"
-    },
-    { "t": "09:18:28", "x": 1727.4, "z": 1360, "headingDeg": 102.4, "speedKn": 0.7, "note": "way-point added to pass clear of widgeon", "basis": "interpolated"
     },
     { "t": "09:30:00", "x": 1875.2, "z": 1354.1, "headingDeg": 90, "speedKn": 0, "note": "Secured at berth M-3, Merry Point. Arrival time approximate.", "basis": "estimated"
     } ], "state": [], "variants": [], "hits": [], "fires": [], "aa": [
@@ -1231,7 +1139,7 @@
    }, "basis": "Placed on the T-head pier drawn on the 1953 USGS sheet 240 m south-west of F-5; that this was the 1941 gasoline wharf is an inference. Heading follows the pier head (079/259), with the bow towards California as in the photograph of her backing clear.", "confidence": "medium", "eventConfidence": "medium"
   },
   { "id": "pennsylvania", "name": "USS Pennsylvania", "hull": "BB-38", "side": "us", "type": "BB", "typeName": "battleship", "classId": "pennsylvania", "className": "Pennsylvania", "options": { "commissioned": true
-   }, "length": 185.3, "beam": 32.4, "draught": 9.2, "berth": "Drydock No. 1", "x": 167, "z": 1494.9, "headingDeg": 209.3, "mooring": { "kind": "drydock", "with": [], "order": [], "side": "same dock", "note": "On the blocks in Drydock No. 1, bow towards the head of the dock (south-south-west), stern near the caisson; three of four propeller shafts removed. Fleet flagship. Destroyers Cassin and Downes side by side in the dock ahead of her.", "dock": "drydock1"
+   }, "length": 185.3, "beam": 32.4, "draught": 9.2, "berth": "Drydock No. 1", "x": 167, "z": 1485.9, "headingDeg": 209.3, "mooring": { "kind": "drydock", "with": [], "order": [], "side": "same dock", "note": "On the blocks in Drydock No. 1, bow towards the head of the dock (south-south-west), stern near the caisson; three of four propeller shafts removed. Fleet flagship. Destroyers Cassin and Downes side by side in the dock ahead of her.", "dock": "drydock1"
    }, "research": { "lat": 21.35158, "lon": -157.95839, "x": 167, "z": 1485.9, "headingDeg": 209.3
    }, "state": [
     { "t": "09:06:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "note": "Bomb hit amidships."
@@ -1274,12 +1182,16 @@
    }, "basis": "Dock axis (029/209) and ends taken from the dock basin in the USGS 3DEP elevation model; the ship is placed 6 m astern of the destroyers. Bow-to-dock-head orientation is from the photographs taken from the head of the dock.", "confidence": "high", "eventConfidence": "high"
   },
   { "id": "downes", "name": "USS Downes", "hull": "DD-375", "side": "us", "type": "DD", "typeName": "destroyer", "classId": "gen_dd_mahan", "className": "Mahan", "options": { "template": "destroyer", "funnels": 2, "guns": 5, "leader": false, "commissioned": true
-   }, "length": 104, "beam": 10.7, "draught": 3.6, "berth": "Drydock No. 1 (head, west side)", "x": 87.1, "z": 1623.3, "headingDeg": 209.3, "mooring": { "kind": "drydock", "with": ["cassin"], "order": ["downes", "cassin"], "side": "starboard side of cassin", "note": "On the blocks at the head of Drydock No. 1, on Cassin's starboard (west) side, bow to the head of the dock.", "dock": "drydock1"
+   }, "length": 104, "beam": 10.7, "draught": 3.6, "berth": "Drydock No. 1 (head, west side)", "x": 87.1, "z": 1614.3, "headingDeg": 209.3, "mooring": { "kind": "drydock", "with": ["cassin"], "order": ["downes", "cassin"], "side": "starboard side of cassin", "note": "On the blocks at the head of Drydock No. 1, on Cassin's starboard (west) side, bow to the head of the dock.", "dock": "drydock1"
    }, "research": { "lat": 21.35042, "lon": -157.95916, "x": 87.1, "z": 1614.3, "headingDeg": 209.3
    }, "state": [
     { "t": "09:06:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
     },
-    { "t": "09:41:00", "listDeg": 3, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
+    { "t": "09:20:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
+    },
+    { "t": "09:41:00", "listDeg": 3, "trimDeg": 0, "sinkM": 0.7, "basis": "interpolated"
+    },
+    { "t": "09:45:00", "listDeg": 3, "trimDeg": 0, "sinkM": 0.8, "basis": "interpolated"
     } ], "variants": [
     { "t": "09:10:00", "name": "downes_burned", "dur": 1800
     } ], "hits": [
@@ -1310,7 +1222,7 @@
    }, "basis": "Side-by-side arrangement from photographs: seen from the head of the dock Downes is on the left and Cassin has fallen to starboard against her.", "confidence": "medium", "eventConfidence": "medium"
   },
   { "id": "cassin", "name": "USS Cassin", "hull": "DD-372", "side": "us", "type": "DD", "typeName": "destroyer", "classId": "gen_dd_mahan", "className": "Mahan", "options": { "template": "destroyer", "funnels": 2, "guns": 5, "leader": false, "commissioned": true
-   }, "length": 104, "beam": 10.7, "draught": 3.6, "berth": "Drydock No. 1 (head, east side)", "x": 98, "z": 1629.1, "headingDeg": 209.3, "mooring": { "kind": "drydock", "with": ["downes"], "order": ["downes", "cassin"], "side": "port side of downes", "note": "On the blocks at the head of Drydock No. 1, on Downes's port (east) side, bow to the head of the dock.", "dock": "drydock1", "abreast": "port of downes"
+   }, "length": 104, "beam": 10.7, "draught": 3.6, "berth": "Drydock No. 1 (head, east side)", "x": 98, "z": 1620.1, "headingDeg": 209.3, "mooring": { "kind": "drydock", "with": ["downes"], "order": ["downes", "cassin"], "side": "port side of downes", "note": "On the blocks at the head of Drydock No. 1, on Downes's port (east) side, bow to the head of the dock.", "dock": "drydock1", "abreast": "port of downes"
    }, "research": { "lat": 21.35036, "lon": -157.95904, "x": 99.6, "z": 1621, "headingDeg": 209.3
    }, "state": [
     { "t": "09:06:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "note": "On fire."
@@ -1418,7 +1330,7 @@
    }, "basis": "Inside YFD-2; position within the dock assumed.", "confidence": "low", "eventConfidence": "high"
   },
   { "id": "helena", "name": "USS Helena", "hull": "CL-50", "side": "us", "type": "CL", "typeName": "light cruiser", "classId": "gen_cl_st_louis", "className": "St. Louis", "options": { "template": "cruiser", "layout": "brooklyn", "twin5": true, "commissioned": true
-   }, "length": 185.4, "beam": 18.8, "draught": 6.6, "berth": "B-2, 1010 Dock", "x": 366.6, "z": 1205.7, "headingDeg": 212.5, "mooring": { "kind": "pier", "with": ["oglala"], "order": ["helena", "oglala"], "side": "oglala on helena starboard side (channel side)", "note": "Port side to 1010 Dock, bow south-west towards the drydocks, in the berth normally used by Pennsylvania. Minelayer Oglala alongside to starboard."
+   }, "length": 185.4, "beam": 18.8, "draught": 6.6, "berth": "B-2, 1010 Dock", "x": 374.4, "z": 1210.2, "headingDeg": 212.5, "mooring": { "kind": "pier", "with": ["oglala"], "order": ["helena", "oglala"], "side": "oglala on helena starboard side (channel side)", "note": "Port side to 1010 Dock, bow south-west towards the drydocks, in the berth normally used by Pennsylvania. Minelayer Oglala alongside to starboard."
    }, "research": { "lat": 21.35407, "lon": -157.95639, "x": 374.4, "z": 1210.2, "headingDeg": 212.5
    }, "state": [
     { "t": "07:57:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
@@ -1454,14 +1366,18 @@
    }, "basis": "Dock face from the 1953 USGS sheet (bearing 032.5). The ship is placed at the middle of the 457 m face; her position along it is good to about +/-60 m. Bow direction from photographs (the capsized Oglala lies astern of her, further from the drydock) and from the starboard-side torpedo hit.", "confidence": "medium", "eventConfidence": "high"
   },
   { "id": "oglala", "name": "USS Oglala", "hull": "CM-4", "side": "us", "type": "CM", "typeName": "minelayer", "classId": "gen_cm_converted_coastal_steamer", "className": "converted coastal steamer (1907)", "options": { "template": "auxiliary", "layout": "tender", "houseF0": 0.24, "houseF1": 0.8, "fb": 5.2, "commissioned": true
-   }, "length": 117.7, "beam": 15.8, "draught": 4.6, "berth": "B-2, 1010 Dock (outboard of Helena)", "x": 350.4, "z": 1195.9, "headingDeg": 212.5, "mooring": { "kind": "nest", "with": ["helena"], "order": ["helena", "oglala"], "side": "outboard (north-west, channel side)", "note": "Port side to Helena's starboard side, bow south-west. Flagship of the Minecraft, Battle Force (Rear Adm. William R. Furlong).", "abreast": "starboard of helena"
+   }, "length": 117.7, "beam": 15.8, "draught": 4.6, "berth": "B-2, 1010 Dock (outboard of Helena)", "x": 358.2, "z": 1200.4, "headingDeg": 212.5, "mooring": { "kind": "nest", "with": ["helena"], "order": ["helena", "oglala"], "side": "outboard (north-west, channel side)", "note": "Port side to Helena's starboard side, bow south-west. Flagship of the Minecraft, Battle Force (Rear Adm. William R. Furlong).", "abreast": "starboard of helena"
    }, "research": { "lat": 21.35416, "lon": -157.95655, "x": 357.8, "z": 1200.2, "headingDeg": 212.5
    }, "track": [
-    { "t": "09:00:00", "x": 350.4, "z": 1195.9, "headingDeg": 212.5, "speedKn": 0, "note": "Two tugs take her from alongside Helena so that she will not pin the cruiser against the dock. Start time approximate.", "basis": "estimated"
+    { "t": "09:00:00", "x": 358.2, "z": 1200.4, "headingDeg": 212.5, "speedKn": 0, "note": "Two tugs take her from alongside Helena so that she will not pin the cruiser against the dock. Start time approximate.", "basis": "estimated"
     },
-    { "t": "09:15:00", "x": 396.9, "z": 1104, "headingDeg": 212.5, "speedKn": 0.2, "note": "Warped astern (north-east) along the dock.", "basis": "estimated"
+    { "t": "09:15:00", "x": 402.4, "z": 1107.2, "headingDeg": 212.5, "speedKn": 0.2, "note": "Warped astern (north-east) along the dock.", "basis": "estimated"
     },
-    { "t": "09:30:00", "x": 434.3, "z": 1060.2, "headingDeg": 212.5, "speedKn": 0, "note": "Secured port side to the dock astern of Helena. (placed alongside swan)", "basis": "estimated"
+    { "t": "09:23:15", "x": 434.1, "z": 1076.6, "headingDeg": 212.5, "speedKn": 0.5, "note": "way-point added to pass clear of helena", "basis": "interpolated"
+    },
+    { "t": "09:24:53", "x": 437.3, "z": 1071.4, "headingDeg": 212.5, "speedKn": 0.5, "note": "way-point added to pass clear of helena", "basis": "interpolated"
+    },
+    { "t": "09:30:00", "x": 461.4, "z": 1074.9, "headingDeg": 212.5, "speedKn": 0, "note": "Secured port side to the dock astern of Helena.", "basis": "estimated"
     } ], "state": [
     { "t": "07:57:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
     },
@@ -1494,7 +1410,7 @@
    }, "basis": "Outboard of Helena by the two half-beams plus 2 m.", "confidence": "medium", "eventConfidence": "high"
   },
   { "id": "cachalot", "name": "USS Cachalot", "hull": "SS-170", "side": "us", "type": "SS", "typeName": "submarine", "classId": "gen_ss_cachalot", "className": "Cachalot", "options": { "template": "submarine", "bigGun": false, "commissioned": true
-   }, "length": 82.9, "beam": 7.6, "draught": 4.6, "berth": "B-1, 1010 Dock (Navy Yard overhaul)", "x": 286.8, "z": 1343, "headingDeg": 212.5, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside in the Navy Yard under overhaul."
+   }, "length": 82.9, "beam": 7.6, "draught": 4.6, "berth": "B-1, 1010 Dock (Navy Yard overhaul)", "x": 294.6, "z": 1347.5, "headingDeg": 212.5, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside in the Navy Yard under overhaul."
    }, "research": { "lat": 21.35283, "lon": -157.95716, "x": 294.6, "z": 1347.5, "headingDeg": 212.5
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:47", 0],
@@ -1513,7 +1429,7 @@
    }, "basis": "In the yard under overhaul; berth B-1 at the south-west end of 1010 Dock is the placement on the standard berthing chart as recalled, not verified.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "argonne", "name": "USS Argonne", "hull": "AG-31", "side": "us", "type": "AG", "typeName": "miscellaneous auxiliary (Base Force flagship)", "classId": "gen_ag_argonne", "className": "Argonne", "options": { "template": "auxiliary", "layout": "tender", "commissioned": true
-   }, "length": 136.6, "beam": 17.8, "draught": 6.6, "berth": "first repair slip, north end of 1010 Dock (B-4/B-5)", "x": 628.4, "z": 970.7, "headingDeg": 31, "mooring": { "kind": "pier", "with": ["tern"], "order": ["argonne", "tern"], "side": "tern outboard", "note": "Alongside the pier at the north end of 1010 Dock, in the first repair slip; minesweeper Tern alongside. Flagship of the Base Force (Rear Adm. William L. Calhoun)."
+   }, "length": 136.6, "beam": 17.8, "draught": 6.6, "berth": "first repair slip, north end of 1010 Dock (B-4/B-5)", "x": 585.5, "z": 970, "headingDeg": 31, "mooring": { "kind": "pier", "with": ["tern"], "order": ["argonne", "tern"], "side": "tern outboard", "note": "Alongside the pier at the north end of 1010 Dock, in the first repair slip; minesweeper Tern alongside. Flagship of the Base Force (Rear Adm. William L. Calhoun)."
    }, "research": { "lat": 21.35628, "lon": -157.95443, "x": 577.7, "z": 965.5, "headingDeg": 31
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:55", 0],
@@ -1532,20 +1448,16 @@
    }, "basis": "Placed on the east face of the pier that continues 1010 Dock. Which face of the pier, the berth number and the bow direction are not established.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "tern", "name": "USS Tern", "hull": "AM-31", "side": "us", "type": "AM", "typeName": "minesweeper", "classId": "gen_am_lapwing", "className": "Lapwing", "options": { "template": "small", "layout": "bird", "commissioned": true
-   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "alongside Argonne", "x": 642.2, "z": 978.6, "headingDeg": 31, "mooring": { "kind": "nest", "with": ["argonne"], "order": ["argonne", "tern"], "side": "outboard", "note": "Alongside Argonne in upkeep.", "abreast": "starboard of argonne"
+   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "alongside Argonne", "x": 599.3, "z": 977.9, "headingDeg": 31, "mooring": { "kind": "nest", "with": ["argonne"], "order": ["argonne", "tern"], "side": "outboard", "note": "Alongside Argonne in upkeep.", "abreast": "starboard of argonne"
    }, "research": { "lat": 21.35621, "lon": -157.9543, "x": 591.2, "z": 973.2, "headingDeg": 31
    }, "track": [
-    { "t": "08:13:02", "x": 642.2, "z": 978.6, "headingDeg": 31, "speedKn": 0, "note": "Under way to pick up survivors; time approximate.", "basis": "estimated"
+    { "t": "08:12:59", "x": 599.3, "z": 977.9, "headingDeg": 31, "speedKn": 0, "note": "Under way to pick up survivors; time approximate.", "basis": "estimated"
     },
-    { "t": "08:16:37", "x": 679.1, "z": 917.2, "headingDeg": 31, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
+    { "t": "08:16:36", "x": 636.2, "z": 916.5, "headingDeg": 31, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
     },
-    { "t": "08:16:50", "x": 694, "z": 898.1, "headingDeg": 31.2, "speedKn": 2.5, "note": "way-point added to pass clear of argonne", "basis": "interpolated"
+    { "t": "08:16:52", "x": 650.1, "z": 898.6, "headingDeg": 31.3, "speedKn": 2.4, "note": "way-point added to pass clear of argonne", "basis": "interpolated"
     },
-    { "t": "08:19:00", "x": 647.1, "z": 799.8, "headingDeg": 40, "speedKn": 0.9, "note": "Clear of the repair basin.", "basis": "estimated"
-    },
-    { "t": "08:34:55", "x": 835.9, "z": 319.2, "headingDeg": 49.3, "speedKn": 0.7, "note": "way-point added to pass clear of oklahoma", "basis": "interpolated"
-    },
-    { "t": "08:36:05", "x": 851.9, "z": 306.3, "headingDeg": 49.6, "speedKn": 0.7, "note": "way-point added to pass clear of oklahoma", "basis": "interpolated"
+    { "t": "08:19:00", "x": 626.1, "z": 799.4, "headingDeg": 40, "speedKn": 0.9, "note": "Clear of the repair basin.", "basis": "estimated"
     },
     { "t": "08:40:00", "x": 841.1, "z": 241.4, "headingDeg": 50, "speedKn": 0, "note": "Picks up 47 men from the water, then fights fires off West Virginia's port bow and later at Arizona.", "basis": "estimated"
     } ], "state": [], "variants": [], "hits": [], "fires": [], "aa": [
@@ -1565,7 +1477,7 @@
    }, "basis": "Outboard of Argonne; see Argonne.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "sacramento", "name": "USS Sacramento", "hull": "PG-19", "side": "us", "type": "PG", "typeName": "gunboat", "classId": "gen_pg_sacramento", "className": "Sacramento", "options": { "template": "auxiliary", "layout": "tender", "fb": 3.6, "funnelH": 8, "commissioned": true
-   }, "length": 68.9, "beam": 12.4, "draught": 3.7, "berth": "B-6, repair basin", "x": 526.4, "z": 956, "headingDeg": 27.9, "mooring": { "kind": "pier", "with": ["mugford", "jarvis"], "order": ["sacramento", "mugford", "jarvis"], "side": "destroyers outboard", "note": "Alongside at B-6 with Mugford and Jarvis outboard."
+   }, "length": 68.9, "beam": 12.4, "draught": 3.7, "berth": "B-6, repair basin", "x": 628, "z": 1014.1, "headingDeg": 27.9, "mooring": { "kind": "pier", "with": ["mugford", "jarvis"], "order": ["sacramento", "mugford", "jarvis"], "side": "destroyers outboard", "note": "Alongside at B-6 with Mugford and Jarvis outboard."
    }, "research": { "lat": 21.3558, "lon": -157.95387, "x": 635.8, "z": 1018.6, "headingDeg": 27.9
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:00:52", 0],
@@ -1584,14 +1496,14 @@
    }, "basis": "Berth B-6 and the nest are documented; its place in the first slip is assumed.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "mugford", "name": "USS Mugford", "hull": "DD-389", "side": "us", "type": "DD", "typeName": "destroyer", "classId": "gen_dd_bagley", "className": "Bagley", "options": { "template": "destroyer", "funnels": 1, "guns": 4, "leader": false, "commissioned": true
-   }, "length": 104, "beam": 10.8, "draught": 3.6, "berth": "B-6 (outboard of Sacramento)", "x": 515, "z": 949.4, "headingDeg": 27.9, "mooring": { "kind": "nest", "with": ["sacramento", "jarvis"], "order": ["sacramento", "mugford", "jarvis"], "side": "middle", "note": "Port side to Sacramento.", "abreast": "port of sacramento"
+   }, "length": 104, "beam": 10.8, "draught": 3.6, "berth": "B-6 (outboard of Sacramento)", "x": 616.5, "z": 1007.5, "headingDeg": 27.9, "mooring": { "kind": "nest", "with": ["sacramento", "jarvis"], "order": ["sacramento", "mugford", "jarvis"], "side": "middle", "note": "Port side to Sacramento.", "abreast": "port of sacramento"
    }, "research": { "lat": 21.35586, "lon": -157.95398, "x": 624.4, "z": 1012, "headingDeg": 27.9
    }, "track": [
-    { "t": "12:13:11", "x": 515, "z": 949.4, "headingDeg": 27.9, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
+    { "t": "12:13:11", "x": 616.5, "z": 1007.5, "headingDeg": 27.9, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
     },
-    { "t": "12:14:04", "x": 575.8, "z": 834.5, "headingDeg": 27.9, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
+    { "t": "12:14:04", "x": 677.4, "z": 892.6, "headingDeg": 27.9, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
     },
-    { "t": "12:14:40", "x": 580.1, "z": 773, "headingDeg": 309.6, "speedKn": 9.7, "basis": "interpolated"
+    { "t": "12:14:40", "x": 619.3, "z": 795.5, "headingDeg": 309.6, "speedKn": 9.7, "basis": "interpolated"
     },
     { "t": "12:15:55", "x": 259.3, "z": 885.8, "headingDeg": 238.8, "speedKn": 10.3, "basis": "interpolated"
     },
@@ -1641,14 +1553,14 @@
    }, "basis": "See Sacramento.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "jarvis", "name": "USS Jarvis", "hull": "DD-393", "side": "us", "type": "DD", "typeName": "destroyer", "classId": "gen_dd_bagley", "className": "Bagley", "options": { "template": "destroyer", "funnels": 1, "guns": 4, "leader": false, "commissioned": true
-   }, "length": 104, "beam": 10.8, "draught": 3.6, "berth": "B-6 (outboard of Mugford)", "x": 503.8, "z": 944, "headingDeg": 27.9, "mooring": { "kind": "nest", "with": ["sacramento", "mugford"], "order": ["sacramento", "mugford", "jarvis"], "side": "outboard", "note": "Port side to Mugford.", "abreast": "port of mugford"
+   }, "length": 104, "beam": 10.8, "draught": 3.6, "berth": "B-6 (outboard of Mugford)", "x": 605.4, "z": 1002.1, "headingDeg": 27.9, "mooring": { "kind": "nest", "with": ["sacramento", "mugford"], "order": ["sacramento", "mugford", "jarvis"], "side": "outboard", "note": "Port side to Mugford.", "abreast": "port of mugford"
    }, "research": { "lat": 21.35591, "lon": -157.95409, "x": 613, "z": 1006.5, "headingDeg": 27.9
    }, "track": [
-    { "t": "10:17:11", "x": 503.8, "z": 944, "headingDeg": 27.9, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
+    { "t": "10:17:11", "x": 605.4, "z": 1002.1, "headingDeg": 27.9, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
     },
-    { "t": "10:18:04", "x": 564.7, "z": 829.1, "headingDeg": 27.9, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
+    { "t": "10:18:04", "x": 666.2, "z": 887.3, "headingDeg": 27.9, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
     },
-    { "t": "10:18:40", "x": 578.4, "z": 772.1, "headingDeg": 309.6, "speedKn": 9.7, "basis": "interpolated"
+    { "t": "10:18:40", "x": 619.2, "z": 795.4, "headingDeg": 309.6, "speedKn": 9.7, "basis": "interpolated"
     },
     { "t": "10:19:55", "x": 259.3, "z": 885.8, "headingDeg": 238.8, "speedKn": 10.3, "basis": "interpolated"
     },
@@ -1698,9 +1610,9 @@
    }, "basis": "See Sacramento.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "swan", "name": "USS Swan", "hull": "AVP-7", "side": "us", "type": "AVP", "typeName": "small seaplane tender", "classId": "gen_avp_lapwing", "className": "Lapwing", "options": { "template": "small", "layout": "bird", "commissioned": true
-   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "marine railway, Navy Yard", "x": 477.2, "z": 1026.7, "headingDeg": 27.9, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Hauled out on the marine railway for upkeep."
+   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "marine railway, Navy Yard", "x": 635.8, "z": 1090.6, "headingDeg": 27.9, "mooring": { "kind": "ashore", "with": [], "order": null, "side": null, "note": "Hauled out on the marine railway for upkeep. (drawn on the cradle of the marine railway at the research position; keel height interpolated)", "dock": "marine_railway"
    }, "research": { "lat": 21.35515, "lon": -157.95387, "x": 635.8, "z": 1090.6, "headingDeg": 27.9
-   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
+   }, "y": 5.2, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:34", 0],
     ["08:04:54", 0.45],
     ["08:07:54", 0.8],
@@ -1717,7 +1629,7 @@
    }, "basis": "On the marine railway between the first and second slips of the repair basin (the twin narrow structures on the 1953 sheet); hauled out, so the hull is above water on the slipway.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "ramapo", "name": "USS Ramapo", "hull": "AO-12", "side": "us", "type": "AO", "typeName": "fleet oiler", "classId": "gen_ao_patoka", "className": "Patoka", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
-   }, "length": 145.6, "beam": 18.3, "draught": 8.6, "berth": "B-12, repair basin", "x": 757.9, "z": 1050.2, "headingDeg": 210.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-12, loading six motor torpedo boats of Squadron One as deck cargo for the Philippines."
+   }, "length": 145.6, "beam": 18.3, "draught": 8.6, "berth": "B-12, repair basin", "x": 757.6, "z": 1055.1, "headingDeg": 210.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-12, loading six motor torpedo boats of Squadron One as deck cargo for the Philippines."
    }, "research": { "lat": 21.35543, "lon": -157.95262, "x": 765.4, "z": 1059.6, "headingDeg": 210.4
    }, "state": [], "variants": [], "hits": [
     { "t": "09:10:14", "kind": "near_miss", "side": "unknown", "local": [29.6, 0, 0], "size": 1, "note": "close aboard", "confidence": "low", "basis": "interpolated"
@@ -1738,7 +1650,7 @@
    }, "basis": "Placed on the west face of the pier whose east face carried New Orleans. The arrangement of B-12 and B-13 is not established.", "confidence": "low", "eventConfidence": "low"
   },
   { "id": "rigel", "name": "USS Rigel", "hull": "AR-11", "side": "us", "type": "AR", "typeName": "repair ship (converting)", "classId": "gen_ar_rigel", "className": "Rigel", "options": { "template": "auxiliary", "layout": "tender", "commissioned": true
-   }, "length": 129.2, "beam": 16.5, "draught": 5.2, "berth": "B-13, repair basin", "x": 737.7, "z": 1025.7, "headingDeg": 210.6, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-13 with most of her superstructure removed for conversion; unarmed."
+   }, "length": 129.2, "beam": 16.5, "draught": 5.2, "berth": "B-13, repair basin", "x": 714, "z": 1020.5, "headingDeg": 210.6, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-13 with most of her superstructure removed for conversion; unarmed."
    }, "research": { "lat": 21.35583, "lon": -157.95322, "x": 703.2, "z": 1015.3, "headingDeg": 210.6
    }, "state": [], "variants": [], "hits": [
     { "t": "09:10:06", "kind": "near_miss", "side": "port", "local": [-22.9, 0, 45.2], "size": 1, "note": "port quarter", "confidence": "medium"
@@ -1759,16 +1671,14 @@
    }, "basis": "Placed across the slip from Ramapo; arrangement not established.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "cummings", "name": "USS Cummings", "hull": "DD-365", "side": "us", "type": "DD", "typeName": "destroyer", "classId": "gen_dd_mahan", "className": "Mahan", "options": { "template": "destroyer", "funnels": 2, "guns": 5, "leader": false, "commissioned": true
-   }, "length": 104, "beam": 10.7, "draught": 3.6, "berth": "B-15, repair basin", "x": 853.6, "z": 1068, "headingDeg": 30.6, "mooring": { "kind": "pier", "with": ["preble", "tracy"], "order": ["cummings", "preble", "tracy"], "side": "outboard to starboard", "note": "Port side to the pier at B-15 with Preble and Tracy outboard, ahead of New Orleans."
+   }, "length": 104, "beam": 10.7, "draught": 3.6, "berth": "B-15, repair basin", "x": 827.6, "z": 1053, "headingDeg": 30.6, "mooring": { "kind": "pier", "with": ["preble", "tracy"], "order": ["cummings", "preble", "tracy"], "side": "outboard to starboard", "note": "Port side to the pier at B-15 with Preble and Tracy outboard, ahead of New Orleans."
    }, "research": { "lat": 21.35549, "lon": -157.95202, "x": 827.6, "z": 1053, "headingDeg": 30.6
    }, "track": [
-    { "t": "10:39:12", "x": 853.6, "z": 1068, "headingDeg": 30.6, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
+    { "t": "10:39:10", "x": 827.6, "z": 1053, "headingDeg": 30.6, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
     },
-    { "t": "10:40:08", "x": 919.8, "z": 956.1, "headingDeg": 30.6, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
+    { "t": "10:40:07", "x": 893.8, "z": 941.1, "headingDeg": 30.6, "speedKn": 3, "straight": true, "note": "goes ahead clear of the berth", "basis": "interpolated"
     },
-    { "t": "10:40:20", "x": 935.8, "z": 904.6, "headingDeg": 13.2, "speedKn": 7.8, "note": "way-point added to pass clear of sicard", "basis": "interpolated"
-    },
-    { "t": "10:40:45", "x": 983.1, "z": 868.3, "headingDeg": 308.8, "speedKn": 9.8, "basis": "interpolated"
+    { "t": "10:40:45", "x": 974.9, "z": 863.6, "headingDeg": 307, "speedKn": 9.8, "basis": "interpolated"
     },
     { "t": "10:42:20", "x": 539.3, "z": 664.3, "headingDeg": 231.7, "speedKn": 9.9, "basis": "interpolated"
     },
@@ -1822,7 +1732,7 @@
    }, "basis": "Berth and nest documented; pier geometry from the 1953 sheet and an assumed numbering of the berths round the piers.", "confidence": "low", "eventConfidence": "low"
   },
   { "id": "preble", "name": "USS Preble", "hull": "DM-20", "side": "us", "type": "DM", "typeName": "light minelayer", "classId": "gen_dm_flush", "className": "Clemson", "options": { "template": "destroyer", "flush": true, "dm": true, "commissioned": true
-   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-15 (outboard of Cummings)", "x": 863.9, "z": 1073.4, "headingDeg": 30.6, "mooring": { "kind": "nest", "with": ["cummings", "tracy"], "order": ["cummings", "preble", "tracy"], "side": "middle", "note": "Under overhaul, machinery dismantled.", "abreast": "starboard of cummings"
+   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-15 (outboard of Cummings)", "x": 838, "z": 1058.4, "headingDeg": 30.6, "mooring": { "kind": "nest", "with": ["cummings", "tracy"], "order": ["cummings", "preble", "tracy"], "side": "middle", "note": "Under overhaul, machinery dismantled.", "abreast": "starboard of cummings"
    }, "research": { "lat": 21.35544, "lon": -157.95192, "x": 838, "z": 1058.5, "headingDeg": 30.6
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:04:05", 0],
@@ -1841,7 +1751,7 @@
    }, "basis": "See Cummings.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "tracy", "name": "USS Tracy", "hull": "DM-19", "side": "us", "type": "DM", "typeName": "light minelayer", "classId": "gen_dm_flush", "className": "Clemson", "options": { "template": "destroyer", "flush": true, "dm": true, "commissioned": true
-   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-15 (outboard of Preble)", "x": 873.4, "z": 1079, "headingDeg": 30.6, "mooring": { "kind": "nest", "with": ["cummings", "preble"], "order": ["cummings", "preble", "tracy"], "side": "outboard", "note": "Under overhaul, guns and machinery dismantled.", "abreast": "starboard of preble"
+   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-15 (outboard of Preble)", "x": 847.5, "z": 1064, "headingDeg": 30.6, "mooring": { "kind": "nest", "with": ["cummings", "preble"], "order": ["cummings", "preble", "tracy"], "side": "outboard", "note": "Under overhaul, guns and machinery dismantled.", "abreast": "starboard of preble"
    }, "research": { "lat": 21.35539, "lon": -157.95183, "x": 847.4, "z": 1064, "headingDeg": 30.6
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:44", 0],
@@ -1860,7 +1770,7 @@
    }, "basis": "See Cummings.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "new_orleans", "name": "USS New Orleans", "hull": "CA-32", "side": "us", "type": "CA", "typeName": "heavy cruiser", "classId": "gen_ca_new_orleans", "className": "New Orleans", "options": { "template": "cruiser", "layout": "new_orleans", "commissioned": true
-   }, "length": 179.2, "beam": 18.8, "draught": 6.9, "berth": "B-16, repair basin", "x": 776.9, "z": 1205.3, "headingDeg": 210.6, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-16 with her engines under repair, on shore power and light."
+   }, "length": 179.2, "beam": 18.8, "draught": 6.9, "berth": "B-16, repair basin", "x": 750.9, "z": 1190.3, "headingDeg": 210.6, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-16 with her engines under repair, on shore power and light."
    }, "research": { "lat": 21.35425, "lon": -157.95276, "x": 750.9, "z": 1190.3, "headingDeg": 210.6
    }, "state": [], "variants": [], "hits": [
     { "t": "09:05:11", "kind": "near_miss", "side": "starboard", "local": [27.5, 0, 53.8], "size": 1, "note": "starboard quarter", "confidence": "medium"
@@ -1881,7 +1791,7 @@
    }, "basis": "Berth documented; placed on the inner half of the pier face across the slip from San Francisco. Bow direction assumed (bow in).", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "san_francisco", "name": "USS San Francisco", "hull": "CA-38", "side": "us", "type": "CA", "typeName": "heavy cruiser", "classId": "gen_ca_new_orleans", "className": "New Orleans", "options": { "template": "cruiser", "layout": "new_orleans", "commissioned": true
-   }, "length": 179.2, "beam": 18.8, "draught": 6.9, "berth": "B-17, repair basin", "x": 785.2, "z": 1237.9, "headingDeg": 213.1, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-17 awaiting docking, machinery opened up, most guns dismounted and ammunition landed."
+   }, "length": 179.2, "beam": 18.8, "draught": 6.9, "berth": "B-17, repair basin", "x": 785.6, "z": 1236.4, "headingDeg": 213.1, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at B-17 awaiting docking, machinery opened up, most guns dismounted and ammunition landed."
    }, "research": { "lat": 21.35382, "lon": -157.9524, "x": 788.2, "z": 1237.9, "headingDeg": 213.1
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:01:37", 0],
@@ -1900,7 +1810,7 @@
    }, "basis": "Berth documented; placed on the inner half of the next pier, across the slip from New Orleans. Bow direction assumed.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pruitt", "name": "USS Pruitt", "hull": "DM-22", "side": "us", "type": "DM", "typeName": "light minelayer", "classId": "gen_dm_flush", "className": "Clemson", "options": { "template": "destroyer", "flush": true, "dm": true, "commissioned": true
-   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-18, repair basin", "x": 934.5, "z": 1002.6, "headingDeg": 213.1, "mooring": { "kind": "pier", "with": ["sicard"], "order": ["pruitt", "sicard"], "side": "sicard outboard", "note": "Under overhaul with Sicard alongside."
+   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-18, repair basin", "x": 870.2, "z": 1110.9, "headingDeg": 213.1, "mooring": { "kind": "pier", "with": ["sicard"], "order": ["pruitt", "sicard"], "side": "sicard outboard", "note": "Under overhaul with Sicard alongside."
    }, "research": { "lat": 21.35494, "lon": -157.95156, "x": 875.4, "z": 1113.9, "headingDeg": 213.1
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:59:17", 0],
@@ -1919,7 +1829,7 @@
    }, "basis": "Berth B-18 documented; placed on the outer half of the pier face.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "sicard", "name": "USS Sicard", "hull": "DM-21", "side": "us", "type": "DM", "typeName": "light minelayer", "classId": "gen_dm_flush", "className": "Clemson", "options": { "template": "destroyer", "flush": true, "dm": true, "commissioned": true
-   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-18 (outboard of Pruitt)", "x": 925.6, "z": 996.2, "headingDeg": 213.1, "mooring": { "kind": "nest", "with": ["pruitt"], "order": ["pruitt", "sicard"], "side": "outboard", "note": "Under overhaul.", "abreast": "starboard of pruitt"
+   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-18 (outboard of Pruitt)", "x": 861.2, "z": 1104.5, "headingDeg": 213.1, "mooring": { "kind": "nest", "with": ["pruitt"], "order": ["pruitt", "sicard"], "side": "outboard", "note": "Under overhaul.", "abreast": "starboard of pruitt"
    }, "research": { "lat": 21.355, "lon": -157.95165, "x": 866, "z": 1107.2, "headingDeg": 213.1
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:59:02", 0],
@@ -1938,7 +1848,7 @@
    }, "basis": "See Pruitt.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "grebe", "name": "USS Grebe", "hull": "AM-43", "side": "us", "type": "AM", "typeName": "minesweeper", "classId": "gen_am_lapwing", "className": "Lapwing", "options": { "template": "small", "layout": "bird", "commissioned": true
-   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "B-19/B-20, repair basin", "x": 982.6, "z": 1152.7, "headingDeg": 206.8, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Under overhaul, guns dismounted."
+   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "B-19/B-20, repair basin", "x": 930.2, "z": 1122.7, "headingDeg": 206.8, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Under overhaul, guns dismounted."
    }, "research": { "lat": 21.35486, "lon": -157.95106, "x": 927.2, "z": 1122.7, "headingDeg": 206.8
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:04:06", 0],
@@ -1957,7 +1867,7 @@
    }, "basis": "In the yard near Schley; exact berth not established.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "schley", "name": "USS Schley", "hull": "DD-103", "side": "us", "type": "DD", "typeName": "destroyer", "classId": "gen_dd_flush", "className": "Wickes", "options": { "template": "destroyer", "flush": true, "commissioned": true
-   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-20, repair basin", "x": 879.5, "z": 1098.7, "headingDeg": 206.8, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Under overhaul, guns dismounted."
+   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "B-20, repair basin", "x": 879.5, "z": 1215.7, "headingDeg": 206.8, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Under overhaul, guns dismounted."
    }, "research": { "lat": 21.35402, "lon": -157.95152, "x": 879.5, "z": 1215.7, "headingDeg": 206.8
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:02:55", 0],
@@ -1976,7 +1886,7 @@
    }, "basis": "Berth B-20 as recalled from her record; placed on the east face of the pier opposite Honolulu.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "honolulu", "name": "USS Honolulu", "hull": "CL-48", "side": "us", "type": "CL", "typeName": "light cruiser", "classId": "gen_cl_brooklyn", "className": "Brooklyn", "options": { "template": "cruiser", "layout": "brooklyn", "twin5": false, "commissioned": true
-   }, "length": 185.4, "beam": 18.8, "draught": 6.6, "berth": "B-21, repair basin", "x": 914.3, "z": 1272.5, "headingDeg": 209.2, "mooring": { "kind": "pier", "with": ["st_louis"], "order": ["honolulu", "st_louis"], "side": "st_louis on honolulu starboard side", "note": "Port side to the pier at B-21, bow in; St. Louis alongside to starboard. Flagship of Cruisers, Battle Force (Rear Adm. H. Fairfax Leary)."
+   }, "length": 185.4, "beam": 18.8, "draught": 6.6, "berth": "B-21, repair basin", "x": 925.1, "z": 1277.7, "headingDeg": 209.2, "mooring": { "kind": "pier", "with": ["st_louis"], "order": ["honolulu", "st_louis"], "side": "st_louis on honolulu starboard side", "note": "Port side to the pier at B-21, bow in; St. Louis alongside to starboard. Flagship of Cruisers, Battle Force (Rear Adm. H. Fairfax Leary)."
    }, "research": { "lat": 21.35346, "lon": -157.95108, "x": 925.1, "z": 1277.7, "headingDeg": 209.2
    }, "state": [
     { "t": "09:20:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
@@ -2001,14 +1911,12 @@
    }, "basis": "Berth, side and nest documented; placed on the east wall of the easternmost slip, which fits port-side-to with the bow in. Pier geometry from the 1953 sheet.", "confidence": "medium", "eventConfidence": "high"
   },
   { "id": "st_louis", "name": "USS St. Louis", "hull": "CL-49", "side": "us", "type": "CL", "typeName": "light cruiser", "classId": "gen_cl_st_louis", "className": "St. Louis", "options": { "template": "cruiser", "layout": "brooklyn", "twin5": true, "commissioned": true
-   }, "length": 185.4, "beam": 18.8, "draught": 6.6, "berth": "B-21 (outboard of Honolulu)", "x": 895.7, "z": 1262, "headingDeg": 209.2, "mooring": { "kind": "nest", "with": ["honolulu"], "order": ["honolulu", "st_louis"], "side": "outboard (west)", "note": "Port side to Honolulu, bow in; two boilers under repair.", "abreast": "starboard of honolulu"
+   }, "length": 185.4, "beam": 18.8, "draught": 6.6, "berth": "B-21 (outboard of Honolulu)", "x": 906.5, "z": 1267.2, "headingDeg": 209.2, "mooring": { "kind": "nest", "with": ["honolulu"], "order": ["honolulu", "st_louis"], "side": "outboard (west)", "note": "Port side to Honolulu, bow in; two boilers under repair.", "abreast": "starboard of honolulu"
    }, "research": { "lat": 21.35355, "lon": -157.95125, "x": 907.5, "z": 1267.8, "headingDeg": 209.2
    }, "track": [
-    { "t": "09:31:00", "x": 895.7, "z": 1262, "headingDeg": 209.2, "speedKn": 0, "astern": true, "note": "Backs out of the slip, parting a steel cable to the dredge in her way.", "basis": "documented"
+    { "t": "09:31:00", "x": 906.5, "z": 1267.2, "headingDeg": 209.2, "speedKn": 0, "astern": true, "note": "Backs out of the slip, parting a steel cable to the dredge in her way.", "basis": "documented"
     },
-    { "t": "09:36:00", "x": 991.4, "z": 1072, "headingDeg": 209.2, "speedKn": 1.7, "astern": true, "note": "Backing clear of the piers.", "basis": "estimated"
-    },
-    { "t": "09:38:48", "x": 1053.6, "z": 931.3, "headingDeg": 241.2, "speedKn": 1.8, "note": "way-point added to pass clear of pruitt", "basis": "interpolated"
+    { "t": "09:36:00", "x": 995.7, "z": 1074, "headingDeg": 209.2, "speedKn": 1.7, "astern": true, "note": "Backing clear of the piers.", "basis": "estimated"
     },
     { "t": "09:40:00", "x": 1016.4, "z": 863.6, "headingDeg": 250, "speedKn": 4.2, "note": "Swings to port in the mouth of Southeast Loch and goes ahead.", "basis": "estimated"
     },
@@ -2054,20 +1962,20 @@
    }, "basis": "Outboard of Honolulu.", "confidence": "medium", "eventConfidence": "medium"
   },
   { "id": "bagley", "name": "USS Bagley", "hull": "DD-386", "side": "us", "type": "DD", "typeName": "destroyer", "classId": "gen_dd_bagley", "className": "Bagley", "options": { "template": "destroyer", "funnels": 1, "guns": 4, "leader": false, "commissioned": true
-   }, "length": 104, "beam": 10.8, "draught": 3.6, "berth": "B-22, Navy Yard quay wall", "x": 1064, "z": 1201.3, "headingDeg": 119, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Starboard side to the quay wall on the south-west side of Southeast Loch for repairs to a bilge keel. The torpedo planes passed close along her port side."
+   }, "length": 104, "beam": 10.8, "draught": 3.6, "berth": "B-22, Navy Yard quay wall", "x": 1054.2, "z": 1216.4, "headingDeg": 119, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Starboard side to the quay wall on the south-west side of Southeast Loch for repairs to a bilge keel. The torpedo planes passed close along her port side."
    }, "research": { "lat": 21.35399, "lon": -157.94985, "x": 1052.7, "z": 1219, "headingDeg": 119
    }, "track": [
-    { "t": "09:40:00", "x": 1064, "z": 1201.3, "headingDeg": 119, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
+    { "t": "09:40:00", "x": 1054.2, "z": 1216.4, "headingDeg": 119, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
     },
-    { "t": "09:40:20", "x": 1052, "z": 1143.5, "headingDeg": 75, "speedKn": 10, "basis": "interpolated"
+    { "t": "09:40:20", "x": 1017.5, "z": 1116.5, "headingDeg": 75, "speedKn": 10, "basis": "interpolated"
     },
     { "t": "09:41:10", "x": 974.9, "z": 863.6, "headingDeg": 325, "speedKn": 9.8, "basis": "interpolated"
     },
-    { "t": "09:41:40", "x": 866.1, "z": 801.8, "headingDeg": 283.3, "speedKn": 10.6, "note": "way-point added to pass clear of st_louis", "basis": "interpolated"
+    { "t": "09:41:40", "x": 869.4, "z": 804.3, "headingDeg": 283.3, "speedKn": 10.6, "note": "way-point added to pass clear of st_louis", "basis": "interpolated"
     },
-    { "t": "09:41:55", "x": 748.2, "z": 817.1, "headingDeg": 267.6, "speedKn": 11.4, "note": "way-point added to pass clear of st_louis", "basis": "interpolated"
+    { "t": "09:41:55", "x": 778.4, "z": 805.7, "headingDeg": 267.6, "speedKn": 11.5, "note": "way-point added to pass clear of st_louis", "basis": "interpolated"
     },
-    { "t": "09:42:08", "x": 646.5, "z": 816.3, "headingDeg": 255.9, "speedKn": 11.6, "note": "way-point added to pass clear of st_louis", "basis": "interpolated"
+    { "t": "09:42:08", "x": 662.8, "z": 811.2, "headingDeg": 255.9, "speedKn": 12.2, "note": "way-point added to pass clear of st_louis", "basis": "interpolated"
     },
     { "t": "09:42:45", "x": 539.3, "z": 664.3, "headingDeg": 231.7, "speedKn": 9.9, "basis": "interpolated"
     },
@@ -2119,7 +2027,7 @@
    }, "basis": "Berth and side documented; quay wall bearing (119) from the 1953 sheet; distance along the wall assumed.", "confidence": "medium", "eventConfidence": "medium"
   },
   { "id": "ontario", "name": "USS Ontario", "hull": "AT-13", "side": "us", "type": "AT", "typeName": "fleet tug", "classId": "gen_at_sonoma", "className": "Sonoma", "options": { "template": "small", "layout": "bird", "commissioned": true
-   }, "length": 56.4, "beam": 10.4, "draught": 3.2, "berth": "Navy Yard (berth not established)", "x": 824.2, "z": 1346.2, "headingDeg": 30, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "In the Navy Yard under overhaul."
+   }, "length": 56.4, "beam": 10.4, "draught": 3.2, "berth": "Navy Yard (berth not established)", "x": 727, "z": 1286.6, "headingDeg": 30, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "In the Navy Yard under overhaul."
    }, "research": { "lat": 21.35338, "lon": -157.95299, "x": 727, "z": 1286.6, "headingDeg": 30
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:42", 0],
@@ -2160,7 +2068,7 @@
    }, "basis": "On the line of the north-west berths (through the 1953 pier heads at F-9, F-10 and F-12/13, bearing 050.6), 29 m outboard of the memorial anchor 21.3688, -157.9624. The wreck itself was rolled and dragged inshore in 1944, so the 1941 berth lay a little outboard of where the hull is now (+/-40 m).", "confidence": "medium", "eventConfidence": "medium"
   },
   { "id": "raleigh", "name": "USS Raleigh", "hull": "CL-7", "side": "us", "type": "CL", "typeName": "light cruiser", "classId": "gen_cl_omaha", "className": "Omaha", "options": { "template": "cruiser", "layout": "omaha", "commissioned": true
-   }, "length": 169.4, "beam": 16.9, "draught": 5, "berth": "F-12", "x": -106, "z": -577.4, "headingDeg": 50.6, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to the F-12 quays, bow north-east, ahead of Utah."
+   }, "length": 169.4, "beam": 16.9, "draught": 5, "berth": "F-12", "x": -98.5, "z": -568, "headingDeg": 50.6, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to the F-12 quays, bow north-east, ahead of Utah."
    }, "research": { "lat": 21.37013, "lon": -157.96095, "x": -98.5, "z": -568, "headingDeg": 50.6
    }, "state": [
     { "t": "07:56:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "basis": "interpolated"
@@ -2193,16 +2101,16 @@
    }, "basis": "South-west half of the long F-12/F-13 pier of the 1953 sheet; the 1941 quays are assumed to have stood on the same line.", "confidence": "medium", "eventConfidence": "high"
   },
   { "id": "detroit", "name": "USS Detroit", "hull": "CL-8", "side": "us", "type": "CL", "typeName": "light cruiser", "classId": "gen_cl_omaha", "className": "Omaha", "options": { "template": "cruiser", "layout": "omaha", "commissioned": true
-   }, "length": 169.4, "beam": 16.9, "draught": 5, "berth": "F-13", "x": 58.6, "z": -700.2, "headingDeg": 50.6, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to the F-13 quays, bow north-east, ahead of Raleigh. Flagship of Destroyers, Battle Force (Rear Adm. Milo F. Draemel)."
+   }, "length": 169.4, "beam": 16.9, "draught": 5, "berth": "F-13", "x": 61.2, "z": -698.7, "headingDeg": 50.6, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to the F-13 quays, bow north-east, ahead of Raleigh. Flagship of Destroyers, Battle Force (Rear Adm. Milo F. Draemel)."
    }, "research": { "lat": 21.37131, "lon": -157.95941, "x": 61.2, "z": -698.7, "headingDeg": 50.6
    }, "track": [
-    { "t": "10:10:00", "x": 58.6, "z": -700.2, "headingDeg": 50.6, "speedKn": 0, "note": "Under way by the record (10:10); shown clearing the berth at 10:14 so that the generated track does not run through another ship.", "basis": "estimated"
+    { "t": "10:10:00", "x": 61.2, "z": -698.7, "headingDeg": 50.6, "speedKn": 0, "note": "Under way by the record (10:10); shown clearing the berth at 10:14 so that the generated track does not run through another ship.", "basis": "estimated"
     },
-    { "t": "10:14:00", "x": 58.6, "z": -700.2, "headingDeg": 50.6, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
+    { "t": "10:14:00", "x": 61.2, "z": -698.7, "headingDeg": 50.6, "speedKn": 0, "note": "Under way.", "basis": "interpolated"
     },
-    { "t": "10:14:15", "x": -3.9, "z": -776.1, "headingDeg": 34.1, "speedKn": 15.3, "basis": "interpolated"
+    { "t": "10:14:15", "x": -2.1, "z": -775.1, "headingDeg": 34.1, "speedKn": 15.3, "basis": "interpolated"
     },
-    { "t": "10:14:45", "x": -228.4, "z": -841.6, "headingDeg": 1.1, "speedKn": 13.5, "basis": "interpolated"
+    { "t": "10:14:45", "x": -228.2, "z": -841.5, "headingDeg": 1.1, "speedKn": 13.5, "basis": "interpolated"
     },
     { "t": "10:15:45", "x": -580.8, "z": -620, "headingDeg": 295.1, "speedKn": 14, "basis": "interpolated"
     },
@@ -2262,7 +2170,7 @@
    }, "basis": "North-east half of the F-12/F-13 pier of the 1953 sheet.", "confidence": "medium", "eventConfidence": "medium"
   },
   { "id": "tangier", "name": "USS Tangier", "hull": "AV-8", "side": "us", "type": "AV", "typeName": "seaplane tender", "classId": "gen_av_tangier", "className": "Tangier (C3)", "options": { "template": "auxiliary", "layout": "tender", "crane": true, "commissioned": true
-   }, "length": 150, "beam": 21.2, "draught": 6.4, "berth": "F-10", "x": -457.6, "z": -290.6, "headingDeg": 50.6, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to F-10, bow north-east, astern of Utah."
+   }, "length": 150, "beam": 21.2, "draught": 6.4, "berth": "F-10", "x": -450.1, "z": -281.2, "headingDeg": 50.6, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to F-10, bow north-east, astern of Utah."
    }, "research": { "lat": 21.36754, "lon": -157.96434, "x": -450.1, "z": -281.2, "headingDeg": 50.6
    }, "state": [], "variants": [], "hits": [
     { "t": "08:00:19", "kind": "near_miss", "side": "port", "local": [-34.4, 0, 0], "size": 1, "note": "close aboard", "confidence": "medium", "basis": "interpolated"
@@ -3877,7 +3785,7 @@
    }, "basis": "Placed 170 m from X-5 by assumption.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "thornton", "name": "USS Thornton", "hull": "AVD-11", "side": "us", "type": "AVD", "typeName": "seaplane tender (destroyer)", "classId": "gen_avd_flush", "className": "Clemson", "options": { "template": "destroyer", "flush": true, "funnels": 2, "gun": "3in50", "commissioned": true
-   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "S-1, Submarine Base", "x": 1652.7, "z": 1073.7, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at the Submarine Base."
+   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "S-1, Submarine Base", "x": 1667.7, "z": 1102.1, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at the Submarine Base."
    }, "research": { "lat": 21.3551, "lon": -157.94392, "x": 1667.7, "z": 1096.1, "headingDeg": 75.4
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:18", 0],
@@ -3896,7 +3804,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "hulbert", "name": "USS Hulbert", "hull": "AVD-6", "side": "us", "type": "AVD", "typeName": "seaplane tender (destroyer)", "classId": "gen_avd_flush", "className": "Clemson", "options": { "template": "destroyer", "flush": true, "funnels": 2, "gun": "3in50", "commissioned": true
-   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "S-3, Submarine Base", "x": 1646.1, "z": 1062.1, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at the Submarine Base."
+   }, "length": 95.8, "beam": 9.4, "draught": 3, "berth": "S-3, Submarine Base", "x": 1671.9, "z": 1151.5, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at the Submarine Base."
    }, "research": { "lat": 21.3546, "lon": -157.94388, "x": 1671.9, "z": 1151.5, "headingDeg": 75.4
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:59:48", 0],
@@ -3915,7 +3823,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "tautog", "name": "USS Tautog", "hull": "SS-199", "side": "us", "type": "SS", "typeName": "submarine", "classId": "gen_ss_tambor", "className": "Tambor", "options": { "template": "submarine", "bigGun": false, "commissioned": true
-   }, "length": 93.6, "beam": 8.3, "draught": 4.6, "berth": "Submarine Base, pier 2", "x": 1646.1, "z": 1050.2, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside a finger pier, bow in, back from patrol on 5 December."
+   }, "length": 93.6, "beam": 8.3, "draught": 4.6, "berth": "Submarine Base, pier 2", "x": 1677.1, "z": 1169.2, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside a finger pier, bow in, back from patrol on 5 December."
    }, "research": { "lat": 21.35444, "lon": -157.94383, "x": 1677.1, "z": 1169.2, "headingDeg": 75.4
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:11", 0],
@@ -3934,7 +3842,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "narwhal", "name": "USS Narwhal", "hull": "SS-167", "side": "us", "type": "SS", "typeName": "submarine", "classId": "gen_ss_narwhal", "className": "Narwhal", "options": { "template": "submarine", "bigGun": true, "commissioned": true
-   }, "length": 113, "beam": 10.1, "draught": 4.6, "berth": "Submarine Base", "x": 1740.7, "z": 1282.6, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside a finger pier."
+   }, "length": 113, "beam": 10.1, "draught": 4.6, "berth": "Submarine Base", "x": 1687.5, "z": 1199.1, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside a finger pier."
    }, "research": { "lat": 21.35417, "lon": -157.94373, "x": 1687.5, "z": 1199.1, "headingDeg": 75.4
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:01", 0],
@@ -3953,7 +3861,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "dolphin", "name": "USS Dolphin", "hull": "SS-169", "side": "us", "type": "SS", "typeName": "submarine", "classId": "gen_ss_dolphin", "className": "Dolphin", "options": { "template": "submarine", "bigGun": false, "commissioned": true
-   }, "length": 97.3, "beam": 8.5, "draught": 4.6, "berth": "Submarine Base", "x": 1691.6, "z": 1276.8, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside a finger pier."
+   }, "length": 97.3, "beam": 8.5, "draught": 4.6, "berth": "Submarine Base", "x": 1688.6, "z": 1211.6, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside a finger pier."
    }, "research": { "lat": 21.35401, "lon": -157.94369, "x": 1691.6, "z": 1216.8, "headingDeg": 75.4
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:57:58", 0],
@@ -3972,18 +3880,18 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "widgeon", "name": "USS Widgeon", "hull": "ASR-1", "side": "us", "type": "ASR", "typeName": "submarine rescue vessel", "classId": "gen_asr_lapwing", "className": "Lapwing", "options": { "template": "small", "layout": "bird", "commissioned": true
-   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "Submarine Base", "x": 1714.2, "z": 1303.4, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at the Submarine Base."
+   }, "length": 57.3, "beam": 10.8, "draught": 3, "berth": "Submarine Base", "x": 1699.9, "z": 1239, "headingDeg": 75.4, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside at the Submarine Base."
    }, "research": { "lat": 21.35381, "lon": -157.94361, "x": 1699.9, "z": 1239, "headingDeg": 75.4
    }, "track": [
-    { "t": "09:31:56", "x": 1714.2, "z": 1303.4, "headingDeg": 75.4, "speedKn": 0, "note": "Under way for Battleship Row with divers and rescue gear. Time approximate.", "basis": "estimated"
+    { "t": "09:32:26", "x": 1699.9, "z": 1239, "headingDeg": 75.4, "speedKn": 0, "note": "Under way for Battleship Row with divers and rescue gear. Time approximate.", "basis": "estimated"
     },
-    { "t": "09:36:02", "x": 1644.9, "z": 1321.5, "headingDeg": 75.4, "speedKn": 3, "astern": true, "straight": true, "note": "backs clear of the berth", "basis": "interpolated"
+    { "t": "09:36:22", "x": 1630.6, "z": 1257, "headingDeg": 75.4, "speedKn": 3, "astern": true, "straight": true, "note": "backs clear of the berth", "basis": "interpolated"
     },
-    { "t": "09:39:00", "x": 1510.1, "z": 1246.1, "headingDeg": 300, "speedKn": 1.2, "note": "Clear of the piers.", "basis": "estimated"
+    { "t": "09:39:00", "x": 1503.9, "z": 1217.9, "headingDeg": 300, "speedKn": 1.2, "note": "Clear of the piers.", "basis": "estimated"
     },
     { "t": "09:50:00", "x": 1130.5, "z": 1040.8, "headingDeg": 300, "speedKn": 1.3, "basis": "estimated"
     },
-    { "t": "10:10:00", "x": 758.9, "z": 380, "headingDeg": 50, "speedKn": 0, "note": "Alongside the capsized Oklahoma for rescue work; later to California and Nevada. (placed alongside oklahoma)", "basis": "estimated"
+    { "t": "10:10:00", "x": 749.9, "z": 368.7, "headingDeg": 50, "speedKn": 0, "note": "Alongside the capsized Oklahoma for rescue work; later to California and Nevada.", "basis": "estimated"
     } ], "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:59:04", 0],
     ["08:00:24", 0.45],
@@ -4020,7 +3928,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pelias", "name": "USS Pelias", "hull": "AS-14", "side": "us", "type": "AS", "typeName": "submarine tender", "classId": "gen_as_tangier", "className": "Tangier (C3)", "options": { "template": "auxiliary", "layout": "tender", "commissioned": true
-   }, "length": 150, "beam": 21.2, "draught": 6.6, "berth": "Submarine Base quay", "x": 1863.7, "z": 819, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside the Submarine Base quay north of the finger piers."
+   }, "length": 150, "beam": 21.2, "draught": 6.6, "berth": "Submarine Base quay", "x": 1875.2, "z": 818.4, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Alongside the Submarine Base quay north of the finger piers."
    }, "research": { "lat": 21.35769, "lon": -157.94192, "x": 1875.2, "z": 809.4, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:59:26", 0],
@@ -4039,7 +3947,7 @@
    }, "basis": "The four finger piers on the east side of Southeast Loch are digitised from the 1953 USGS sheet and identified with the 1941 Submarine Base piers because the torpedo planes passed about 100 yd astern of the boats there. Which ship lay at which pier and on which side is not established: the assignment here is a plausible arrangement, not a record.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_20", "name": "PT-20", "hull": "PT-20", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1877.2, "z": 712.6, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1902.9, "z": 756.7, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35854, "lon": -157.94112, "x": 1958.1, "z": 715.3, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:00:35", 0],
@@ -4058,7 +3966,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_21", "name": "PT-21", "hull": "PT-21", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1865.3, "z": 713.6, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1877.4, "z": 713.5, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35872, "lon": -157.94096, "x": 1974.7, "z": 695.3, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:45", 0],
@@ -4077,7 +3985,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_22", "name": "PT-22", "hull": "PT-22", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1870.7, "z": 736, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1887.6, "z": 746.9, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.3589, "lon": -157.9408, "x": 1991.3, "z": 675.4, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:45", 0],
@@ -4096,7 +4004,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_23", "name": "PT-23", "hull": "PT-23", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1883.4, "z": 764.5, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1891.2, "z": 754.9, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35858, "lon": -157.94118, "x": 1951.9, "z": 710.8, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:01:56", 0],
@@ -4115,7 +4023,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_24", "name": "PT-24", "hull": "PT-24", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1875.7, "z": 756, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1876.3, "z": 740, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35877, "lon": -157.94102, "x": 1968.5, "z": 689.8, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["07:58:44", 0],
@@ -4134,7 +4042,7 @@
    }, "basis": "Motor Torpedo Boat Squadron One: six boats at the Submarine Base; exact spot assumed. ", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_25", "name": "PT-25", "hull": "PT-25", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1858.1, "z": 737.7, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "Submarine Base (alongside barge YR-20)", "x": 1866.9, "z": 713.5, "headingDeg": 39.3, "mooring": { "kind": "pier", "with": [], "order": null, "side": null, "note": "Moored at the Submarine Base beside the squadron's tender barge."
    }, "research": { "lat": 21.35895, "lon": -157.94086, "x": 1985.1, "z": 669.9, "headingDeg": 39.3
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:00:10", 0],
@@ -4303,143 +4211,139 @@
     },
     { "t": "08:45:00", "x": 1110.8, "z": 27.7, "headingDeg": 320, "speedKn": 0.5, "note": "Lines to Vestal; hauls her bow away from Arizona.", "basis": "estimated"
     },
+    { "t": "08:50:35", "x": 1199.1, "z": 70.5, "headingDeg": 233.1, "speedKn": 0.6, "note": "way-point added to pass clear of vestal", "basis": "interpolated"
+    },
     { "t": "08:51:00", "x": 1192.7, "z": 74.2, "headingDeg": 232, "speedKn": 3.1, "note": "Lets go.", "basis": "estimated"
     },
     { "t": "08:55:00", "x": 902.3, "z": 318.9, "headingDeg": 232, "speedKn": 3.3, "note": "Sent to 1010 Dock.", "basis": "estimated"
     },
-    { "t": "09:00:53", "x": 506.3, "z": 890, "headingDeg": 162.9, "speedKn": 3.6, "note": "way-point added to pass clear of jarvis", "basis": "interpolated"
+    { "t": "09:04:35", "x": 358.6, "z": 1136.3, "headingDeg": 123.1, "speedKn": 1.1, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:04:38", "x": 351.1, "z": 1132.4, "headingDeg": 123.1, "speedKn": 1.1, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:05:00", "x": 352, "z": 1145.9, "headingDeg": 122.5, "speedKn": 0.3, "note": "pushing on Oglala's outboard side as she is moved astern of Helena", "basis": "interpolated"
     },
-    { "t": "09:05:00", "x": 345.3, "z": 1140.8, "headingDeg": 122.5, "speedKn": 0.3, "note": "pushing on Oglala's outboard side as she is moved astern of Helena", "basis": "interpolated"
+    { "t": "09:05:28", "x": 352.3, "z": 1144.4, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:05:28", "x": 345.8, "z": 1139.4, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:06:00", "x": 355.3, "z": 1138.6, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:06:00", "x": 349, "z": 1133.4, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:06:28", "x": 356.9, "z": 1134.9, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:06:28", "x": 350.8, "z": 1129.7, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:07:00", "x": 358.6, "z": 1131.1, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:07:00", "x": 352.7, "z": 1125.8, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:07:28", "x": 360.3, "z": 1127.4, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:07:28", "x": 354.5, "z": 1122, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:08:00", "x": 362.2, "z": 1123.1, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:08:00", "x": 356.6, "z": 1117.7, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:08:28", "x": 364, "z": 1119.3, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:08:28", "x": 358.5, "z": 1113.9, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:09:00", "x": 366, "z": 1114.8, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:09:00", "x": 360.7, "z": 1109.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:09:28", "x": 367.8, "z": 1111, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:09:28", "x": 362.6, "z": 1105.6, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:10:00", "x": 369.9, "z": 1106.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:10:00", "x": 364.9, "z": 1101.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:10:28", "x": 371.7, "z": 1102.7, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:10:28", "x": 366.8, "z": 1097.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:11:00", "x": 373.7, "z": 1098.6, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:11:00", "x": 368.8, "z": 1093.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:11:20", "x": 375.2, "z": 1095.7, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:11:20", "x": 370.3, "z": 1090.6, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:12:00", "x": 377.4, "z": 1091.1, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:12:00", "x": 372.6, "z": 1086.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:12:25", "x": 379.4, "z": 1087.3, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:12:25", "x": 374.5, "z": 1082.6, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:13:00", "x": 381.3, "z": 1083.6, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:13:00", "x": 376.4, "z": 1079.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:13:25", "x": 383.1, "z": 1080.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:13:25", "x": 378.1, "z": 1075.9, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:14:00", "x": 385.1, "z": 1076.6, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:14:00", "x": 380, "z": 1072.6, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:14:28", "x": 386.8, "z": 1073.6, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:14:28", "x": 381.5, "z": 1070, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:15:00", "x": 388.5, "z": 1070.7, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:15:00", "x": 383, "z": 1067.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:15:25", "x": 390, "z": 1068.3, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:15:25", "x": 384.3, "z": 1065.4, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:16:00", "x": 391.9, "z": 1065.7, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:16:00", "x": 385.9, "z": 1063, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:16:28", "x": 393.7, "z": 1063.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:16:28", "x": 387.5, "z": 1060.8, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:17:00", "x": 395.7, "z": 1061.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:17:00", "x": 389.1, "z": 1058.4, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:17:28", "x": 397.5, "z": 1059.3, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:17:28", "x": 390.6, "z": 1056.4, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:18:00", "x": 399.6, "z": 1057.3, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:18:00", "x": 392.4, "z": 1054.1, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:18:28", "x": 401.5, "z": 1055.7, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:18:28", "x": 393.9, "z": 1052.1, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:19:00", "x": 403.5, "z": 1054, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:19:00", "x": 395.6, "z": 1050.1, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:19:15", "x": 404.7, "z": 1053, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:19:15", "x": 396.5, "z": 1048.9, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:20:00", "x": 407.4, "z": 1050.8, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:20:00", "x": 398.8, "z": 1046.3, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:20:25", "x": 409.4, "z": 1049.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:20:25", "x": 400.4, "z": 1044.3, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:21:00", "x": 411.4, "z": 1047.6, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:21:00", "x": 402.1, "z": 1042.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:21:25", "x": 413.4, "z": 1046, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:21:25", "x": 403.7, "z": 1040.6, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:22:00", "x": 415.5, "z": 1044.3, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:22:00", "x": 405.4, "z": 1038.7, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:22:28", "x": 417.4, "z": 1042.6, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:22:28", "x": 406.9, "z": 1037.1, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:23:00", "x": 419.3, "z": 1040.9, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:23:00", "x": 408.5, "z": 1035.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:23:25", "x": 420.7, "z": 1039.3, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:23:25", "x": 409.8, "z": 1034.1, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:24:00", "x": 421.7, "z": 1036.9, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:24:00", "x": 411.4, "z": 1032.4, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:24:28", "x": 422.2, "z": 1035.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:24:28", "x": 412.6, "z": 1031.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:25:00", "x": 424, "z": 1034.7, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:25:00", "x": 413.9, "z": 1029.9, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:25:28", "x": 426.3, "z": 1034.7, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:25:28", "x": 415, "z": 1028.8, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:26:00", "x": 429.2, "z": 1035, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:26:00", "x": 416.1, "z": 1027.7, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:26:28", "x": 432.1, "z": 1035.4, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:26:28", "x": 417, "z": 1026.9, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:27:00", "x": 435.2, "z": 1035.8, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:27:00", "x": 417.9, "z": 1026, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:27:15", "x": 437, "z": 1036.1, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:27:15", "x": 418.4, "z": 1025.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:28:00", "x": 441.2, "z": 1036.9, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:28:00", "x": 419.3, "z": 1024.6, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:28:30", "x": 443.9, "z": 1037.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:28:33", "x": 419.9, "z": 1024.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:29:00", "x": 446.1, "z": 1037.9, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:29:00", "x": 420.2, "z": 1023.8, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:30:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:30:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:31:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:31:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:31:25", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:31:25", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:32:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:32:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:32:33", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:32:33", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:33:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:33:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:33:35", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:33:35", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:34:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:34:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:35:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:35:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:36:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:36:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:36:30", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
     },
-    { "t": "09:36:30", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.5, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
+    { "t": "09:37:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
     },
-    { "t": "09:37:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0.3, "basis": "interpolated"
+    { "t": "09:38:00", "x": 447.6, "z": 1038.2, "headingDeg": 122.5, "speedKn": 0, "note": "(placed alongside oglala)", "basis": "interpolated"
     },
-    { "t": "09:38:00", "x": 420.5, "z": 1023.5, "headingDeg": 122.5, "speedKn": 0, "note": "(placed alongside oglala)", "basis": "interpolated"
-    },
-    { "t": "09:38:48", "x": 417.1, "z": 1030.9, "headingDeg": 162.4, "speedKn": 0.6, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
-    },
-    { "t": "09:39:23", "x": 419, "z": 1043.2, "headingDeg": 204.2, "speedKn": 0.8, "note": "way-point added to pass clear of oglala", "basis": "interpolated"
-    },
-    { "t": "09:40:00", "x": 411.7, "z": 1050.9, "headingDeg": 230, "speedKn": 6.2, "note": "Released; ordered to Nevada.", "basis": "estimated"
+    { "t": "09:40:00", "x": 424.2, "z": 1061.8, "headingDeg": 230, "speedKn": 6.2, "note": "Released; ordered to Nevada.", "basis": "estimated"
     },
     { "t": "09:45:00", "x": -518.6, "z": 1240.1, "headingDeg": 240, "speedKn": 3.3, "basis": "estimated"
     },
@@ -4570,9 +4474,9 @@
     },
     { "t": "08:24:00", "x": 982.2, "z": 242.5, "headingDeg": 50, "speedKn": 0.7, "basis": "estimated"
     },
-    { "t": "08:26:30", "x": 990.8, "z": 188.8, "headingDeg": 16.1, "speedKn": 0.8, "note": "way-point added to pass clear of hoga", "basis": "interpolated"
+    { "t": "08:26:25", "x": 988.7, "z": 189.1, "headingDeg": 18, "speedKn": 0.9, "note": "way-point added to pass clear of hoga", "basis": "interpolated"
     },
-    { "t": "08:30:00", "x": 972.3, "z": 130, "headingDeg": 320, "speedKn": 0, "note": "Off Arizona's bow; driven back by the fire. Then to West Virginia and later California. (placed alongside west_virginia)", "basis": "estimated"
+    { "t": "08:30:00", "x": 966.6, "z": 122.9, "headingDeg": 320, "speedKn": 0, "note": "Off Arizona's bow; driven back by the fire. Then to West Virginia and later California.", "basis": "estimated"
     } ], "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": { "killed": 0, "wounded": 0
    }, "fate": "Undamaged.", "info": { "commander": null, "mooring": "Yard tug.", "paint": "Yard-craft finish, not verified (dark hull, grey or buff upperworks)."
    }, "basis": "Start position assumed. First tug at Arizona according to her record; way-points estimated.", "confidence": "low", "eventConfidence": "medium"
@@ -4845,7 +4749,7 @@
    }, "basis": "Not in Pearl Harbor; listed for completeness. Position approximate.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_27", "name": "PT-27", "hull": "PT-27", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.9, "z": 1050.2, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.6, "z": 1055.1, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
    }, "research": { "lat": 21.35578, "lon": -157.9524, "x": 788.2, "z": 1020.9, "headingDeg": 210.4
    }, "attach": { "to": "ramapo", "local": [-0.1, 6, 44.9], "headingOffset": 0
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
@@ -4865,7 +4769,7 @@
    }, "basis": "Carried on Ramapo: position is a point on her deck.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_29", "name": "PT-29", "hull": "PT-29", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.9, "z": 1050.2, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.6, "z": 1055.1, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
    }, "research": { "lat": 21.35555, "lon": -157.95255, "x": 772.7, "z": 1046.3, "headingDeg": 210.4
    }, "attach": { "to": "ramapo", "local": [0.4, 6, 15.2], "headingOffset": 0
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
@@ -4885,7 +4789,7 @@
    }, "basis": "Carried on Ramapo: position is a point on her deck.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_30", "name": "PT-30", "hull": "PT-30", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.9, "z": 1050.2, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.6, "z": 1055.1, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
    }, "research": { "lat": 21.35531, "lon": -157.95269, "x": 758.2, "z": 1072.9, "headingDeg": 210.4
    }, "attach": { "to": "ramapo", "local": [-0.5, 6, -15.1], "headingOffset": 0
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
@@ -4905,7 +4809,7 @@
    }, "basis": "Carried on Ramapo: position is a point on her deck.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_42", "name": "PT-42", "hull": "PT-42", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.9, "z": 1050.2, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the deck of Ramapo, B-12", "x": 757.6, "z": 1055.1, "headingDeg": 210.4, "mooring": { "kind": "cargo", "with": ["ramapo"], "order": null, "side": null, "note": "Hoisted aboard Ramapo as deck cargo for the Philippines, in cradles."
    }, "research": { "lat": 21.35508, "lon": -157.95284, "x": 742.6, "z": 1098.4, "headingDeg": 210.4
    }, "attach": { "to": "ramapo", "local": [0, 6, -45], "headingOffset": 0
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
@@ -4925,9 +4829,9 @@
    }, "basis": "Carried on Ramapo: position is a point on her deck.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_26", "name": "PT-26", "hull": "PT-26", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the pier beside Ramapo, B-12", "x": 793.4, "z": 1052.1, "headingDeg": 210.4, "mooring": { "kind": "ashore", "with": [], "order": null, "side": null, "note": "In a cradle on the pier, waiting to be lifted aboard Ramapo."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the pier beside Ramapo, B-12", "x": 792.6, "z": 1048.5, "headingDeg": 210.4, "mooring": { "kind": "ashore", "with": [], "order": null, "side": null, "note": "In a cradle on the pier, waiting to be lifted aboard Ramapo."
    }, "research": { "lat": 21.35549, "lon": -157.95236, "x": 792.4, "z": 1053, "headingDeg": 210.4
-   }, "y": 2.52, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
+   }, "y": 4.41, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:03:54", 0],
     ["08:05:14", 0.45],
     ["08:08:14", 0.8],
@@ -4944,9 +4848,9 @@
    }, "basis": "On the pier at B-12; exact spot assumed.", "confidence": "low", "eventConfidence": "medium"
   },
   { "id": "pt_28", "name": "PT-28", "hull": "PT-28", "side": "us", "type": "PT", "typeName": "motor torpedo boat", "classId": "gen_pt_elco_77_ft", "className": "Elco 77 ft", "options": { "template": "pt", "commissioned": true
-   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the pier beside Ramapo, B-12", "x": 773.2, "z": 1077.9, "headingDeg": 210.4, "mooring": { "kind": "ashore", "with": [], "order": null, "side": null, "note": "In a cradle on the pier, waiting to be lifted aboard Ramapo."
+   }, "length": 23.5, "beam": 6.1, "draught": 1.3, "berth": "on the pier beside Ramapo, B-12", "x": 768.9, "z": 1082.8, "headingDeg": 210.4, "mooring": { "kind": "ashore", "with": [], "order": null, "side": null, "note": "In a cradle on the pier, waiting to be lifted aboard Ramapo."
    }, "research": { "lat": 21.35518, "lon": -157.95255, "x": 772.7, "z": 1087.3, "headingDeg": 210.4
-   }, "y": 2.4, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
+   }, "y": 3.69, "state": [], "variants": [], "hits": [], "fires": [], "aa": [
     ["08:04:19", 0],
     ["08:05:39", 0.45],
     ["08:08:39", 0.8],

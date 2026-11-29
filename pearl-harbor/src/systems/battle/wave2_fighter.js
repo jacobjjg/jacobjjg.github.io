@@ -34,8 +34,11 @@ export function buildFighters(W, g) {
         // Hills stand north and west of Bellows: a left-hand racetrack over the field, the beach and Waimanalo Bay, flown slowly
         // enough to stay inside it: run in from the sea, climbing left turn, downwind offshore, left again onto the run-in.
         const P = F.pattern;
-        if (nBellows === 1 && i === 2) { ln = S.bellows.find((l) => l.t); whiteman = true; }
-        bishop = nBellows === 1 && i === 3;
+        // research order: Whiteman is caught lifting off about 09:05-09:06, Bishop is chased out to sea about 09:07-09:08.
+        // A circuit of the racetrack takes about two minutes: the fourth aircraft's FIRST pass is the one down the runway
+        // that catches Whiteman, and the third aircraft, coming off its second pass, finds Bishop heading out over the water.
+        if (nBellows === 0 && i === 3) { ln = S.bellows.find((l) => l.t); whiteman = true; }
+        bishop = nBellows === 2 && i === 2;
         const u = [hdgX(ln.bearing), hdgZ(ln.bearing)], nl = [hdgX(ln.bearing - 90), hdgZ(ln.bearing - 90)];
         const jx = 240 * (W.rnd(m.id, 'bx' + n) - 0.5), jz = 240 * (W.rnd(m.id, 'bz' + n) - 0.5);
         if (nBellows === 0) for (const q of F.transit || []) b.goto([q.x, q.alt, q.z], { alt: q.alt });      // round the Mokapu Peninsula by sea

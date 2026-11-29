@@ -14,6 +14,23 @@ export const fogShared = {
   params: new Float32Array([1 / 1800, 0, 6, 1]), // x: height falloff (1/m)  y: reference height (m)  z: sun glow exponent  w: max opacity
 };
 
+/**
+ * OPTIONAL cloud-shadow hook (backward compatible: until a clouds system fills it in, strength is 0 and every
+ * lookup returns 1).  The sun / moon DirectionalLight of every built-in lit material is multiplied by
+ * phCloudShadow(); custom ShaderMaterials built with app.makeUniforms() + FRAG_PARS and `fog: true` may call
+ * `phCloudShadow(vFogViewPos)` on their own direct-light term.  Two small static textures (cloud cover map,
+ * tiling column-density mask) + four vec4s; the clouds system (src/systems/sky/clouds.js) documents the values.
+ */
+const blackTex = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); t.needsUpdate = true; return t; };
+export const cloudShadow = {
+  weather: { value: blackTex() },          // uniform objects shared by every shader library entry: set .value before materials compile
+  tile: { value: blackTex() },
+  a: new Float32Array([0, 0, 0, 0]),       // xy: cover-map origin in render space (m), z: 1 / cover-map span, w: strength (0 = off)
+  b: new Float32Array([0, 0, 1350, 0]),    // xy: horizontal run of the light ray per metre of height, z: mid-cloud altitude (m), w: 1 / tile size
+  c: new Float32Array([0, 0, 0, 0]),       // xy: tile offset (origin + drift, in tiles), z: lowland growth, w: darkness (optical depth scale)
+  d: new Float32Array([0, 300, 0, 0]),     // x: warp of the tile lookup by the cover map's alpha, y: fade height below the layer (m)
+};
+
 let installed = false;
 
 export function installAtmosphere() {
@@ -24,6 +41,12 @@ export function installAtmosphere() {
     u.fogSunDir = { value: fogShared.sunDir };
     u.fogSunColor = { value: fogShared.sunColor };
     u.fogParams = { value: fogShared.params };
+    u.phCloudWeather = cloudShadow.weather;
+    u.phCloudTile = cloudShadow.tile;
+    u.phCloudA = { value: cloudShadow.a };
+    u.phCloudB = { value: cloudShadow.b };
+    u.phCloudC = { value: cloudShadow.c };
+    u.phCloudD = { value: cloudShadow.d };
   };
   add(THREE.UniformsLib.fog);
   for (const k in THREE.ShaderLib) {
@@ -71,7 +94,39 @@ export function installAtmosphere() {
     float sunAmt = pow( max( dot( dirW, fogSunDir ), 0.0 ), fogParams.z );
     return vec4( mix( fogColor, fogSunColor, sunAmt ), clamp( amount, 0.0, 1.0 ) * fogParams.w );
   }
+  // optional cloud shadows (see cloudShadow above): fraction of the direct sun / moon light reaching a fragment
+  #define PH_CLOUD_SHADOW
+  uniform sampler2D phCloudWeather;
+  uniform sampler2D phCloudTile;
+  uniform vec4 phCloudA;
+  uniform vec4 phCloudB;
+  uniform vec4 phCloudC;
+  uniform vec4 phCloudD;
+  float phCloudShadow( vec3 vp ) {
+    if ( phCloudA.w <= 0.0 ) return 1.0;
+    vec3 wp = cameraPosition + vp * mat3( viewMatrix );
+    float rise = phCloudB.z - wp.y;
+    vec2 q = wp.xz + phCloudB.xy * max( rise, 0.0 );          // where the ray toward the light crosses the middle of the cloud layer
+    vec4 w = texture2D( phCloudWeather, ( q - phCloudA.xy ) * phCloudA.z );
+    float c = w.r;
+    c += phCloudC.z * ( 1.0 - c ) * smoothstep( 0.75, 0.3, c );
+    vec4 t = texture2D( phCloudTile, q * phCloudB.w - phCloudC.xy + ( w.a - 0.5 ) * phCloudD.x );
+    float x = c * 5.0 - 1.0;                                    // the mask's channels hold cover 0.2, 0.4, 0.6, 0.8
+    float tau = x < 0.0 ? t.r * ( x + 1.0 ) : ( x < 1.0 ? mix( t.r, t.g, x ) : ( x < 2.0 ? mix( t.g, t.b, x - 1.0 ) : mix( t.b, t.a, min( x - 2.0, 1.0 ) ) ) );
+    return mix( 1.0, exp( - tau * phCloudC.w ), phCloudA.w * smoothstep( 0.0, phCloudD.y, rise ) );
+  }
 #endif`;
+
+  // the hook itself: the directional (sun / moon) light of built-in materials.  If this three.js build words the
+  // chunk differently nothing is patched and the scene simply has no cloud shadows.
+  const DIR = 'getDirectionalLightInfo( directionalLight, directLight );';
+  const chunk = THREE.ShaderChunk.lights_fragment_begin;
+  if ( typeof chunk === 'string' && chunk.split( DIR ).length === 2 ) {
+    THREE.ShaderChunk.lights_fragment_begin = chunk.replace( DIR, DIR + `
+		#if defined( USE_FOG ) && defined( PH_CLOUD_SHADOW )
+		directLight.color *= phCloudShadow( vFogViewPos );
+		#endif` );
+  }
 
   THREE.ShaderChunk.fog_fragment = /* glsl */`
 #ifdef USE_FOG

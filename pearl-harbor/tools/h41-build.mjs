@@ -36,6 +36,11 @@ const Ld = (id, polygon, elevation, bank, basis, note) => land.push({ id, polygo
     'research: geography.json notIn1941 "Battleship Missouri and Pier Foxtrot 5 (1998)" + mooring-quay note ("quays roughly 80 m off the shore"), us_ships.json geometry.terrainCaveat; shoreline interpolated',
     'Open water from the F-4 cove to F-7. 1941 shore drawn parallel to the measured quay line, 72 m inshore of it: the present-day shore is 68 m (south-west end) and 74-86 m (off F-7) inshore where no modern pier covers it. Depth = the dredged depth of the raster alongside.'); }
 
+// ---- Ford Island, south-east side at F-2: the surviving quay stands 7 m off the present-day shore --------------------------------
+{ const F = frame(ll(B['F-2-N quay']), 210); // along the measured F-2 / F-3 quay line; v > 0 = inshore
+  W('ford_se_f2', box(F, -55, 125, -60, 28), 12, 10, 'research: us_ships.json F-2-N quay (measured), F-2 (low); geography.json quay_f2; shoreline interpolated',
+    'Keeps 28 m of water inshore of the F-2 quay line so that both quays of the (empty) carrier berth stand in the water as free-standing quays; the present-day shore has been built out to the surviving quay.'); }
+
 // ---- Ford Island, north-west side: wartime / modern wharves along the F-9 .. F-13 mooring line ---------------------------------
 { const F = frame(ll(B['F-11']), US.meta.geometry.northWestMooringLineBearingDeg); // v > 0 = inshore (south-east)
   W('ford_nw_f9_f13', [F(-565, 35), F(-440, 48), F(-110, 48), F(-20, 36), F(0, 20), F(60, 20), F(90, 36), F(440, 38), F(480, 25), F(520, 5), F(545, -25), F(545, -160), F(-565, -160)], 12.5, 12,
@@ -50,13 +55,13 @@ const Ld = (id, polygon, elevation, bank, basis, note) => land.push({ id, polygo
 // ---- Navy Yard: repair basin.  Frame at the root of the pier that continues 1010 Dock, u along the piers (032), v along the quay ---
 { const A = G.yard_pier_a, D = G.yard_pier_d, E = G.yard_pier_e, dA = [Math.sin(A.orientationDeg * DEG), -Math.cos(A.orientationDeg * DEG)], c = ll(A);
   const F = frame([c[0] - dA[0] * A.lengthM / 2, c[1] - dA[1] * A.lengthM / 2], A.orientationDeg), basis = 'research: geography.json yard_pier_a / _d / _e (1953 sheet), us_ships.json berths B-4 .. B-21';
-  W('repair_basin_slips_1_2', box(F, 3, 255, 10, 245), 11.5, 3, basis + '; geography.json grades the two narrow piers between them (yard_pier_b, yard_pier_c) low: "existence in this form in 1941 not confirmed"',
-    'First and second repair slips between the pier continuing 1010 Dock and the first cruiser pier. The present-day pier that stands where the 1953 sheet shows two narrow piers is removed: us_ships.json berths B-6 and B-13 lie on those lines and the marine railway between the slips.');
+  W('repair_basin_slips_1_2', box(F, 3, 255, 10, 245), 11.5, 3, basis + ', marine_railway; geography.json yard_pier_b / yard_pier_c (low)',
+    'First and second repair slips between the pier continuing 1010 Dock and the first cruiser pier. The wide present-day pier between them is removed; the two narrow piers of the 1953 sheet (21 m apart, read as the approach jetties of the marine railway) are restored below.');
   W('repair_basin_slip_3', box(F, -30, 245, 266, 362), 11.5, 3, basis, 'Slip between the two cruiser piers (berths B-15 .. B-18).');
   W('repair_basin_u_slip', box(F, -180, 40, 266, 357), 11.5, 3, basis + '; geography.json yard_pier_e note (U-shaped slip, head at 21.35284 N 157.95340 W)', 'Inner (U-shaped) part of that slip: New Orleans at B-16 on its west wall, San Francisco at B-17.');
-  W('repair_basin_east_slip', [F(-150, 388), F(104, 388), F(104, 506), F(-150, 506)], 11.5, 3, basis + ' (B-21: "east wall of the easternmost slip")', 'Easternmost slip: its east wall moved to the line Honolulu (port side to) and St. Louis need.');
+  W('repair_basin_east_slip', [F(-150, 388), F(165, 388), F(165, 484), F(104, 484), F(104, 506), F(-150, 506)], 11.5, 3, basis + ' (B-21: "east wall of the easternmost slip")', 'Easternmost slip: its east wall moved to the line Honolulu (port side to) and St. Louis need.');
   W('repair_basin_pier_heads', box(F, 150, 262, -40, 484), 11.5, 3, basis, 'Open water off the pier heads: the present-day piers are longer than the 1953 ones.');
-  for (const [id, g] of [['yard_pier_a', A], ['yard_pier_d', D], ['yard_pier_e', E]]) Ld(id, rectOf(g, -1.5), 2.8, 3, `research: geography.json ${id} (1953 sheet, ${g.confidence})`, 'Repair-basin pier at its researched position and width (the installations system draws the deck 1.5 m wider all round).'); }
+  for (const [id, g] of [['yard_pier_a', A], ['yard_pier_b', G.yard_pier_b], ['yard_pier_c', G.yard_pier_c], ['yard_pier_d', D], ['yard_pier_e', E]]) Ld(id, rectOf(g, -1.5), 2.8, 3, `research: geography.json ${id} (1953 sheet, ${g.confidence})`, 'Repair-basin pier at its researched position and width (the installations system draws the deck 1.5 m wider all round).'); }
 
 // ---- Navy Yard quay wall on Southeast Loch (B-22 ...) ------------------------------------------------------------------------------
 { const F = frame(ll(B.navy_yard_corner), US.meta.geometry.southeastLochQuayWallBearingDeg); // v > 0 = inshore (south)
@@ -101,10 +106,12 @@ else fs.writeFileSync(file, text);
 
 // ---- checks ------------------------------------------------------------------------------------------------------------------------
 const raw = await createNodeApp({ requireTerrain: true, corrections: false }), app = await createNodeApp({ requireTerrain: true, corrections: false });
-const t0 = performance.now(); app.height.applyCorrections(out); const ms = performance.now() - t0;
+const copyField = () => { const h = new HeightField(); for (const k of ['island', 'harbor']) { const r = raw.height.rasters[k]; h.rasters[k] = { ...r, heights: r.heights.slice(), water: r.water.slice() }; } h.synthetic = false; return h; };
+const times = []; for (let i = 0; i < 7; i++) { const h = copyField(), t0 = performance.now(); h.applyCorrections(out); times.push(performance.now() - t0); }
+times.sort((a, b) => a - b); const ms = times[3]; app.height.applyCorrections(out);
 const H0 = raw.height, H = app.height, har = H.raster('harbor'), har0 = H0.raster('harbor');
 let toWater = 0, toLand = 0; for (let i = 0; i < har.water.length; i++) { if (har.water[i] && !har0.water[i]) toWater++; else if (!har.water[i] && har0.water[i]) toLand++; }
-console.log(`harbor1941.json: ${water.length} water + ${land.length} land polygons, ${(text.length / 1024).toFixed(1)} kB; applied in ${ms.toFixed(1)} ms; harbor raster: ${toWater} px land -> water (${(toWater * 64 / 1e4).toFixed(1)} ha), ${toLand} px water -> land (${(toLand * 64 / 1e4).toFixed(1)} ha)`);
+console.log(`harbor1941.json: ${water.length} water + ${land.length} land polygons, ${(text.length / 1024).toFixed(1)} kB; applied in ${ms.toFixed(1)} ms (median of 7, min ${times[0].toFixed(1)}); harbor raster: ${toWater} px land -> water (${(toWater * 64 / 1e4).toFixed(1)} ha), ${toLand} px water -> land (${(toLand * 64 / 1e4).toFixed(1)} ha)`);
 if (ms > 60) fail(`applyCorrections took ${ms.toFixed(0)} ms (budget 60)`);
 // consistency: mask and height agree, guarantee land >= 0.5 / water <= -0.5 where we painted
 { let bad = 0; for (let i = 0; i < har.water.length; i++) if ((har.water[i] === 1) !== (har.heights[i] < 0)) bad++; let bad0 = 0; for (let i = 0; i < har0.water.length; i++) if ((har0.water[i] === 1) !== (har0.heights[i] < 0)) bad0++; if (bad > bad0) fail(`${bad - bad0} harbor pixels where the water mask and the sign of the height disagree`); }

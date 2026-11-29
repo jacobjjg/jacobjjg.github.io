@@ -30,7 +30,7 @@ export const DIRECTOR_DEFAULTS = {
 };
 
 const SHOT_KEYS = new Set(['id', 'chapter', 'dur', 'sim', 'rig', 'transitionIn', 'transitionOut', 'caption', 'title', 'narration', 'labels', 'music', 'look', 'letterbox',
-  'clock', 'tokyoClock', 'mapInset', 'map', 'shake', 'black', 'data', 'notes']);
+  'clock', 'tokyoClock', 'mapInset', 'map', 'shake', 'black', 'data', 'notes', 'overlay']);
 const SCRIPT_KEYS = new Set(['meta', 'cast', 'defaults', 'chapters', 'shots', 'setup']);
 const LOOKS = ['colour', 'newsreel'];
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -39,7 +39,7 @@ const fmtSim = (t) => `${fmtClock(t, true)}${t < 0 || t >= 86400 ? ` (${fmtDate(
 
 const exploreState = () => ({
   mode: 'explore', shot: null, shotIndex: -1, chapter: null, chapterIndex: -1, t: 0, u: 0, sim: 0, scale: 1, caption: null, narration: null, labels: [],
-  title: null, letterbox: 0, fade: 0, mapInset: false, clockVisible: true, tokyoClock: false, look: 'colour', music: null, map: null, dissolve: null, focus: 0, data: null, ended: false,
+  title: null, letterbox: 0, fade: 0, mapInset: false, clockVisible: true, tokyoClock: false, look: 'colour', music: null, map: null, dissolve: null, focus: 0, data: null, overlay: null, ended: false,
 });
 
 // ================================================================================================
@@ -110,6 +110,26 @@ function normTransition(t, bag, what) {
 }
 
 const ramp = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+
+// ---- tactical overlays (shot field `overlay`) ---------------------------------------------------
+// { routes: 'wave1' | 'wave2' | [groupIds] | { routes, mode, from, to, width, opacity },      -> map.setOverlay
+//   radar:  true | { rings, lobe, plots, bearing, labels, opacity },                          -> radar.setOverlay
+//   scope:  true | { visible, board, anchor, x, y, size, opacity } }                          -> radar.setScope
+// Normalised once at compile time; `key` is what the director compares to know when to re-apply.
+const OVERLAY_KEYS = ['routes', 'radar', 'scope'];
+const RADAR_OFF = { rings: false, lobe: false, plots: false, bearing: false };
+function normOverlay(o, bag) {
+  if (o == null || o === false) return null;
+  if (typeof o !== 'object' || Array.isArray(o)) { bag.push(['error', 'overlay must be an object { routes, radar, scope }']); return null; }
+  for (const k of Object.keys(o)) if (!OVERLAY_KEYS.includes(k)) bag.push(['warn', `overlay: unknown field "${k}"`]);
+  const out = { routes: null, radar: null, scope: null, key: '' };
+  if (o.routes) out.routes = typeof o.routes === 'object' && !Array.isArray(o.routes) ? { mode: 'all', ...o.routes } : { routes: o.routes, mode: 'all' };
+  if (out.routes) for (const k of ['from', 'to']) if (out.routes[k] != null) { const t = T(out.routes[k]); if (Number.isFinite(t)) out.routes[k] = t; else bag.push(['error', `overlay.routes.${k}: cannot read ${JSON.stringify(out.routes[k])}`]); }
+  if (o.radar) out.radar = o.radar === true ? { rings: true, lobe: true, plots: true, bearing: true } : { ...RADAR_OFF, ...o.radar };
+  if (o.scope) out.scope = o.scope === true ? { visible: true, board: false, anchor: 'br', x: 0.03, y: 0.05, size: 0.42 } : { visible: true, ...o.scope };
+  out.key = JSON.stringify([out.routes, out.radar, out.scope]);
+  return out.routes || out.radar || out.scope ? out : null;
+}
 
 // ================================================================================================
 // The director system
@@ -364,7 +384,7 @@ class Director {
 
       const shot = {
         id, index: shots.length, chapter: ch ? ch.id : null, chapterIndex: ch ? ch.index : -1, start, end: start + dur, dur, sim, scale: sim.mean,
-        visual0, vtab, rig, rigType: rig.type, rigSpec, hasRig: raw.rig != null, tin, tout, look: LOOKS.includes(look) ? look : 'colour', letterbox, shake, black, data: raw.data !== undefined ? raw.data : null,
+        visual0, vtab, rig, rigType: rig.type, rigSpec, hasRig: raw.rig != null, tin, tout, look: LOOKS.includes(look) ? look : 'colour', letterbox, shake, black, data: raw.data !== undefined ? raw.data : null, overlay: normOverlay(get('overlay'), bag),
         clock: !!get('clock'), tokyoClock: !!get('tokyoClock'), mapInset: !!get('mapInset'), map: map && typeof map === 'object' ? { ...map, u: 0, t: 0, dur, shot: id } : null,
         caption, title, labels, auto, music: music == null ? null : { cue: music, start: musicStart },
         notes: raw.notes || '', seed: hashString(id) % 4093, raw, ctx: null, trueDissolve: false,
@@ -547,6 +567,7 @@ class Director {
     st.fade = s.black.constant && s.black.v === 0 ? fade : Math.max(fade, clamp(s.black.at(u, tau), 0, 1));
     st.focus = pose.position.distanceTo(pose.target);
     st.data = s.data;
+    st.overlay = s.overlay;
     st.mapInset = s.mapInset; st.clockVisible = s.clock; st.tokyoClock = s.tokyoClock;
     st.look = s.look; st.music = s.music;
     if (s.map) { s.map.u = u; s.map.t = tau; }
@@ -621,6 +642,7 @@ class Director {
       if (p.shot != null) { if (!this.seekShot(p.shot)) app.seekDoc(0); } else app.seekDoc(p.t || 0);
     }
     if (time.mode !== 'doc' || !this.shots.length) {
+      this._applyOverlay(app, null);
       if (this.state.mode !== 'explore') { this.state = exploreState(); this._lastShot = null; this._lastChapter = null; this._ended = false; if (this._dz) this._dz.quad.visible = false; }
       if (this._dom) this._devUpdate(app, null);
       return;
@@ -654,8 +676,28 @@ class Director {
     if (ev.ended && !this._ended) { this._ended = true; app.events.emit('ended', { t: this.duration }); }
     else if (!ev.ended) this._ended = false;
 
+    this._applyOverlay(app, s.overlay);
     this._updateDissolve(app, ev.state.dissolve);
     if (this._dom) this._devUpdate(app, ev);
+  }
+
+  /**
+   * Switch the tactical overlays of the map and radar systems to what the current shot asks for (shot field
+   * `overlay`).  A pure function of the current shot: applied when the wanted set changes, cleared when a shot
+   * has none and when the film is left for explore mode.  Never touches overlays it did not switch on itself.
+   */
+  _applyOverlay(app, ov) {
+    const key = ov ? ov.key : '';
+    if (key === (this._ovKey || '')) return;
+    const had = this._ovOn || { routes: false, radar: false, scope: false };
+    const map = app.getSystem('map'), radar = app.getSystem('radar');
+    try {
+      if (map && map.setOverlay && ((ov && ov.routes) || had.routes)) map.setOverlay(ov && ov.routes ? ov.routes : { routes: null });
+      if (radar && radar.setOverlay && ((ov && ov.radar) || had.radar)) radar.setOverlay(ov && ov.radar ? ov.radar : RADAR_OFF);
+      if (radar && radar.setScope && ((ov && ov.scope) || had.scope)) radar.setScope(ov && ov.scope ? ov.scope : { visible: false });
+    } catch (e) { console.warn('[director] overlay failed:', e); }
+    this._ovKey = key;
+    this._ovOn = { routes: !!(ov && ov.routes), radar: !!(ov && ov.radar), scope: !!(ov && ov.scope) };
   }
 
   // ---- true cross-dissolve (same sim time on both sides) -----------------------------------------

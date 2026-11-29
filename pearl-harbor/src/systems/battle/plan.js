@@ -8,13 +8,13 @@
 import * as THREE from 'three';
 import { T } from '../../core/timeutil.js';
 
-const IMPACT_KINDS = ['torpedo_hit', 'bomb_hit', 'bomb_water', 'bomb_ground', 'magazine_explosion', 'aircraft_crash', 'depth_charge', 'shell_splash'];
+const IMPACT_KINDS = ['torpedo_hit', 'bomb_hit', 'bomb_water', 'bomb_ground', 'magazine_explosion', 'aircraft_crash', 'depth_charge', 'shell_splash', 'ramming'];      // ramming: a ship striking a submarine / another hull (no explosion, no aircraft)
 const ORD_KINDS = ['torpedo', 'bomb800', 'bomb250', 'bomb60', 'depth_charge', 'shell'];
 const FIRE_KINDS = ['ship', 'oil', 'aircraft', 'building', 'fuel'];
 const CALIBERS = ['5in', '3in', '1.1in', '.50', '.30', 'rifle'];
 const SURFACES = ['ship', 'water', 'ground', 'building', 'air'];
 const PARK_FATES = ['burned', 'destroyed', 'damaged'];
-const DEFAULT_SIZE = { torpedo_hit: 2.5, bomb_hit: 1, bomb_water: 1, bomb_ground: 1, magazine_explosion: 40, aircraft_crash: 0.8, depth_charge: 1.5, shell_splash: 0.08 };
+const DEFAULT_SIZE = { torpedo_hit: 2.5, bomb_hit: 1, bomb_water: 1, bomb_ground: 1, magazine_explosion: 40, aircraft_crash: 0.8, depth_charge: 1.5, shell_splash: 0.08, ramming: 0.4 };
 const DEFAULT_RATE = { '5in': 0.25, '3in': 0.3, '1.1in': 2.5, '.50': 9, '.30': 8, rifle: 0.3 };
 
 const vec3 = (v, what) => {
@@ -268,6 +268,42 @@ export class BattlePlan {
   /** Activity (0..1) of an AA site at t. */
   aaActivity(site, t) { return keyAt(site.activity, t); }
 
+  /**
+   * What an AA site is shooting at: the enemy aircraft it would engage at time t (deterministic; a pure function of t).
+   * Heavy guns (5in, 3in) take aircraft above 350 m out to 9 / 7 km slant range - the level bombers at 3,000 m during the
+   * second wave are what puts their bursts high over the harbor; machine guns and rifles take what passes within 1.6 km / 800 m.
+   * @param {object} site   an entry of plan.aa      @param {number} t
+   * @param {object} [o]    registry (to place attached sites; default the one given to registerEntities), out: { pos: Vector3 }
+   * @returns {{ flight, pos: Vector3 (the aircraft), range, alt }|null} null when the site is silent or nothing is in reach
+   */
+  aaAim(site, t, o = {}) {
+    if (keyAt(site.activity, t) <= 0.02) return null;
+    const reg = o.registry || this._registry, heavy = site.caliber === '5in' || site.caliber === '3in';
+    const reach = site.caliber === '5in' ? 9000 : site.caliber === '3in' ? 7000 : site.caliber === '1.1in' ? 3000 : site.caliber === '.50' ? 1600 : 800, minAlt = heavy ? 350 : 0;
+    let sx, sy, sz;
+    if (site.attach) { const e = reg ? reg.get(site.attach) : null; if (!e) return null; if (e.localToWorld) { e.localToWorld(t, site.local, _p2); } else e.getPosition(t, _p2); sx = _p2.x; sy = _p2.y; sz = _p2.z; }
+    else { sx = site.pos[0]; sy = site.pos[1]; sz = site.pos[2]; }
+    const enemy = site.side === 'jp' ? 'us' : 'jp';
+    let best = null, bd = Infinity, n = 0;
+    // each site prefers its own aircraft among those in reach (a hash of the site spreads the fire over the raid)
+    const h = (site._h != null ? site._h : (site._h = hashId(site.id))), slot = Math.floor(t / 6);
+    for (const f of this.activeFlights(t)) {
+      if (f.side !== enemy) continue;
+      f.getPosition(t, _p);
+      if (_p.y - sy < minAlt) continue;
+      const d = Math.hypot(_p.x - sx, _p.y - sy, _p.z - sz);
+      if (d > reach) continue;
+      const sc = d * (0.6 + 0.8 * (((h ^ hashId(f.id) ^ (slot * 2654435761)) >>> 8) & 255) / 255);
+      n++;
+      if (sc < bd) { bd = sc; best = f; }
+    }
+    if (!best) return null;
+    best.getPosition(t, _p);
+    const out = o.out || {};
+    out.flight = best; out.pos = (out.pos || new THREE.Vector3()).copy(_p); out.range = Math.hypot(_p.x - sx, _p.y - sy, _p.z - sz); out.alt = _p.y; out.inReach = n;
+    return out;
+  }
+
   // ---- convenience queries ---------------------------------------------------------------------------------
   /** Flights with t0 <= t <= t1.  Cached per t (the battle system refreshes it every frame): do not modify. */
   activeFlights(t) {
@@ -305,6 +341,7 @@ export class BattlePlan {
    * Group position = the leader while he is active, else the centroid of the active members (else the last known).
    */
   registerEntities(registry) {
+    this._registry = registry;
     for (const f of this.flights) registry.add(f);
     for (const g of this.groups.values()) {
       if (!g.memberIds.length) continue;
@@ -315,7 +352,8 @@ export class BattlePlan {
 }
 
 const EMPTY = Object.freeze([]);
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), _p2 = new THREE.Vector3();
+const hashId = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const byDist = (a, b) => a.dist - b.dist;
 function prefixMax(arr, key) { const out = new Float64Array(arr.length); let m = -Infinity; for (let i = 0; i < arr.length; i++) { if (arr[i][key] > m) m = arr[i][key]; out[i] = m; } return out; }
 /** Items (sorted by t0) alive at t.  prefMax[i] = max t1 of items 0..i lets the scan stop early going backwards. */

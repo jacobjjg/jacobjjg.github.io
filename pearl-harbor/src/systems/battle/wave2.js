@@ -76,8 +76,8 @@ function makeContext(app, plan, kit, cfg) {
         const tExit = same ? tn : tn - Math.max(0, Math.hypot(pn.x - C[0], pn.z - C[1]) - r) / b.vCruise() - 4;
         const exitHeading = after ? bearing(C[0], C[1], after.x, after.z) : undefined;
         const drop = alt - altN, tDesc = drop > 250 ? drop / 11 + 25 : 0;
-        if (tDesc > 0 && tExit - tDesc > b.t + 50) { b.orbit({ center: C, radius: r, alt, until: tExit - tDesc, dir: 'left' }); b.orbit({ center: C, radius: r, alt: altN + 150, until: tExit, dir: 'left', exitHeading }); }
-        else if (tExit > b.t + 20) b.orbit({ center: C, radius: r, alt: same ? altN : alt, until: tExit, dir: 'left', exitHeading });
+        if (tDesc > 0 && tExit - tDesc > b.t + 50) { b.orbit({ gentle: true, center: C, radius: r, alt, until: tExit - tDesc, dir: 'left' }); b.orbit({ gentle: true, center: C, radius: r, alt: altN + 150, until: tExit, dir: 'left', exitHeading }); }
+        else if (tExit > b.t + 20) b.orbit({ gentle: true, center: C, radius: r, alt: same ? altN : alt, until: tExit, dir: 'left', exitHeading });
         if (same) i++;
       }
     }
@@ -198,7 +198,7 @@ function holdBeside(W, g, gd, tEnd) {
     let C;
     if (E) { const p = E.getPosition(tm, new THREE.Vector3()), h = kit.entityHeading(E, tm); C = [p.x + hdgX(h - 90) * (R + 700) - hdgX(h) * 600, p.z + hdgZ(h - 90) * (R + 700) - hdgZ(h) * 600]; }
     else { const c = b.cursor(); C = [c.x + R, c.z]; }
-    b.orbit({ center: C, radius: R, alt: gd.holdAlt, until: t2, dir: 'left' });
+    b.orbit({ gentle: true, center: C, radius: R, alt: gd.holdAlt, until: t2, dir: 'left' });
     t = t2;
   }
 }
@@ -265,8 +265,8 @@ function recover(W, ops) {
       if (useOps && typeof ops.queueOf === 'function') prev = Math.max(prev, ops.queueOf(W.plan, cid));   // behind the first wave's last trap on this deck
       const want = Math.max(gd.tArr + Rc.patternS + 15, prev + Rc.intervalS);
       const tBreak = Math.min(want - Rc.patternS, gd.f.t1 - 1);
-      if (m.joinFrom != null) b.followLeader(gd.f, m.slot, { lag: m.lag, from: m.joinFrom, until: tBreak });
-      else if (b.t < tBreak - 30) b.followLeader(gd.f, [m.slot[0], m.slot[1] + 14 * ((m.idx % 4) - 1.5), 0], { lag: m.lag, until: tBreak, phase: 'egress' });   // looser on the way home: stepped in height
+      if (m.joinFrom != null) b.followLeader(gd.f, m.slot, { lag: m.lag, from: m.joinFrom, until: tBreak, exitDrop: 34 });
+      else if (b.t < tBreak - 30) b.followLeader(gd.f, [m.slot[0], m.slot[1] + 14 * ((m.idx % 4) - 1.5), 0], { lag: m.lag, until: tBreak, phase: 'egress', exitDrop: 14 * ((m.idx % 4) - 1.5) + 21 + 34 });      // leaves for the landing pattern underneath the formation   // looser on the way home: stepped in height
       if (useOps) {
         const r = ops.recover(kit, cid, [b], { interval: Rc.intervalS });
         if (r.length) { prev = r[0].tTouchdown; if (first == null) first = prev; n++; m.tLanded = prev; }

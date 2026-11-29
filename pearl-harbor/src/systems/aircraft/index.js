@@ -13,6 +13,7 @@ import { AircraftRenderer, AIRCRAFT_TYPES, resolveType, resolveVariant, buildAir
 import { CARRIERS } from './palette.js';
 import { Glints } from './glints.js';
 import { BlobShadows } from './blobs.js';
+import { smoothQuaternion } from './smooth.js';
 import { attitudeQuat, vecToHeading } from '../../core/geo.js';
 import { hash3, hashString } from '../../core/math.js';
 
@@ -28,6 +29,7 @@ export const TUNING = {
   blobAgl: 240,           // m above the ground below which an aircraft gets a projected (blob) shadow
   blobRange: 7500,        // m from the camera
   blobWater: 0.5,         // opacity factor of blob shadows on water (a shadow only removes the sun's part of the light)
+  smooth: 0.12,           // s: half width of the attitude smoothing window for aircraft at mid / hero distance (0 = off, see smooth.js)
   dropTankLead: 40,       // s before a Zero's first attack phase at which its drop tank is gone
 };
 
@@ -174,6 +176,8 @@ const system = {
     let need = false, total = 0;
     for (const id in counts) { const c = counts[id] + 8; total += counts[id]; if ((this._caps[id] || 0) < c) { this._caps[id] = c; if (this.renderer.types.has(id)) need = true; } }
     if (need || total + 64 > this.renderer.max) this._make(app, total);
+    // build the geometry of every type of the plan now (otherwise the first appearance of a type costs a 20-60 ms hitch)
+    for (const id in counts) this.renderer._typeRT(id);
   },
 
   _anchors(rec) {
@@ -221,10 +225,11 @@ const system = {
         this._addFlight(app, rec, t, d2, o, true);
       }
       // ---- parked -------------------------------------------------------------------------------------
-      const pk = this._parked;
+      const pk = this._parked, far2 = (40 * pxK / r.lodPx.cull) ** 2;      // beyond this even a 40 m span is under the cull size
       for (let i = 0; i < pk.length; i++) {
         const p = pk[i], P = p.position;
         const dx = P.x - cam.x, dy = P.y - cam.y, dz = P.z - cam.z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > far2) continue;
         const hd = AIRCRAFT_TYPES[p.type].span * heroK;
         if (d2 < hd * hd) { near.push({ rec: null, d2, parked: p }); continue; }
         this._addStatic(p, t >= p.tFate ? p.wreck : 0, d2, o);
@@ -342,7 +347,10 @@ const system = {
     const s = f.state(t);
     if (s.phase === 'gone') return;
     if (!havePos) f.getPosition(t, _p);
-    f.getQuaternion(t, _q);
+    // near aircraft: a short symmetric average of the plan's attitude (segment joins can step the bank angle);
+    // aircraft on a deck follow the ship exactly
+    const mk = AIRCRAFT_TYPES[rec.type].span * this._midK;
+    if (TU.smooth > 0 && d2 < mk * mk && s.phase !== 'deck') smoothQuaternion(f, t, TU.smooth, _q); else f.getQuaternion(t, _q);
     const thr = s.throttle == null ? 0.7 : s.throttle;
     let prop = thr <= 0.01 ? 0 : TU.idleProp + (1 - TU.idleProp) * Math.min(1, thr);
     const ground = s.phase === 'deck' || s.phase === 'landing' || s.phase === 'takeoff';

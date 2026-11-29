@@ -18,12 +18,13 @@ export { mix3, mul3 };
 export const COLOR = {
   // Bunker-C fuel oil smoke (Battleship Row): soot-black, very slightly brown where the sun hits it.  These are ALBEDOS:
   // the research's #0F0F10 is what the shadowed body of the column photographs as; with an albedo that low the sunlit
-  // billows get no relief at all and the column renders as a flat black cut-out, so the lit value is about 2.5 %.
-  oilYoung: lin(0x2c2927), oilOld: lin(0x6b6259),
+  // billows get no relief at all and the column renders as a flat black cut-out.  A lit albedo of about 6 % gives sunlit
+  // billows near sRGB 75 and shadowed ones near 25 (self-shadow + ambient only), which is how the colour stills look.
+  oilYoung: lin(0x403b38), oilOld: lin(0x6f665d),
   // structural / hangar / paint / wood fires: grey-brown
-  structYoung: lin(0x6a6259), structOld: lin(0x8f887f),
+  structYoung: lin(0x625d57), structOld: lin(0x8a8680),
   // aviation gasoline: black, a little bluer than fuel oil
-  avgasYoung: lin(0x2f2d2c), avgasOld: lin(0x5c5855),
+  avgasYoung: lin(0x474443), avgasOld: lin(0x67635f),
   // powder smoke of a magazine deflagration: dirty brown-grey with a red-black core
   powderYoung: lin(0x2a211b), powderOld: lin(0x57493d),
   funnel: lin(0x4a4640), funnelOld: lin(0x6f6b66),
@@ -97,8 +98,8 @@ export function buildFire(f, { trail = false, floorY = -1e6 } = {}) {
     size: sSize, sizeK: 0.85, sizeVar: 0.3,
     colA: col.a, colB: col.b, colTau: 420, alpha: 0.68 + 0.3 * s,
     emis: mul3(FIRE_LIGHT, 0.6), emisTau: 0.35 + 0.012 * r,
-    fadeIn: 0.5 + r / 40, fadeOut: 0.6, densRef: sSize * (kind === 'aircraft' ? 2.5 + 5 * s : 4 + 8 * s), erode: 0.85,
-    tile0: TILE.PUFF, tiles: TILE.PUFFS, tilesOld: 2, roll: 0.9, shadow: 0.55 + 0.3 * s,
+    fadeIn: 0.5 + r / 40, fadeOut: 0.6, densRef: sSize * (kind === 'aircraft' ? 2.5 + 4 * s : 3.5 + 6 * s), erode: 0.62,
+    tile0: TILE.PUFF, tiles: TILE.PUFFS, tilesOld: 2, roll: 0.9, shadow: 0.48 + 0.26 * s,
     glow: mul3(FIRE_LIGHT, 1.0), glowH: 1.2 * flameH + 6, floorY,
   });
   // ---- body of the fire: rolling balls of flame that cool into soot (lit-smoke shader, emissive through the crevices)
@@ -115,13 +116,13 @@ export function buildFire(f, { trail = false, floorY = -1e6 } = {}) {
   });
   // ---- flame tongues licking out of the body
   const fLife = 0.8 + 0.028 * flameH;
-  const fSize = oil ? 0.42 * flameH + 1.2 : 0.3 * r + 1.6;
+  const fSize = oil ? Math.min(0.42 * flameH + 1.2, 6) : Math.min(0.3 * r + 1.6, 7.5);     // many tongues, not a few big fans
   out.push({
-    mode: MODE.PLUME, t0, t1, keys, life: fLife, octaves: 2, count: oil ? 48 : 32,
+    mode: MODE.PLUME, t0, t1, keys, life: fLife, octaves: 2, count: oil || r >= 16 ? 48 : 32,
     radius: r * (oil ? 0.95 : 0.85), srcHeight: oil ? 0.5 : 0.25 * r,
     rise: flameH * 1.2, riseTau: fLife * 0.8, wind: 0.5, windTau: 1.2, betaH: 0.06, betaX: 0, flat: 1, turb: 0.25,
     size: fSize, sizeGrow: -0.45 * fSize, sizeTau: fLife * 0.8, sizeVar: 0.4, stretch: oil ? 1.5 : 1.9,
-    heat: 0.92, emis: mul3([1, 0.9, 0.8], T.flameEmissive), alpha: 0.7, fadeIn: 0.1, fadeOut: 0.6, additive: 0.8,
+    heat: 0.92, emis: mul3([1, 0.9, 0.8], T.flameEmissive), alpha: 0.62, fadeIn: 0.1, fadeOut: 0.6, additive: 0.8,
     tile0: TILE.FLAME, tiles: TILE.FLAMES, roll: 0, sortBias: 0.6 * r + 2, floorY, lod: 0,
   });
   if (!lite) {

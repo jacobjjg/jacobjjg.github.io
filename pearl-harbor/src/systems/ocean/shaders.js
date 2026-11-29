@@ -1,7 +1,7 @@
 // GLSL for the ocean system.
 import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END, GLSL_LIGHTING } from '../../core/atmosphere.js';
 import { GLSL_NOISE } from '../../core/noise.js';
-import { WAVES, N_SWELL, CASCADES, DETAIL, LOD, MAX_OIL } from './config.js';
+import { WAVES, N_SWELL, CASCADES, DETAIL, LOD, MAX_OIL, MAX_DRY } from './config.js';
 
 // -----------------------------------------------------------------------------------------------------
 // Shared wave field (vertex + fragment + other systems).  Exported as GLSL_OCEAN_DISPLACE.
@@ -212,6 +212,7 @@ export function oceanFragment({ cascades = CASCADES.length, skyChunk = '', cloud
   return /* glsl */`
 #define OC_NC ${cascades}
 #define OC_MAX_OIL ${MAX_OIL}
+#define OC_MAX_DRY ${MAX_DRY}
 #define OC_SLOPE_RANGE ${DETAIL.slopeRange.toFixed(2)}
 ${skyChunk ? '#define OC_USE_SKY' : ''}
 ${cloudChunk ? '#define OC_USE_CLOUD_SHADOW' : ''}
@@ -252,6 +253,9 @@ uniform vec3 uOcFoamAlbedo;
 uniform vec3 uOcOilBody;
 uniform vec4 uOcOptics;             // x = 1 / shelf depth, y = bed tint, z = oil F0, w = water F0
 uniform vec4 uOcTune;               // x = sky reflection gain, y = glitter gain, z = glitter clamp, w = debug view
+uniform vec4 uOcDryA[OC_MAX_DRY];   // dry rectangles (graving docks): xy = ocean-local centre, z = half length, w = half width
+uniform vec4 uOcDryB[OC_MAX_DRY];   // xy = unit vector of the long axis, z = water level inside (m), w = 1 while the sea is shut out
+uniform vec4 uOcDryBounds;          // xy = ocean-local centre of all of them, z = radius, w = count
 varying vec3 vLocal;
 varying vec2 vGrid;
 
@@ -306,6 +310,19 @@ void main() {
   float D = length(toCam);
   vec3 V = toCam / D;
   vec2 g = vLocal.xz + uOcAnchor;
+
+  // ---- dry rectangles: a pumped-out graving dock holds no sea (its own water level is drawn by a separate flat mesh) ----
+  if (uOcDryBounds.w > 0.5) {
+    vec2 db = vLocal.xz - uOcDryBounds.xy;
+    if (dot(db, db) < uOcDryBounds.z * uOcDryBounds.z) {
+      for (int i = 0; i < OC_MAX_DRY; i++) {
+        vec4 dB = uOcDryB[i];
+        if (dB.w < 0.5) continue;
+        vec2 dd = vLocal.xz - uOcDryA[i].xy;
+        if (abs(dot(dd, dB.xy)) < uOcDryA[i].z && abs(dd.x * dB.y - dd.y * dB.x) < uOcDryA[i].w) discard;
+      }
+    }
+  }
 
   // ---- sea bed / shoreline ---------------------------------------------------------------------
   vec2 terr = phOcTerrain(g);

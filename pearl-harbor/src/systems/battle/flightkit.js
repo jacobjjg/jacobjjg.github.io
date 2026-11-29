@@ -429,7 +429,7 @@ export class FlightBuilder {
     const dt = tg.t != null ? tg.t - c.t : null;
     if (dt != null && dt < 0.2) {
       if (dist > 5 || dt < -0.01) this._problem('error', 'late', `needs to be ${dist.toFixed(0)} m away ${(-dt).toFixed(1)} s ago (entry time ${tg.t.toFixed(1)} is before the cursor ${c.t.toFixed(1)})`);
-      if (dt <= 1e-3) return { len: 0 };
+      if (dt <= 1e-3) { this._open('air'); return { len: 0 }; }       // nothing to fly, but the caller appends knots: keep a path open at the cursor
     }
     const vmin = o.vMin || this.vMin(), vmax = this.vMax(Math.max(c.y, ty));
     const vCr = clamp(o.speed != null ? o.speed : Math.max(c.v, this.vCruise()), vmin, vmax);
@@ -456,7 +456,7 @@ export class FlightBuilder {
       const cand = build(R);
       if (cand) {
         if (!best || cand.len < best.len) best = cand;
-        const ok = dt != null ? cand.len / dt <= vmax * 0.98 : cand.len <= Math.max(dist * 1.5, dist + 2.2 * Math.PI * R);
+        const ok = dt != null ? cand.len / dt <= vmax * 0.98 : o.gentle || cand.len <= Math.max(dist * 1.5, dist + 2.2 * Math.PI * R);
         if (ok) { pl = cand; break; }
       }
       if (R <= Rmin * 1.001) break;
@@ -499,7 +499,50 @@ export class FlightBuilder {
             if (cand && cand.len >= want) { hi = mid; if (!bestLeg || cand.len < bestLeg.len) bestLeg = cand; } else lo = mid;
           }
           // the length of a dog-leg is not continuous in its offset (a turn can flip into a full circle):
-          // accept it only when it really is about the length wanted, otherwise fly the direct path slowly
+          // accept it only when it really is about the length wanted.  When the classic dog-leg (through a point
+          // abeam the middle of the leg, on the leg's own heading) does not fit - the aircraft is pointing well
+          // away from the target, or is only seconds out - try detours through a free via point on either side.
+          if (!(bestLeg && bestLeg.len <= want * 1.25 && bestLeg.len / dt <= vmax)) {
+            const via = (R) => {
+              let bc = null;
+              for (const sd of [dir, -dir]) for (let k = 1; k <= 30; k++) for (const fr of [0.5, 0.3, 0.7]) {
+                const d = (k / 30) * hi, vx = c.x + (tg.x - c.x) * fr + hdgX(hm + 90) * d * sd, vz = c.z + (tg.z - c.z) * fr + hdgZ(hm + 90) * d * sd;
+                const a = turnToPoint(c.x, c.z, c.hdg, vx, vz, R);
+                if (!a) continue;
+                const cand = new Planar(c.x, c.z, c.hdg).append(a);
+                const b2 = tg.hdg == null ? turnToPoint(vx, vz, cand.h, tg.x, tg.z, R) : dubins(vx, vz, cand.h, tg.x, tg.z, tg.hdg, R);
+                if (!b2) continue;
+                cand.append(b2);
+                if (cand.len >= want * 0.97 && cand.len <= want * 1.2 && (!bc || cand.len < bc.len)) bc = cand;
+              }
+              return bc;
+            };
+            // a few per cent to lose: the same connection flown with wider (or tighter) turns
+            const wide = () => {
+              let bc = null;
+              for (let k = -8; k <= 60; k++) {
+                const R = Rd * (1 + 0.05 * k), sol = tg.hdg == null ? turnToPoint(c.x, c.z, c.hdg, tg.x, tg.z, R) : dubins(c.x, c.z, c.hdg, tg.x, tg.z, tg.hdg, R);
+                if (!sol) continue;
+                const cand = new Planar(c.x, c.z, c.hdg).append(sol);
+                if (cand.len >= want * 0.97 && cand.len <= want * 1.2 && (!bc || cand.len < bc.len)) bc = cand;
+              }
+              return bc;
+            };
+            // or: hold the present heading a little longer before turning in
+            const lead = () => {
+              let bc = null;
+              for (let k = 1; k <= 48 && !bc; k++) {
+                const x0 = (k / 48) * (want - dist + 3 * Rd), sx = c.x + hdgX(c.hdg) * x0, sz = c.z + hdgZ(c.hdg) * x0;
+                const sol = tg.hdg == null ? turnToPoint(sx, sz, c.hdg, tg.x, tg.z, Rd) : dubins(sx, sz, c.hdg, tg.x, tg.z, tg.hdg, Rd);
+                if (!sol) continue;
+                const cand = new Planar(c.x, c.z, c.hdg).line(x0).append(sol);
+                if (cand.len >= want * 0.97 && cand.len <= want * 1.2) bc = cand;
+              }
+              return bc;
+            };
+            const alt = wide() || lead() || via(Rd) || via(perf.turnRadius(vmin * 1.06, Math.min(40, perf.maxBankAt(type, load, vmin * 1.06))));
+            if (alt) bestLeg = alt;
+          }
           if (bestLeg && bestLeg.len <= want * 1.25 && bestLeg.len / dt <= vmax) { pl = bestLeg; if (!o.quiet) this._note(`dog-leg inserted to absorb ${(dt - best.len / vmin).toFixed(0)} s`); }
           else if (E / (2 * Math.PI) >= perf.turnRadius(vT, Math.min(45, perf.maxBankAt(type, load, vT)))) {
             // no dog-leg fits, but the spare distance is one orbit tighter than the standard one
@@ -507,7 +550,7 @@ export class FlightBuilder {
             for (const e of pl.els) { if (e.R) hp.arc(e.R, e.dir, (e.len / e.R) / DEG); else hp.line(e.len); }
             pl = hp; holds = 1;
             if (!o.quiet) this._note(`hold: one orbit of radius ${Rh.toFixed(0)} m inserted to absorb ${(E / vT).toFixed(0)} s`);
-          } else this._problem('warning', 'early', `arrives ${(dt - pl.len / vmin).toFixed(0)} s early for its next manoeuvre and has to fly at ${(vReq / KT).toFixed(0)} kn (minimum ${(vmin / KT).toFixed(0)} kn): give it more to do or a later time`);
+          } else { if (typeof process !== 'undefined' && process.env.KITDBG) console.log('EARLY', this.f.id, 'dist', dist.toFixed(0), 'dt', dt.toFixed(1), 'pl.len', pl.len.toFixed(0), 'want', want.toFixed(0), 'best', bestLeg ? bestLeg.len.toFixed(0) : null, 'hdg', c.hdg.toFixed(0), 'brg', hm.toFixed(0), 'tghdg', tg.hdg != null ? tg.hdg.toFixed(0) : '-', 'Rd', Rd.toFixed(0), 'v', c.v.toFixed(0), 'dy', (ty - c.y).toFixed(0)); this._problem('warning', 'early', `arrives ${(dt - pl.len / vmin).toFixed(0)} s early for its next manoeuvre and has to fly at ${(vReq / KT).toFixed(0)} kn (minimum ${(vmin / KT).toFixed(0)} kn): give it more to do or a later time`); }
         }
       }
     }
@@ -517,6 +560,9 @@ export class FlightBuilder {
     const slopeB = tg.vs != null ? clamp(tg.vs / Math.max(tg.v || vNom, 8), -1.2, 1.2) : 0;
     const marks = dt != null ? [{ s: L, t: tg.t }] : [];
     const r = this._flyPlanar(pl, { marks, vC: vCr, vB: vEnd != null ? vEnd : undefined, altNodes, slopeB, aMax: o.aMax });
+    // a connection without length (the cursor already is the target, e.g. straight after a formation / deck segment)
+    // flies nothing: open a path at the cursor so that the manoeuvre that follows has knots to append to
+    if (!this.kp || !(L > 0.01)) { this._open('air'); return { len: 0, holds: 0, tB: this.c.t }; }
     // land exactly on the requested state (removes the centimetres of numerical drift of the geometry)
     const kp = this.kp, i = kp.n - 1;
     kp.p[3 * i] = tg.x; kp.p[3 * i + 1] = ty; kp.p[3 * i + 2] = tg.z;
@@ -543,12 +589,20 @@ export class FlightBuilder {
       const dy = (s.y != null ? s.y : c.y) - c.y;
       const tv = dy > 0 ? dy / Math.max(1, climb * 0.8) : -dy / this.P.descentMax;
       // mean speed over the leg: accelerate from the present speed toward the catch-up speed
-      const vAvg = 0.5 * (Math.max(c.v, this.vMin()) + vC), th = L / Math.max(vAvg, 1);
+      // (o.chase: a long stern chase - accelerate at the type's rate, then hold the catch-up speed)
+      const v0 = Math.max(c.v, this.vMin()), vAvg = 0.5 * (v0 + vC);
+      let th = L / Math.max(vAvg, 1);
+      if (o.chase && vC > v0) {
+        const a = this.P.accelAir * (dy > 40 ? 0.45 : 1), ta = (vC - v0) / a, da = 0.5 * (v0 + vC) * ta;
+        th = L <= da ? (-v0 + Math.sqrt(v0 * v0 + 2 * a * L)) / a : ta + (L - da) / vC;
+      }
       // chasing and climbing at once costs more than either alone
       return (Math.max(th, tv) + (dy > 0 ? 0.35 * Math.min(th, tv) : 0)) * margin;
     };
+    const limit = o.limit != null ? o.limit : Infinity;
     let t = Math.max(c.t + 2, o.start || 0), step = 4, guard = 0;
-    while (t - c.t < need(t) && guard++ < 2000) { t += step; if (guard > 60) step = 15; }
+    while (t - c.t < need(t) && guard++ < 2000) { t += step; if (guard > 60) step = 15; if (t > limit) return Infinity; }
+    if (guard >= 2000) return Infinity;                      // the state recedes as fast as the aircraft can chase it
     let lo = Math.max(c.t + 2, t - step), hi = t;
     for (let k = 0; k < 12; k++) { const m = 0.5 * (lo + hi); if (m - c.t < need(m)) lo = m; else hi = m; }
     return hi;
@@ -656,7 +710,7 @@ export class FlightBuilder {
    * Orbit a point (rendezvous / holding).  Joins the circle tangentially, then circles until `until`.
    * @param {object} o  center (point spec), radius (m), alt (m; climbs or descends to it while circling), until (time),
    *                    dir: 'left' (default) | 'right', speed (m/s), exitHeading (deg: the speed is trimmed so the orbit ends on it),
-   *                    climbRate (m/s; default from perf)
+   *                    climbRate (m/s; default from perf), gentle (true: never tighten the joining turn - for leaders of formations)
    */
   orbit(o) {
     const kit = this.kit, c0 = this.c;
@@ -678,7 +732,7 @@ export class FlightBuilder {
     }
     const dEntry = Math.hypot(tx - c0.x, tz - c0.z), tE = dEntry / v;
     const yE = c0.y + clamp(altT - c0.y, -rate * tE, rate * tE);
-    if (dEntry > 3) this._connect({ x: tx, z: tz, y: yE, hdg: th, v }, { speed: v, quiet: true });
+    if (dEntry > 3) this._connect({ x: tx, z: tz, y: yE, hdg: th, v }, { speed: v, quiet: true, gentle: !!o.gentle });      // gentle: join at the standard rate of turn however long that takes (a formation hangs on this path)
     const c = this.c, dur = until - c.t;
     if (dur < 1) { if (dur < -1) this._problem('warning', 'orbit', `orbit entry at ${c.t.toFixed(0)} is after its end time ${until.toFixed(0)}`); return this; }
     let ang = (v * dur) / R / DEG, vv = v, Ro = R;
@@ -694,9 +748,16 @@ export class FlightBuilder {
       ang = a2;
     }
     const pl = new Planar(c.x, c.z, th).arc(Ro, d, ang);
-    const L = pl.len, sClimb = Math.min(L, (Math.abs(altT - c.y) / Math.max(0.5, rate)) * vv);
+    const L = pl.len, sNeed = (Math.abs(altT - c.y) / Math.max(0.5, rate)) * vv;
     const an = [[0, c.y]];
-    if (Math.abs(altT - c.y) > 0.5) { an.push([Math.max(1, sClimb), altT]); if (sClimb < L - 1) an.push([L, altT]); } else an.push([L, c.y]);
+    if (Math.abs(altT - c.y) <= 0.5) an.push([L, c.y]);
+    else if (sNeed <= L) { an.push([Math.max(1, sNeed), altT]); if (sNeed < L - 1) an.push([L, altT]); }
+    else {
+      // the orbit is shorter than the climb / descent needs: go only as far as the rate allows and say so
+      const yEnd = c.y + Math.sign(altT - c.y) * rate * dur;
+      an.push([L, yEnd]);
+      this._note(`orbit of ${dur.toFixed(0)} s is too short to reach ${altT.toFixed(0)} m at ${rate.toFixed(1)} m/s: leaves it at ${yEnd.toFixed(0)} m`);
+    }
     this._flyPlanar(pl, { marks: [{ s: L, t: until }], vB: vv, altNodes: an });
     return this;
   }
@@ -705,9 +766,9 @@ export class FlightBuilder {
   // Formation flying
   // =========================================================================================================
   _slot(slot) {
-    if (slot && slot.at) return slot;
+    if (slot && !Array.isArray(slot) && typeof slot.at === 'function') return slot;      // a Track (arrays have Array.prototype.at too)
     if (Array.isArray(slot) && Array.isArray(slot[0])) return new Track(slot.map((k) => [T(k[0]), k[1].slice(0, 3)]), 'smooth');
-    if (slot && slot.keys) return new Track(slot.keys.map((k) => [T(k[0]), k[1].slice(0, 3)]), 'smooth');
+    if (slot && !Array.isArray(slot) && Array.isArray(slot.keys)) return new Track(slot.keys.map((k) => [T(k[0]), k[1].slice(0, 3)]), 'smooth');
     return [slot[0] || 0, slot[1] || 0, slot[2] || 0];
   }
   _joinState(seg, t) {
@@ -720,6 +781,7 @@ export class FlightBuilder {
    * @param {Flight} leader   a built Flight (leaders are built first)
    * @param {number[]|Array|Track} slot   [right, up, back] metres, or keyframes [[t, [r, u, b]], ...] to reshape over time
    * @param {object} o  until (time, required);  from (time; default: join as soon as the aircraft can get there);
+   *                    exitDrop (m) / exitOver (s, default 10): sink below the slot over the last seconds, to leave the formation underneath it;
    *                    lag (s, default by distance from the leader), bob (m amplitude of the deterministic wander, default 1.2),
    *                    joinSpeed (m/s for the catch-up)
    */
@@ -728,7 +790,7 @@ export class FlightBuilder {
     const sl = this._slot(slot), until = T(o.until != null ? o.until : leader.t1);
     const s0 = Array.isArray(sl) ? sl : sl.at(until, [0, 0, 0]);
     const lag = o.lag != null ? o.lag : clamp(0.12 + Math.hypot(s0[0], s0[2]) / 900, 0.12, 0.8);
-    const seg = new FollowSeg(leader, { t0: 0, t1: until, slot: sl, lag, bob: o.bob, seed: hashString(this.f.id) });
+    const seg = new FollowSeg(leader, { t0: 0, t1: until, slot: sl, lag, bob: o.bob, seed: hashString(this.f.id), exitDrop: o.exitDrop, exitOver: o.exitOver });
     let from;
     if (!this.c) {
       if (o.from == null) throw new Error(`[battle] ${this.f.id}: followLeader as the first manoeuvre needs o.from`);
@@ -738,9 +800,16 @@ export class FlightBuilder {
     } else if (this.c.on !== 'air') {
       this._problem('error', 'not_airborne', 'followLeader needs an airborne aircraft'); return this;
     } else {
-      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: o.joinSpeed, start: leader.t0 });
-      if (from > until - 0.5) { this._problem('warning', 'join', `cannot join ${leader.id} before ${until.toFixed(0)} (earliest ${from.toFixed(0)})`); return this; }
-      this._connect(this._joinState(seg, from), { speed: o.joinSpeed, quiet: true });
+      // earliest join: the usual estimate first; when the slot recedes too fast for it (a leader already at cruise
+      // speed, far ahead) a second search flies a real chase - accelerate, then close at nearly the type's maximum
+      let js = o.joinSpeed;
+      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0, limit: until });
+      if (o.from == null && !(from <= until - 0.5)) {
+        js = Math.max(js || 0, this.vMax() * 0.95);
+        from = this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0, limit: until, chase: true });
+      }
+      if (!(from <= until - 0.5)) { this._problem('warning', 'join', `cannot join ${leader.id} before ${until.toFixed(0)}${Number.isFinite(from) ? ` (earliest ${from.toFixed(0)})` : ' (the leader recedes faster than this aircraft can close)'}`); return this; }
+      this._connect(this._joinState(seg, from), { speed: js, quiet: true });
     }
     seg.t0 = from;
     seg.blendIn = this.c ? 1.0 : 0;
@@ -758,7 +827,7 @@ export class FlightBuilder {
     if (!leader || !leader.frameAt) throw new Error(`[battle] ${this.f.id}: trail needs a built leader Flight`);
     const dAt = (t) => (typeof delay === 'function' ? delay(t) : delay);
     const until = T(o.until != null ? o.until : leader.t1 + dAt(leader.t1));
-    const seg = new TrailSeg(leader, { t0: 0, t1: until, delay, lateral: o.lateral || 0, vertical: o.vertical || 0, bob: o.bob, seed: hashString(this.f.id) });
+    const seg = new TrailSeg(leader, { t0: 0, t1: until, delay, lateral: o.lateral || 0, vertical: o.vertical || 0, bob: o.bob, seed: hashString(this.f.id), exitDrop: o.exitDrop, exitOver: o.exitOver });
     let from;
     if (!this.c) {
       if (o.from == null) throw new Error(`[battle] ${this.f.id}: trail as the first manoeuvre needs o.from`);
@@ -766,9 +835,14 @@ export class FlightBuilder {
       this.f._phase.set(from, o.phase || 'cruise');
       this.f._gear.key(from, this.P.gear === 'retract' ? 0 : 1);
     } else {
-      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: o.joinSpeed, start: leader.t0 + dAt(leader.t0) });
-      if (from > until - 0.5) { this._problem('warning', 'join', `cannot fall into trail behind ${leader.id} before ${until.toFixed(0)}`); return this; }
-      this._connect(this._joinState(seg, from), { speed: o.joinSpeed, quiet: true });
+      let js = o.joinSpeed;
+      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0 + dAt(leader.t0), limit: until });
+      if (o.from == null && !(from <= until - 0.5)) {        // a long stern chase (see followLeader)
+        js = Math.max(js || 0, this.vMax() * 0.95);
+        from = this._asap((t) => this._joinState(seg, t), { speed: js, start: leader.t0 + dAt(leader.t0), limit: until, chase: true });
+      }
+      if (!(from <= until - 0.5)) { this._problem('warning', 'join', `cannot fall into trail behind ${leader.id} before ${until.toFixed(0)}`); return this; }
+      this._connect(this._joinState(seg, from), { speed: js, quiet: true });
     }
     seg.t0 = from;
     seg.blendIn = this.c ? 1.0 : 0;

@@ -27,7 +27,6 @@ export function strafe(W, m, ln, targetId, o = {}) {
   const A = [cx - hdgX(a) * h, cz - hdgZ(a) * h], B = [cx + hdgX(a) * h, cz + hdgZ(a) * h];
   const opt = { lineStart: A, lineEnd: B, targetId, exit: W.rnd(m.id, 'se' + k) > 0.5 ? 'left' : 'right', ...o };
   if (opt.tFire != null) { opt.tFire = W.pin(b, opt.tFire, A[0], A[1], 88, 16); if (opt.tFire == null) delete opt.tFire; }
-  if (!b.kp) b._open('air');     // kit: _connect() needs an open path when the connection has no length (straight after a formation segment)
   b.strafePass(opt);
   const L = b.last || {};
   W.strafeLog.push({ flight: m.id, group: m.g.id, target: targetId, what: ln.what, t0: L.tFire, t1: L.tEnd, from: A, to: B });
@@ -126,7 +125,7 @@ export function buildDive(W, g) {
     const hd = mod360(j.heading + jit('hd', D.defaults.headingJitterDeg));
     const left = W.rnd(m.id, 'ri') > 0.5, rollAng = 45 + 35 * W.rnd(m.id, 'ra');
     const tLeave = leaveTime(W, m, gd, tHit, tp, hd, hd + (left ? rollAng : -rollAng));
-    W.follow(m, gd, tLeave, { first: true });
+    W.follow(m, gd, tLeave, { first: true, exitDrop: 36 + 30 * (m.idx % 2) });      // peels off underneath the formation (neighbours at two levels)
     // where the aircraft goes after the pull-out
     let next;
     if (loss && loss.how === 'observe') next = loss.orbit;
@@ -140,7 +139,6 @@ export function buildDive(W, g) {
       note: `${m.tail}: ${j.doc ? j.doc.note || 'documented' : j.note || (result === 'hit' ? 'hit' : result === 'near_miss' ? 'near miss' : 'miss')} (${j.target})`,
     };
     if (E) { o.target = E; o.aim = local; } else o.point = [tp.x, tp.y, tp.z];
-    if (!b.kp) b._open('air');
     b.diveBomb(o);
     const made = b.last, rec = made.impactRec, rel = { t: made.tRelease, p: made.ordnance.p0.slice() };
     if (j.doc && result === 'near_miss' && rec) { rec.kind = 'bomb_water'; rec.targetId = j.target; }

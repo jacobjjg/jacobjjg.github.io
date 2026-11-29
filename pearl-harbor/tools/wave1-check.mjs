@@ -235,7 +235,7 @@ const rep = validatePlan(plan, app, { physics: !flag('quick') });
   const byCode = {}; for (const p of plan.problems) { const k = `${p.severity}:${p.code}`; byCode[k] = (byCode[k] || 0) + 1; } console.log('builder problems by code:', JSON.stringify(byCode)); const vc = {}; for (const p of rep.problems || []) { const k = `${p.severity}:${p.code}`; vc[k] = (vc[k] || 0) + 1; } console.log('validator findings by code:', JSON.stringify(vc)); }
 console.log(`(validated in ${(performance.now() - tv).toFixed(0)} ms)`);
 { const errs = (rep.problems || []).filter((p) => p.severity === 'error'); for (const p of errs) console.log(`  validator error: [${p.code}] ${p.id}: ${p.msg}`);
-  ok(errs.length <= 4 && errs.every((p) => p.code === 'proximity'), `validatePlan: ${errs.length} error(s) (allowed: up to four momentary single-sample proximity findings, nothing else)`); }
+  ok(errs.length === 0, `validatePlan: ${errs.length} error(s) (none allowed)`); }
 const mine = plan.problems.filter((p) => p.code === 'wave1' || p.code === 'builder');
 for (const p of mine.slice(0, 30)) console.log(`  [${p.severity}] ${p.id}: ${p.msg}`);
 

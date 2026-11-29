@@ -16,7 +16,12 @@ export const WAKE_TUNING = {
   scarLife: 120,        // s e-folding time of the smooth pale "scar"
   torpTrackLife: 60,    // s
   torpTrackDelay: 2.5,  // s before the bubbles reach the surface behind the torpedo
+  torpTrackAlpha: 0.5,  // peak opacity of a bubble track (a thin pale line from the air, not a painted stripe)
+  torpTrackWidth: [0.8, 0.03],   // half width (m) = a + b * age, age capped at 60 s
+  bowFoam: 0.85,        // strength of the white bow wave along the forward hull at full speed
+  armGain: 0.34,        // strength of the Kelvin arms relative to the foam
   depthBias: [0.9988, 0.35],   // log-depth pull toward the camera: w * a - b (m)
+  landMask: [-8192, 8192, -5120, 11264],   // x0, x1, z0, z1: inside this rectangle (the harbor raster) wake vertices on land are suppressed
 };
 export const KIND = { SHIP: 0, TORP_TRACK: 1, TORP_BODY: 2 };
 
@@ -26,6 +31,7 @@ const N = 72;   // scratch points per ribbon
 export class WakeDecals {
   constructor(app, { maxVerts = 16384, ocean = null, life = 170 } = {}) {
     this.maxVerts = maxVerts;
+    this.height = app.height && typeof app.height.isWater === 'function' ? app.height : null;   // land mask (wakes and torpedo tracks never lie on the shore)
     const g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(maxVerts * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.aW = new THREE.BufferAttribute(new Float32Array(maxVerts * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -40,7 +46,8 @@ export class WakeDecals {
     this.uniforms = app.makeUniforms({
       ...(hook ? hook.getOceanUniforms() : {}),
       uLife: { value: new THREE.Vector4(T.foamLife, T.scarLife, life, T.armAngle) },
-      uTorp: { value: new THREE.Vector2(T.torpTrackLife, T.torpTrackDelay) },
+      uTorp: { value: new THREE.Vector4(T.torpTrackLife, T.torpTrackDelay, T.torpTrackAlpha, 0) },
+      uLook: { value: new THREE.Vector2(T.bowFoam, T.armGain) },
       uBias: { value: new THREE.Vector2(T.depthBias[0], T.depthBias[1]) },
     });
     const mat = new THREE.ShaderMaterial({
@@ -63,7 +70,7 @@ export class WakeDecals {
           ${VERT_END}
         }`,
       fragmentShader: /* glsl */`${FRAG_PARS} ${GLSL_LIGHTING}
-        uniform vec4 uLife; uniform vec2 uTorp; uniform vec2 uBias;
+        uniform vec4 uLife; uniform vec4 uTorp; uniform vec2 uBias; uniform vec2 uLook;
         varying vec4 vW; varying vec4 vP; varying vec2 vG;
         float h21(vec2 p) { p = fract(p * vec2(0.1234, 0.4562) + 0.317); p += dot(p, p + 45.32); return fract(p.x * p.y * 7.31); }
         // value noise on a lattice that wraps every 256 cells (the mesh anchor moves in steps of 1024 m: use scales that are multiples of 0.25)
@@ -80,25 +87,34 @@ export class WakeDecals {
             float lat = abs(vW.x), beam = vP.x, L = vP.w;
             float n1 = wn(vG * 0.25 + vP.z * 31.0), n2 = wn(vG * 0.75 + 9.0), n3 = wn(vG * 2.5);
             float turb = n1 * 0.45 + n2 * 0.33 + n3 * 0.22;
+            float far = smoothstep(0.8, 5.0, length(fwidth(vG)));      // metres per pixel: far away the foam pattern would alias into dashes
+            turb = mix(turb, 0.56, far);
             float ds = max(d - L, 0.0), behind = smoothstep(L * 0.92, L * 1.06, d);
             float cw = beam * (0.5 + 0.5 * (1.0 - exp(-ds / 260.0))) * (0.85 + 0.3 * n1);
             float core = (1.0 - smoothstep(cw * 0.45, cw, lat)) * behind;
             float fresh = exp(-age / 14.0);
             float foam = core * smoothstep(0.62 - 0.5 * fresh, 0.86 - 0.34 * fresh, turb + 0.22 * (1.0 - lat / cw)) * exp(-age / uLife.x);
             float scar = core * 0.17 * exp(-age / uLife.y);
-            float aw = 1.2 + 0.045 * d;
-            // Kelvin arms: a sharp outer crest with a soft inner slope, broken into the cusps of the diverging waves
-            float cusp = 0.45 + 0.55 * smoothstep(0.25, 0.7, wn(vG * 0.25 + 3.0) * 0.6 + n2 * 0.4);
+            float aw = 1.0 + 0.03 * d;
+            // Kelvin arms: a sharp outer crest with a short inner slope, broken into the feathered cusps of the diverging waves
+            float cusp = smoothstep(0.30, 0.72, wn(vG * 0.25 + 3.0) * 0.5 + n2 * 0.3 + n3 * 0.2) * (0.55 + 0.45 * sin(d * 0.21 - lat * 0.55 + n1 * 3.0));
             float e1 = lat - (uLife.w * d + beam * 0.45), e2 = lat - (uLife.w * ds + beam * 0.5);
-            float arm = exp(-pow(e1 / (e1 > 0.0 ? aw * 0.6 : aw * 2.2), 2.0)) * cusp * exp(-d / (L * 1.3 + 40.0)) * smoothstep(0.0, L * 0.12, d);
-            float arm2 = exp(-pow(e2 / (e2 > 0.0 ? aw * 0.6 : aw * 2.2), 2.0)) * cusp * exp(-ds / (L * 1.0 + 30.0)) * behind * 0.55;
-            a = vP.y * clamp(foam * 0.92 + scar + (arm + arm2) * 0.5, 0.0, 0.95);
+            float arm = exp(-pow(e1 / (e1 > 0.0 ? aw * 0.6 : aw * 1.5), 2.0)) * cusp * exp(-d / (L * 1.3 + 40.0)) * smoothstep(0.0, L * 0.12, d);
+            float arm2 = exp(-pow(e2 / (e2 > 0.0 ? aw * 0.6 : aw * 1.5), 2.0)) * cusp * exp(-ds / (L * 1.0 + 30.0)) * behind * 0.55;
+            // bow wave: white water thrown aside along the forward third of the hull, curling into the root of the arms
+            float bx = d / L;
+            float hullW = 0.5 * beam * pow(min(bx / 0.22, 1.0), 0.6), o = lat - hullW;      // o: metres outside the waterline
+            float bow = smoothstep(0.0, 0.02, bx) * exp(-bx * 5.5) * smoothstep(-1.5, 0.3, o) * (1.0 - smoothstep(0.8 + 3.0 * bx * beam, 2.0 + 7.0 * bx * beam, o)) * (0.55 + 0.45 * n3) * vP.y * uLook.x;
+            // stern wash right behind the transom: all white for a ship length at speed
+            float wash = core * exp(-ds / (0.6 * L)) * vP.y * 0.6;
+            a = vP.y * clamp(foam * 0.92 + wash + scar + bow + (arm + arm2) * uLook.y, 0.0, 0.95);
             a *= 1.0 - smoothstep(uLife.z * 0.72, uLife.z * 0.96, age);
-            albedo = mix(vec3(0.62, 0.74, 0.74), albedo, clamp(foam + arm, 0.0, 1.0));
+            albedo = mix(vec3(0.62, 0.74, 0.74), albedo, clamp(foam + wash + bow + arm, 0.0, 1.0));
           } else if (kind < 1.5) {
             float x = vW.x;
-            float bub = 0.5 + 0.5 * wn(vG * 2.5 + vP.z * 17.0) * (0.6 + 0.4 * wn(vG * 0.75));
-            a = max(1.0 - x * x, 0.0) * bub * 0.9 * smoothstep(0.3 * uTorp.y, uTorp.y, age) * exp(-age / (uTorp.x * 0.42)) * (1.0 - smoothstep(uTorp.x * 0.6, uTorp.x, age));
+            float bub = (0.35 + 0.65 * wn(vG * 2.5 + vP.z * 17.0)) * (0.5 + 0.5 * wn(vG * 0.75 + 5.0));
+            float prof = max(1.0 - x * x, 0.0);
+            a = prof * prof * bub * uTorp.z * 1.6 * vP.y * smoothstep(0.3 * uTorp.y, uTorp.y, age) * exp(-age / (uTorp.x * 0.42)) * (1.0 - smoothstep(uTorp.x * 0.6, uTorp.x, age));
             albedo = vec3(0.76, 0.86, 0.84);
           } else {
             vec2 e = vec2(vW.x, vW.y / vP.w);
@@ -125,12 +141,16 @@ export class WakeDecals {
   ribbon(n, M, kind, p0, seed, p3, y = WAKE_TUNING.y) {
     if (n < 2 || this.nv + n * M > this.maxVerts) return false;
     const P = this.pos.array, W = this.aW.array, Q = this.aP.array, I = this.idx.array, v0 = this.nv;
+    const H = this.height, LM = WAKE_TUNING.landMask;
     for (let i = 0; i < n; i++) {
+      // land mask only where land can be near: inside the harbor raster (the open sea costs nothing)
+      const near = H && this.sx[i] > LM[0] && this.sx[i] < LM[1] && this.sz[i] > LM[2] && this.sz[i] < LM[3];
       for (let j = 0; j < M; j++) {
         const u = M > 1 ? (j / (M - 1)) * 2 - 1 : 0, lat = u * this.hw[i], v = this.nv++;
-        P[3 * v] = this.sx[i] + this.cx[i] * lat - this.ax; P[3 * v + 1] = y; P[3 * v + 2] = this.sz[i] + this.cz[i] * lat - this.az;
+        const gx = this.sx[i] + this.cx[i] * lat, gz = this.sz[i] + this.cz[i] * lat;
+        P[3 * v] = gx - this.ax; P[3 * v + 1] = y; P[3 * v + 2] = gz - this.az;
         W[4 * v] = kind === 0 ? lat : u; W[4 * v + 1] = this.sd[i]; W[4 * v + 2] = this.sa[i]; W[4 * v + 3] = kind;
-        Q[4 * v] = p0; Q[4 * v + 1] = this.sk[i]; Q[4 * v + 2] = seed; Q[4 * v + 3] = p3;
+        Q[4 * v] = p0; Q[4 * v + 1] = near && !H.isWater(gx, gz) ? 0 : this.sk[i]; Q[4 * v + 2] = seed; Q[4 * v + 3] = p3;
       }
     }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < M - 1; j++) {
@@ -202,12 +222,12 @@ export function buildTorpedoTrack(D, o, t, seed = 0) {
   let dx = x1 - x0, dz = z1 - z0; const len = Math.hypot(dx, dz);
   if (len < 0.5) return false;
   dx /= len; dz /= len;
-  const steps = 6;
+  const steps = 10;
   for (let i = 0; i <= steps; i++) {
     const u = i / steps, tt = o.tw + (tHead - o.tw) * u;
     o.getPosition(tt, _p);
     const age = t - tt;
-    D.sx[i] = _p.x; D.sz[i] = _p.z; D.cx[i] = -dz; D.cz[i] = dx; D.hw[i] = 1.3 + 0.04 * Math.min(age, 60); D.sd[i] = len * (1 - u); D.sa[i] = age; D.sk[i] = 1;
+    D.sx[i] = _p.x; D.sz[i] = _p.z; D.cx[i] = -dz; D.cz[i] = dx; D.hw[i] = T.torpTrackWidth[0] + T.torpTrackWidth[1] * Math.min(age, 60); D.sd[i] = len * (1 - u); D.sa[i] = age; D.sk[i] = 1;
   }
   D.ribbon(steps + 1, 3, KIND.TORP_TRACK, 1, seed, len, T.y + 0.02);
   if (t < o.t1) {

@@ -16,7 +16,7 @@ export const EXPLOSION_TUNING = {
   sizeExp: 0.68,
   waterColumnH: 55,          // 250 kg bomb in water: apex of the column
   torpedoColumnH: 42,        // x k(2.5) = 78 m against the hull
-  depthChargeH: 34,
+  depthChargeH: 30,
   shellSplashH: 55,          // same law as bombs, shells arrive with size ~0.2-0.6
   sprayDrag: 1.3, sprayGravity: 9.8,
   bombFireball: 13,          // fireball radius of a 250 kg bomb on a ship (m)
@@ -24,6 +24,7 @@ export const EXPLOSION_TUNING = {
   crashFireball: 15,
   shockSpeed: 340,           // m/s, pressure wave across the water (magazine explosions)
   magazineHeroSize: 28,      // size >= this: "Arizona" choreography; below: "Shaw" fan of streamers
+  magazineFanSize: 10,       // size below this: a secondary explosion (large bomb-hit recipe)
   linger: { bomb_hit: 75, bomb_ground: 45, bomb_water: 26, shell_splash: 20, torpedo_hit: 60, depth_charge: 40, aircraft_crash: 130, magazine_explosion: 320 },
 };
 
@@ -228,7 +229,7 @@ const RECIPES = {
     const e = [
       afterSmoke(T, 5 * k, 38, 80, { floorY: 0 }),
       // oil-brown inner column: fuel oil and mud blown out of the torpedo hole
-      ...waterColumn(T, 0.62 * H, 1.9 * k, { dirty: 0.9, floorY: 0, count: 32 }).slice(0, 1).map((d) => ({ ...d, colA: COLOR.oilBrown, colB: mix3(COLOR.oilBrown, COLOR.waterGrey, 0.4), alpha: 0.9, shadow: 0.7 })),
+      ...waterColumn(T, 0.62 * H, 1.9 * k, { dirty: 0.9, floorY: 0, count: 32 }).slice(0, 1).map((d) => ({ ...d, colA: mix3(COLOR.oilBrown, COLOR.waterMud, 0.5), colB: mix3(COLOR.oilBrown, COLOR.waterGrey, 0.6), alpha: 0.55, shadow: 0.5, sortBias: -6 })),
       ...waterColumn(T, H, 2.4 * k, { dirty: 0.42, floorY: 0, count: 64 }),
       // spray curtain raining back on the deck
       { mode: MODE.BURST, t0: T + 1.2, count: 48, life: 9, delay: 2.5, radius: 7 * k, srcHeight: 0.55 * H, offset: [0, 0.3 * H, 0], dir: UP, cone: 1.2, speed: [1, 7], gravity: 9.8, drag: 0.55, wind: 0.6, windTau: 2,
@@ -240,7 +241,8 @@ const RECIPES = {
   },
 
   depth_charge(imp, c) {
-    const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.depthChargeH * k, R = 16 * k;
+    const depth = Math.max(0, -(imp.pos[1] || 0)), dk = Math.min(1, Math.max(0.6, 1.15 - depth / 60));    // a charge set deep throws less water
+    const T = imp.t, k = sizeK(imp) * dk, H = EXPLOSION_TUNING.depthChargeH * k, R = 13 * k;
     const dome = { mode: MODE.BURST, t0: T, count: 48, life: 3.4, delay: 0.25, radius: R, dir: UP, cone: 0.5, speed: [3.5 * k, 13 * k], gravity: 7, drag: 1.3, wind: 0.3,
       size: 4.5 * k, sizeGrow: 4 * k, sizeTau: 1, sizeVar: 0.3, colA: COLOR.waterWhite, colB: COLOR.waterGrey, colTau: 3, alpha: 0.9, fadeIn: 0.08, fadeOut: 0.55, densRef: 12 * k, erode: 0.4,
       tile0: TILE.DUST, tiles: 1, roll: 0.5, shadow: 0.5, floorY: 0 };
@@ -275,8 +277,13 @@ const RECIPES = {
   },
 
   magazine_explosion(imp, c) {
-    const style = imp.style || (imp.size >= EXPLOSION_TUNING.magazineHeroSize ? 'arizona' : 'shaw');
-    return style === 'arizona' ? magazineArizona(imp, c) : magazineShaw(imp, c);
+    const X = EXPLOSION_TUNING;
+    const style = imp.style || (imp.size >= X.magazineHeroSize ? 'arizona' : imp.size >= X.magazineFanSize ? 'shaw' : 'secondary');
+    if (style === 'arizona') return magazineArizona(imp, c);
+    if (style === 'shaw') return magazineShaw(imp, c);
+    // a small "magazine" record (ready ammunition, warheads, or a ship caught in a neighbour's blast - the plan has Vestal at
+    // Arizona's second and Downes at Shaw's): a heavy secondary explosion, not a second fan of streamers
+    return RECIPES.bomb_hit({ ...imp, size: Math.min(imp.size, 3.2) }, c);
   },
 };
 
@@ -337,12 +344,12 @@ function magazineArizona(imp, c) {
   });
   // 5. debris: hundreds of tons of ship.  Fragments leave fast and are stopped by the air within a few hundred metres, so each
   //    one draws a curved arc: a burning head, a glowing stretch behind it, then a thin trail that darkens and drifts
-  e.push(streamers(T, 44, 55 * s, 215 * s, { segs: 3, flight: 7.5, trailLife: 10, head: 1.2 * s, size: 0.5 * s, grow: 3.0 * s, growTau: 3.5, drag: 0.55, cone: 1.22, coneMin: 0.04, radius: 10 * s,
-    colA: mix3(COLOR.oilYoung, COLOR.structYoung, 0.35), colB: mix3(COLOR.oilOld, COLOR.structOld, 0.3), emis: [4.2, 1.0, 0.1], emisTau: 0.45, alpha: 0.78, floorY: 0, delay: 0.25, speedPow: 1.5, sortBias: 30 }));
+  e.push(streamers(T, 36, 60 * s, 230 * s, { segs: 3, flight: 7.5, trailLife: 10, head: 1.2 * s, size: 0.5 * s, grow: 3.2 * s, growTau: 3.5, drag: 0.5, cone: 1.3, coneMin: 0.2, radius: 12 * s,
+    colA: mul3(COLOR.oilYoung, 0.5), colB: mul3(COLOR.oilYoung, 0.9), emis: [3.2, 0.7, 0.06], emisTau: 0.35, alpha: 0.8, floorY: 0, delay: 0.3, speedPow: 1.3, sortBias: 30 }));
   e.push(chunks(T, 128, 30 * s, 170 * s, { size: 0.75 * s, life: 13, drag: 0.22, radius: 10 * s, floorY: 0, cone: 1.2 }));
   // 6. burning powder grains and embers raining down for a quarter of a minute
-  e.push(sparks(T, 128, 25 * s, 130 * s, { life: 13, drag: 0.6, size: 0.4 * s, streak: 0.02, emis: [8, 2.6, 0.35], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
-  e.push(sparks(T, 128, 60 * s, 200 * s, { life: 2.2, drag: 0.9, size: 0.45 * s, streak: 0.028, radius: 10 * s, floorY: 0, cone: 1.4 }));
+  e.push(sparks(T, 96, 25 * s, 130 * s, { life: 13, drag: 0.6, size: 0.36 * s, streak: 0.018, emis: [3.4, 0.8, 0.07], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
+  e.push(sparks(T, 96, 60 * s, 200 * s, { life: 1.6, drag: 0.9, size: 0.42 * s, streak: 0.026, emis: [9, 3.6, 0.7], radius: 10 * s, floorY: 0, cone: 1.4 }));
   // 7. flash
   e.push(flash(T, 70 * s, 1.2));
   // 8. transitional oil smoke until the plan's own Fire entries carry the column (kept modest: the plan is the source of truth)
@@ -357,7 +364,7 @@ function magazineArizona(imp, c) {
   const decals = [
     shockRing(T, imp.pos, 1500 * s, c.seed, { alpha: 0.34, width: 16 }),
     foamRing(T, imp.pos, 170 * s, 34, c.seed, { tau: 1.0, patch: 0.3, alpha: 0.5 }),
-    glowDecal(T, imp.pos, 520 * s, c.seed, { tau: 2.6, color: [2.6, 0.62, 0.08], alpha: 0.55 }),
+    glowDecal(T, imp.pos, 480 * s, c.seed, { tau: 2.4, color: [2.0, 0.62, 0.07], alpha: 0.4 }),
   ];
   return { emitters: e, decals,
     light: { color: FIRE_LIGHT, radius: 45 * s, height: 40 * s, power: 1.6e5 * s * s, t0: T, t1: T + 30, keys: [[T, 1], [T + 3, 0.7], [T + 12, 0.25], [T + 30, 0]], flicker: 0.2,
@@ -380,7 +387,7 @@ function magazineShaw(imp, c) {
     tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2, shadow: 0.75, glow: mul3(FIRE_LIGHT, 2), glowH: 60 * s, floorY: 0, sortBias: -20,
   });
   // the fireball: a brilliant yellow-white ball, wider than the ship is long, that reddens and lifts off within three seconds
-  e.push(fireball(T, 58 * s, { count: 96, burn: 1.15, life: 6, rise: 90 * s, riseTau: 4, drag: 1.9, delay: 0.22, emis: [9, 3.6, 0.55], colA: mix3(COLOR.oilYoung, COLOR.powderYoung, 0.6), colB: COLOR.powderOld, floorY: 0, betaH: 0.18, cone: 1.5 }));
+  e.push(fireball(T, 58 * s, { count: 96, burn: 1.5, life: 6.5, rise: 90 * s, riseTau: 4, drag: 1.9, delay: 0.22, emis: [9, 3.6, 0.55], colA: mix3(COLOR.oilYoung, COLOR.powderYoung, 0.6), colB: COLOR.powderOld, floorY: 0, betaH: 0.18, cone: 1.5 }));
   //   its white-hot heart (additive; gone in a second)
   e.push({
     mode: MODE.BURST, t0: T, count: 32, life: 1.3, delay: 0.15, radius: 12 * s, srcHeight: 14 * s, dir: UP, cone: 1.5, speed: [8 * s, 55 * s], drag: 2.5,
@@ -388,9 +395,9 @@ function magazineShaw(imp, c) {
     colA: [0, 0, 0], colB: [0, 0, 0], emis: [5.5, 3.6, 1.5], emisTau: 0.55, alpha: 0.8, fadeIn: 0.02, fadeOut: 0.6, additive: 1, shadow: 0, floorY: 0, sortBias: 30, lod: 0,
   });
   // THE fan: burning fragments on arcs in every direction, each drawing a luminous trail that pales to smoke
-  const trail = mix3(COLOR.structOld, COLOR.steam, 0.45);
-  e.push(streamers(T, 72, 45 * s, 205 * s, { segs: 3, flight: 6.0, trailLife: 8, head: 1.4 * s, size: 0.45 * s, grow: 2.6 * s, growTau: 3.5, drag: 0.6, cone: 1.5, coneMin: 0.03, radius: 8 * s,
-    emis: [7.5, 2.8, 0.42], emisTau: 0.55, colA: trail, colB: trail, alpha: 0.72, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));
+  const trail = mix3(COLOR.structOld, COLOR.steam, 0.7);
+  e.push(streamers(T, 72, 50 * s, 215 * s, { segs: 3, flight: 6.0, trailLife: 9, head: 2.0 * s, size: 0.85 * s, grow: 2.8 * s, growTau: 3.0, drag: 0.6, cone: 1.5, coneMin: 0.03, radius: 8 * s,
+    emis: [8, 4.4, 1.2], emisTau: 1.7, colA: trail, colB: trail, alpha: 0.9, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));
   e.push(sparks(T, 128, 50 * s, 180 * s, { life: 2.4, drag: 0.8, size: 0.4 * s, streak: 0.026, radius: 8 * s, floorY: 0, cone: 1.5, emis: [13, 7, 1.8] }));
   e.push(sparks(T, 96, 20 * s, 95 * s, { life: 9, drag: 0.55, size: 0.36 * s, streak: 0.02, emis: [8, 2.8, 0.45], emisTau: 5, radius: 9 * s, floorY: 0, cone: 1.3, delay: 0.4 }));
   e.push(chunks(T, 64, 25 * s, 120 * s, { size: 0.55 * s, life: 9, drag: 0.2, radius: 8 * s, floorY: 0, cone: 1.3 }));

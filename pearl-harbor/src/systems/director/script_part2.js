@@ -1,0 +1,540 @@
+// PEARL HARBOR - 7 DECEMBER 1941.  The film, part 2 of 2: Battleship Row to the closing cards (chapters 7 - 11).
+// Authoring format: README.md of this directory.  Narration is written as `say` and laid out by script_lib.finalize().
+// Every factual statement is traced in docs/SOURCES.md (section "Narration fact check").
+import { chapter, orbit, chase, vig } from './script_lib.js';
+
+const ROW = ['maryland', 'oklahoma', 'tennessee', 'west_virginia'];
+const FUCHIDA = 'w1_akagi_level_01';     // Cdr Mitsuo Fuchida
+const MURATA = 'w1_akagi_torp_01';       // Lt Cdr Shigeharu Murata: first torpedo into West Virginia, 07:57:00
+const TAKAHASHI = 'w1_shokaku_dive_01';  // Lt Cdr Kakuichi Takahashi: first bomb on Ford Island, 07:55:00
+const KUSUMI = 'w1_hiryu_level_01';      // Lt Cdr Tadashi Kusumi: the bomb beside Arizona's Turret II, 08:06:04
+const AZ_BLAST = { target: 'arizona', kind: 'magazine_explosion' };
+const TITLE = { chapter: true, at: 0.4, dur: 3.2 };   // chapter card; narration starts at 3.6 s
+const SHAW_BLAST = { target: 'shaw', kind: 'magazine_explosion' };
+
+// ---------------------------------------------------------------------------------------------------
+// 7. BATTLESHIP ROW - 07:55 to 08:25.  The centre of the film.
+// ---------------------------------------------------------------------------------------------------
+const row = chapter('row', [
+  {
+    id: 'br_first_bomb', dur: 13, sim: { from: '07:54:49' }, music: 'attack',
+    rig: { type: 'tripod', pos: { entity: 'avocet', offset: [0, 15, 0] }, target: TAKAHASHI, lag: 0.4, maxRate: 30, lens: [70, 45], handheld: 0.8 },
+    transitionIn: { fade: 1.2 }, title: { chapter: true, at: 0.3, dur: 3.0 },
+    caption: { place: 'Ford Island', time: 'auto:s', at: 3.3 },
+    say: [[3.4, '07:55. A dive bomber puts the first bomb on the seaplane ramp at the southern end of Ford Island.']],
+  },
+  {
+    id: 'br_ramp', dur: 6, sim: { from: '07:55:07' },
+    rig: vig('ford_island_seaplane_ramp', [250, 200], [322, 338], [15, 12], 32, { handheld: 0.5 }),
+    caption: { place: 'Seaplane ramp, Ford Island', time: 'auto:s' },
+    say: [[2.4, 'Eight more follow it.']],
+  },
+  {
+    id: 'br_west_torp', dur: 9.5, sim: { from: '07:55:43' },
+    rig: chase('w1_soryu_torp_02', [30, 24], [6, 3.5], [8, -6], { lookAhead: 60, lag: 0.7, bank: 0.35, fov: 46 }),
+    caption: { place: 'North-west of Ford Island', time: 'auto:s' },
+    say: 'From the west, torpedo planes sweep in over the berths where the aircraft carriers usually lie.',
+  },
+  {
+    id: 'br_utah_hit', dur: 8, sim: { from: '07:56:01' },
+    rig: orbit({ entity: 'utah', offset: [0, 8, 0] }, [380, 320], [296, 308], [4, 5], 30, { relative: true, handheld: 0.5 }),
+    caption: { place: 'USS Utah · USS Raleigh', time: 'auto:s' }, labels: ['utah', 'raleigh'],
+    say: 'They find the old target ship Utah and the cruiser Raleigh, and torpedo both.',
+  },
+  {
+    id: 'br_loch_run', dur: 10, sim: { from: '07:56:17' },
+    rig: chase(MURATA, [28, 22], [6, 3.2], [7, -5], { lookAhead: 50, lag: 0.7, bank: 0.35, fov: 44 }),
+    caption: { place: 'Southeast Loch', time: 'auto:s' }, labels: [MURATA],
+    say: 'From the south-east, the torpedo planes of Akagi and Kaga come down Southeast Loch, twenty metres above the water.',
+  },
+  {
+    id: 'br_cockpit', dur: 7, sim: 'continue',
+    rig: { type: 'mount', entity: MURATA, pos: [0, 1.15, -2.3], look: [0, -0.08, -1], yaw: [-6, 4], fov: 58, handheld: 0.5 },
+    labels: ['west_virginia', 'oklahoma'],
+  },
+  {
+    id: 'br_release', dur: 6, sim: ['07:56:35.6', '07:56:39.6'],
+    rig: { type: 'flyby', target: MURATA, place: { side: -44, ahead: 14, ground: 2.4, at: 0.45 }, fill: [0.28, 0.4] },
+    caption: { place: 'Southeast Loch', time: 'auto:s' },
+  },
+  {
+    id: 'br_wv_hit', dur: 11, sim: { from: '07:56:53' },
+    rig: orbit({ centroid: ['west_virginia', 'oklahoma'], world: [0, 12, 0] }, [560, 520], [147, 139], [2.5, 3], 30, { handheld: 0.6 }),
+    caption: { place: 'Battleship Row', time: 'auto:s' }, labels: ['west_virginia', 'oklahoma'],
+    say: [[3.8, '07:57. The first torpedoes strike West Virginia and Oklahoma.']],
+  },
+  {
+    id: 'br_ramsey', dur: 9, sim: { from: '07:58:00' },
+    rig: orbit({ entity: 'ford_island_nas', world: [0, 10, 0] }, [700, 560], [205, 180], [13, 10], 32),
+    caption: { place: 'Naval Air Station, Ford Island', time: 'auto' },
+    say: 'From Ford Island a message goes out in plain language: "Air raid, Pearl Harbor. This is not drill."',
+  },
+  {
+    id: 'br_nevada_band', dur: 7.5, sim: { from: '08:00:20' },
+    rig: vig('nevada_band_national_anthem', [58, 46], [52, 70], [15, 12], 30, { handheld: 0.4 }),
+    caption: { place: 'USS Nevada', time: 'auto' }, labels: ['nevada'],
+    say: 'On Nevada\'s fantail the band plays the national anthem through to the end.',
+  },
+  {
+    id: 'br_oklahoma_hits', dur: 9, sim: { from: '07:57:23' },
+    rig: orbit({ entity: 'oklahoma', offset: [0, 10, 0] }, [340, 270], [286, 300], [4, 7], 30, { relative: true, handheld: 0.6 }),
+    caption: { place: 'USS Oklahoma', time: 'auto:s' }, labels: ['oklahoma'],
+    say: 'Oklahoma takes at least five torpedoes in the first minutes. She begins to roll.',
+  },
+  {
+    id: 'br_wv_settles', dur: 8.5, sim: ['07:58:20', '07:59:26'],
+    rig: orbit({ entity: 'west_virginia', offset: [0, 10, 0] }, [310, 260], [328, 346], [6, 9], 30, { relative: true }),
+    caption: { place: 'USS West Virginia', time: 'auto' }, labels: ['west_virginia'],
+    say: 'West Virginia takes seven. Counter-flooding stops her capsizing, and she settles upright on the bottom.',
+  },
+  {
+    id: 'br_kaga_shot', dur: 13.5, sim: { from: '08:01:51' },
+    rig: chase('w1_kaga_torp_05', [34, 28], [7, 5], [-9, 7], { lookAhead: 50, lag: 0.7, bank: 0.35, fov: 44 }),
+    caption: { place: 'Southeast Loch', time: 'auto:s' },
+    say: [
+      'The gunners are awake now. Of Kaga\'s twelve torpedo planes, last in line, five are shot down.',
+      'They are five of the nine aircraft Japan loses in the first wave.',
+    ],
+  },
+  {
+    id: 'br_nevada_torp', dur: 13.5, sim: { from: '08:03:03' },
+    rig: orbit({ entity: 'nevada', offset: [0, 10, -20] }, [380, 320], [292, 306], [4, 6], 30, { relative: true, handheld: 0.6 }),
+    caption: { place: 'USS Nevada', time: 'auto:s' }, labels: ['nevada'],
+    say: [[0.8, '08:03. Nevada\'s gunners bring down a torpedo plane.'], [8.6, 'A torpedo tears open her port bow.']],
+  },
+  {
+    id: 'br_california', dur: 9, sim: { from: '08:05:00' },
+    rig: orbit({ entity: 'california', offset: [0, 10, 0] }, [400, 340], [262, 276], [4, 5], 30, { relative: true, handheld: 0.6 }),
+    caption: { place: 'USS California', time: 'auto:s' }, labels: ['california'],
+    say: '08:05. Two torpedoes strike California, moored alone at the head of the row.',
+  },
+  {
+    id: 'br_okla_roll', dur: 10.5, sim: ['08:02:30', '08:05:50'],
+    rig: orbit({ entity: 'maryland', offset: [-40, 12, 0] }, [360, 300], [206, 226], [9, 7], 30, { relative: true }),
+    caption: { place: 'USS Oklahoma', time: 'auto' }, labels: ['oklahoma'],
+    say: 'Oklahoma is going over. Men climb across her side as she turns, and walk the bottom of the hull.',
+  },
+  {
+    id: 'br_level_high', dur: 9.5, sim: { from: '08:04:24' },
+    rig: chase('w1_kaga_level_01', [90, 66], [26, 18], [-20, 12], { lookAhead: 260, lookUp: -210, lag: 0.9, bank: 0.2, fov: 44 }),
+    caption: { place: '3,000 metres above Battleship Row', time: 'auto:s' },
+    say: 'Now the level bombers: forty-nine aircraft at three thousand metres, each with one 800-kilogram armour-piercing bomb.',
+  },
+  {
+    id: 'br_az_aft', dur: 8.5, sim: { from: '08:05:10' },
+    rig: orbit({ entity: 'arizona', offset: [0, 10, 20] }, [480, 420], [216, 228], [6, 8], 30, { relative: true, handheld: 0.6 }),
+    caption: { place: 'USS Arizona · USS Vestal', time: 'auto:s' }, labels: ['arizona', 'vestal'],
+    say: '08:05. Bombs strike Arizona aft, and the repair ship Vestal moored beside her.',
+  },
+  {
+    id: 'br_bombsight', dur: 10.5, sim: { from: '08:05:27.5' }, music: 'silence',
+    rig: { type: 'mount', entity: KUSUMI, pos: [0, -1.3, 0.4], lookAt: 'arizona', level: 0.6, fov: [34, 20], handheld: 0.4 },
+    caption: { place: 'Level bombers, carrier Hiryu', time: 'auto:s' }, labels: ['arizona'],
+    say: 'One more formation, five aircraft from the carrier Hiryu, releases together over the row.',
+  },
+  {
+    id: 'br_bomb_fall', dur: 7, sim: ['08:05:52', '08:06:03.3'],
+    rig: chase('w1_hiryu_level_01_b800', 18, 3, 2, { frame: 'body', lookAhead: 40, lag: 0.2, bank: 0, fov: 50, safety: false }),
+  },
+  {
+    id: 'br_az_hit', dur: 22,
+    sim: { keys: [[0, { impact: AZ_BLAST, offset: -7 }], [4, { impact: AZ_BLAST, offset: -3 }], [6.5, { impact: AZ_BLAST, offset: -0.5 }], [14, { impact: AZ_BLAST, offset: 2.5 }], [22, { impact: AZ_BLAST, offset: 10.5 }]], unit: 's', interp: 'linear' },
+    rig: orbit({ entity: 'arizona', offset: [0, 18, -20] }, [900, 960], [150, 152], [5, 5.5], 32, { shake: 0.8 }),
+    caption: { place: 'USS Arizona', time: 'auto:s', at: 0, dur: 4 },
+  },
+  {
+    id: 'br_az_close', dur: 11, sim: ['08:06:10', '08:06:21'],
+    rig: orbit({ entity: 'arizona', offset: [0, 30, -30] }, [600, 660], [58, 64], [6, 9], 34, { handheld: 0.5 }),
+    say: [[4.5, 'Arizona\'s forward magazines have exploded.']],
+  },
+  {
+    id: 'br_az_high', dur: 12.5, sim: ['08:06:30', '08:07:40'], music: 'elegy',
+    rig: orbit({ entity: 'arizona', offset: [0, 60, 0] }, [1900, 2600], [140, 150], [17, 19], 34),
+    caption: { place: 'USS Arizona', time: 'auto' },
+    say: [[1.5, 'One thousand, one hundred and seventy-seven of her crew are killed: nearly half of all the Americans who die today.']],
+  },
+  {
+    id: 'br_okla_over', dur: 12, sim: ['08:07:50', '08:08:20'],
+    rig: vig('oklahoma_capsizes_men_walk_the_hull', [190, 150], [312, 326], [16, 13], 32),
+    caption: { place: 'USS Oklahoma', time: 'auto' }, labels: ['oklahoma'],
+    say: 'By 08:08 Oklahoma has capsized, her masts in the mud. 429 of her crew are lost. Many are trapped alive inside the hull.',
+  },
+  {
+    id: 'br_tenn', dur: 9.5, sim: { from: '08:08:08' },
+    rig: orbit({ entity: 'tennessee', offset: [0, 14, 0] }, [350, 300], [150, 166], [22, 18], 32, { relative: true, handheld: 0.5 }),
+    caption: { place: 'USS Tennessee · USS West Virginia', time: 'auto:s' }, labels: ['tennessee', 'west_virginia'],
+    say: 'Bombs hit Tennessee and West Virginia. On West Virginia\'s bridge, Captain Mervyn Bennion is mortally wounded.',
+  },
+  {
+    id: 'br_oil', dur: 9, sim: { from: '08:14:00' },
+    rig: vig('small_boats_in_the_oil_fires', [190, 150], [132, 148], [10, 8], 30),
+    caption: { place: 'Battleship Row', time: 'auto' },
+    say: 'Burning oil spreads along the row. Men swim through it. Small boats go in after them.',
+  },
+  {
+    id: 'br_utah_over', dur: 9.5, sim: ['08:09:30', '08:12:10'],
+    rig: vig('utah_capsizes_tomich_stays_below', [170, 140], [192, 208], [13, 11], 32),
+    caption: { place: 'USS Utah', time: 'auto' }, labels: ['utah'],
+    say: 'North-west of Ford Island, Utah rolls over at 08:12. Fifty-eight of her crew die.',
+  },
+  {
+    id: 'br_harbor_burning', dur: 12.5, sim: ['08:20:00', '08:25:00'],
+    rig: orbit('battleship_row', [2700, 3200], [152, 164], [13, 16], 32),
+    caption: { place: 'Pearl Harbor', time: 'auto' },
+    say: 'By 08:25 the first wave is drawing off to the north. In half an hour, four battleships have been sunk or are sinking.',
+    transitionOut: { fade: 2 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 8. THE AIRFIELDS
+// ---------------------------------------------------------------------------------------------------
+const airfields = chapter('airfields', [
+  {
+    id: 'af_map', dur: 12.5, sim: { at: '07:50:00' }, music: 'tension',
+    rig: { type: 'topdown', target: 'wheeler_field', span: [92000, 78000], northUp: true, tilt: 10, fov: 30 },
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    labels: ['wheeler_field', 'hickam_field', 'kaneohe_nas', 'ewa_mcas', 'bellows_field', 'haleiwa_field', 'ford_island_nas'], clock: false,
+    say: [[3.6, 'The ships are half the plan. The other half is to destroy American air power on the ground, before it can rise.']],
+  },
+  {
+    id: 'af_wheeler_rows', dur: 15, sim: { from: '07:49:20' },
+    rig: orbit({ impact: { target: 'wheeler_field', kind: 'bomb_ground', n: 3 }, world: [0, 2, 0] }, [420, 260], [185, 215], [9, 6], 32),
+    caption: { place: 'Wheeler Field', time: 'auto' }, labels: ['wheeler_field'],
+    say: [
+      'At Wheeler Field the Army\'s fighters stand in rows on the apron, wingtip to wingtip.',
+      'It is deliberate. The alert in force is against sabotage, and aircraft parked together are easier to guard.',
+    ],
+  },
+  {
+    id: 'af_wheeler_attack', dur: 9, sim: { from: '07:51:22' }, music: 'attack',
+    rig: orbit('wheeler_field', [1000, 880], [196, 208], [18, 15], 34, { handheld: 0.5 }),
+    caption: { place: 'Wheeler Field', time: 'auto:s' },
+    say: 'Twenty-five dive bombers from the carrier Zuikaku fall on them. Then the fighters come down to strafe.',
+  },
+  {
+    id: 'af_hickam', dur: 11.8, sim: { from: '07:56:27' },
+    rig: vig('hickam_first_bombs_on_the_flight_line', [300, 240], [22, 40], [16, 13], 34, { handheld: 0.5 }),
+    caption: { place: 'Hickam Field', time: 'auto:s' }, labels: ['hickam_field'],
+    say: 'At Hickam Field, beside the harbor entrance, the Army\'s bombers are lined up the same way. Dive bombers hit the hangars. Fighters strafe the line.',
+  },
+  {
+    id: 'af_ewa', dur: 7.5, sim: { from: '08:01:30' },
+    rig: vig('ewa_alarm_and_strafing', [190, 150], [112, 128], [13, 11], 32, { handheld: 0.5 }),
+    caption: { place: 'Marine Corps Air Station Ewa', time: 'auto' }, labels: ['ewa_mcas'],
+    say: 'At Ewa, the Marine air station, thirty-three of forty-eight aircraft are destroyed.',
+  },
+  {
+    id: 'af_kaneohe', dur: 9, sim: ['08:14:00', '08:14:30'],
+    rig: orbit('kaneohe_nas', [800, 680], [140, 156], [16, 13], 32),
+    caption: { place: 'Naval Air Station Kaneohe Bay', time: 'auto' }, labels: ['kaneohe_nas'],
+    say: 'At Kaneohe, twenty-seven of thirty-six flying boats will be destroyed. Only the three out on patrol escape.',
+  },
+  {
+    id: 'af_b17', dur: 14, sim: { from: '08:16:02' },
+    rig: chase('us_b17_allen', [70, 52], [12, 7], [-24, 16], { lookAhead: 80, lag: 0.9, bank: 0.3, fov: 42 }),
+    caption: { place: 'B-17 Flying Fortress, on approach to Hickam', time: 'auto:s' }, labels: ['us_b17_allen'],
+    say: [
+      'Into this fly twelve B-17 bombers from California, unarmed and low on fuel.',
+      'They land where they can: at Hickam, at Haleiwa, at Bellows, on a golf course.',
+    ],
+  },
+  {
+    id: 'af_sbd', dur: 14.5, sim: { from: '08:29:26' },
+    rig: chase('us_sbd_6s4_dickinson', [34, 26], [7, 5], [10, -8], { lookAhead: 50, lag: 0.7, bank: 0.35, fov: 44 }),
+    caption: { place: 'SBD Dauntless, USS Enterprise', time: 'auto:s' }, labels: ['us_sbd_6s4_dickinson'],
+    say: [
+      'From the west come eighteen scout bombers of the carrier Enterprise, flying ahead of her to land at Ford Island.',
+      'About six are lost, and eight of their airmen are killed.',
+    ],
+  },
+  {
+    id: 'af_toll', dur: 9.8, sim: ['08:31:00', '08:33:00'],
+    rig: orbit('hickam_field', [1700, 1450], [205, 190], [17, 14], 32),
+    caption: { place: 'Hickam Field', time: 'auto' },
+    say: 'By the end of the morning 188 American aircraft are destroyed, and 159 damaged.',
+    transitionOut: { fade: 1.5 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 9. FIGHTING BACK
+// ---------------------------------------------------------------------------------------------------
+const back = chapter('back', [
+  {
+    id: 'fb_forgy', dur: 15.3, sim: { from: '08:19:40' }, music: 'attack',
+    rig: vig('new_orleans_forgy_pass_the_ammunition', [80, 56], [88, 112], [17, 14], 30, { handheld: 0.4 }),
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    caption: { place: 'USS New Orleans, Navy Yard', time: 'auto', at: 3.6 }, labels: ['new_orleans'],
+    say: [
+      [3.6, 'The surprise is complete, but within minutes guns are answering.'],
+      'Aboard the cruiser New Orleans, Chaplain Howell Forgy urges on the men passing shells by hand.',
+    ],
+  },
+  {
+    id: 'fb_miller', dur: 12, sim: { from: '08:14:30' },
+    rig: vig('west_virginia_doris_miller', [44, 34], [240, 258], [19, 16], 28, { handheld: 0.4 }),
+    caption: { place: 'USS West Virginia', time: 'auto' }, labels: ['west_virginia'],
+    say: 'On West Virginia, Mess Attendant Doris Miller helps move his dying captain. Then he takes over a machine gun he has never been trained to fire.',
+  },
+  {
+    id: 'fb_miller_gun', dur: 10.3, sim: 'continue',
+    rig: vig('west_virginia_doris_miller', [26, 20], [200, 180], [9, 7], 30, { handheld: 0.6 }),
+    say: 'He fires until he is ordered to leave the bridge. He is the first Black American to be awarded the Navy Cross.',
+  },
+  {
+    id: 'fb_drive', dur: 9, sim: { from: '08:23:00' },
+    rig: vig('welch_and_taylor_drive_to_haleiwa', [80, 60], [132, 150], [11, 9], 30),
+    caption: { place: 'Road to Haleiwa', time: 'auto' },
+    say: 'Two Army pilots, George Welch and Kenneth Taylor, drive ten miles from Wheeler to the airstrip at Haleiwa.',
+  },
+  {
+    id: 'fb_takeoff', dur: 9.5, sim: { from: '08:30:04' },
+    rig: { type: 'flyby', target: 'us_p40_welch', place: { side: 34, ahead: 60, ground: 1.6, at: 0.5 }, fill: [0.2, 0.3], handheld: 0.6 },
+    caption: { place: 'Haleiwa Field', time: 'auto:s' }, labels: ['us_p40_welch', 'us_p40_taylor'],
+    say: 'At about 08:30 they take off in two P-40 fighters, and climb toward the fight.',
+  },
+  {
+    id: 'fb_dogfight', dur: 9, sim: { from: '08:45:00' },
+    rig: chase('us_p40_welch', [26, 20], [5, 3.5], [-7, 6], { lookAhead: 80, lag: 0.6, bank: 0.5, fov: 46 }),
+    caption: { place: 'Over Ewa', time: 'auto:s' }, labels: ['us_p40_welch'],
+    say: 'Over Ewa they attack a formation of dive bombers. They land, rearm, and go up again.',
+  },
+  {
+    id: 'fb_taylor', dur: 9.5, sim: { from: '08:46:56' },
+    rig: chase('us_p40_taylor', [24, 30], [4, 6], [8, -10], { lookAhead: 80, lag: 0.6, bank: 0.5, fov: 46 }),
+    labels: ['us_p40_taylor'],
+    say: 'They are credited with six aircraft between them. About fourteen Army pilots get into the air this morning.',
+  },
+  {
+    id: 'fb_monaghan', dur: 10.3, sim: ['08:35:00', '08:35:40'],
+    rig: chase('monaghan', [190, 150], [26, 18], [60, 40], { lookAhead: 80, lag: 2, fov: 32 }),
+    caption: { place: 'USS Monaghan, north of Ford Island', time: 'auto' }, labels: ['monaghan'],
+    say: 'North of Ford Island the destroyer Monaghan is heading for the sea when a midget submarine is sighted inside the harbor.',
+  },
+  {
+    id: 'fb_curtiss', dur: 9, sim: { from: '08:37:38' },
+    rig: { type: 'fixed', pos: { entity: 'curtiss', offset: [10, 22, -40] }, target: { entity: 'i22_tou', world: [0, 2, 0] }, fov: [16, 11], handheld: 0.7 },
+    caption: { place: 'From USS Curtiss', time: 'auto:s' }, labels: ['curtiss'],
+    say: 'The seaplane tender Curtiss opens fire on its conning tower. The submarine fires a torpedo, and misses.',
+  },
+  {
+    id: 'fb_ram', dur: 12, sim: { from: '08:42:56' },
+    rig: orbit({ entity: 'monaghan', offset: [0, 6, -30] }, [230, 170], [26, 48], [5, 8], 32, { relative: true, handheld: 0.5 }),
+    caption: { place: 'USS Monaghan', time: 'auto:s' }, labels: ['monaghan'],
+    say: [[2.5, '08:43. Monaghan rams it, and drops two depth charges as she passes over.']],
+  },
+  {
+    id: 'fb_depth', dur: 5.5, sim: { from: '08:43:27' },
+    rig: orbit({ entity: 'monaghan', offset: [0, 4, 60] }, [300, 340], [170, 160], [8, 10], 32, { relative: true }),
+    transitionOut: { fade: 1.5 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 10. THE SECOND WAVE - 08:40 to 09:45
+// ---------------------------------------------------------------------------------------------------
+const second = chapter('second', [
+  {
+    id: 'sw_nevada_underway', dur: 12.5, sim: ['08:44:00', '08:45:10'], music: 'tension',
+    rig: orbit({ entity: 'nevada', offset: [0, 12, 0] }, [460, 380], [52, 70], [5, 7], 30, { relative: true }),
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    caption: { place: 'USS Nevada', time: 'auto', at: 3.6 }, labels: ['nevada'],
+    say: [[3.6, '08:40. Nevada, torpedoed, gets under way with a junior officer at the conn. No other battleship moves today.']],
+  },
+  {
+    id: 'sw_past_arizona', dur: 7.5, sim: ['08:45:10', '08:46:10'],
+    rig: { type: 'mount', entity: 'nevada', pos: [15, 25, 14], lookAt: { entity: 'arizona', offset: [0, 14, 0] }, level: 1, fov: [44, 36], handheld: 0.4 },
+    caption: { place: 'From USS Nevada', time: 'auto' }, labels: ['arizona'],
+    say: 'She stands down the channel past the burning Arizona, her flag flying.',
+  },
+  {
+    id: 'sw_attack_order', dur: 10, sim: { from: '08:55:30' }, music: 'attack',
+    rig: chase('w2_soryu_dive_01', [52, 38], [9, 6], [14, -10], { lookAhead: 200, lookUp: -40, lag: 0.8, bank: 0.3, fov: 44 }),
+    caption: { place: 'Second wave, over the Koolau Range', time: 'auto' }, labels: ['w2_soryu_dive_01'],
+    say: '08:54. Shimazaki orders the second wave to attack: 167 aircraft, and this time no torpedo planes.',
+  },
+  {
+    id: 'sw_routes', dur: 10.5, sim: ['08:42:00', '09:02:00'],
+    rig: { type: 'topdown', target: 'ford_island_nas', span: [86000, 70000], northUp: true, tilt: 14, fov: 30 },
+    overlay: { routes: { routes: 'wave2', mode: 'flown', width: 6 } },
+    labels: ['kaneohe_nas', 'hickam_field', 'ford_island_nas', 'bellows_field', 'wheeler_field'],
+    caption: { place: 'Oahu', time: 'auto' },
+    say: 'Level bombers go for the airfields. Seventy-eight dive bombers come over the mountains from the east, for the ships.',
+  },
+  {
+    id: 'sw_dive_nevada', dur: 12, sim: { from: '09:00:03' },
+    rig: chase('w2_kaga_dive_01', [30, 24], [6, 4], [7, -5], { lookAhead: 60, lag: 0.5, bank: 0.5, frame: 'body', fov: 48 }),
+    caption: { place: 'Above the channel', time: 'auto:s' }, labels: ['nevada'],
+    say: ['They find Nevada in the channel, moving, and alone.', [6.4, 'If she sinks here, she may block the harbor.']],
+  },
+  {
+    id: 'sw_nevada_hit', dur: 10, sim: { from: '09:01:01' },
+    rig: orbit({ entity: 'nevada', offset: [0, 12, -30] }, [420, 350], [18, 34], [6, 8], 30, { relative: true, handheld: 0.6 }),
+    caption: { place: 'USS Nevada', time: 'auto:s' }, labels: ['nevada'],
+    say: 'At least five bombs hit her. Her forecastle is wrecked, and burning.',
+  },
+  {
+    id: 'sw_nevada_aground', dur: 10, sim: ['09:07:00', '09:10:40'],
+    rig: { type: 'topdown', target: 'nevada', height: [520, 420], tilt: 54, heading: 300, fov: 36 },
+    caption: { place: 'Hospital Point', time: 'auto' }, labels: ['nevada'],
+    say: 'At 09:10 she is run aground at Hospital Point, to keep the channel clear.',
+  },
+  {
+    id: 'sw_drydock', dur: 12, sim: { from: '09:05:57' },
+    rig: orbit({ centroid: ['pennsylvania', 'cassin', 'downes'], world: [0, 10, 0] }, [460, 380], [330, 350], [20, 16], 32, { handheld: 0.5 }),
+    caption: { place: 'Dry Dock No. 1, Navy Yard', time: 'auto:s' }, labels: ['pennsylvania', 'cassin', 'downes'],
+    say: 'In Dry Dock Number One a bomb hits the fleet flagship, Pennsylvania. Ahead of her the destroyers Cassin and Downes are set ablaze.',
+  },
+  {
+    id: 'sw_hickam', dur: 10, sim: { from: '09:01:10' },
+    rig: orbit('hickam_field', [1100, 950], [24, 40], [15, 12], 34, { handheld: 0.5 }),
+    caption: { place: 'Hickam Field', time: 'auto:s' }, labels: ['hickam_field'],
+    say: 'At Hickam, level bombers pattern-bomb the hangars, the mess hall and the great barracks. At Kaneohe, a hangar is destroyed.',
+  },
+  {
+    id: 'sw_shaw_burns', dur: 10, sim: ['09:14:00', '09:27:00'],
+    rig: orbit({ entity: 'shaw', offset: [0, 8, 0] }, [420, 340], [14, 30], [7, 5], 30),
+    caption: { place: 'Floating dry dock YFD-2', time: 'auto' }, labels: ['shaw'],
+    say: 'In the floating dry dock, three bombs have set the destroyer Shaw on fire. The fires cannot be fought.',
+  },
+  {
+    id: 'sw_shaw_explodes', dur: 14,
+    sim: { keys: [[0, { impact: SHAW_BLAST, offset: -4 }], [4, { impact: SHAW_BLAST, offset: 0 }], [10, { impact: SHAW_BLAST, offset: 2.2 }], [14, { impact: SHAW_BLAST, offset: 6.2 }]], unit: 's', interp: 'linear' },
+    rig: orbit({ entity: 'shaw', offset: [0, 20, 0] }, [760, 800], [20, 22], [3, 3.5], 30, { shake: 0.8 }),
+    caption: { place: 'USS Shaw', time: 'auto:s', at: 0, dur: 4 },
+    say: [[0.4, '09:30.'], [7.5, 'Her forward magazines explode.']],
+  },
+  {
+    id: 'sw_end', dur: 10.5, sim: ['09:40:00', '09:50:00'], music: 'elegy',
+    rig: orbit('ford_island_nas', [5200, 6000], [200, 212], [8.5, 8], 30),
+    caption: { place: 'Pearl Harbor', time: 'auto' },
+    say: 'By about 09:45 the last attackers have gone. The raid has lasted one hour and fifty minutes.',
+    transitionOut: { fade: 2 },
+  },
+]);
+
+// ---------------------------------------------------------------------------------------------------
+// 11. AFTERMATH
+// ---------------------------------------------------------------------------------------------------
+const aftermath = chapter('aftermath', [
+  {
+    id: 'am_return', dur: 11.5, sim: { from: '10:09:18' }, music: 'fleet',
+    rig: chase(MURATA, [60, 40], [12, 7], [-18, 12], { lookAhead: 120, lag: 0.9, bank: 0.3, fov: 42 }),
+    transitionIn: { fade: 1.5 }, title: TITLE,
+    caption: { place: 'Carrier Akagi, north of Oahu', time: 'auto', at: 3.6 }, labels: ['akagi'], tokyoClock: true,
+    say: [[3.6, 'North of Oahu the aircraft land back aboard in a rising sea. Twenty-nine have not returned.']],
+  },
+  {
+    id: 'am_withdraw', dur: 18, sim: { at: '13:30' }, clock: false,
+    map: { view: 'aftermath' },
+    transitionIn: { dissolve: 1.2 },
+    say: [
+      'At about 13:30, Vice Admiral Chuichi Nagumo turns the force for home. He judges the mission accomplished, and the American carriers have not been found.',
+      'No third strike is flown. Recent scholarship finds that none was planned.',
+    ],
+  },
+  {
+    id: 'am_tanks', dur: 10.8, sim: ['10:30:00', '10:31:00'], music: 'elegy',
+    rig: orbit('fuel_farm_upper', [900, 760], [226, 208], [16, 13], 32),
+    transitionIn: { dissolve: 1.2 },
+    caption: { place: 'Fuel tank farms, Pearl Harbor', time: 'auto' }, labels: ['fuel_farm_upper', 'fuel_farm_lower'],
+    say: 'What was not hit: four and a half million barrels of fuel oil, in steel tanks above the ground beside the harbor.',
+  },
+  {
+    id: 'am_yard', dur: 11, sim: ['10:40:00', '10:41:00'],
+    rig: orbit('navy_yard', [1500, 1250], [330, 350], [20, 17], 32),
+    caption: { place: 'Navy Yard and Submarine Base', time: 'auto' }, labels: ['navy_yard', 'submarine_base'],
+    say: [
+      'The Navy Yard, with its repair shops and dry docks. The submarine base.',
+      'And the aircraft carriers. None was in port.',
+    ],
+  },
+  {
+    id: 'am_toll', dur: 19, sim: ['10:50:00', '10:52:00'],
+    rig: orbit({ entity: 'arizona', offset: [0, 10, 0] }, [820, 700], [118, 136], [6, 5], 30),
+    caption: { place: 'Battleship Row', time: 'auto' },
+    say: [
+      [1.2, 'Two thousand, four hundred and three Americans are dead: 2,335 servicemen and 68 civilians.'],
+      'One thousand, one hundred and seventy-eight are wounded.',
+      'Twenty-one ships are sunk or damaged, among them all eight battleships.',
+    ],
+  },
+  {
+    id: 'am_hospital', dur: 9, sim: { from: '08:40:00' },
+    rig: vig('naval_hospital_nurses', [100, 76], [200, 218], [12, 10], 30),
+    caption: { place: 'Naval Hospital, Pearl Harbor', time: null },
+    say: 'Most of the civilians die in Honolulu, where American anti-aircraft shells fall back on the city.',
+  },
+  {
+    id: 'am_japan', dur: 10, sim: { at: '13:30' }, clock: false,
+    map: { view: 'aftermath', camera: [[0, 22.5, 202, 0.5, 0], [1, 24, 202, 0.75, 0]] },
+    say: 'Japan has lost twenty-nine aircraft, all five midget submarines, and at least sixty-four men. One submariner is taken prisoner.',
+  },
+  {
+    id: 'am_salvage', dur: 15.2, sim: ['15:30:00', '15:32:00'],
+    rig: orbit({ entity: 'california', offset: [0, 10, 0] }, [480, 400], [142, 160], [8, 6], 30),
+    transitionIn: { dissolve: 1.2 },
+    caption: { place: 'USS California', time: 'auto' }, labels: ['california'],
+    say: [
+      'But the harbor is shallow. The ships have sunk at their berths, and most of their crews have survived.',
+      'All but three will be raised. Arizona, Oklahoma and Utah never return to service.',
+    ],
+  },
+  {
+    id: 'am_wv', dur: 9.8, sim: ['17:02:00', '17:06:00'],
+    rig: orbit({ centroid: ROW, world: [0, 12, 0] }, [700, 600], [70, 84], [6, 5], 30),
+    caption: { place: 'USS West Virginia', time: 'auto' }, labels: ['west_virginia'],
+    say: 'Six of the eight battleships fight again. West Virginia is in Tokyo Bay on the day Japan surrenders.',
+  },
+  {
+    id: 'am_ops', dur: 16.5, sim: { at: '13:30' }, clock: false,
+    map: { view: 'simultaneous_ops' },
+    transitionIn: { dissolve: 1.2 },
+    say: [
+      'Pearl Harbor is one blow among many. Within sixteen hours Japan strikes Malaya, Thailand, Hong Kong, Guam, the Philippines, Wake and Midway.',
+      'The landing in Malaya began before the first bomb fell on Oahu.',
+    ],
+  },
+  {
+    id: 'am_dec8', dur: 11.5, sim: ['1941-12-08 07:00', '1941-12-08 07:03'], clock: false,
+    rig: orbit('battleship_row', [2300, 1900], [140, 152], [12, 10], 32),
+    transitionIn: { dissolve: 1.2 },
+    caption: { place: 'Pearl Harbor', time: 'Monday 8 December 1941' },
+    say: 'Monday, the eighth of December. President Roosevelt asks Congress to declare war on Japan. Within the hour it does, with one dissenting vote.',
+  },
+  {
+    id: 'am_arizona', dur: 17.5, sim: ['17:08:00', '17:14:00'], clock: false,
+    rig: orbit({ entity: 'arizona', offset: [0, 8, 0] }, [360, 250], [96, 128], [9, 6], 30),
+    transitionIn: { dissolve: 1.5 }, transitionOut: { fade: 3 },
+    caption: { place: 'USS Arizona', time: null }, labels: ['arizona'],
+    say: [
+      [1.6, 'Arizona still lies where she sank, with most of her dead aboard.'],
+      'Today a white memorial spans her hull. Oil still rises from it, a few drops at a time.',
+    ],
+  },
+  {
+    id: 'end_note', dur: 17, sim: { at: '17:14:00' }, black: true, clock: false, music: 'silence',
+    rig: orbit('arizona', 300, 128, 6, 30),
+    title: { kicker: 'A RECONSTRUCTION', text: 'What is record, and what is inferred',
+      sub: 'Ship positions, the times of hits and the routes of units follow the historical record. The exact path of each aircraft and the movements of individual people are interpolated between documented events.', at: 0.4, dur: 16 },
+    say: [
+      [1.0, 'This film is a reconstruction. Ship positions, the times of hits and the routes of units follow the record.'],
+      'The exact path of each aircraft, and the movements of individual people, are interpolated between documented events.',
+    ],
+  },
+  {
+    id: 'end_sources', dur: 8.5, sim: { at: '17:14:00' }, black: true, clock: false,
+    rig: orbit('arizona', 300, 128, 6, 30),
+    title: { kicker: 'SOURCES', text: 'The record',
+      sub: 'Joint Congressional Committee hearings and report (1946) · CINCPAC report of 15 February 1942 · ship and station action reports · Naval History and Heritage Command · National Park Service · Prange · Lord · Zimm · Arakaki and Kuborn · Wenger, Cressman and Di Virgilio. Full list: docs/SOURCES.md', at: 0.3, dur: 7.9 },
+  },
+  {
+    id: 'end_card', dur: 6.5, sim: { at: '17:14:00' }, black: true, clock: false,
+    rig: orbit('arizona', 300, 128, 6, 30),
+    title: { kicker: 'PEARL HARBOR', text: '7 December 1941', sub: '2,403 Americans were killed in the attack', at: 0.3, dur: 5.6 },
+    transitionOut: { fade: 1.5 },
+  },
+]);
+
+export default [...row, ...airfields, ...back, ...second, ...aftermath];

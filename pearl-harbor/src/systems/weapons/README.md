@@ -19,8 +19,8 @@ Checks: `node --import ./tools/node-three.mjs tools/acw-check.mjs [--battle demo
 | draw call | content | how |
 |---|---|---|
 | `weapons-ordnance` | Type 91 Mod 2 torpedo (5.47 m x 0.45 m, dark body, wooden tail box and roll flippers until `tw`), 800 / 250 / 60 kg bombs (one unit bomb scaled to the lengths and diameters of `battle/ordnance.js`), depth charges (0.45 x 0.70 m drum) | one `InstancedMesh` of a merged geometry; a per-instance bit mask collapses the shapes that are not wanted. Position / orientation from `ordnance.getPosition(t)` / `getQuaternion(t)` every frame. 476 triangles per instance. |
-| `weapons-tracers` | tracer rounds of light AA (`1.1in`, `.50`, `.30`), aircraft guns (strafes and air-to-air), shells (`kind: 'shell'`), muzzle flashes of every gun incl. the heavy ones and rifles | instanced streaks animated on the GPU from (muzzle, velocity, fire time, burn time, drag): `s(t) = ln(1 + k v0 t) / k`, gravity drop, streak length = speed x `shutter` (0.03 s), never thinner than about a pixel. Premultiplied blending so a tracer keeps its colour against a bright sky; flashes are additive. |
-| `weapons-puffs` | flak bursts (flash, hot core for 0.25 s, dense black-brown puff swelling to `size` (5-inch 20 m, 3-inch 13 m) in about 3 s, drifting with `env.wind`, sheared and thinning to nothing at 55 s), dust spurts and small splashes along strafe lines, torpedo entry splashes | instanced billboards, lit with `GLSL_LIGHTING` (wrap lighting on a fake sphere normal), fogged, soft noisy edges; age computed on the GPU from the birth time; sorted back to front when the buffer is rebuilt |
+| `weapons-tracers` | tracer rounds of light AA (`1.1in`, `.50`, `.30`), aircraft guns (strafes and air-to-air), shells (`kind: 'shell'`), muzzle flashes of every gun incl. the heavy ones and rifles | instanced streaks animated on the GPU from (muzzle, velocity, fire time, burn time, drag): `s(t) = ln(1 + k v0 t) / k`, gravity drop, streak length = speed x `shutter` (0.03 s), never thinner than `STREAK_TUNING.minPx` pixels. Additive HDR light tuned WITH the post system's bloom: a bright head with a white-hot core (only where the streak is resolved), an exposure trail fading to nothing behind it, brightness x `dayGain` (0.5) in daylight and x `nightGain` at night (`uDayFactor`). Flashes are additive. |
+| `weapons-puffs` | flak bursts (flash, hot core for 0.25 s, black puff swelling to `size` (5-inch 20 m, 3-inch 13 m across) in about 3 s, drifting with `env.wind`, sheared and thinning to a grey smudge by 55 s), dust spurts and small splashes along strafe lines, torpedo entry splashes | instanced billboards. A flak burst is a 3D CLUSTER of `FLAK_TUNING.lobes` (4) billboards - a core and lobes thrown out in hashed directions that shear apart as it ages - each shaded as a lumpy sphere (sun side, sky side, darker creases) through `GLSL_LIGHTING`, fogged; age computed on the GPU from the birth time; sorted back to front when the buffer is rebuilt |
 | `weapons-wakes` | ship wakes (turbulent foam core behind the stern, pale "scar", Kelvin V arms from bow and stern), torpedo bubble tracks, the dark body of a running torpedo | one dynamic ribbon mesh rebuilt every frame; see "Wakes" |
 
 Budget at `high`: 4 draw calls (limit 12); triangles: wakes <= 16 k vertices (about 6.5 k triangles with 16 hulls
@@ -37,12 +37,18 @@ already swollen and drifted. Verified: same `--t` reached directly and after oth
 (battle + aircraft + weapons; two times); `acw-check` compares a fresh context visited in another order.
 
 ### Flak (`logic.flakWindow`)
-For every heavy `AASite` (`5in`, `3in`) and window: with probability `activity(t)` per slot (`rate` rounds per second
-at activity 1) a shot is fired at the nearest enemy flight within the gun's range (9 km / 6.5 km) using a linear
-predictor from the window start, so a manoeuvring target is missed. The burst is placed at the predicted point plus
-errors (`FLAK_ERR`: along the line of fire 40 m + 3.5 % of range, lateral 18 m + 1.4 %, vertical 18 m + 1.2 %) and
-trails the target by 0.25-1.4 s of its flight; never lower than 35-95 m above the ground. 10 % of rounds are duds (no
-burst). No target in range -> no fire. Result on the demo plan: 253 bursts, median miss 130 m, none within 15 m;
+For every heavy `AASite` (`5in`, `3in`) and window: with probability `activity(t)` per slot (`rate x
+FLAK_TUNING.rateScale` rounds per second at activity 1) a shot is fired at the nearest enemy flight within the gun's
+range (9 km / 6.5 km) that is ABOVE `minTargetAlt` (150 m: time-fuzed guns do not engage torpedo planes and strafers on
+the deck - before this the aprons were covered in low bursts), using a linear predictor from the window start, so a
+manoeuvring target is missed. The burst is placed at the predicted point plus errors (`FLAK_ERR`: along the line of
+fire 40 m + 3.5 % of range, lateral 18 m + 1.4 %, vertical 18 m + 1.2 %); `salvoShare` (0.7) of the along-track error
+is one fuze setting shared by all rounds of that gun in the window, so bursts come in clusters at one height. It
+trails the target by 0.25-1.4 s of its flight and is never lower than `minBurstAlt` 180-300 m above the ground. 10 % of
+rounds are duds (no burst). No target in range -> no fire.
+`rateScale` (0.08): the plan's heavy sites sum to about 60 rounds per second at full activity (every barrel at drill
+rate), which put 2 300+ puffs in the sky at once and hit the buffer cap. `research/environment.md` section 3 has "well
+over a hundred black puffs at once" by the second wave; with 0.08 the full plan shows about 300 at 09:05. Result on the demo plan: 253 bursts, median miss 130 m, none within 15 m;
 almost nothing in the first minute, a pock-marked sky once `activity` is high. With the stress fixture (150 sites,
 64 of them heavy, activity 0.9-1.0): about 700-1000 bursts alive at once.
 If more bursts are alive than the buffer holds (4096 x `quality.particles`, minus 160 kept for strikes) they are
@@ -68,7 +74,12 @@ entities passed to `addWake()`. A source leaves a wake while it moved faster tha
 a curved wake and a ship that has stopped leaves a detached, fading one. Foam age = time since the stern passed;
 strength follows the speed at that time. The fragment shader draws the foam core (e-folding 55 s), the smooth scar
 (120 s) and the bow / stern Kelvin arms (tan 0.34 = 18.8 deg, fading over a few ship lengths).
-Torpedoes: a 2.6-5 m wide pale track from the water-entry point to the torpedo, appearing 2.5 s after it passed
+A white bow wave is drawn along the forward third of the waterline (`bowFoam`), the water right behind the transom is
+all white for about half a ship length at speed (stern wash - what a carrier at 24 knots drags), and the Kelvin arms
+are thin feathered crests (`armGain`), not filled wedges. Inside the harbor raster (`landMask`) every ribbon vertex
+that is not on water (`app.height.isWater`) gets strength 0, so a wake, its arms or a torpedo track never lie on a
+shore or a quay.
+Torpedoes: a 1.6-5 m wide pale, broken track (`torpTrackAlpha` 0.5) from the water-entry point to the torpedo, appearing 2.5 s after it passed
 (bubbles rising), fading over 60 s and still visible after the hit; the torpedo itself is a soft dark spindle on the
 surface ahead of its track (the model below the surface is hidden by the ocean).
 Depth: the ribbon sits 0.12 m above still water, rides the waves through the ocean system's `GLSL_OCEAN_DISPLACE`
@@ -90,7 +101,7 @@ w.clear()                                                          // everything
 w.stats   // { ordnance, tracers, puffs, flak, wakes (ribbons), wakeTris, sites, cpuMs, rebuildMs }
 w.tuning  // TUNING: ordnanceRange 9 km, tracerRange 7 km, strikeRange 6 km, flakRange 45 km, wakeRange 30 km, maxTimeScale 12,
           //         shutter 0.03 s, tracerChunksBack 4, wakeSamples 30, wakeStep 6 s, bombs {kind: [diameter, length]}, depthCharge, entrySplash 7 m
-w.GUNS, w.AIR_GUN, w.FLAK_ERR, w.PUFF_TUNING, w.WAKE_TUNING, w.STREAK_COLORS, w.ORD_COLORS    // data tables (edit before the first frame; uniforms copy some at init)
+w.GUNS, w.AIR_GUN, w.FLAK_ERR, w.FLAK_TUNING, w.PUFF_TUNING, w.WAKE_TUNING, w.STREAK_COLORS, w.STREAK_TUNING, w.ORD_COLORS    // data tables (edit before the first frame; uniforms copy some at init)
 w.logic   // the logic module (flakVisible(ctx, sites, t, ahead, cb), Targets, ...); w.ctx, w.sites for inspection
 ```
 Data in: `plan.ordnance` (kinds `torpedo bomb800 bomb250 bomb60 depth_charge shell`; `tw` = water entry of torpedoes),
@@ -106,16 +117,20 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
 - 1000 puffs + 614 tracer records at `low` (buffer caps scale with `quality.particles`).
 
 ## Limitations / not verified
-- Not checked on a real GPU at 60 fps, with the post system (bloom) or with the real wave builders (they did not exist
-  yet); only the demo plan and the synthetic fixture. Tracer brightness was tuned without bloom.
-- Flak puffs are single billboards: soft and lit, but a burst seen from very close is a flat sprite; no soft-particle
-  depth fade against geometry. Puffs are sorted only when the buffer is rebuilt (every 4 s).
+- Not checked on a real GPU at 60 fps. Tracers and flak were re-tuned in the assembled scene with the post system at
+  `medium` (bloom on) in software GL; no frame of the shot list shows a light-AA burst from close by, so the tracer
+  head / core balance at short range is tuned by reasoning, not by eye.
+- Flak bursts are clusters of 4 billboards: lumpy and lit, with parallax between the lobes, but still billboards from
+  very close; no soft-particle depth fade against geometry. Puffs are sorted only when the buffer is rebuilt (every 4 s).
+- Heavy guns ignore targets below 150 m altogether (in the record 5-inch guns did fire at torpedo planes with short
+  fuzes); `tools/acw-check.mjs` runs without ship entities, so its flak table covers only the shore batteries.
 - The wake ribbon has 7 vertices across and one sample per 6 s of travel: in the open-sea swell it follows the long
   waves only approximately and may be clipped by steep crests (checked from the air over the demo carrier at `low`:
   no visible clipping; not checked at deck level). The Kelvin arms are a drawn pattern, not a wave simulation, and are
-  not displaced into the ocean's normals. Wakes do not know about land: a hull whose path crosses land drags foam over it.
-- Torpedo tracks are straight segments between six samples of the ordnance path and are not clipped by ships or shore
-  (the demo's third torpedo misses and its track runs on until `t1`).
+  not displaced into the ocean's normals. The land mask is per vertex (7 across a ship ribbon): a shoreline cuts the
+  wake along the triangle edges, softened only by interpolation.
+- Torpedo tracks are straight segments between eleven samples of the ordnance path, masked on land but not clipped by
+  ships (the track of a miss runs on to `p1`).
 - AA guns pick the nearest target only; fire is not distributed, guns have no arcs or masking, and nothing they fire
   ever hits (losses come from the plan; the plan's shoot-down times are not synchronised with a burst).
 - The aircraft-gun muzzle positions are generic (two lanes 1.9 m from the centreline) for every type.
@@ -132,7 +147,13 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   generic ogive body with four fins for all three bombs.
 - Flak: the error model (`FLAK_ERR`), the 10 % dud share, puff sizes and the 55 s lifetime are interpolated. The
   research (wave2.md section 10) gives only a relative intensity curve and notes that unburst Navy 5-inch shells fell
-  on Honolulu; how dense the sky becomes is decided by the plan's `AASite.activity` and `rate`, not here.
+  on Honolulu. How dense the sky becomes follows the plan's `AASite.activity` and `rate` scaled by
+  `FLAK_TUNING.rateScale` = 0.08, a value chosen so that the full plan gives the "well over a hundred puffs at once" of
+  the dossier (about 300 at the peak) - it is NOT derived from an ammunition count. The 150 m engagement floor, the
+  180-300 m burst floor and the shared fuze error per 4 s window are invented.
+- Tracers by day are drawn at half their night brightness (`STREAK_TUNING.dayGain`); that ratio is a visual choice.
+- Bow wave, stern wash and arm strengths are tuned by eye from memory of aerial photographs of destroyers and
+  carriers at speed; nothing is computed from hull form or Froude number.
 - Tracer colours (US red, 1.1-inch red-orange, Japanese yellow-orange), tracer ratios and burn times are plausible
   values, not sourced per weapon. Burst rhythm and aiming errors of the light guns are invented.
 - Wake geometry constants (foam and scar lifetimes, arm fading) are tuned by eye against aerial photographs of

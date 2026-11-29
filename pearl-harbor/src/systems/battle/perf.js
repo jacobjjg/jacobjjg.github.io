@@ -172,6 +172,37 @@ export const PERF = {
   },
 };
 
+// ---- variants and the types that only ever stand on the ground / ride at a mooring in this plan ---------------------------
+// (plan.parked uses the aircraft system's type ids; every id it can draw has a record here so that validate.js can
+//  judge spans, undercarriage kinds and - should one of them ever fly - envelopes.)
+PERF.b17d = PERF.b17;                                                   // B-17C / D: the shark-fin tail (Hickam's own; half of the arriving flight)
+PERF.b17e = { ...PERF.b17, name: 'Boeing B-17E Flying Fortress', length: 22.5, massEmpty: 14600, massLoaded: 22200, vMax: mph(317) };   // the big fin, tail guns, power turrets
+PERF.cub = PERF.civil;
+PERF.os2u = { // Vought OS2U-3 Kingfisher on wheels / beaching gear (Ford Island: battleship observation squadrons ashore)
+  name: 'Vought OS2U Kingfisher', side: 'us', span: 10.95, length: 10.31, cgHeight: 2.2, groundPitch: 9.0,
+  gear: 'fixed', gearTime: 0, massEmpty: 1870, massLoaded: 2722,
+  vStall: mph(62), vStallLand: mph(55), vCruise: mph(119), vMax: mph(164), vMaxSL: mph(157), vNe: mph(250), vDive: mph(250),
+  climb: fpm(960), descent: 5, descentMax: 15, bankStd: 25, bankMax: 60, gStd: 3.0, gMax: 5.0, rollTime: 0.9,
+  accelGround: 1.6, decelGround: 2.0, accelAir: 1.0, ceiling: 3960, alphaStall: 15, alphaZero: -1.5,
+  loads: [null],
+};
+PERF.soc = { // Curtiss SOC-3 Seagull biplane (Ford Island: cruiser scouting squadrons ashore)
+  name: 'Curtiss SOC Seagull', side: 'us', span: 10.97, length: 9.58, cgHeight: 2.3, groundPitch: 9.0,
+  gear: 'fixed', gearTime: 0, massEmpty: 1718, massLoaded: 2466,
+  vStall: mph(56), vStallLand: mph(52), vCruise: mph(133), vMax: mph(165), vMaxSL: mph(157), vNe: mph(240), vDive: mph(240),
+  climb: fpm(915), descent: 5, descentMax: 15, bankStd: 25, bankMax: 60, gStd: 3.0, gMax: 5.0, rollTime: 0.9,
+  accelGround: 1.6, decelGround: 2.0, accelAir: 1.0, ceiling: 4540, alphaStall: 15, alphaZero: -1.5,
+  loads: [null],
+};
+PERF.j2f = { // Grumman J2F Duck utility amphibian (Ford Island's utility squadrons, Ewa)
+  name: 'Grumman J2F Duck', side: 'us', span: 11.89, length: 10.36, cgHeight: 2.4, groundPitch: 8.0,
+  gear: 'retract', gearTime: 12, massEmpty: 2000, massLoaded: 3050,
+  vStall: mph(65), vStallLand: mph(58), vCruise: mph(150), vMax: mph(190), vMaxSL: mph(180), vNe: mph(260), vDive: mph(260),
+  climb: fpm(1330), descent: 6, descentMax: 16, bankStd: 25, bankMax: 60, gStd: 3.0, gMax: 5.0, rollTime: 0.9,
+  accelGround: 1.8, decelGround: 2.0, accelAir: 1.1, ceiling: 6100, alphaStall: 15, alphaZero: -1.5,
+  loads: [null],
+};
+
 /** External ordnance loads: mass (kg) and the fraction of top speed / climb lost while carried (drag + weight, est). */
 export const LOADS = {
   torpedo:      { mass: 838, speedLoss: 0.10, climbLoss: 0.30, name: 'Type 91 Mod 2 aerial torpedo' },

@@ -73,15 +73,15 @@ export function buildPearl(L, R) {
     const made = pts.map((p, i) => quay(`quay_${id.replace('-', '').toLowerCase()}_${i ? 'n' : 's'}`, p[0], p[1], hdg, basis)).filter(Boolean);
     L.quays.push({ id, x: +x.toFixed(1), z: +z.toFixed(1), headingDeg: b.headingDeg ?? hdg, blocks: made.map((m) => m.id), onQuayLine: true, shipSideBearingDeg: extra.side, confidence: b.confidence, note: extra.note || '' });
   };
-  const pair = (id, hdg, half = 40) => { const b = B[id], [x, z] = L.ll(b.lat, b.lon), [ax, az] = dirOf(hdg); return [[x + ax * half, z + az * half], [x - ax * half, z - az * half]]; };
+  const pair = (id, hdg, half = R.ships.meta.geometry.quayPairSpacingM / 2) => { const b = B[id], [x, z] = L.ll(b.lat, b.lon), [ax, az] = dirOf(hdg); return [[x + ax * half, z + az * half], [x - ax * half, z - az * half]]; };
   const llp = (id) => L.ll(B[id].lat, B[id].lon);
   { const n = llp('F-2-N quay'), [ax, az] = dirOf(210); berth('F-2', 210, [[n[0] + ax * 74, n[1] + az * 74], n], 'one quay measured on Sentinel-2, its partner interpolated 74 m along 210', { side: 120 }); }
   berth('F-3', 210, [llp('F-3-S quay'), llp('F-3-N quay')], 'both quays measured on Sentinel-2', { side: 120 });
-  berth('F-5', 231.5, pair('F-5', 231.5), 'berth centre from research; quay pair interpolated 40 m either side', { side: 141.5 });
+  berth('F-5', 231.5, pair('F-5', 231.5), 'berth centre from research; quay pair interpolated 37.5 m either side (measured pair spacing 75 m)', { side: 141.5 });
   berth('F-6', 231.5, [llp('F-6-S quay'), llp('F-6-N quay')], 'both quays measured on Sentinel-2', { side: 141.5 });
   berth('F-7', 231.5, [llp('F-7-S quay'), llp('F-7-N quay')], 'quays measured on Sentinel-2 (north one medium confidence)', { side: 141.5 });
   berth('F-8', 231.5, [llp('F-8-S quay'), llp('F-8-N quay')], 'both quays measured on Sentinel-2', { side: 141.5 });
-  for (const id of ['F-9', 'F-10', 'F-11', 'F-12', 'F-13']) berth(id, 50.6, pair(id, 50.6), 'berth centre from research; quay pair interpolated 40 m either side', { side: 320.6 });
+  for (const id of ['F-9', 'F-10', 'F-11', 'F-12', 'F-13']) berth(id, 50.6, pair(id, 50.6), 'berth centre from research; quay pair interpolated 37.5 m either side (measured pair spacing 75 m)', { side: 320.6 });
   // F-4: the gasoline wharf (T-head pier) and F-1A, the air station dock
   { const [x, z] = llp('F-4'), nl = L.nearest(x, z, 300), hd = (B['F-4'].headingDeg + 180) % 360;
     const [nx, nz] = dirOf(nl ? nl.hdg : 0);
@@ -100,17 +100,20 @@ export function buildPearl(L, R) {
   // =====================================================================================================
   const Y = 'yard';
   L.site(Y, 'Pearl Harbor Navy Yard', 550, 1400, 1600, { text: 'Dry docks, 1010 Dock, the repair basin and the shops.' });
-  const dock = (id, name, head, mouth, width, src, basis) => {
+  const dock = (id, name, head, mouth, width, src, basis, extra = {}) => {
     const x = (head[0] + mouth[0]) / 2, z = (head[1] + mouth[1]) / 2, len = Math.hypot(mouth[0] - head[0], mouth[1] - head[1]);
     const hdg = (Math.atan2(mouth[0] - head[0], -(mouth[1] - head[1])) * 180 / Math.PI + 360) % 360, [bx, bz] = rightOf(hdg);
     const ys = []; for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) { const u = i / 9 * len, d = dirOf(hdg); ys.push(L.hAt(x + d[0] * u + bx * s * (width / 2 + 14), z + d[1] * u + bz * s * (width / 2 + 14))); }
     ys.sort((a, b) => a - b); const cope = Math.max(2.2, ys[ys.length >> 1]);
-    const o = L.add({ site: Y, id, name, kind: 'drydock', type: 'drydock', x, z, h: hdg, L: len, W: width, H: 10, y: +(cope + 0.25).toFixed(1), floorY: -10, src, basis });
-    L.dryDocks.push({ id, x: o.x, z: o.z, headingDeg: o.h, length: o.L, width: o.W, floorY: -10, copingY: o.y, mouth: 'toward headingDeg', note: 'head (closed end) at -length/2, caisson at +length/2 along headingDeg; a ship bow-in points headingDeg + 180' });
+    const o = L.add({ site: Y, id, name, kind: 'drydock', type: 'drydock', x, z, h: hdg, L: len, W: width, H: 10, y: +(cope + 0.25).toFixed(1), floorY: -10.4, ...extra, src, basis });
+    L.dryDocks.push({ id, x: o.x, z: o.z, headingDeg: o.h, length: o.L, width: o.W, floorY: -10.4, copingY: o.y, dry: !!extra.blocks, mouth: 'toward headingDeg', note: 'head (closed end) at -length/2, caisson at +length/2 along headingDeg; a ship bow-in points headingDeg + 180. dry: pumped out at 07:55 (the ships system owns the flooding schedule and tells the ocean); otherwise full to sea level behind its caisson' });
     return o;
   };
-  const dd1 = dock('dry_dock_1', 'Dry Dock No. 1', llp('drydock_1_head'), llp('drydock_1_caisson'), 42, 'us_ships:drydock_1_head/caisson + geography:drydock_1', 'dem (position, axis) + known (dimensions)');
-  { const [x, z] = llp('drydock_2'), d = dirOf(29.3); dock('dry_dock_2', 'Dry Dock No. 2 (new, empty)', [x - d[0] * 152, z - d[1] * 152], [x + d[0] * 152, z + d[1] * 152], 41, 'us_ships:drydock_2 + geography:drydock_2', 'dem + known'); }
+  // keel-block rows under the three docked ships (us_ships.json positions), in the dock frame: [u0, u1, v] from the dock centre
+  const blockRows = (head, mouth) => { const cx = (head[0] + mouth[0]) / 2, cz = (head[1] + mouth[1]) / 2, hdg = Math.atan2(mouth[0] - head[0], -(mouth[1] - head[1])) * 180 / Math.PI, [ax, az] = dirOf(hdg), [bx, bz] = rightOf(hdg);
+    return ['pennsylvania', 'cassin', 'downes'].map((id) => R.ships.ships.find((q) => q.id === id)).filter(Boolean).map((q) => { const [x, z] = L.ll(q.lat, q.lon), u = (x - cx) * ax + (z - cz) * az, v = (x - cx) * bx + (z - cz) * bz, wide = q.beamM > 20; return [+(u - q.lengthM * 0.44).toFixed(1), +(u + q.lengthM * 0.44).toFixed(1), +v.toFixed(1), wide ? 9.5 : 0]; }); };
+  const dd1 = dock('dry_dock_1', 'Dry Dock No. 1', llp('drydock_1_head'), llp('drydock_1_caisson'), 42, 'us_ships:drydock_1_head/caisson + geography:drydock_1', 'dem (position, axis) + known (dimensions); keel and bilge blocks interpolated under the three docked ships', { blocks: blockRows(llp('drydock_1_head'), llp('drydock_1_caisson')) });
+  { const [x, z] = llp('drydock_2'), d = dirOf(29.3); dock('dry_dock_2', 'Dry Dock No. 2 (new, empty)', [x - d[0] * 152, z - d[1] * 152], [x + d[0] * 152, z + d[1] * 152], 41, 'us_ships:drydock_2 + geography:drydock_2', 'dem + known; drawn flooded behind its caisson (the research says empty, not whether it was pumped out)'); }
   // travelling cranes on the dock sides
   { const [ax, az] = dirOf(dd1.h), [bx, bz] = rightOf(dd1.h);
     [[-70, 1], [60, -1], [110, 1]].forEach(([u, s], i) => L.add({ site: Y, id: `dry_dock_1_crane_${i + 1}`, name: 'Travelling dock crane', kind: 'crane', type: 'gantry', x: dd1.x + ax * u + bx * s * 33, z: dd1.z + az * u + bz * s * 33, h: dd1.h + (i * 47), L: 12, W: 12, H: 30, y: dd1.y, src: 'geography:drydock_1', basis: 'estimate ("travelling cranes on rails each side"); positions interpolated' })); }
@@ -120,7 +123,14 @@ export function buildPearl(L, R) {
     const x = (a[0] + b[0]) / 2 + bx * 9, z = (a[1] + b[1]) / 2 + bz * 9, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     L.add({ site: Y, id: 'ten_ten_dock', name: '1010 Dock', kind: 'pier', type: 'pier', x, z, h: hdg, L: len, W: 22, H: 3, bollards: 1, src: 'us_ships:1010_dock ends + geography:ten_ten_dock', basis: 'topo1953 + dem' });
     for (const id of ['B-1', 'B-2', 'B-3']) { const p = llp(id); L.quays.push({ id, x: +p[0].toFixed(1), z: +p[1].toFixed(1), headingDeg: B[id].headingDeg, blocks: ['ten_ten_dock'], onQuayLine: true, shipSideBearingDeg: 302.5, confidence: B[id].confidence, note: '1010 Dock face' }); } }
+  // piers of the repair basin.  The two narrow ones (yard_pier_b / yard_pier_c, 21 m apart) are read as the approach jetties of
+  // the marine railway: us_ships.json puts the railway between them, Sacramento's nest on the west face of one (B-6) and Rigel on
+  // the east face of the other (B-13).
   for (const id of ['yard_pier_a', 'yard_pier_b', 'yard_pier_c', 'yard_pier_d', 'yard_pier_e']) geoObj(Y, id, 'pier', 'pier', { bollards: 1, H: 3 });
+  { const b = B.marine_railway, [x, z] = llp('marine_railway'), down = (b.headingDeg + 180) % 360, [ax, az] = dirOf(down);
+    const top = Math.max(1.2, L.hAt(x - ax * 52, z - az * 52));
+    L.add({ site: Y, id: 'marine_railway', name: 'Marine railway', kind: 'ramp', type: 'ramp', x: x - ax * 6, z: z - az * 6, h: down, L: 84, W: 15, H: 0, y: top, src: 'us_ships:marine_railway', basis: 'us_ships (1953 sheet, low); inclined ways interpolated: 84 x 15 m between the two narrow piers, from yard level into the slip' });
+    L.add({ site: Y, id: 'marine_railway_cradle', name: 'Marine railway cradle', kind: 'ramp', type: 'pier', x: x - ax * 2, z: z - az * 2, h: down, L: 50, W: 8.5, H: 2.75, y: 0, wood: 1, src: 'us_ships:marine_railway', basis: 'interpolated (cradle under the hauled-out Swan; keel at +2.2 m)' }); }
   // rail-mounted jib cranes on 1010 Dock and the wide repair-basin piers ("gantry and jib cranes on the dock sides")
   { const cr = (id, on, u, v, hd) => { const p = L.objects.find((q) => q.id === on), [ax, az] = dirOf(p.h), [bx, bz] = rightOf(p.h), x = p.x + ax * u + bx * v, z = p.z + az * u + bz * v;
       L.add({ site: Y, id, name: 'Dock crane', kind: 'crane', type: 'gantry', x, z, h: p.h + hd, L: 12, W: 12, H: 28, y: 3.1, src: 'geography:character.buildings (Navy Yard shops)', basis: 'interpolated' }); };

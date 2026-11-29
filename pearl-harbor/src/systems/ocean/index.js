@@ -7,7 +7,7 @@
 // depth-dependent body colour / transparency, foam and an oil-patch hook (shaders.js).
 import * as THREE from 'three';
 import { RECT_ISLAND, RECT_HARBOR, DEG, vecToHeading } from '../../core/geo.js';
-import { SEA, WAVES, N_SWELL, CASCADES, DETAIL, OPTICS, LOD, MAX_OIL, G } from './config.js';
+import { SEA, WAVES, N_SWELL, CASCADES, DETAIL, OPTICS, LOD, MAX_OIL, MAX_DRY, G } from './config.js';
 import { WaveField, seaVector } from './waves.js';
 import { SeaState, RECT_REGION } from './seastate.js';
 import { buildDetailTexture, buildFoamTexture } from './detail.js';
@@ -34,6 +34,7 @@ const ocean = {
   },
   mesh: null,
   _oil: [],
+  _dry: [],
 
   // ----------------------------------------------------------------------------------------------
   async init(app) {
@@ -127,6 +128,9 @@ const ocean = {
       uOcOilBody: { value: v3(OPTICS.oilBody) },
       uOcOptics: { value: new THREE.Vector4(1 / OPTICS.shelfDepth, OPTICS.bedTint, OPTICS.oilF0, OPTICS.waterF0) },
       uOcTune: { value: new THREE.Vector4(1, 1, 48, 0) },
+      uOcDryA: { value: new Float32Array(MAX_DRY * 4) },
+      uOcDryB: { value: new Float32Array(MAX_DRY * 4) },
+      uOcDryBounds: { value: new THREE.Vector4(0, 0, 0, 0) },
     };
 
     // ---- optional hooks: sky radiance, cloud shadows ----------------------------------------------------
@@ -248,6 +252,24 @@ const ocean = {
       O.uOcOilBounds.value.set(cx - ax, cz - az, r, n);
     } else O.uOcOilBounds.value.set(0, 0, 0, 0);
 
+    // dry rectangles -> ocean-local; the level inside is a pure function of sim time
+    const dry = this._dry;
+    if (dry.length) {
+      const dA = O.uOcDryA.value, dB = O.uOcDryB.value, ts = app.time.sim;
+      let bx = 0, bz = 0, br = 0;
+      for (let i = 0; i < dry.length; i++) {
+        const d = dry[i], lvl = d.level(ts), shut = lvl < -0.3;
+        dA[i * 4] = d.x - ax; dA[i * 4 + 1] = d.z - az; dA[i * 4 + 2] = d.length / 2; dA[i * 4 + 3] = d.width / 2;
+        dB[i * 4] = d.fx; dB[i * 4 + 1] = d.fz; dB[i * 4 + 2] = lvl; dB[i * 4 + 3] = shut ? 1 : 0;
+        bx += d.x; bz += d.z;
+        const m = d.mesh;
+        if (m) { m.visible = shut && lvl > d.floorY + 0.05; if (m.visible) m.position.y = lvl; }
+      }
+      bx /= dry.length; bz /= dry.length;
+      for (const d of dry) br = Math.max(br, Math.hypot(d.x - bx, d.z - bz) + Math.hypot(d.length, d.width) / 2 + 4);
+      O.uOcDryBounds.value.set(bx - ax, bz - az, br, dry.length);
+    } else O.uOcDryBounds.value.w = 0;
+
     const P = this.params;
     O.uOcTune.value.set(P.skyGain, P.glitterGain, P.glitterClamp, P.debugView);
     O.uOcOptics.value.y = P.bedTint;
@@ -321,7 +343,40 @@ const ocean = {
     this._oil = (list || []).slice(0, MAX_OIL).map((p) => ({ x: +p.x, z: +p.z, radius: Math.max(1, +p.radius || 1), strength: Math.max(0, Math.min(1, p.strength == null ? 1 : +p.strength)) }));
   },
 
+  /**
+   * Dry rectangles: places the sea is shut out of (a graving dock behind its caisson).  Max 4.
+   *   list: [{ id, x, z (global centre), axisDeg (long axis, degrees true), length, width, floorY,
+   *            water: [[simSeconds, y], ...] keyframes of the water level inside   (or level: (t) => y) }]
+   * While the level inside is below -0.3 m the ocean surface (with its foam and reflections) is not drawn inside the
+   * rectangle; when the level is above the floor a flat water surface is drawn at that level (one small mesh per
+   * rectangle, visible only then).  At -0.3 m and above the open sea is drawn again.  Pure function of app.time.sim.
+   */
+  setDryRects(list) {
+    for (const d of this._dry) if (d.mesh) { d.mesh.parent?.remove(d.mesh); d.mesh.geometry.dispose(); }
+    this._dry = (list || []).slice(0, MAX_DRY).map((r) => {
+      const keys = (r.water || r.levelKeys || []).map((k) => [+k[0], +k[1]]).sort((a, b) => a[0] - b[0]);
+      const fromKeys = (t) => { if (!keys.length) return r.floorY ?? -10; if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const a = keys[i - 1], b = keys[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / Math.max(1e-6, b[0] - a[0]); } return keys[keys.length - 1][1]; };
+      const a = (+r.axisDeg || 0) * DEG, d = { id: r.id, x: +r.x, z: +r.z, fx: Math.sin(a), fz: -Math.cos(a), length: +r.length, width: +r.width, floorY: r.floorY ?? -10, level: typeof r.level === 'function' ? r.level : fromKeys, mesh: null };
+      if (this._app && this._app.world) {
+        if (!this._dryMat) this._dryMat = new THREE.MeshPhysicalMaterial({ color: 0x18261f, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.93, envMapIntensity: 1.0 });
+        const g = new THREE.PlaneGeometry(d.width, d.length); g.rotateX(-Math.PI / 2);
+        const m = new THREE.Mesh(g, this._dryMat); m.name = `ocean_dry_${r.id || 'rect'}`; m.position.set(d.x, d.floorY, d.z); m.rotation.y = -a; m.visible = false; m.receiveShadow = true; m.renderOrder = -99;
+        this._app.world.add(m); d.mesh = m;
+      }
+      return d;
+    });
+  },
+
+  /** Water level (m) inside the dry rectangle that contains global (x, z) at sim time t (default now); null outside all of them. */
+  dryLevelAt(x, z, t) {
+    if (t === undefined) t = this._app.time.sim;
+    for (const d of this._dry) { const dx = x - d.x, dz = z - d.z; if (Math.abs(dx * d.fx + dz * d.fz) < d.length / 2 && Math.abs(dx * d.fz - dz * d.fx) < d.width / 2) return d.level(t); }
+    return null;
+  },
+
   dispose() {
+    for (const d of this._dry) if (d.mesh) { d.mesh.parent?.remove(d.mesh); d.mesh.geometry.dispose(); }
+    this._dryMat?.dispose(); this._dry = [];
     if (this.mesh) { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
     this.detail?.texture.dispose(); this.foamTex?.dispose(); this.seaState?.dispose();
     this.mesh = null;

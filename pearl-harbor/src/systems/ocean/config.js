@@ -141,5 +141,6 @@ export const LOD = {
 };
 
 export const MAX_OIL = 16;
+export const MAX_DRY = 4;   // dry rectangles (graving docks the sea is shut out of): see ocean.setDryRects
 
 export const deg2rad = (d) => d * DEG;

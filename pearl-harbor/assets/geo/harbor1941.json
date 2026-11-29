@@ -8,8 +8,8 @@
   "about": "What differed in 1941 from the present-day terrain rasters. Applied by HeightField.applyCorrections (src/core/heightfield.js) right after the rasters load: water entries in order, then land entries. World metres (x east, z south, origin Ford Island).",
   "fields": "water[]: polygon [[x,z]..], depth (m, full depth `bank` metres inside the edge; a 1:4 shelf next to it), bank (m). land[]: polygon, elevation (m), bank (m over which the edge rises to it).",
   "counts": {
-   "water": 13,
-   "land": 14
+   "water": 14,
+   "land": 16
   }
  },
  "water": [
@@ -20,6 +20,14 @@
    "bank": 14,
    "basis": "research: geography.json notIn1941 \"Battleship Missouri and Pier Foxtrot 5 (1998)\" + mooring-quay note (\"quays roughly 80 m off the shore\"), us_ships.json geometry.terrainCaveat; shoreline interpolated",
    "note": "Open water from the F-4 cove to F-7. 1941 shore drawn parallel to the measured quay line, 72 m inshore of it: the present-day shore is 68 m (south-west end) and 74-86 m (off F-7) inshore where no modern pier covers it. Depth = the dredged depth of the raster alongside."
+  },
+  {
+   "id": "ford_se_f2",
+   "polygon": [[177, 728.6], [87, 884.5], [10.7, 840.5], [100.7, 684.6]],
+   "depth": 12,
+   "bank": 10,
+   "basis": "research: us_ships.json F-2-N quay (measured), F-2 (low); geography.json quay_f2; shoreline interpolated",
+   "note": "Keeps 28 m of water inshore of the F-2 quay line so that both quays of the (empty) carrier berth stand in the water as free-standing quays; the present-day shore has been built out to the surviving quay."
   },
   {
    "id": "ford_nw_f9_f13",
@@ -42,8 +50,8 @@
    "polygon": [[525.4, 1024.3], [659, 810.6], [858.3, 935.1], [724.7, 1148.8]],
    "depth": 11.5,
    "bank": 3,
-   "basis": "research: geography.json yard_pier_a / _d / _e (1953 sheet), us_ships.json berths B-4 .. B-21; geography.json grades the two narrow piers between them (yard_pier_b, yard_pier_c) low: \"existence in this form in 1941 not confirmed\"",
-   "note": "First and second repair slips between the pier continuing 1010 Dock and the first cruiser pier. The present-day pier that stands where the 1953 sheet shows two narrow piers is removed: us_ships.json berths B-6 and B-13 lie on those lines and the marine railway between the slips."
+   "basis": "research: geography.json yard_pier_a / _d / _e (1953 sheet), us_ships.json berths B-4 .. B-21, marine_railway; geography.json yard_pier_b / yard_pier_c (low)",
+   "note": "First and second repair slips between the pier continuing 1010 Dock and the first cruiser pier. The wide present-day pier between them is removed; the two narrow piers of the 1953 sheet (21 m apart, read as the approach jetties of the marine railway) are restored below."
   },
   {
    "id": "repair_basin_slip_3",
@@ -63,7 +71,7 @@
   },
   {
    "id": "repair_basin_east_slip",
-   "polygon": [[764.9, 1354.3], [899.5, 1138.9], [999.6, 1201.5], [865, 1416.9]],
+   "polygon": [[764.9, 1354.3], [931.9, 1087.2], [1013.3, 1138.1], [980.9, 1189.8], [999.6, 1201.5], [865, 1416.9]],
    "depth": 11.5,
    "bank": 3,
    "basis": "research: geography.json yard_pier_a / _d / _e (1953 sheet), us_ships.json berths B-4 .. B-21 (B-21: \"east wall of the easternmost slip\")",
@@ -133,6 +141,22 @@
    "elevation": 2.8,
    "bank": 3,
    "basis": "research: geography.json yard_pier_a (1953 sheet, medium)",
+   "note": "Repair-basin pier at its researched position and width (the installations system draws the deck 1.5 m wider all round)."
+  },
+  {
+   "id": "yard_pier_b",
+   "polygon": [[609.1, 1077.2], [678.5, 946.5], [687.4, 951.2], [617.9, 1081.9]],
+   "elevation": 2.8,
+   "bank": 3,
+   "basis": "research: geography.json yard_pier_b (1953 sheet, low)",
+   "note": "Repair-basin pier at its researched position and width (the installations system draws the deck 1.5 m wider all round)."
+  },
+  {
+   "id": "yard_pier_c",
+   "polygon": [[641.4, 1089.1], [739.8, 925.3], [748.4, 930.5], [650, 1094.2]],
+   "elevation": 2.8,
+   "bank": 3,
+   "basis": "research: geography.json yard_pier_c (1953 sheet, low)",
    "note": "Repair-basin pier at its researched position and width (the installations system draws the deck 1.5 m wider all round)."
   },
   {

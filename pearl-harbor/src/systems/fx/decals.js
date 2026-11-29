@@ -99,6 +99,7 @@ void main() {
     a = body * (0.55 + 0.45 * smoothstep(0.3, 0.7, n2)) * smoothstep(0.0, 120.0, age);
     if (life > 0.0) a *= 1.0 - smoothstep(0.6, 1.0, age / life);
     sheen = (1.0 - body) * body * 4.0;
+    a = max(a, sheen * 0.4 * smoothstep(0.0, 120.0, age));          // the thin film around the thick oil: smoother, brighter than the water
   } else {                                           // glow: light of a fireball on the water (additive)
     float env = (1.0 - exp(-age / max(vPar.y, 1e-3))) * exp(-age / max(vPar.x, 1e-3));
     float n = phFbm2(wxz * 0.11 + seed);
@@ -108,7 +109,7 @@ void main() {
   a *= vColor.a * (1.0 - smoothstep(0.93, 1.0, r));
   if (a < 0.004) discard;
   vec3 col = add > 0.5 ? vColor.rgb : vColor.rgb * phIrradiance(vec3(0.0, 1.0, 0.0));
-  col += sheen * uSkyZenith * 0.25;
+  col += sheen * (uSkyZenith * 0.7 + 0.03);
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
   gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - add));

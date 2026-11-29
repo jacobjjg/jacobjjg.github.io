@@ -41,13 +41,14 @@ export function sharedUniforms(app) {
       uSkyZenith: { value: new THREE.Color(0.18, 0.36, 0.75) },
       uSkyHorizon: { value: new THREE.Color(0.62, 0.74, 0.86) },
       uAmbientGround: { value: new THREE.Color(0.08, 0.075, 0.065) },
+      uAmbientSky: { value: new THREE.Color(0.17, 0.22, 0.3) },
       uSimTime: { value: 0 },
       uFine: { value: new THREE.Vector2(0.0006, 0.02) },
     };
   }
   if (app && !shared._bound) {
     shared._bound = true;
-    for (const k of ['uSkyZenith', 'uSkyHorizon', 'uAmbientGround', 'uSimTime']) shared[k] = app.uniforms[k];
+    for (const k of ['uSkyZenith', 'uSkyHorizon', 'uAmbientGround', 'uAmbientSky', 'uSimTime']) if (app.uniforms[k]) shared[k] = app.uniforms[k];
   }
   return shared;
 }
@@ -190,6 +191,7 @@ uniform vec3 uPanel;
 uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 uniform vec3 uAmbientGround;
+uniform vec3 uAmbientSky;
 varying vec4 vA;
 varying vec3 vRest;
 varying vec3 vRestN;
@@ -432,6 +434,13 @@ diffuseColor.rgb = phAlbedo;
 `;
 const FRAG_ENV_FALLBACK = /* glsl */`
 #include <lights_fragment_maps>
+{
+  // Under surfaces see the bright horizon band and the sunlit ground / sea / apron around them: a fill the two-colour
+  // hemisphere light does not give (without it the pale underside of an aircraft overhead renders almost black).
+  vec3 phNw = inverseTransformDirection( geometryNormal, viewMatrix );
+  vec3 phSkyA = uAmbientSky * 3.14159;
+  irradiance += mix( phSkyA, vec3( dot( phSkyA, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.6 ) * 0.34 * saturate( - phNw.y * 1.4 );
+}
 #ifndef USE_ENVMAP
 {
   vec3 phRv = reflect( - geometryViewDir, geometryNormal );
@@ -575,7 +584,7 @@ export function makePropDiscMaterial(app) {
 // ---------------------------------------------------------------------------------------------------------------
 export function makeSpeckMaterial(app) {
   return new THREE.ShaderMaterial({
-    name: 'aircraft-speck', fog: true, transparent: true, depthWrite: false,
+    name: 'aircraft-speck', fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,     // the screen-space basis is mirrored when seen from below
     uniforms: app.makeUniforms({}),
     vertexShader: /* glsl */`${VERT_PARS}
       attribute vec4 iPos; attribute vec3 iRight; attribute vec3 iFwd; attribute vec3 iCol;

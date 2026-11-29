@@ -167,7 +167,7 @@ console.log(`  validatePlan (${(performance.now() - tv).toFixed(0)} ms): ` + Obj
 const maxShow = +(val('max', 3));
 for (const [k, v] of Object.entries(cnt)) if (!k.startsWith('info')) for (const pr of v.slice(0, k.startsWith('error') ? Math.max(maxShow, 6) : maxShow)) console.log(`    ${pad(k, 22)} ${pad(pr.id || '', 22)} ${clock(pr.t)} ${String(pr.msg).slice(0, 190)}`);
 const errs = rep.problems.filter((x) => x.severity === 'error'), prox = errs.filter((x) => x.code === 'proximity' || x.code === 'stall');
-ok(errs.length - prox.length === 0, `validatePlan: ${errs.length - prox.length} errors other than proximity / stall (no underground, low, velocity or position jump, over-g, gap, late ...), ${rep.problems.filter((x) => x.severity === 'warning').length} warnings`);
+ok(errs.length === 0, `validatePlan: ${errs.length} errors in all (${errs.length - prox.length} other than proximity / stall: no underground, low, velocity or position jump, over-g, gap, late ...), ${rep.problems.filter((x) => x.severity === 'warning').length} warnings`);
 console.log(`  note  known issues (README): ${prox.filter((x) => x.code === 'proximity').length} proximity errors (two aircraft closer than about half a wing span on a 5 s sample), ${prox.filter((x) => x.code === 'stall').length} aircraft below the stall for some seconds (${prox.filter((x) => x.code === 'stall' && x.t < T('07:30')).length} while joining up after take-off, the rest for a sample or two inside a formation turn)`);
 
 // ---- 9. performance ------------------------------------------------------------------------------------------------------------------

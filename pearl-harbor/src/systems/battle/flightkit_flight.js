@@ -297,6 +297,7 @@ export class FollowSeg {
     this.bob = o.bob != null ? o.bob : 1.2;
     this.seed = o.seed || 1;
     this.blendIn = o.blendIn || 0;
+    this.exitDrop = o.exitDrop || 0; this.exitOver = o.exitOver || 10;      // sink (m) below the slot over the last seconds: peel off under the formation
   }
   slotAt(t, out = _slot) {
     if (this._isTrack) return this.slot.at(t, out);
@@ -307,7 +308,9 @@ export class FollowSeg {
     const tl = t - this.lag;
     const fr = this.leader.frameAt(tl);
     const s = this.slotAt(t), b = bob(this.seed, t, this.bob, _bob);
-    const R = s[0] + b[0], U = s[1] + b[1], B = s[2] + b[2];
+    const R = s[0] + b[0], B = s[2] + b[2];
+    let U = s[1] + b[1];
+    if (this.exitDrop) { const u = (t - (this.t1 - this.exitOver)) / this.exitOver; if (u > 0) U -= this.exitDrop * (u >= 1 ? 1 : u * u * (3 - 2 * u)); }
     // right = (-fz, fx), forward = (fx, fz)
     return out.set(fr.x - fr.fz * R - fr.fx * B, fr.y + U, fr.z + fr.fx * R - fr.fz * B);
   }
@@ -347,11 +350,14 @@ export class TrailSeg {
     this.bob = o.bob != null ? o.bob : 1.0;
     this.seed = o.seed || 1;
     this.blendIn = o.blendIn || 0;
+    this.exitDrop = o.exitDrop || 0; this.exitOver = o.exitOver || 10;      // as FollowSeg
   }
   position(t, out) {
     const fr = this.leader.frameAt(t - (this._fd ? this.delay(t) : this.delay));
     const b = bob(this.seed, t, this.bob, _bob);
-    const R = (this._fl ? this.lateral(t) : this.lateral) + b[0], U = (this._fv ? this.vertical(t) : this.vertical) + b[1];
+    const R = (this._fl ? this.lateral(t) : this.lateral) + b[0];
+    let U = (this._fv ? this.vertical(t) : this.vertical) + b[1];
+    if (this.exitDrop) { const u = (t - (this.t1 - this.exitOver)) / this.exitOver; if (u > 0) U -= this.exitDrop * (u >= 1 ? 1 : u * u * (3 - 2 * u)); }
     return out.set(fr.x - fr.fz * R - fr.fx * b[2], fr.y + U, fr.z + fr.fx * R - fr.fz * b[2]);
   }
   velocity(t, out) {

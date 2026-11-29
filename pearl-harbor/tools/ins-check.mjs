@@ -60,7 +60,7 @@ const qb = out.objects.filter((o) => o.type === 'quay');
 ok(qb.length === 22, `22 mooring quay blocks (${qb.length})`);
 const qdry = qb.filter((o) => !app.height.isWater(o.x, o.z)).map((o) => o.id);
 console.log(`    quay blocks on (modern) land in the raster: ${qdry.join(', ') || 'none'}`);
-ok(qdry.length <= 11, `mooring quays stand in the water, except ${qdry.length} that coincide with present-day piers / fill in the modern raster`);
+ok(qdry.length === 0, `all mooring quays stand in the water of the 1941-corrected terrain (${qdry.length} on land)`);
 const need = ['ford_island_nas', 'hickam_field', 'wheeler_field', 'ewa_mcas', 'kaneohe_nas', 'bellows_field', 'haleiwa_field', 'battleship_row', 'navy_yard', 'dry_dock_1', 'ten_ten_dock', 'submarine_base', 'hospital_point', 'fuel_farm_upper', 'fuel_farm_lower', 'harbor_entrance', 'aloha_tower', 'honolulu', 'fort_shafter', 'schofield_barracks'];
 for (const id of need) if (!out.places.find((p) => p.id === id)) ok(false, `place ${id}`);
 ok(need.every((id) => out.places.find((p) => p.id === id)), 'all 20 place entities present');

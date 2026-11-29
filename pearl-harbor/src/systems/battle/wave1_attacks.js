@@ -11,7 +11,7 @@ import * as ordnance from './ordnance.js';
 import { perfOf } from './perf.js';
 
 const V_NOM = 78, KT = 0.514444;
-const V3 = () => new THREE.Vector3();
+const V3 = () => new THREE.Vector3(), _hp = new THREE.Vector3();
 
 // =====================================================================================================================
 // Level bombers: ten chutai, each releasing on its leader at 3,000 m
@@ -136,13 +136,38 @@ export function planTorpedo(W, G) {
     const brg = row.bearing, bx = hdgX(brg), bz = hdgZ(brg);
     const tRel = hit ? hit.t - tl.total : T(row.tRelease), tGate = tRel - lead, tStrike = tRel + tl.total;
     // aim point: the documented frame, or for a miss a point clear of the bow or the stern on the side facing the attacker
-    let aim;
+    let aim, runTo = null;
     if (hit) aim = hit.local;
     else {
-      const zs = /astern/.test(row.note) ? 1 : /ahead/.test(row.note) ? -1 : W.sgn(m.id, 1);
-      const z = zs * (E.length / 2 + 20 + 26 * W.rnd(m.id, 2)), cand = [[-E.beam / 2, -4, z], [E.beam / 2, -4, z]];
-      const up = cand.map((a) => { const w = entityPoint(E, tStrike, a, V3()); return w.x * bx + w.z * bz; });
-      aim = up[0] <= up[1] ? cand[0] : cand[1];
+      // a miss passes ahead or astern.  Its track beyond the target must not run through another hull (the water the
+      // 1941 shoreline leaves open decides how far it runs, and that is not the wave's to rely on): of the two sides
+      // the one with the longer clear run is taken unless the dossier says which, and a torpedo that would still meet
+      // a hull buries itself in the mud short of it.
+      const hulls = W._hulls || (W._hulls = W.app.registry.list('ship').filter((s) => s.length > 0 && s.getPosition));
+      const lw = [0, 0, 0];
+      const clear = (a) => {
+        const w = entityPoint(E, tStrike, a, V3());
+        for (let d = -row.range * 0.92; d < 1300; d += 5) {
+          const x = w.x + bx * d, z = w.z + bz * d;
+          for (const s of hulls) {
+            if (Math.abs(s.getPosition(tStrike, _hp).x - x) > 200 || Math.abs(_hp.z - z) > 200) continue;
+            entityLocal(s, tStrike, [x, -4, z], lw);
+            if (Math.abs(lw[0]) < (s.beam || s.length / 8) / 2 + 2 && Math.abs(lw[2]) < s.length / 2 + 2) return { d, w };
+          }
+        }
+        return { d: Infinity, w };
+      };
+      const side = (zs) => {
+        const z = zs * (E.length / 2 + 20 + 26 * W.rnd(m.id, 2)), cand = [[-E.beam / 2, -4, z], [E.beam / 2, -4, z]];
+        const up = cand.map((a) => { const w = entityPoint(E, tStrike, a, V3()); return w.x * bx + w.z * bz; });
+        const a = up[0] <= up[1] ? cand[0] : cand[1];
+        return { a, c: clear(a) };
+      };
+      const z0 = /astern/.test(row.note) ? 1 : /ahead/.test(row.note) ? -1 : 0, zs = z0 || W.sgn(m.id, 1);
+      let pick = side(zs);
+      if (!z0 && pick.c.d < Infinity) { const alt = side(-zs); if (alt.c.d > pick.c.d) pick = alt; }
+      aim = pick.a;
+      if (pick.c.d < Infinity) { const d = pick.c.d - 14; runTo = [pick.c.w.x + bx * d, pick.c.w.z + bz * d]; }
     }
     const tg = entityPoint(E, tStrike, aim, V3());
     const gate = { x: tg.x - bx * (row.range + vRel * lead), z: tg.z - bz * (row.range + vRel * lead) };
@@ -177,7 +202,7 @@ export function planTorpedo(W, G) {
         m.lost = true;
         return;
       }
-      b.torpedoRun({ target: E, aim, bearing: brg, range: row.range, releaseAlt: TP.releaseAlt, steady: TP.steady, ...(hit ? { tHit: hit.t } : { tRelease: tRel }), result: row.result, depth: row.depth || undefined, ...breakaway, note: row.note || undefined, quiet: true });
+      b.torpedoRun({ target: E, aim, bearing: brg, range: row.range, releaseAlt: TP.releaseAlt, steady: TP.steady, ...(hit ? { tHit: hit.t } : { tRelease: tRel }), result: row.result, depth: row.depth || undefined, ...(runTo ? { runTo } : {}), ...breakaway, note: row.note || undefined, quiet: true });
       if (loss) {
         b.crash({ t: b.last.tRelease + (loss.after || 2), style: loss.style, impact: [loss.point[0], loss.point[1]], targetId: loss.targetId, cause: loss.cause, fate: 'shot_down', note: `${b.id}: ${row.note}` });
         m.lost = true;
@@ -245,6 +270,7 @@ export function planDive(W, G) {
         if (tg.row) W.burnRow(el.base, tg.row, tH, m.id, 0.3);
         strafeRow(W, b, m, el.strafe.base, i * 3, el.strafe.dir, null);
         if (el.ewa && el.ewa.includes(n)) strafeRow(W, b, m, 'ewa_mcas', i, 120, null);
+        if (m.linger) m.linger(b, (k2, dir) => strafeRow(W, b, m, 'ewa_mcas', i + k2, dir, null, { turn: 'left', exit: 'left' }));
       };
     }
   }
@@ -269,6 +295,7 @@ export function planFighter(W, G) {
       pl.phases.forEach((ph, p) => {
         for (let j = 0; j < ph.passes && !dead; j++) {
           if (loss && b.t > T(loss.t) - 45) { dead = true; break; }
+          if (m.enc && b.t > T(m.enc.tFree) - 55) { dead = true; break; }      // held back for the American aircraft that fly into the battle (wave1.js INTERCEPT)
           const tF = j === 0 && ph.tFirst ? (p === 0 && !def.hold ? tFire0 : T(ph.tFirst) + stag) : null;
           strafeRow(W, b, m, ph.base, i + 2 * j + p, j % 2 === 0 ? ph.dir : ph.dir + 180, tF, { turn: j > 0 ? 'left' : undefined, exit: 'left' });
         }

@@ -348,7 +348,7 @@ void main() {
   if (head) vEmis = vec4(eEmis.rgb * 4.0 + vec3(3.0, 1.6, 0.5), 0.0);
   vec3 offN = (srcOff + gBall * R * vec3(1.0, gFlat, 1.0)) / (ePos.w + R + 0.5);
   float sunward = dot(offN, uKeyDir);
-  vLit.x = mix(1.0 - eTex.w, 1.0, smoothstep(-0.75, 0.45, sunward));
+  vLit.x = mix(1.0 - eTex.w, 1.0, smoothstep(-0.9, 0.55, sunward));
   vLit.y = eMisc.y * min(1.0, lifeF * 1.5);
   float worldY = P.y + viewMatrix[1][0] * q.x + viewMatrix[1][1] * q.y;
   vLit.z = (worldY - gFloor) / clamp(0.45 * sz, 0.4, 5.0);
@@ -403,8 +403,10 @@ void main() {
     float l2 = dot(nv, nv);
     if (l2 > 0.94) { nv *= sqrt(0.94 / l2); l2 = 0.94; }
     vec3 N = vec3(nv, sqrt(1.0 - l2)) * mat3(viewMatrix);
-    vec3 amb = phAmbient(N);
-    vec3 direct = phIrradianceWrap(N, 0.4) - amb;
+    vec3 amb0 = phAmbient(N);
+    // light scattered inside the smoke is nearly isotropic: the underside of a pall is dark, not a black lid
+    vec3 amb = mix(amb0, 0.5 * (uAmbientSky + uAmbientGround), 0.45);
+    vec3 direct = phIrradianceWrap(N, 0.4) - amb0;
     float ao = 1.0 - 0.5 * tx.b;
     col = vCol * (direct * vLit.x * (0.75 + 0.25 * ao) + amb * ao * (0.55 + 0.45 * vLit.x));
     col += (vCol + 0.05) * vGlow * (0.6 - 0.4 * N.y);     // fire light from below

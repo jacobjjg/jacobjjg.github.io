@@ -370,18 +370,32 @@ const PROTO = {
     for (let u = -l + 1; u <= l - 1; u += 2.8) for (const s of [-1, 1]) d.box(F, u - 0.2, u + 0.2, 0.2, top - 0.2, s * (w + 0.25) - 0.2, s * (w + 0.25) + 0.2, L.PLAIN, 'timber');
     for (const u of [-l + 2.2, l - 2.2]) d.box(F, u - 0.4, u + 0.4, top, top + 0.9, -0.4, 0.4, L.PLAIN, 'darksteel');
   },
-  drydock(B, o) { // graving dock: stepped walls, floor, head wall, caisson; head at -L/2, mouth at +L/2
-    const m = B.main, F = m.frame(o, B.sx, B.sz, 0), l = o.L / 2, w = o.W / 2, c = o.y, f = o.floorY, st = 2.6, ys = -2.5, cw = 7;
+  drydock(B, o) { // graving dock: altar-stepped walls, floor, head wall, caisson, wide coping apron; head at -L/2, mouth at +L/2
+    // The basin in the terrain (assets/geo/harbor1941.json) is cut 2.5 m wider than the dock and its banks are up to a raster
+    // pixel wide, so the coping apron reaches `cw` beyond the walls and every wall goes down to the floor.
+    const m = B.main, F = m.frame(o, B.sx, B.sz, 0), l = o.L / 2, w = o.W / 2, c = o.y, f = o.floorY, cw = 17;
+    const alt = [[0, c], [1.3, -1.2], [2.6, -4.2], [3.9, -7.2]]; // altars: [inset from the coping line, top of the step]
     for (const s of [-1, 1]) {
-      const zc = s * w, zi = s * (w - st), zo = s * (w + cw);
       const W = (xa, za, xb, zb, y0, y1) => (s < 0 ? m.wall(F, xa, za, xb, zb, y0, y1, L.PLAIN, 'concrete') : m.wall(F, xb, zb, xa, za, y0, y1, L.PLAIN, 'concrete'));
-      W(-l, zc, l, zc, ys, c); W(-l, zi, l, zi, f, ys);
-      m.top(F, -l, l, Math.min(zc, zi), Math.max(zc, zi), ys, L.PAVE, 'concrete'); m.top(F, -l - cw, l, Math.min(zc, zo), Math.max(zc, zo), c, L.PAVE, 'concrete');
+      for (let i = 0; i < alt.length; i++) {
+        const z0 = s * (w - alt[i][0]), yT = alt[i][1], yB = i + 1 < alt.length ? alt[i + 1][1] : f, z1 = s * (w - (i + 1 < alt.length ? alt[i + 1][0] : alt[i][0]));
+        W(-l, z0, l, z0, yB, yT);
+        if (i + 1 < alt.length) m.top(F, -l, l, Math.min(z0, z1), Math.max(z0, z1), yB, L.PAVE, 'concrete');
+      }
+      const zo = s * (w + cw); m.top(F, -l - cw, l + 4, Math.min(s * w, zo), Math.max(s * w, zo), c, L.PAVE, 'concrete');
+      W(l + 4, s * w, l + 4, zo, -3.5, c);                                                   // apron end wall on the harbor side
+      (s < 0 ? m.wall(F, l + 4, s * w, l, s * w, f, c, L.PLAIN, 'concrete') : m.wall(F, l, s * w, l + 4, s * w, f, c, L.PLAIN, 'concrete')); // entrance jamb
     }
     m.wall(F, -l, w, -l, -w, f, c, L.PLAIN, 'concrete'); m.top(F, -l - cw, -l, -w, w, c, L.PAVE, 'concrete');
-    m.top(F, -l, l, -w + st, w - st, f, L.PAVE, 'concrete');
-    m.box(F, l - 5, l + 1, f, c + 0.6, -w - 0.5, w + 0.5, L.CORR, 'darksteel', L.PAVE, 'steel');   // caisson gate
+    m.top(F, -l, l + 4, -w + alt[alt.length - 1][0], w - alt[alt.length - 1][0], f, L.PAVE, 'concrete');
+    m.box(F, l - 6, l - 0.5, f, c + 0.5, -w - 0.4, w + 0.4, L.CORR, 'darksteel', L.PAVE, 'steel');   // caisson gate
+    m.box(F, l - 4.4, l - 2.1, c + 0.5, c + 1.6, -w * 0.6, w * 0.6, L.PLAIN, 'steel');               // its walkway / valve housing
     const d = B.detail; for (let u = -l + 10; u < l; u += 26) for (const s of [-1, 1]) d.box(F, u - 0.35, u + 0.35, c, c + 0.75, s * (w + 1.5) - 0.35, s * (w + 1.5) + 0.35, L.PLAIN, 'darksteel');
+    // keel blocks under each docked ship (timber on concrete): o.blocks = [[u0, u1, v, bilge offset (0 = none)], ...]
+    for (const [u0, u1, v, bilge] of Array.isArray(o.blocks) ? o.blocks : []) {
+      for (let u = u0; u <= u1; u += 2.4) d.box(F, u - 0.6, u + 0.6, f, f + 1.4, v - 0.8, v + 0.8, L.PLAIN, 'timber');
+      if (bilge) for (let u = u0 + 6; u <= u1 - 6; u += 7.2) for (const s of [-1, 1]) d.box(F, u - 0.7, u + 0.7, f, f + 1.3, v + s * bilge - 1.1, v + s * bilge + 1.1, L.PLAIN, 'timber');
+    }
   },
   gantry(B, o) { // travelling dock crane: portal, machinery house, luffing lattice jib
     const m = B.main, F = m.frame(o, B.sx, B.sz), H = o.H;

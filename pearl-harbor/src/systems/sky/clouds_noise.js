@@ -30,15 +30,18 @@ function worleyPoints(c, cy, periodicY, seed) {
 function worley(L, x, y, z) {
   const c = L.c, cy = L.cy, pts = L.pts;
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const fx = x - xi, fy = y - yi, fz = z - zi;
   let best = 4;
   for (let dj = -1; dj <= 1; dj++) {
-    let j = yi + dj;
+    const j = yi + dj;
     const jj = L.periodicY ? mod(j, cy) : Math.min(Math.max(j + 1, 0), cy - 1);   // non-periodic: layers are stored with an offset of 1
+    const ey0 = dj - fy;
+    if (ey0 > 0 ? ey0 * ey0 >= best : (ey0 + 1) * (ey0 + 1) >= best && ey0 + 1 < 0) continue;
     for (let dk = -1; dk <= 1; dk++) {
-      const kk = mod(zi + dk, c);
+      const row = (jj * c + mod(zi + dk, c)) * c, ez0 = dk - fz;
       for (let di = -1; di <= 1; di++) {
-        const o = ((jj * c + kk) * c + mod(xi + di, c)) * 3;
-        const ex = xi + di + pts[o] - x, ey = j + pts[o + 1] - y, ez = zi + dk + pts[o + 2] - z;
+        const o = (row + mod(xi + di, c)) * 3;
+        const ex = di + pts[o] - fx, ey = ey0 + pts[o + 1], ez = ez0 + pts[o + 2];
         const d = ex * ex + ey * ey + ez * ez;
         if (d < best) best = d;
       }
@@ -71,7 +74,7 @@ function perlin(p, x, y, z, seed) {
  */
 export function buildBaseNoise(nx = 128, ny = 24, aspect = 0.1, seed = 1941) {
   const n = nx * nx * ny, raw = new Float32Array(n);
-  const PER = [4, 8, 16], W0 = [6, 12, 24], W1 = [10, 20, 40], AMP = [0.625, 0.25, 0.125];
+  const PER = [3, 6, 12], W0 = [6, 12, 24], W1 = [10, 20, 40], AMP = [0.625, 0.25, 0.125];
   const L0 = W0.map((c, i) => worleyPoints(c, Math.ceil(c * aspect) + 3, false, seed + 10 + i));
   const L1 = W1.map((c, i) => worleyPoints(c, Math.ceil(c * aspect) + 3, false, seed + 20 + i));
   let o = 0;
@@ -87,9 +90,10 @@ export function buildBaseNoise(nx = 128, ny = 24, aspect = 0.1, seed = 1941) {
           w0 += worley(L0[i], fx * W0[i], fy * W0[i], fz * W0[i]) * AMP[i];
           w1 += worley(L1[i], fx * W1[i], fy * W1[i], fz * W1[i]) * AMP[i];
         }
-        p = Math.min(Math.max(0.5 + p * 0.62, 0), 1);
-        const pw = w0 + p * (1 - w0);                       // Perlin dilated by Worley: billowy
-        raw[o] = (pw - (w1 - 1)) / (2 - w1);                // carved by the higher Worley octaves
+        // Worley peaks = separate puffs (and, at high cover, closed cells with thin clear lanes between them);
+        // the Perlin term varies their size over a few kilometres; the finer Worley octaves carve the flanks.
+        const v = w0 + 0.5 * p;
+        raw[o] = v - 0.22 * (1 - w1);
       }
     }
   }

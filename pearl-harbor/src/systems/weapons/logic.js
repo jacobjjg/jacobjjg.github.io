@@ -45,7 +45,7 @@ export const FLAK_ERR = { along: [40, 0.035], lateral: [18, 0.014], vertical: [1
  *   salvoShare    share of the fuze-length error common to every round a gun fires in one 4 s window: bursts come in clusters
  *   lobes         billboards per burst (1 core + n - 1 lobes; draw.js) - a burst is a small 3D cluster, not one disc
  */
-export const FLAK_TUNING = { rateScale: 0.12, minTargetAlt: 150, minBurstAlt: 180, minBurstVar: 120, salvoShare: 0.7, lobes: 4 };
+export const FLAK_TUNING = { rateScale: 0.08, minTargetAlt: 150, minBurstAlt: 180, minBurstVar: 120, salvoShare: 0.7, lobes: 4 };
 
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _sp = new THREE.Vector3(), _a = new THREE.Vector3();
 const EMPTY = Object.freeze([]);

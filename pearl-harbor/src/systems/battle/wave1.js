@@ -28,6 +28,21 @@ const V_NOM = 78;   // m/s: converts a formation "back" offset into a trail dela
 const VSEP = { akagi: 0, kaga: 45, soryu: 90, hiryu: 135, shokaku: 0, zuikaku: 130 }, STAG = { torpedo: [16, 6], dive_bomber: [16, 9], fighter: [15, 5], level_bomber: [0, 1] };
 const sm = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 
+// ---- the withdrawing first wave and the Americans who flew into it (interpolated: WHICH aircraft; the meetings are researched) ----
+// Fighters held back after their last strafing pass.  They are not finished by this builder: the American air builder,
+// which runs last, calls plan.wave1.encounters.engage(victim, tHit) for each aircraft the record says Japanese fighters
+// attacked (Enterprise's SBDs off Barbers Point and over Ewa 08:20-08:35, the B-17s on final at Hickam 08:10-08:30);
+// whatever is still open when the plan is frozen simply flies home.  Their traps are booked in the normal sequence.
+const HOLD_HICKAM = { lat: 21.3005, lon: -157.947, alt: 420, radius: 1500 }, HOLD_EWA = { lat: 21.3, lon: -158.072, alt: 520, radius: 1900 };
+const INTERCEPT = {
+  w1_akagi_fighter_07: { tFree: '08:09:40', hold: HOLD_HICKAM }, w1_akagi_fighter_08: { tFree: '08:09:50', hold: HOLD_HICKAM }, w1_kaga_fighter_06: { tFree: '08:13:30', hold: HOLD_HICKAM },
+  w1_hiryu_fighter_03: { tFree: '08:17:00', hold: HOLD_EWA }, w1_hiryu_fighter_04: { tFree: '08:17:10', hold: HOLD_EWA }, w1_hiryu_fighter_05: { tFree: '08:17:20', hold: HOLD_EWA }, w1_hiryu_fighter_06: { tFree: '08:17:30', hold: HOLD_EWA },
+  w1_soryu_fighter_07: { tFree: '08:18:30', hold: HOLD_EWA }, w1_soryu_fighter_08: { tFree: '08:18:40', hold: HOLD_EWA },
+};
+// Dive bombers that stay over Ewa, strafing and then circling, until about 08:50: the "dive bombers over Ewa" of Welch's and
+// Taylor's first sortie (research clock 08:45-08:55; no first-wave dive bomber fell there - the four claims are not supported by losses).
+const LINGER_EWA = { ids: ['w1_shokaku_dive_22', 'w1_shokaku_dive_23', 'w1_shokaku_dive_24', 'w1_shokaku_dive_25'], center: { lat: 21.3262, lon: -158.0445 }, radius: 1250, alt: 290, until: '08:50:10', strafeUntil: '08:26:00' };
+
 /** delay(t) of an aircraft that keeps d0 behind its guide until tDep, then stretches so that it is at guide time tauArr at tArr. */
 export function warp(d0, tDep, tArr, tauArr) {
   const dT = tArr - tDep, ramp = Math.min(30, dT / 3), base = tDep - d0;
@@ -47,7 +62,7 @@ function makeContext(app, plan, kit, D, inst) {
   const ships = app.getSystem ? app.getSystem('ships') : null;
   const live = new Map(((ships && ships.hits) || []).map((h) => [h.id, h]));
   const W = {
-    app, plan, kit, D, inst, T, groups: [], byId: new Map(), home: {}, landing: {}, fires: new Map(), rowsBurnt: new Map(), report: { groups: [], notes: [] },
+    app, plan, kit, D, inst, T, groups: [], byId: new Map(), home: {}, landing: {}, fires: new Map(), rowsBurnt: new Map(), report: { groups: [], notes: [] }, claims: [], pending: [], encLog: [],
     xz(s) { if (Array.isArray(s)) return { x: s[0], z: s[1], y: s[2] }; const p = kit.pt(s); return { x: p.x, z: p.z, y: s.alt != null ? s.alt : p.y }; },
     /** documented hit: the live ships timeline when the ships system is loaded, else the copy in data/wave1.json */
     hit(id) {
@@ -79,11 +94,15 @@ function makeContext(app, plan, kit, D, inst) {
       const ux = hdgX(row.headingDeg), uz = hdgZ(row.headingDeg), n = Math.max(1, row.count), sp = row.spacing || (row.length / Math.max(1, n - 1)) || 14;
       const parked = plan.parked.filter((p) => p.base === base && !p.fate && Math.abs((p.pos[0] - row.x) * uz - (p.pos[2] - row.z) * ux) < 9 && Math.abs((p.pos[0] - row.x) * ux + (p.pos[2] - row.z) * uz) < row.length / 2 + 12);
       let k = 0;
+      // the ground builder owns the parked aircraft: claim what stands on the places this pass covers.  It keeps the
+      // researched totals per base and type and lights one Fire per burning aircraft when the plan is frozen.
+      const claim = typeof plan.claimParked === 'function' && plan.parked.some((q) => q.base === base) ? plan.claimParked : null;
       for (let i = 0; i < n; i++) {
         if (done.has(i) || this.rnd(`${key}:${i}:${by}`, 3) > share) continue;
         done.add(i);
         const x = row.x + ux * (i - (n - 1) / 2) * sp, z = row.z + uz * (i - (n - 1) / 2) * sp, tt = t + 0.4 + 2.5 * this.rnd(`${key}:${i}`, 4);
         const kind = this.rnd(`${key}:${i}`, 5) < 0.62 ? 'burned' : (this.rnd(`${key}:${i}`, 6) < 0.5 ? 'destroyed' : 'damaged');
+        if (claim) { const got = claim([x, z], Math.max(8, sp * 0.7), tt, kind, { by, max: 1, base, spread: 0 }); k += got.length; this.claims.push(...got.map((c) => ({ id: c.id, t: c.t, kind: c.kind, by }))); continue; }
         const p = parked.find((q) => !q.fate && Math.hypot(q.pos[0] - x, q.pos[2] - z) < sp * 0.7);
         if (p) p.fate = { t: tt, kind };
         else if (plan.parked.some((q) => q.base === base)) continue;      // the ground builder placed this base: burn only what stands there
@@ -202,6 +221,80 @@ export function goHome(W, m, corridor) {
   W.landing[m.G.def.carrier].push(m);      // joins the return formation in the recovery step, when its turn on deck is known
 }
 
+// ---- held back for the American aircraft; the stragglers over Ewa ------------------------------------------------------------------
+function holdBack(W, m) {
+  const b = m.b, h = m.enc.hold, c = W.xz(h), k = W.pending.length;
+  b.phase('cruise');
+  b.orbit({ center: [c.x + 260 * (k % 3), c.z + 200 * (k % 2)], radius: h.radius + 90 * (k % 4), alt: h.alt + 45 * (k % 5), until: Math.max(b.t + 45, T(m.enc.tFree) + 20), dir: 'left' });
+  m.pending = true; W.pending.push(m);
+}
+function lingerEwa(W, b, k, pass) {
+  const L = LINGER_EWA, c = W.xz(L.center);
+  for (let j = 0; j < 6 && b.t < T(L.strafeUntil) - 70; j++) pass(2 + j + k, j % 2 ? 300 : 120);
+  b.phase('egress');
+  b.orbit({ center: [c.x + 180 * (k % 2), c.z - 150 * (k >> 1)], radius: L.radius + 110 * k, alt: L.alt + 38 * k, until: T(L.until) + 9 * k, dir: 'left', speed: 72 });
+}
+function makeEncounters(W, recLog) {
+  const { plan, kit, D } = W, P = new THREE.Vector3(), V = new THREE.Vector3();
+  const finishOne = (m) => {
+    if (m.encDone) return; m.encDone = true;
+    const b = m.b, c = m.G.def.carrier, HG = W.home[c];
+    try {
+      b.route(W.corridor(m.egress || 'west', m.id), { phase: 'egress' });
+      const hs = homeSlot(W, m);
+      try { b.trail(HG.f, hs.delay, { lateral: hs.lateral, vertical: hs.vertical, until: Math.max(HG.tSplit, m.tSlot - 185), exitDrop: 62, exitOver: 12 }); b.phase('egress'); } catch (e) { W.problem('warning', m.id, `could not join the return formation: ${e.message}`); }
+      const r = fleetops.recoverAt(kit, c, b, m.tSlot);
+      if (r && recLog[c]) { recLog[c].n++; recLog[c].last = Math.max(recLog[c].last || 0, r.tTouchdown); recLog[c].maxWait = Math.max(recLog[c].maxWait || 0, r.waited); }
+      b.f.leader = null;
+      b.build();
+    } catch (e) { W.problem('error', m.id, `interceptor could not be finished: ${e.message}`); try { b.build(); } catch (e2) { /* reported above */ } }
+  };
+  const api = {
+    basis: 'interpolated: which aircraft; the meetings are researched (README, Reconstruction notes)',
+    pending: W.pending.map((m) => m.id), log: W.encLog, lingerEwa: LINGER_EWA.ids.slice(),
+    /**
+     * A held-back fighter attacks an American aircraft: on its tail by tHit - lead, firing the last `burst` seconds before tHit.
+     * @param {Flight} victim  a built flight   @param {number} tHit   @param {object} [o] kill (bool, for the log), burst (s, 3), lead (s, 14), range (m, 150)
+     * @returns {{ by, t, range }|null} null when no held-back fighter can be there in time
+     */
+    engage(victim, tHit, o = {}) {
+      if (plan.frozen || !victim || !victim.isActive(tHit)) return null;
+      const lead = o.lead || 14, burst = o.burst || 3, tA = tHit - lead;
+      victim.getPosition(tA, P); victim.getVelocity(tA, V);
+      const sp = Math.hypot(V.x, V.z) || 50, ux = V.x / sp, uz = V.z / sp, x = P.x - ux * 300, z = P.z - uz * 300, alt = Math.max(P.y + 25, kit.ground(x, z) + 45);
+      let best = null;
+      for (const m of W.pending) {
+        if (m.encDone || m.b.t > tA - 22) continue;
+        const c = m.b.c, d = Math.hypot(c.x - x, c.z - z), need = d / (m.b.vMax() * 0.8) + 12 + Math.abs(alt - c.y) / 12;
+        if (need > tA - c.t) continue;
+        const sc = d + (need * 1.6 > tA - c.t ? 1e6 : 0);       // prefer a fighter that gets there without a rush
+        if (!best || sc < best.sc) best = { m, d, sc };
+      }
+      if (!best) return null;
+      const m = best.m, b = m.b;
+      b.goto([x, alt, z], { t: tA, alt, heading: Math.atan2(ux, -uz) * 180 / Math.PI });
+      b.phase('attack', tA - 6);
+      b.pursue(victim, { until: tHit + 0.6, range: o.range || 150, minAGL: 28 });
+      b.gunFire(tHit - burst, tHit, { target: victim.id });
+      b.f.getPosition(tHit, P); victim.getPosition(tHit, V);
+      const range = P.distanceTo(V);
+      // break away in a climbing turn, clear of the falling aircraft
+      const c2 = b.cursor(), th = c2.hdg + (W.sgn(m.id, 41 + W.encLog.length) < 0 ? -70 : 70);
+      b.goto([c2.x + hdgX(th) * 1500, Math.max(c2.y + 220, kit.ground(c2.x + hdgX(th) * 1500, c2.z + hdgZ(th) * 1500) + 250), c2.z + hdgZ(th) * 1500], {});
+      b.phase('cruise');
+      const rec = { by: m.id, victim: victim.id, t: tHit, range, kill: !!o.kill, note: o.note || '' };
+      W.encLog.push(rec);
+      return rec;
+    },
+    /** fly home whoever is still held back (called when the plan is frozen) */
+    finish() { for (const m of W.pending) finishOne(m); },
+  };
+  // the plan is frozen by index.js after the last builder: finish the held-back aircraft just before that
+  const freeze = plan.freeze.bind(plan);
+  plan.freeze = function () { if (!plan.frozen) { try { api.finish(); } catch (e) { W.problem('error', 'wave1', `encounters.finish failed: ${e.message}`); } } return freeze(); };
+  return api;
+}
+
 // ---- builder ---------------------------------------------------------------------------------------------------------------------
 export async function build(app, plan, kit) {
   const D = await app.loadJSON('data/wave1.json');
@@ -221,7 +314,9 @@ export async function build(app, plan, kit) {
         name: `${def.typeName} ${tail}, ${CAP(def.carrier)}${n === 1 ? ' - ' + def.leader : ''}`,
         info: { carrier: def.carrier, number: n, leader: n === 1 ? def.leader : null, basis: 'research/wave1.json; individual aircraft numbers interpolated', confidence: def.confidence } });
       const up = VSEP[def.carrier] + (def.role === 'torpedo' ? 24 * (W.rnd(id, 7) - 0.5) : 0);       // height separation between the carriers' groups on the shared route
-      G.members.push({ G, n, id, b, slot: slots ? [slots[i][0], slots[i][1] + up, slots[i][2]] : [0, up, 0], stagger: STAG[def.role][0] * (n % STAG[def.role][1]), breakIdx: null, tArr: null, fly: null });
+      const li = LINGER_EWA.ids.indexOf(id);
+      G.members.push({ G, n, id, b, slot: slots ? [slots[i][0], slots[i][1] + up, slots[i][2]] : [0, up, 0], stagger: STAG[def.role][0] * (n % STAG[def.role][1]), breakIdx: null, tArr: null, fly: null,
+        enc: INTERCEPT[id] || null, linger: li < 0 ? null : (bb, pass) => lingerEwa(W, bb, li, pass) });
     });
     plan.addGroup({ id: gid, name: `${def.unitName} (${def.count} ${def.typeName})`, side: 'jp', wave: 1, role: def.role, unit: def.carrier, leaderId: G.members[0].id, info: { leader: def.leader, planned: def.planned, launched: def.count, confidence: def.confidence } });
     W.groups.push(G); W.byId.set(def.id, G);
@@ -252,7 +347,7 @@ export async function build(app, plan, kit) {
     const ends = G.members.filter((m) => !m.follow && m.breakIdx === last).map((m) => m.tArr - m.slot[2] / V_NOM);
     buildGuide(W, G, ends.length ? Math.min(...ends) : null);
     const fin = (m) => {
-      try { m.fly(m.b, m); if (!m.lost && !m.homeDone) goHome(W, m, m.egress); } catch (e) { W.problem('error', m.id, `attack choreography failed: ${e.message}`); }
+      try { m.fly(m.b, m); if (m.enc && !m.lost && !m.homeDone) holdBack(W, m); else if (!m.lost && !m.homeDone) goHome(W, m, m.egress); } catch (e) { W.problem('error', m.id, `attack choreography failed: ${e.message}`); }
     };
     for (const m of G.members) if (!m.follow) { attach(W, G, m); fin(m); }
     for (const m of G.members) if (m.follow) {
@@ -276,19 +371,21 @@ export async function build(app, plan, kit) {
     const ms = W.landing[c].sort((a, b) => HOME_ORDER[a.G.def.role] - HOME_ORDER[b.G.def.role] || a.n - b.n), HG = W.home[c];
     ms.forEach((m, i) => {       // home with the carrier's formation; each aircraft leaves the overhead orbit about three minutes before its trap
       const hs = homeSlot(W, m);
-      try { m.b.trail(HG.f, hs.delay, { lateral: hs.lateral, vertical: hs.vertical, until: Math.max(HG.tSplit, HG.tFirst + i * D.home.interval - 185) }); m.b.phase('egress'); } catch (e) { W.problem('warning', m.id, `could not join the return formation: ${e.message}`); }
+      try { m.b.trail(HG.f, hs.delay, { lateral: hs.lateral, vertical: hs.vertical, until: Math.max(HG.tSplit, HG.tFirst + i * D.home.interval - 185), exitDrop: 62, exitOver: 12 }); m.b.phase('egress'); } catch (e) { W.problem('warning', m.id, `could not join the return formation: ${e.message}`); }
     });
     const r = fleetops.recover(kit, c, ms.map((m) => m.b), { tFirst: W.home[c].tFirst, interval: D.home.interval });
-    recLog[c] = { n: r.length, first: r.length ? r[0].tTouchdown : null, last: r.length ? r[r.length - 1].tTouchdown : null, maxWait: Math.max(0, ...r.map((x) => x.waited)) };
+    for (const m of W.pending.filter((q) => q.G.def.carrier === c)) m.tSlot = fleetops.reserve(kit, c, { interval: D.home.interval, tFirst: W.home[c].tFirst });
+    recLog[c] = { n: r.length, first: r.length ? r[0].tTouchdown : null, last: r.length ? r[r.length - 1].tTouchdown : null, maxWait: Math.max(0, ...r.map((x) => x.waited)), reserved: W.pending.filter((q) => q.G.def.carrier === c).length };
   }
   for (const G of W.groups) for (const m of G.members) { if (m.n === 1 || /^w1_(guide|home)_/.test(m.b.f.leader || '')) m.b.f.leader = null; }
-  for (const G of W.groups) for (const m of G.members) { try { m.b.build(); } catch (e) { W.problem('error', m.id, `build failed: ${e.message}`); } }
+  for (const G of W.groups) for (const m of G.members) { if (m.pending) continue; try { m.b.build(); } catch (e) { W.problem('error', m.id, `build failed: ${e.message}`); } }
+  const encounters = makeEncounters(W, recLog);
 
   // ---- 7. what the other systems may want to know ----------------------------------------------------------------------------
   const fu = W.byId.get('w1_akagi_level_01');
   plan.wave1 = {
     signals: D.signals.map((s) => ({ ...s, t: T(s.t), by: fu ? fu.id : null })),
-    launch: launchLog, recovery: recLog, report: W.report,
+    launch: launchLog, recovery: recLog, report: W.report, encounters, parkedClaims: W.claims,
     groups: W.groups.map((G) => ({ id: G.gid, research: G.def.id, carrier: G.def.carrier, role: G.def.role, count: G.def.count, leaderId: G.members[0].id, memberIds: G.members.map((m) => m.id) })),
     timeline: [
       { t: T(L.tStart), what: 'first wave: brakes off, fighters first', look: 'akagi' },

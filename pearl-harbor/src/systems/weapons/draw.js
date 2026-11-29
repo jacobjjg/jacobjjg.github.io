@@ -152,7 +152,7 @@ export class Streaks {
             // a tracer burns bright, then dims toward burn-out; widened sub-pixel streaks keep their energy
             float burn = smoothstep(0.0, 0.04, age) * (1.0 - smoothstep(iB.w * 0.75, iB.w, age));
             vCol = col * burn * min(1.0, iC.z / w * 4.0) * mix(uLook.y, uLook.x, uDayFactor);
-            vFlash = 0.0;
+            vFlash = -min(1.0, iC.z * 1.6 / w);                    // <= 0: tracer; magnitude = how well the streak is resolved (the white core needs pixels)
           } else {
             mvPosition = modelViewMatrix * vec4(iA.xyz, 1.0);
             float f = 1.0 - age / iB.w;
@@ -175,7 +175,7 @@ export class Streaks {
             float x = 1.0 - abs(vUv.x), y = vUv.y * 0.5 + 0.5;       // y: 0 tail .. 1 head
             float along = pow(y, 2.2) * (1.0 - smoothstep(0.93, 1.0, y));
             a = x * x * along;
-            float core = pow(x, 6.0) * pow(y, 5.0) * uLook.z;
+            float core = pow(x, 6.0) * pow(y, 5.0) * uLook.z * (-vFlash);
             c = vCol + vec3(max(vCol.r, max(vCol.g, vCol.b))) * core * vec3(1.0, 0.85, 0.6);
             cover = uLook.w * a;
           }

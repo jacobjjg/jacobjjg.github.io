@@ -161,7 +161,7 @@ export function makeTorpedo(o) {
     const along = (o.impact[0] - pw[0]) * dx + (o.impact[2] - pw[2]) * dz;
     if (hit || along < runMax) { runMax = Math.max(1, along); ended = 'target'; }
   }
-  if (o.floor && ended !== 'target') {
+  if (o.floor && (ended !== 'target' || !hit)) {      // a miss sent to a point (runTo) still grounds where the bottom shoals first
     for (let d = 5; d < runMax; d += 5) {
       const fy = o.floor(pw[0] + dx * d, pw[2] + dz * d);
       if (fy > -Math.min(depth, 3)) { runMax = d; ended = fy >= 0 ? 'shore' : 'aground'; break; }
