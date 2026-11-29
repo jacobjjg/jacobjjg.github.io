@@ -81,6 +81,9 @@ children of `app.world` (never `app.scene`). `app.world` is shifted by `-app.ori
   derived from time. Where a little history is unavoidable (trails, temporal smoothing) rebuild it when `time.jumped`.
 - Use `uniforms.uSimTime` (= sim − `SIM_EPOCH`, epoch 08:00, keeps float32 precise) for event-driven shader animation and
   `uniforms.uTime` (= `time.visual`) for ambient motion (waves, flags, cloud drift) so time-lapse shots do not look frantic.
+- **Live loop and the film clock**: in documentary playback the doc clock follows the wall clock through slow frames
+  and hitches of up to 4 s, so picture and recorded narration stay in sync on a slow machine, while `time.dt` stays
+  clamped at 0.1 s for smoothing. Screenshot / capture modes (`manual=1`, the tools' stepping) advance exactly.
 
 ## 4. The App object  (`src/core/app.js`)
 
@@ -113,6 +116,10 @@ A system must tolerate other systems being absent (`app.getSystem('x')` may be n
 `tier` low | medium | high | ultra with `pixelRatio`, `maxPixels`, `msaa`, `shadows`, `shadowMap`, `particles`, `crowd`, `foliage`,
 `oceanDetail`, `terrainDetail`, `cloudDetail`, `bloom`, `anisotropy`, `envMapSize`. Multiply your nominal counts by the matching
 field. Headless tests run on `low` (software GL). Design for 60 fps at 1080p on a mid-range discrete GPU at `high`.
+On real hardware the starting tier is chosen from the GPU class and the frame-time governor then adjusts render scale
+and tier live (`?gov=0` disables it, `?q=` fixes the tier); it publishes `app.quality.dyn` (live multipliers ≤ 1 for
+particles, crowd, foliage, clouds) for systems to read each frame. Picture content never depends on it, and screenshot /
+capture modes bypass it. See `docs/PERFORMANCE.md`.
 Whole-frame budget at `high`: ≤ 450 draw calls, ≤ 3 M triangles, ≤ 80 k particles on screen. Use `InstancedMesh`, merged geometry
 (`BufferGeometryUtils.mergeGeometries`), shared materials, LODs and frustum/distance culling. Per-system budgets are in the task briefs.
 
