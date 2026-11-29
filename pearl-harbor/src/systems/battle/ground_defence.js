@@ -18,6 +18,8 @@ function scatter(kit, cx, cz, r, seed, wantWater = false) {
   return [cx, cz];
 }
 
+function reg(app, id, name, x, z, text) { if (app.registry && !app.registry.get(id) && app.registry.addPoint) app.registry.addPoint(id, name, x, 0, z, { radius: 25, info: { text } }); }
+
 // ---- guns ashore ------------------------------------------------------------------------------------------------------
 export function buildDefence(app, plan, kit, D, G) {
   for (const c of D.aa.clusters) {
@@ -76,6 +78,7 @@ export function buildSea(app, plan, kit, D, G) {
     const dc = W.depthCharges, tc = [];
     for (let i = 0; i < dc.n; i++) { const t = T(dc.t0) + i * dc.intervalS; tc.push(t); kit.depthCharge({ id: `ward_dc_${i + 1}`, by: W.ship, t, depth: dc.depth, targetId: 'midget_ward', result: i < 2 ? 'hit' : 'near_miss', note: 'USS Ward: depth charges on the midget submarine as she passes over it' }); }
     if (W.second) for (let i = 0; i < W.second.n; i++) kit.depthCharge({ id: `ward_dc2_${i + 1}`, by: W.ship, t: T(W.second.t0) + i * W.second.intervalS, depth: W.second.depth, result: 'miss', note: `USS Ward: second depth-charge attack (${W.second.note})` });
+    reg(app, 'midget_ward', 'Midget submarine sunk by USS Ward', sub.x, sub.z, 'The first American shots of the Pacific war, 06:45: hit at the waterline of the conning tower by Ward\'s No. 3 gun, then depth-charged.');
     G.sea.ward = { ship: W.ship, tFirstShot: t1, tHit: t2, pos: [sub.x, 0, sub.z], depthCharges: tc, basis: W.basis };
   }
 
@@ -89,6 +92,7 @@ export function buildSea(app, plan, kit, D, G) {
       const id = `helm_shot_${i + 1}`, [x, z] = water(tx + (h01(id, 1) - 0.5) * 2 * Hm.scatter, tz + (h01(id, 2) - 0.5) * 2 * Hm.scatter, id);
       kit.shell({ id, by: Hm.ship, t: t0 + i * Hm.intervalS + h01(id, 3), from: Hm.gun, at: [x, 0, z], caliber: '5in', result: 'miss', targetId: 'midget_ha19', note: 'USS Helm firing at the midget submarine on Tripod Reef; no hits' });
     }
+    reg(app, 'midget_ha19', 'Midget submarine Ha-19 on Tripod Reef', tx, tz, 'Ensign Kazuo Sakamaki\'s boat, aground on the reef off the entrance; fired on by USS Helm at 08:20.');
     G.sea.helm = { ship: Hm.ship, t0, pos: [tx, 0, tz], rounds: Hm.rounds, basis: Hm.basis };
   }
 
@@ -101,6 +105,7 @@ export function buildSea(app, plan, kit, D, G) {
     return [track[track.length - 1][1], track[track.length - 1][2]];
   };
   const tRam = T(M.tRam);
+  reg(app, 'midget_ford', 'Midget submarine rammed by USS Monaghan', M.ramPoint[0], M.ramPoint[1], 'Fired on by Curtiss and Medusa, rammed and depth-charged by Monaghan north-west of Ford Island at 08:43.');
   const guns = (g, name) => {
     if (!g || !need(g.ship || M.ship)) return 0;
     const ship = g.ship || M.ship;

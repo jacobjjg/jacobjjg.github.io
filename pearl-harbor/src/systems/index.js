@@ -10,6 +10,7 @@ export const SYSTEMS = [
   { id: 'terrain',       order: 30, path: './terrain/index.js' },       // Oahu from the baked rasters
   { id: 'ocean',         order: 32, path: './ocean/index.js' },
   { id: 'installations', order: 34, path: './installations/index.js' }, // harbor works, airfields, towns, radar sites
+  { id: 'vegetation',    order: 36, path: './vegetation/index.js' },    // trees, palms, field edges
   { id: 'ships',         order: 12, path: './ships/index.js' },         // every ship: entities, models, damage states, motion
   { id: 'battle',        order: 10, path: './battle/index.js' },        // the battle plan: flights, ordnance, impacts, fires
   { id: 'aircraft',      order: 40, path: './aircraft/index.js' },      // renders every aircraft of the plan + parked aircraft

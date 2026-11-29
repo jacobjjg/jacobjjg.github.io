@@ -1,0 +1,3764 @@
+{
+ "meta": {
+  "title": "American aircraft in the air, 7 December 1941",
+  "generatedBy": "tools/usair-data.mjs (research/airfields.json usFlights + choreography tunables)",
+  "conventions": "Times HH:MM[:SS] Hawaii time; positions lat / lon (deg) or world x / z (m); altitudes m above sea level. route / events / outcome / confidence are the research record verbatim; script is this reconstruction (basis: interpolated unless it repeats the route).",
+  "researchTotals": {
+   "overall": {
+    "aircraftInHawaii": 402,
+    "destroyed": 188,
+    "damaged": 159,
+    "note": "The usual official total: 188 destroyed (Army 96, Navy and Marine 92) and 159 damaged (Army 128, Navy 31), of 402 aircraft; 155 of them were hit on the ground. From the Joint Congressional Committee report as recalled.",
+    "confidence": "medium"
+   },
+   "army": {
+    "onHand": 231,
+    "onHandAlternative": 234,
+    "inCommissionBefore": 146,
+    "destroyed": {
+     "congressionalReport": 96,
+     "arakakiAndKuborn": 76,
+     "cravenAndCate": 64
+    },
+    "damaged": {
+     "congressionalReport": 128,
+     "impliedByCravenAndCate": 88
+    },
+    "usableAfter": {
+     "cravenAndCate": 79,
+     "arakakiAndKuborn": 87
+    },
+    "note": "96 counts aircraft written off later and stripped for parts. Craven and Cate: of 231, 64 destroyed and not more than 79 left usable.",
+    "byType": [
+     {
+      "type": "B-17D",
+      "onHand": 12,
+      "inCommissionBefore": 6,
+      "destroyed": 4,
+      "usableAfter": 4
+     },
+     {
+      "type": "B-18",
+      "onHand": 33,
+      "inCommissionBefore": 21,
+      "destroyed": 12,
+      "usableAfter": 11
+     },
+     {
+      "type": "A-20A",
+      "onHand": 12,
+      "inCommissionBefore": 5,
+      "destroyed": 2,
+      "usableAfter": 9
+     },
+     {
+      "type": "P-40B",
+      "onHand": 87,
+      "inCommissionBefore": 55,
+      "destroyed": 37,
+      "usableAfter": 25
+     },
+     {
+      "type": "P-40C",
+      "onHand": 12,
+      "inCommissionBefore": 9,
+      "destroyed": 5,
+      "usableAfter": 2
+     },
+     {
+      "type": "P-36A",
+      "onHand": 39,
+      "inCommissionBefore": 20,
+      "destroyed": 4,
+      "usableAfter": 16
+     },
+     {
+      "type": "P-26A",
+      "onHand": 8,
+      "inCommissionBefore": 7,
+      "destroyed": 5,
+      "usableAfter": 2
+     },
+     {
+      "type": "P-26B",
+      "onHand": 6,
+      "inCommissionBefore": 3,
+      "destroyed": 1,
+      "usableAfter": 2
+     },
+     {
+      "type": "O-47B",
+      "onHand": 7,
+      "inCommissionBefore": 5,
+      "destroyed": 0,
+      "usableAfter": 5
+     },
+     {
+      "type": "O-49",
+      "onHand": 2,
+      "inCommissionBefore": 2,
+      "destroyed": 1,
+      "usableAfter": 1
+     },
+     {
+      "type": "other (B-12A, A-12A, AT-6, OA-9, OA-8, C-33, B-24A)",
+      "onHand": 16,
+      "inCommissionBefore": 13,
+      "destroyed": 5,
+      "usableAfter": 8
+     }
+    ],
+    "byTypeNote": "Reconstructed from memory of the Arakaki and Kuborn status table. The headline types (B-17D 12, B-18 33, A-20A 12, P-40B 87, P-40C 12, P-36A 39, P-26 14) are medium confidence; the before and after columns are low.",
+    "confidence": "low"
+   },
+   "navyAndMarine": {
+    "destroyed": 92,
+    "damaged": 31,
+    "byStation": {
+     "kaneohe_nas": {
+      "destroyed": 27,
+      "damaged": 6
+     },
+     "ewa_mcas": {
+      "destroyed": 33,
+      "damaged": 15
+     },
+     "ford_island_nas": {
+      "destroyedAndDamaged": 33
+     },
+     "enterpriseSbdsInTheAir": {
+      "destroyed": 6
+     }
+    },
+    "patrolPlanes": {
+     "inHawaiianArea": 81,
+     "onOahu": 69,
+     "atMidway": 12,
+     "pby5": 54,
+     "pby3": 27,
+     "airborneFromOahuAtAttack": 7
+    },
+    "onOahuApprox": 170,
+    "note": "Counts of naval aircraft on Oahu range from about 170 to 300 depending on whether ships' floatplanes, carrier pool aircraft and detached squadrons are included.",
+    "confidence": "low"
+   },
+   "b17Flight": {
+    "aircraft": 12,
+    "b17c": 4,
+    "b17e": 8,
+    "landedHickam": 8,
+    "landedHaleiwa": 2,
+    "landedBellows": 1,
+    "landedKahukuGolfCourse": 1,
+    "destroyed": 1,
+    "badlyDamaged": 3,
+    "killed": 1,
+    "note": "One older account puts one of them at Wheeler and only six or seven at Hickam.",
+    "confidence": "medium"
+   },
+   "enterpriseSbds": {
+    "launched": 18,
+    "lostToJapanese": 5,
+    "lostToAmericanFire": 1,
+    "landedKauai": 1,
+    "landedOahu": 11,
+    "airmenKilled": 8,
+    "airmenWounded": 3,
+    "note": "Losses are counted as five, six or seven aircraft in different sources.",
+    "confidence": "medium"
+   },
+   "armyFighters": {
+    "pilotsAirborneDuringAttack": 14,
+    "pilotsAirborneAlternative": 8,
+    "sorties": 25,
+    "victoriesCredited": 10,
+    "creditedTo": {
+     "Welch": 4,
+     "Taylor": 2,
+     "Brown": 1,
+     "Rasmussen": 1,
+     "Sanders": 1,
+     "Sterling": 1
+    },
+    "lostInAir": 4,
+    "note": "Lost in the air: Sterling (P-36, enemy), Whiteman and Bishop (P-40, enemy, on take-off), Dains (friendly fire). Sortie and pilot counts are recalled and differ between sources. Japanese losses cannot support ten victories.",
+    "confidence": "low"
+   },
+   "airBaseCasualties": {
+    "hickam_field": {
+     "killed": 189,
+     "wounded": 303
+    },
+    "wheeler_field": {
+     "killed": 33,
+     "wounded": 75
+    },
+    "bellows_field": {
+     "killed": 2,
+     "wounded": 6
+    },
+    "kaneohe_nas": {
+     "killed": 20,
+     "wounded": 69
+    },
+    "ewa_mcas": {
+     "killed": 4,
+     "wounded": 13
+    },
+    "ford_island_nas": {
+     "killed": 1,
+     "wounded": 25
+    },
+    "confidence": "medium",
+    "note": "See each base for alternatives. The early Hawaiian Air Force tally was 163 killed, 43 missing, 336 wounded."
+   }
+  }
+ },
+ "runways": {
+  "hickam_e_w": {
+   "x": -269.7,
+   "z": 4129.9,
+   "heading": 78.8,
+   "length": 1702.6,
+   "source": "hickam_e_w",
+   "basis": "airfields.json runway (confidence low); direction: landing east-north-east, nearly into the trade wind"
+  },
+  "hickam_nnw": {
+   "x": 1213.5,
+   "z": 3930.6,
+   "heading": 333,
+   "length": 1006.3,
+   "source": "hickam_nnw_sse",
+   "basis": "airfields.json runway (confidence low); direction: straight in from Diamond Head, landing north-north-west across the wind (interpolated)"
+  },
+  "ford": {
+   "x": -691.8,
+   "z": 641.1,
+   "heading": 56.1,
+   "length": 1338.8,
+   "source": "ford_island_runway",
+   "basis": "ends topo1953; width interpolated between the dossiers (90 m and 200 m); direction: landing north-east into the wind"
+  },
+  "ewa": {
+   "x": -9272.2,
+   "z": 4860.7,
+   "heading": 44.9,
+   "length": 1234.5,
+   "source": "ewa_ne_sw",
+   "basis": "airfields.json runway (confidence low); direction: north-east into the wind"
+  },
+  "wheeler": {
+   "x": -8878,
+   "z": -12356.6,
+   "heading": 69.7,
+   "length": 1404.3,
+   "source": "wheeler_sod_field",
+   "basis": "airfields.json runway (confidence medium); direction: east-north-east into the wind across the sod field"
+  },
+  "haleiwa": {
+   "x": -14883.2,
+   "z": -26041.8,
+   "heading": 35.4,
+   "length": 896,
+   "source": "haleiwa_strip",
+   "basis": "airfields.json runway (confidence low); direction: north-east into the wind"
+  },
+  "bellows": {
+   "x": 25327.3,
+   "z": -442.9,
+   "heading": 42.6,
+   "length": 827.4,
+   "source": "bellows_strip",
+   "basis": "airfields.json runway (confidence low); direction: north-east toward the sea (research: take-off run toward the sea)"
+  },
+  "bellows_downwind": {
+   "x": 25887.4,
+   "z": -1051.9,
+   "heading": 222.6,
+   "length": 827.4,
+   "source": "bellows_strip",
+   "basis": "airfields.json runway (confidence low); direction: research: Richards landed downwind on heading 223"
+  },
+  "john_rodgers": {
+   "x": 3830,
+   "z": 4945,
+   "heading": 60,
+   "length": 750,
+   "basis": "interpolated: no runway of John Rodgers Airport is in data/installations.json; a strip into the trade wind through the researched field position"
+  },
+  "kahuku_golf": {
+   "lat": 21.6845,
+   "lon": -157.9445,
+   "back": 220,
+   "heading": 315,
+   "length": 500,
+   "basis": "research position of the golf course; fairway direction along the shore interpolated"
+  },
+  "burns_field": {
+   "lat": 21.898,
+   "lon": -159.603,
+   "back": 200,
+   "heading": 60,
+   "length": 800,
+   "basis": "research position (Kauai, outside the terrain rasters); direction interpolated"
+  }
+ },
+ "tunables": {
+  "fighters": {
+   "exists": "05:30",
+   "comment": "time from which the fighters that will fly stand on their slots (plan.ground.reserved)",
+   "welch": {
+    "tOff": "08:30:00",
+    "climbOrbit": {
+     "lat": 21.58,
+     "lon": -158.17,
+     "radius": 1800,
+     "alt": 2200,
+     "until": "08:36:40"
+    },
+    "barbers": {
+     "lat": 21.296,
+     "lon": -158.106,
+     "alt": 2400,
+     "t": "08:42:00"
+    },
+    "ewa": {
+     "lat": 21.3245,
+     "lon": -158.0455,
+     "alt": 300,
+     "t0": "08:44:40",
+     "t1": "08:49:30",
+     "bursts": [
+      [
+       "08:45:05",
+       "08:45:09"
+      ],
+      [
+       "08:46:20",
+       "08:46:24"
+      ],
+      [
+       "08:48:10",
+       "08:48:13"
+      ]
+     ],
+     "radius": 2500
+    },
+    "land1": "09:00:00",
+    "tOff2": "09:19:50",
+    "land2": "09:50:00",
+    "barbers2": {
+     "lat": 21.27,
+     "lon": -158.15,
+     "alt": 300,
+     "t": "09:33:00"
+    },
+    "basis": "research route and times; the climbing orbit off Waialua (the research gives only take-off 08:30 and Barbers Point at 8,000 ft at 08:42) and the bursts are interpolated"
+   },
+   "taylor": {
+    "tOff": "08:30:12",
+    "slot": [
+     45,
+     3,
+     70
+    ],
+    "bursts": [
+     [
+      "08:45:20",
+      "08:45:24"
+     ],
+     [
+      "08:47:00",
+      "08:47:04"
+     ]
+    ],
+    "land1": "09:01:10",
+    "tOff2": "09:20:30",
+    "hit": "09:21:10",
+    "ewa2": {
+     "lat": 21.3245,
+     "lon": -158.0455,
+     "alt": 300,
+     "t": "09:35:00"
+    },
+    "bursts2": [
+     [
+      "09:35:10",
+      "09:35:13"
+     ]
+    ],
+    "land2": "09:51:10"
+   },
+   "sanders": {
+    "tOff": "08:50:00",
+    "gapS": 9,
+    "climbOrbit": {
+     "lat": 21.455,
+     "lon": -158,
+     "radius": 2600,
+     "alt": 2900,
+     "until": "09:09:20"
+    },
+    "over": {
+     "lat": 21.42,
+     "lon": -157.76,
+     "alt": 3350,
+     "t": "09:15:00"
+    },
+    "dive": {
+     "lat": 21.48,
+     "lon": -157.8,
+     "alt": 2500,
+     "t": "09:18:20"
+    },
+    "tLand": "09:40:00",
+    "landGapS": 50,
+    "via": [
+     {
+      "lat": 21.45,
+      "lon": -157.93,
+      "alt": 2200
+     }
+    ],
+    "basis": "research; the climb east across the Koolau range is interpolated"
+   },
+   "north": {
+    "kahuku": {
+     "lat": 21.713,
+     "lon": -157.982,
+     "alt": 1000
+    },
+    "kaena": {
+     "lat": 21.575,
+     "lon": -158.281,
+     "alt": 500
+    },
+    "tKahuku": "09:30:00",
+    "tKahukuMoore": "09:35:00",
+    "tKaena": "09:45:00"
+   },
+   "dains": {
+    "tOff1": "08:50:00",
+    "kaaawa": {
+     "lat": 21.557,
+     "lon": -157.845,
+     "alt": 500,
+     "t": "09:30:00"
+    },
+    "land1": "09:49:00",
+    "tOff2": "10:00:00",
+    "loop2": [
+     {
+      "lat": 21.64,
+      "lon": -158,
+      "alt": 900
+     },
+     {
+      "lat": 21.52,
+      "lon": -157.99,
+      "alt": 1100
+     },
+     {
+      "lat": 21.56,
+      "lon": -158.16,
+      "alt": 700
+     }
+    ],
+    "land2": "10:22:00",
+    "tOff3": "10:36:00",
+    "down": {
+     "lat": 21.493,
+     "lon": -158.055,
+     "t": "10:45:00"
+    },
+    "basis": "research: three sorties, the third in a P-36; times of the second sortie and of the third take-off are interpolated"
+   },
+   "bellows": {
+    "whiteman": {
+     "tOff": "09:05:40",
+     "crash": {
+      "lat": 21.376,
+      "lon": -157.7089
+     }
+    },
+    "bishop": {
+     "tOff": "09:06:30",
+     "down": {
+      "lat": 21.3809,
+      "lon": -157.7023,
+      "t": "09:08:00"
+     }
+    },
+    "comment": "used when the second-wave builder is absent; with it the times follow plan.wave2.handoff (the Zero passes are fixed)"
+   }
+  },
+  "holds": {
+   "comment": "where aircraft wait for their researched landing time (interpolated): over the plain south of Wheeler, over Waialua Bay off Haleiwa",
+   "wheeler": {
+    "lat": 21.425,
+    "lon": -158.035,
+    "alt": 760,
+    "radius": 1400,
+    "lead": 150,
+    "via": [
+     {
+      "lat": 21.405,
+      "lon": -158.03,
+      "alt": 760
+     }
+    ]
+   },
+   "haleiwa": {
+    "lat": 21.607,
+    "lon": -158.137,
+    "alt": 330,
+    "radius": 1200,
+    "lead": 135,
+    "via": [
+     {
+      "lat": 21.625,
+      "lon": -158.115,
+      "alt": 350
+     }
+    ]
+   }
+  },
+  "sbd": {
+   "startAlt": 150,
+   "cruiseAlt": 300,
+   "barbersHold": {
+    "lat": 21.27,
+    "lon": -158.14,
+    "alt": 150
+   },
+   "fanKmPerUnit": 1,
+   "fanAt": 0.55,
+   "comment": "search sectors are drawn as a fan: the mid point of the way in from Enterprise is offset north (+) or south (-) by script.fan km (interpolated)"
+  },
+  "pby": {
+   "p14p1": {
+    "start": {
+     "lat": 21.44,
+     "lon": -157.79,
+     "alt": 80,
+     "t": "06:10:30"
+    },
+    "orbitRadius": 1100,
+    "orbitAlt": 300,
+    "tDrop": "06:45:40",
+    "dropAlt": 35,
+    "after": {
+     "lat": 21,
+     "lon": -158.3,
+     "alt": 300,
+     "t": "09:30:00"
+    }
+   }
+  }
+ },
+ "flights": [
+  {
+   "id": "b17_landon",
+   "kind": "b17_arrival",
+   "unit": "38th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2413",
+   "count": 1,
+   "crew": "Maj Truman H. Landon (flight commander)",
+   "route": [
+    {
+     "t": "07:50",
+     "lat": 21.886,
+     "lon": -156.772,
+     "altM": 1500,
+     "note": "inbound from Hamilton Field on about 235; estimate"
+    },
+    {
+     "t": "08:12",
+     "lat": 21.31,
+     "lon": -157.65,
+     "altM": 600,
+     "note": "Makapuu Point"
+    },
+    {
+     "t": "08:17",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "off Diamond Head"
+    },
+    {
+     "t": "08:20",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:15",
+     "event": "Takes an approaching formation for an escort until it opens fire"
+    },
+    {
+     "t": "08:20",
+     "event": "Lands at Hickam with three fighters behind him"
+    }
+   ],
+   "outcome": "Landed Hickam; aircraft intact",
+   "confidence": "medium",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "land": {
+     "rw": "hickam_e_w",
+     "t": "08:20:00",
+     "turnOff": -70
+    }
+   }
+  },
+  {
+   "id": "b17_barthelmess",
+   "kind": "b17_arrival",
+   "unit": "38th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2408",
+   "count": 1,
+   "crew": "1st Lt Karl T. Barthelmess",
+   "route": [
+    {
+     "t": "08:02",
+     "lat": 21.31,
+     "lon": -157.65,
+     "altM": 600,
+     "note": "Makapuu Point; estimate"
+    },
+    {
+     "t": "08:07",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "off Diamond Head"
+    },
+    {
+     "t": "08:10",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:10",
+     "event": "Lands at Hickam during the first attack"
+    }
+   ],
+   "outcome": "Landed Hickam",
+   "confidence": "low",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "land": {
+     "rw": "hickam_nnw",
+     "t": "08:10:00",
+     "turnOff": -90
+    }
+   }
+  },
+  {
+   "id": "b17_swenson",
+   "kind": "b17_arrival",
+   "unit": "38th Reconnaissance Squadron",
+   "aircraft": "B-17C 40-2074",
+   "count": 1,
+   "crew": "Capt Raymond T. Swenson; passenger 1st Lt William R. Schick, flight surgeon",
+   "route": [
+    {
+     "t": "08:05",
+     "lat": 21.31,
+     "lon": -157.65,
+     "altM": 600,
+     "note": "estimate"
+    },
+    {
+     "t": "08:10",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "off Diamond Head"
+    },
+    {
+     "t": "08:13",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:12",
+     "event": "Strafed on final approach; the flare box is hit and the fuselage catches fire"
+    },
+    {
+     "t": "08:13",
+     "event": "Lands; the aircraft burns in two behind the wing on the mat; crew run for cover under strafing and Schick is hit"
+    }
+   ],
+   "outcome": "Destroyed (the only B-17 of the flight lost outright). Schick died the next day.",
+   "confidence": "medium",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17d",
+    "land": {
+     "rw": "hickam_nnw",
+     "t": "08:13:00",
+     "rollout": 520
+    },
+    "damage": [
+     {
+      "t": "08:12:05",
+      "smoke": 0.8,
+      "fire": 0.7
+     }
+    ],
+    "wreck": {
+     "burnMinutes": 45,
+     "note": "the magnesium flares burn the fuselage through behind the wing: the aircraft breaks in two on the mat"
+    }
+   }
+  },
+  {
+   "id": "b17_allen",
+   "kind": "b17_arrival",
+   "unit": "38th Reconnaissance Squadron",
+   "aircraft": "B-17C 40-2063",
+   "count": 1,
+   "crew": "1st Lt Bruce G. Allen",
+   "route": [
+    {
+     "t": "08:11",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "estimate"
+    },
+    {
+     "t": "08:16",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:16",
+     "event": "Lands at Hickam"
+    }
+   ],
+   "outcome": "Landed Hickam",
+   "confidence": "low",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17d",
+    "land": {
+     "rw": "hickam_e_w",
+     "t": "08:16:00",
+     "turnOff": 80
+    }
+   }
+  },
+  {
+   "id": "b17_cooper",
+   "kind": "b17_arrival",
+   "unit": "38th Reconnaissance Squadron",
+   "aircraft": "B-17C 40-2054",
+   "count": 1,
+   "crew": "1st Lt Earl J. Cooper",
+   "route": [
+    {
+     "t": "08:13",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "estimate"
+    },
+    {
+     "t": "08:18",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:18",
+     "event": "Lands at Hickam"
+    }
+   ],
+   "outcome": "Landed Hickam",
+   "confidence": "low",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17d",
+    "land": {
+     "rw": "hickam_e_w",
+     "t": "08:18:00",
+     "turnOff": -110
+    }
+   }
+  },
+  {
+   "id": "b17_richards",
+   "kind": "b17_arrival",
+   "unit": "38th Reconnaissance Squadron",
+   "aircraft": "B-17C 40-2049",
+   "count": 1,
+   "crew": "1st Lt Robert H. Richards",
+   "route": [
+    {
+     "t": "08:14",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "estimate"
+    },
+    {
+     "t": "08:17",
+     "lat": 21.305,
+     "lon": -157.93,
+     "altM": 150,
+     "note": "on approach to Hickam; attacked and breaks away east"
+    },
+    {
+     "t": "08:24",
+     "lat": 21.3,
+     "lon": -157.65,
+     "altM": 200,
+     "note": "round Makapuu Point"
+    },
+    {
+     "t": "08:30",
+     "lat": 21.3745,
+     "lon": -157.7104,
+     "altM": 20,
+     "note": "over the beach at Bellows, heading 223 with the wind behind"
+    },
+    {
+     "t": "08:31",
+     "lat": 21.3682,
+     "lon": -157.7166,
+     "altM": 4,
+     "note": "stops off the end of the strip"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:17",
+     "event": "Fighters attack on the approach to Hickam; three crewmen wounded"
+    },
+    {
+     "t": "08:30",
+     "event": "Lands downwind on the short Bellows strip, overruns the end and a ditch, and is wrecked"
+    },
+    {
+     "t": "09:04",
+     "event": "Strafed repeatedly on the ground by the second wave"
+    }
+   ],
+   "outcome": "Wrecked at Bellows; crew survived, three wounded",
+   "confidence": "medium",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17d",
+    "via": [
+     {
+      "lat": 21.245,
+      "lon": -157.81,
+      "alt": 300,
+      "t": "08:14"
+     },
+     {
+      "lat": 21.305,
+      "lon": -157.93,
+      "alt": 150,
+      "t": "08:17"
+     },
+     {
+      "lat": 21.268,
+      "lon": -157.875,
+      "alt": 200
+     },
+     {
+      "lat": 21.235,
+      "lon": -157.805,
+      "alt": 250
+     },
+     {
+      "lat": 21.245,
+      "lon": -157.7,
+      "alt": 260
+     },
+     {
+      "lat": 21.3,
+      "lon": -157.632,
+      "alt": 220
+     },
+     {
+      "lat": 21.35,
+      "lon": -157.655,
+      "alt": 200
+     },
+     {
+      "lat": 21.392,
+      "lon": -157.688,
+      "alt": 130
+     }
+    ],
+    "viaBasis": "research points; the way back east is drawn along the south shore and round Makapuu Point (the straight line of the research crosses the ridges), the 08:24 time is not pinned",
+    "land": {
+     "rw": "bellows_downwind",
+     "t": "08:30:10",
+     "rollout": 790,
+     "inset": 60,
+     "final": 1300
+    },
+    "damage": [
+     {
+      "t": "08:17:20",
+      "smoke": 0.3,
+      "fire": 0
+     }
+    ],
+    "wreck": {
+     "burnMinutes": 0,
+     "note": "overruns the short strip downwind, crosses a ditch and is wrecked"
+    }
+   }
+  },
+  {
+   "id": "b17_carmichael",
+   "kind": "b17_arrival",
+   "unit": "88th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2429",
+   "count": 1,
+   "crew": "Capt Richard H. Carmichael (flight commander)",
+   "route": [
+    {
+     "t": "08:20",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "estimate"
+    },
+    {
+     "t": "08:25",
+     "lat": 21.33,
+     "lon": -157.95,
+     "altM": 300,
+     "note": "over Hickam, under attack; does not land"
+    },
+    {
+     "t": "08:33",
+     "lat": 21.479,
+     "lon": -158.04,
+     "altM": 400,
+     "note": "Wheeler, burning"
+    },
+    {
+     "t": "08:42",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "Haleiwa"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:42",
+     "event": "Lands on the short strip at Haleiwa"
+    }
+   ],
+   "outcome": "Landed Haleiwa; aircraft intact",
+   "confidence": "medium",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "land": {
+     "rw": "haleiwa",
+     "t": "08:42:00",
+     "rollout": 600,
+     "inset": 50,
+     "turnOff": 45
+    },
+    "via": [
+     {
+      "lat": 21.245,
+      "lon": -157.81,
+      "alt": 300,
+      "t": "08:20"
+     },
+     {
+      "lat": 21.33,
+      "lon": -157.95,
+      "alt": 350,
+      "t": "08:25"
+     },
+     {
+      "lat": 21.479,
+      "lon": -158.04,
+      "alt": 600,
+      "t": "08:33"
+     },
+     {
+      "lat": 21.535,
+      "lon": -158.085,
+      "alt": 520
+     }
+    ],
+    "viaBasis": "research waypoints; altitude over Wheeler raised from 400 to 600 m, one let-down point above Waialua added"
+   }
+  },
+  {
+   "id": "b17_chaffin",
+   "kind": "b17_arrival",
+   "unit": "88th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2430",
+   "count": 1,
+   "crew": "1st Lt Harold N. Chaffin",
+   "route": [
+    {
+     "t": "08:27",
+     "lat": 21.33,
+     "lon": -157.95,
+     "altM": 300,
+     "note": "over Hickam; estimate"
+    },
+    {
+     "t": "08:45",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "Haleiwa"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:45",
+     "event": "Lands at Haleiwa behind Carmichael"
+    }
+   ],
+   "outcome": "Landed Haleiwa; aircraft intact",
+   "confidence": "medium",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "loiter": {
+     "lat": 21.35,
+     "lon": -157.99,
+     "alt": 400,
+     "radius": 1600,
+     "until": "08:32:20"
+    },
+    "loiterBasis": "interpolated: one circle west of the harbor behind Carmichael (research times 08:27 over Hickam, 08:45 down at Haleiwa)",
+    "land": {
+     "rw": "haleiwa",
+     "t": "08:45:00",
+     "rollout": 600,
+     "inset": 50,
+     "turnOff": -45
+    },
+    "via": [
+     {
+      "lat": 21.33,
+      "lon": -157.95,
+      "alt": 350,
+      "t": "08:27"
+     },
+     {
+      "lat": 21.479,
+      "lon": -158.04,
+      "alt": 600,
+      "t": "08:36"
+     },
+     {
+      "lat": 21.535,
+      "lon": -158.085,
+      "alt": 520
+     }
+    ],
+    "viaBasis": "research start and landing; the way up the central plain is interpolated"
+   }
+  },
+  {
+   "id": "b17_bostrom",
+   "kind": "b17_arrival",
+   "unit": "88th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2416",
+   "count": 1,
+   "crew": "1st Lt Frank P. Bostrom",
+   "route": [
+    {
+     "t": "08:27",
+     "lat": 21.325,
+     "lon": -157.955,
+     "altM": 200,
+     "note": "approach to Hickam; fired on from the ground and by fighters"
+    },
+    {
+     "t": "08:33",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 300,
+     "note": "Barbers Point"
+    },
+    {
+     "t": "08:45",
+     "lat": 21.575,
+     "lon": -158.2,
+     "altM": 600,
+     "note": "up the west side, dodging in cloud; estimate"
+    },
+    {
+     "t": "08:55",
+     "lat": 21.6845,
+     "lon": -157.9445,
+     "altM": 1,
+     "note": "Kahuku golf course"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:30",
+     "event": "Chased by fighters for about twenty minutes; two engines hit"
+    },
+    {
+     "t": "08:55",
+     "event": "Puts down on a fairway of the Kahuku golf course"
+    }
+   ],
+   "outcome": "Landed on the Kahuku golf course; damaged, later flown out",
+   "confidence": "medium",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "land": {
+     "rw": "kahuku_golf",
+     "t": "08:55:00",
+     "rollout": 420,
+     "final": 1200
+    },
+    "damage": [
+     {
+      "t": "08:31:00",
+      "smoke": 0.25,
+      "fire": 0
+     },
+     {
+      "t": "08:40:00",
+      "smoke": 0.45,
+      "fire": 0
+     }
+    ],
+    "via": [
+     {
+      "lat": 21.325,
+      "lon": -157.955,
+      "alt": 200,
+      "t": "08:27"
+     },
+     {
+      "lat": 21.296,
+      "lon": -158.106,
+      "alt": 300,
+      "t": "08:33"
+     },
+     {
+      "lat": 21.45,
+      "lon": -158.26,
+      "alt": 450
+     },
+     {
+      "lat": 21.6,
+      "lon": -158.31,
+      "alt": 500,
+      "t": "08:45"
+     },
+     {
+      "lat": 21.65,
+      "lon": -158.1,
+      "alt": 400
+     },
+     {
+      "lat": 21.73,
+      "lon": -157.98,
+      "alt": 250
+     }
+    ],
+    "viaBasis": "research: up the west side dodging in cloud; the 08:45 point (on the Waianae range in the research) is moved off Kaena Point, the rest interpolated"
+   }
+  },
+  {
+   "id": "b17_thacker",
+   "kind": "b17_arrival",
+   "unit": "88th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2432",
+   "count": 1,
+   "crew": "1st Lt Robert E. Thacker",
+   "route": [
+    {
+     "t": "08:23",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "estimate"
+    },
+    {
+     "t": "08:28",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:28",
+     "event": "Lands at Hickam"
+    }
+   ],
+   "outcome": "Landed Hickam; damaged",
+   "confidence": "low",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "land": {
+     "rw": "hickam_e_w",
+     "t": "08:28:00",
+     "turnOff": 100
+    },
+    "damage": [
+     {
+      "t": "08:26:30",
+      "smoke": 0.2,
+      "fire": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "b17_brandon",
+   "kind": "b17_arrival",
+   "unit": "88th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2433",
+   "count": 1,
+   "crew": "1st Lt Harry N. Brandon",
+   "route": [
+    {
+     "t": "08:26",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "estimate"
+    },
+    {
+     "t": "08:31",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:31",
+     "event": "Lands at Hickam; crew take cover in a ditch"
+    }
+   ],
+   "outcome": "Landed Hickam",
+   "confidence": "low",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "land": {
+     "rw": "hickam_e_w",
+     "t": "08:31:00",
+     "turnOff": -140
+    }
+   }
+  },
+  {
+   "id": "b17_rawls",
+   "kind": "b17_arrival",
+   "unit": "88th Reconnaissance Squadron",
+   "aircraft": "B-17E 41-2434",
+   "count": 1,
+   "crew": "1st Lt David G. Rawls",
+   "route": [
+    {
+     "t": "08:29",
+     "lat": 21.245,
+     "lon": -157.81,
+     "altM": 300,
+     "note": "estimate"
+    },
+    {
+     "t": "08:34",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:34",
+     "event": "Lands at Hickam"
+    }
+   ],
+   "outcome": "Landed Hickam",
+   "confidence": "low",
+   "script": {
+    "kind": "b17",
+    "type": "b17",
+    "variant": "b17e",
+    "land": {
+     "rw": "hickam_e_w",
+     "t": "08:34:00",
+     "turnOff": 130
+    }
+   }
+  },
+  {
+   "id": "sbd_ceag_young",
+   "kind": "enterprise_sbd",
+   "unit": "Commander Enterprise Air Group",
+   "aircraft": "SBD-2 (group commander's aircraft)",
+   "count": 1,
+   "crew": "Cdr Howard L. Young; passenger Lt Cdr Bromfield B. Nichol of Halsey's staff",
+   "route": [
+    {
+     "t": "06:18",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch from Enterprise"
+    },
+    {
+     "t": "08:20",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 250,
+     "note": "Barbers Point"
+    },
+    {
+     "t": "08:25",
+     "lat": 21.326,
+     "lon": -158.045,
+     "altM": 250,
+     "note": "past Ewa; attacked by a fighter"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:22",
+     "event": "Sees aircraft circling Ewa and takes them for Army fighters until one attacks"
+    },
+    {
+     "t": "08:35",
+     "event": "Lands at Ford Island through American anti-aircraft fire"
+    }
+   ],
+   "outcome": "Landed Ford Island",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 0,
+    "fan": 0,
+    "mids": [
+     {
+      "lat": 21.296,
+      "lon": -158.106,
+      "alt": 250,
+      "t": "08:20"
+     },
+     {
+      "lat": 21.326,
+      "lon": -158.045,
+      "alt": 250
+     }
+    ],
+    "loiter": {
+     "lat": 21.345,
+     "lon": -158.015,
+     "alt": 230,
+     "radius": 900,
+     "until": "08:31:10"
+    },
+    "loiterBasis": "interpolated: the research times (Barbers Point 08:20, past Ewa 08:25, Ford Island 08:35) leave ten minutes unexplained",
+    "land": {
+     "rw": "ford",
+     "t": "08:35:00",
+     "turnOff": 95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s2_teaff",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-2",
+   "count": 1,
+   "crew": "Ens Perry L. Teaff; RM3c Edgar P. Jinks",
+   "route": [
+    {
+     "t": "06:18",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:20",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 250,
+     "note": "Barbers Point, on Young's wing"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:24",
+     "event": "Attacked twice by a fighter; tail damaged"
+    },
+    {
+     "t": "08:35",
+     "event": "Lands at Ford Island"
+    }
+   ],
+   "outcome": "Landed Ford Island",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 2,
+    "follow": "sbd_ceag_young",
+    "followUntil": "08:33:00",
+    "damage": [
+     {
+      "t": "08:24:10",
+      "smoke": 0.15,
+      "fire": 0
+     }
+    ],
+    "land": {
+     "rw": "ford",
+     "t": "08:35:50",
+     "turnOff": 95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s1_hopping",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-1",
+   "count": 1,
+   "crew": "Lt Cdr Hallsted L. Hopping (squadron commander); RM1c Harold Thomas",
+   "route": [
+    {
+     "t": "06:20",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 250,
+     "note": "Barbers Point"
+    },
+    {
+     "t": "08:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:45",
+     "event": "Lands at Ford Island under fire; later flies a search to the west"
+    }
+   ],
+   "outcome": "Landed Ford Island",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 1,
+    "fan": 14,
+    "land": {
+     "rw": "ford",
+     "t": "08:45:00",
+     "turnOff": -95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s3_vogt",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-3",
+   "count": 1,
+   "crew": "Ens John H. L. Vogt Jr; RM3c Sidney Pierce",
+   "route": [
+    {
+     "t": "06:20",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:25",
+     "lat": 21.31,
+     "lon": -158.08,
+     "altM": 300,
+     "note": "near Ewa, separated from Hopping"
+    },
+    {
+     "t": "08:30",
+     "lat": 21.337,
+     "lon": -158.03,
+     "altM": 0,
+     "note": "crash near Ewa village; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:27",
+     "event": "Turns with fighters over Ewa and, as Marines on the ground saw it, collides with one"
+    },
+    {
+     "t": "08:30",
+     "event": "Crashes; both men killed"
+    }
+   ],
+   "outcome": "Shot down; both killed",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 3,
+    "fan": 22,
+    "mids": [
+     {
+      "lat": 21.31,
+      "lon": -158.08,
+      "alt": 300,
+      "t": "08:25"
+     },
+     {
+      "lat": 21.326,
+      "lon": -158.05,
+      "alt": 290
+     }
+    ],
+    "loiter": {
+     "lat": 21.329,
+     "lon": -158.04,
+     "alt": 280,
+     "radius": 450,
+     "until": "08:29:22"
+    },
+    "crash": {
+     "t": "08:29:40",
+     "style": "spin",
+     "cause": "turning with fighters over Ewa; seen to collide with one",
+     "fire": 0.5
+    }
+   }
+  },
+  {
+   "id": "sbd_6s4_dickinson",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-4",
+   "count": 1,
+   "crew": "Lt Clarence E. Dickinson; RM1c William C. Miller",
+   "route": [
+    {
+     "t": "06:22",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:25",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 450,
+     "note": "Barbers Point at 1,500 ft, climbing to 4,000 ft"
+    },
+    {
+     "t": "08:30",
+     "lat": 21.335,
+     "lon": -158.065,
+     "altM": 300,
+     "note": "west of Ewa; crew bail out; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:26",
+     "event": "Attacked by about six fighters; Miller, wounded, hits one before he is killed"
+    },
+    {
+     "t": "08:30",
+     "event": "Aircraft on fire and out of control; Dickinson parachutes from about 300 m and lands by a road west of Ewa"
+    }
+   ],
+   "outcome": "Shot down; Miller killed; Dickinson unhurt, hitch-hiked to Pearl Harbor",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 4,
+    "fan": -14,
+    "mids": [
+     {
+      "lat": 21.296,
+      "lon": -158.106,
+      "alt": 450,
+      "t": "08:25"
+     },
+     {
+      "lat": 21.36,
+      "lon": -158.13,
+      "alt": 900
+     },
+     {
+      "lat": 21.345,
+      "lon": -158.09,
+      "alt": 600,
+      "t": "08:28:30"
+     },
+     {
+      "lat": 21.332,
+      "lon": -158.072,
+      "alt": 420,
+      "t": "08:29:20"
+     }
+    ],
+    "damage": [
+     {
+      "t": "08:27:30",
+      "smoke": 0.6,
+      "fire": 0.5
+     }
+    ],
+    "crash": {
+     "t": "08:29:35",
+     "style": "spin",
+     "cause": "about six fighters; Miller killed, Dickinson parachutes",
+     "fire": 0.9
+    }
+   }
+  },
+  {
+   "id": "sbd_6s9_mccarthy",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-9",
+   "count": 1,
+   "crew": "Ens John R. McCarthy; RM3c Mitchell Cohn",
+   "route": [
+    {
+     "t": "06:22",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:25",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 450,
+     "note": "Barbers Point, on Dickinson's wing"
+    },
+    {
+     "t": "08:28",
+     "lat": 21.315,
+     "lon": -158.03,
+     "altM": 0,
+     "note": "crash near Ewa Beach; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:27",
+     "event": "Set on fire by fighters; McCarthy bails out low and breaks a leg; Cohn is killed"
+    }
+   ],
+   "outcome": "Shot down; Cohn killed; McCarthy injured",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 9,
+    "follow": "sbd_6s4_dickinson",
+    "followUntil": "08:26:20",
+    "mids": [
+     {
+      "lat": 21.31,
+      "lon": -158.05,
+      "alt": 250
+     }
+    ],
+    "damage": [
+     {
+      "t": "08:27:00",
+      "smoke": 0.7,
+      "fire": 0.8
+     }
+    ],
+    "crash": {
+     "t": "08:27:35",
+     "style": "dive",
+     "cause": "set on fire by fighters; McCarthy bails out low, Cohn killed",
+     "fire": 1
+    }
+   }
+  },
+  {
+   "id": "sbd_6s10_gallaher",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-10",
+   "count": 1,
+   "crew": "Lt Wilmer E. Gallaher (executive officer); RM1c Thomas E. Merritt",
+   "route": [
+    {
+     "t": "06:22",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:30",
+     "lat": 21.27,
+     "lon": -158.14,
+     "altM": 150,
+     "note": "holds low off Barbers Point and collects other SBDs"
+    },
+    {
+     "t": "08:50",
+     "lat": 21.3264,
+     "lon": -158.0448,
+     "altM": 13,
+     "note": "Ewa"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:50",
+     "event": "Lands at Ewa; told the field is no place to stay, takes off again"
+    },
+    {
+     "t": "09:45",
+     "event": "Lands at Ford Island under fire after the second wave"
+    }
+   ],
+   "outcome": "Landed Ewa, then Ford Island",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 10,
+    "fan": -30,
+    "hold": {
+     "until": "08:45:00",
+     "radius": 1500
+    },
+    "ewa": {
+     "tLand": "08:50:00",
+     "tOff": "09:03:00"
+    },
+    "hold2": {
+     "until": "09:38:30",
+     "radius": 1800
+    },
+    "land": {
+     "rw": "ford",
+     "t": "09:45:00",
+     "turnOff": 95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s5_west",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-5",
+   "count": 1,
+   "crew": "Ens William P. West; RM3c Louis D. Hansen",
+   "route": [
+    {
+     "t": "06:22",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:30",
+     "lat": 21.27,
+     "lon": -158.14,
+     "altM": 150,
+     "note": "with Gallaher off Barbers Point"
+    },
+    {
+     "t": "08:50",
+     "lat": 21.3264,
+     "lon": -158.0448,
+     "altM": 13,
+     "note": "Ewa"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:45",
+     "event": "Lands at Ford Island"
+    }
+   ],
+   "outcome": "Landed",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 5,
+    "follow": "sbd_6s10_gallaher",
+    "followUntil": "08:44:00",
+    "ewa": {
+     "tLand": "08:50:50",
+     "tOff": "09:03:40"
+    },
+    "hold2": {
+     "until": "09:39:20",
+     "radius": 1800
+    },
+    "land": {
+     "rw": "ford",
+     "t": "09:45:50",
+     "turnOff": 95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s16_patriarca",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-16",
+   "count": 1,
+   "crew": "Lt (jg) Frank A. Patriarca; RM1c Joseph F. DeLuca",
+   "route": [
+    {
+     "t": "06:25",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:25",
+     "lat": 21.28,
+     "lon": -158.18,
+     "altM": 300,
+     "note": "off Barbers Point; attacked; estimate"
+    },
+    {
+     "t": "09:20",
+     "lat": 21.898,
+     "lon": -159.603,
+     "altM": 5,
+     "note": "Burns Field, Kauai"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:25",
+     "event": "Attacked by fighters; dives away to seaward and loses his wingman"
+    },
+    {
+     "t": "09:20",
+     "event": "Short of fuel, lands at the Army's Burns Field on Kauai"
+    }
+   ],
+   "outcome": "Landed on Kauai",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 16,
+    "fan": -44,
+    "mids": [
+     {
+      "lat": 21.28,
+      "lon": -158.18,
+      "alt": 300,
+      "t": "08:25"
+     },
+     {
+      "lat": 21.255,
+      "lon": -158.23,
+      "alt": 40,
+      "t": "08:26:40"
+     },
+     {
+      "lat": 21.4,
+      "lon": -158.75,
+      "alt": 300
+     }
+    ],
+    "land": {
+     "rw": "burns_field",
+     "t": "09:20:00"
+    }
+   }
+  },
+  {
+   "id": "sbd_6s15_willis",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-15",
+   "count": 1,
+   "crew": "Ens Walter M. Willis; F1c Fred J. Ducolon",
+   "route": [
+    {
+     "t": "06:25",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:25",
+     "lat": 21.28,
+     "lon": -158.18,
+     "altM": 300,
+     "note": "last seen off Barbers Point on Patriarca's wing; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:25",
+     "event": "Last seen as fighters attack the section"
+    }
+   ],
+   "outcome": "Missing; both men lost",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 15,
+    "follow": "sbd_6s16_patriarca",
+    "followUntil": "08:24:50",
+    "mids": [
+     {
+      "lat": 21.265,
+      "lon": -158.2,
+      "alt": 220
+     }
+    ],
+    "damage": [
+     {
+      "t": "08:25:40",
+      "smoke": 0.6,
+      "fire": 0.4
+     }
+    ],
+    "crash": {
+     "t": "08:26:20",
+     "style": "dive",
+     "cause": "last seen as fighters attacked the section; missing",
+     "fire": 0.7,
+     "basis": "interpolated"
+    }
+   }
+  },
+  {
+   "id": "sbd_6s7_hilton",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-7",
+   "count": 1,
+   "crew": "Lt (jg) Hart D. Hilton; RM2c Jack Leaming",
+   "route": [
+    {
+     "t": "06:25",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.27,
+     "lon": -158.14,
+     "altM": 150,
+     "note": "off Barbers Point"
+    },
+    {
+     "t": "08:50",
+     "lat": 21.3264,
+     "lon": -158.0448,
+     "altM": 13,
+     "note": "Ewa"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:50",
+     "event": "Lands at Ewa, then goes on to Ford Island"
+    }
+   ],
+   "outcome": "Landed",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 7,
+    "fan": 30,
+    "hold": {
+     "until": "08:46:30",
+     "radius": 1900
+    },
+    "ewa": {
+     "tLand": "08:51:40",
+     "tOff": "09:04:20"
+    },
+    "hold2": {
+     "until": "09:40:10",
+     "radius": 2100
+    },
+    "land": {
+     "rw": "ford",
+     "t": "09:46:40",
+     "turnOff": -95
+    }
+   }
+  },
+  {
+   "id": "sbd_6b5_kroeger",
+   "kind": "enterprise_sbd",
+   "unit": "Bombing Six (VB-6)",
+   "aircraft": "SBD-2 (side number not established)",
+   "count": 1,
+   "crew": "Ens Edwin J. Kroeger; RM2c Walter F. Chapman",
+   "route": [
+    {
+     "t": "06:25",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.27,
+     "lon": -158.14,
+     "altM": 150,
+     "note": "off Barbers Point with Hilton"
+    },
+    {
+     "t": "08:50",
+     "lat": 21.3264,
+     "lon": -158.0448,
+     "altM": 13,
+     "note": "Ewa"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:50",
+     "event": "Lands at Ewa, then goes on to Ford Island"
+    }
+   ],
+   "outcome": "Landed",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 25,
+    "unitCode": "6-B",
+    "follow": "sbd_6s7_hilton",
+    "followUntil": "08:45:30",
+    "ewa": {
+     "tLand": "08:52:30",
+     "tOff": "09:05:00"
+    },
+    "hold2": {
+     "until": "09:41:00",
+     "radius": 2100
+    },
+    "land": {
+     "rw": "ford",
+     "t": "09:47:30",
+     "turnOff": -95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s11_fogg",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-11",
+   "count": 1,
+   "crew": "Lt (jg) Carleton T. Fogg; RM3c Otis L. Dennis",
+   "route": [
+    {
+     "t": "06:27",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.27,
+     "lon": -158.14,
+     "altM": 150,
+     "note": "joins Gallaher off Barbers Point"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:45",
+     "event": "Lands at Ford Island"
+    }
+   ],
+   "outcome": "Landed",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 11,
+    "fan": 46,
+    "hold2": {
+     "until": "09:41:50",
+     "radius": 2400
+    },
+    "land": {
+     "rw": "ford",
+     "t": "09:48:20",
+     "turnOff": 95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s8_dobson",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-8",
+   "count": 1,
+   "crew": "Ens Cleo J. Dobson; RM3c Roy L. Hoss",
+   "route": [
+    {
+     "t": "06:27",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.27,
+     "lon": -158.14,
+     "altM": 150,
+     "note": "joins Gallaher off Barbers Point"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:45",
+     "event": "Lands at Ford Island through anti-aircraft fire"
+    }
+   ],
+   "outcome": "Landed",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 8,
+    "follow": "sbd_6s11_fogg",
+    "followUntil": "09:40:00",
+    "land": {
+     "rw": "ford",
+     "t": "09:49:10",
+     "turnOff": 95
+    }
+   }
+  },
+  {
+   "id": "sbd_6s14_deacon",
+   "kind": "enterprise_sbd",
+   "unit": "Scouting Six (VS-6)",
+   "aircraft": "SBD-3 6-S-14",
+   "count": 1,
+   "crew": "Ens Edward T. Deacon; RM3c Audrey G. Coslett",
+   "route": [
+    {
+     "t": "06:27",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:28",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 150,
+     "note": "Barbers Point"
+    },
+    {
+     "t": "08:33",
+     "lat": 21.317,
+     "lon": -157.962,
+     "altM": 0,
+     "note": "ditches in shallow water off Fort Kamehameha, short of Hickam; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:31",
+     "event": "Fired on by American guns as he heads for Hickam; engine stops; both men hit"
+    },
+    {
+     "t": "08:33",
+     "event": "Ditches; the crew take to their raft and an Army crash boat picks them up"
+    }
+   ],
+   "outcome": "Shot down by American fire; both wounded and rescued",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 14,
+    "fan": 60,
+    "mids": [
+     {
+      "lat": 21.296,
+      "lon": -158.106,
+      "alt": 150,
+      "t": "08:28"
+     },
+     {
+      "lat": 21.302,
+      "lon": -158,
+      "alt": 120,
+      "t": "08:31"
+     }
+    ],
+    "damage": [
+     {
+      "t": "08:31:00",
+      "smoke": 0.5,
+      "fire": 0
+     }
+    ],
+    "ditch": {
+     "t": "08:33:00",
+     "cause": "American anti-aircraft fire off Fort Weaver and Fort Kamehameha: engine stops, both men hit"
+    }
+   }
+  },
+  {
+   "id": "sbd_6b_roberts",
+   "kind": "enterprise_sbd",
+   "unit": "Bombing Six (VB-6)",
+   "aircraft": "SBD-2 (side number not established)",
+   "count": 1,
+   "crew": "Ens Wilbur E. Roberts; AMM1c Donald H. Jones",
+   "route": [
+    {
+     "t": "06:27",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:28",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 150,
+     "note": "Barbers Point with Deacon"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.3337,
+     "lon": -157.9549,
+     "altM": 3,
+     "note": "Hickam"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:35",
+     "event": "Hit by American fire but lands at Hickam"
+    }
+   ],
+   "outcome": "Landed Hickam; damaged",
+   "confidence": "medium",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 29,
+    "unitCode": "6-B",
+    "follow": "sbd_6s14_deacon",
+    "followUntil": "08:30:30",
+    "damage": [
+     {
+      "t": "08:31:20",
+      "smoke": 0.2,
+      "fire": 0
+     }
+    ],
+    "land": {
+     "rw": "hickam_e_w",
+     "t": "08:35:00",
+     "turnOff": 70
+    }
+   }
+  },
+  {
+   "id": "sbd_6b3_gonzalez",
+   "kind": "enterprise_sbd",
+   "unit": "Bombing Six (VB-6)",
+   "aircraft": "SBD-2 6-B-3",
+   "count": 1,
+   "crew": "Ens Manuel Gonzalez; RM3c Leonard J. Kozelek",
+   "route": [
+    {
+     "t": "06:29",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch; northernmost search sector"
+    },
+    {
+     "t": "08:33",
+     "lat": 21.6,
+     "lon": -158.55,
+     "altM": 300,
+     "note": "north-west of Kaena Point; position unknown, estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:33",
+     "event": "Heard on the radio: 'Please don't shoot! This is an American plane', then telling Kozelek to stand by to get out the rubber boat"
+    }
+   ],
+   "outcome": "Missing; both men lost. Probably shot down by aircraft of the withdrawing first wave.",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 23,
+    "unitCode": "6-B",
+    "fan": 80,
+    "mids": [
+     {
+      "lat": 21.6,
+      "lon": -158.55,
+      "alt": 300,
+      "t": "08:33"
+     },
+     {
+      "lat": 21.61,
+      "lon": -158.52,
+      "alt": 200
+     }
+    ],
+    "damage": [
+     {
+      "t": "08:33:10",
+      "smoke": 0.6,
+      "fire": 0.5
+     }
+    ],
+    "crash": {
+     "t": "08:34:20",
+     "style": "glide",
+     "cause": "'Please don't shoot! This is an American plane' - probably aircraft of the withdrawing first wave",
+     "fire": 0.6,
+     "basis": "interpolated (position unknown)"
+    }
+   }
+  },
+  {
+   "id": "sbd_6b12_weber",
+   "kind": "enterprise_sbd",
+   "unit": "Bombing Six (VB-6)",
+   "aircraft": "SBD-2 6-B-12",
+   "count": 1,
+   "crew": "Ens Frederick T. Weber; Sea1c Lee E. J. Keaney",
+   "route": [
+    {
+     "t": "06:29",
+     "lat": 21.2,
+     "lon": -161.8,
+     "altM": 0,
+     "note": "launch"
+    },
+    {
+     "t": "08:35",
+     "lat": 21.55,
+     "lon": -158.45,
+     "altM": 300,
+     "note": "loses sight of Gonzalez; estimate"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.3626,
+     "lon": -157.9616,
+     "altM": 5,
+     "note": "Ford Island"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:45",
+     "event": "Lands at Ford Island with Gallaher's group"
+    }
+   ],
+   "outcome": "Landed",
+   "confidence": "low",
+   "script": {
+    "kind": "sbd",
+    "type": "sbd",
+    "tail": 32,
+    "unitCode": "6-B",
+    "follow": "sbd_6b3_gonzalez",
+    "followUntil": "08:31:00",
+    "mids": [
+     {
+      "lat": 21.55,
+      "lon": -158.45,
+      "alt": 300,
+      "t": "08:35"
+     },
+     {
+      "lat": 21.3,
+      "lon": -158.25,
+      "alt": 150
+     }
+    ],
+    "hold2": {
+     "until": "09:43:30",
+     "radius": 2700
+    },
+    "land": {
+     "rw": "ford",
+     "t": "09:50:00",
+     "turnOff": -95
+    }
+   }
+  },
+  {
+   "id": "p40_welch",
+   "kind": "army_fighter",
+   "unit": "47th Pursuit Squadron",
+   "aircraft": "P-40B",
+   "count": 1,
+   "crew": "2nd Lt George S. Welch",
+   "route": [
+    {
+     "t": "08:30",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "take-off, Haleiwa"
+    },
+    {
+     "t": "08:42",
+     "lat": 21.296,
+     "lon": -158.106,
+     "altM": 2400,
+     "note": "Barbers Point at 8,000 ft"
+    },
+    {
+     "t": "08:45",
+     "lat": 21.3245,
+     "lon": -158.0455,
+     "altM": 300,
+     "note": "attacks dive bombers over Ewa"
+    },
+    {
+     "t": "09:00",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "lands Wheeler to re-arm"
+    },
+    {
+     "t": "09:20",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "second take-off"
+    },
+    {
+     "t": "09:22",
+     "lat": 21.501,
+     "lon": -158.0255,
+     "altM": 300,
+     "note": "Wahiawa"
+    },
+    {
+     "t": "09:33",
+     "lat": 21.27,
+     "lon": -158.15,
+     "altM": 300,
+     "note": "off Barbers Point"
+    },
+    {
+     "t": "09:50",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "lands Wheeler"
+    }
+   ],
+   "events": [
+    {
+     "t": "07:55",
+     "event": "Woken at Wheeler after an all-night party; drives to Haleiwa with Taylor, about 16 km"
+    },
+    {
+     "t": "08:45",
+     "event": "First fight: two dive bombers claimed; one gun jams and his aircraft is hit"
+    },
+    {
+     "t": "09:22",
+     "event": "Shoots a dive bomber off Taylor's tail; it crashes in Wahiawa"
+    },
+    {
+     "t": "09:33",
+     "event": "Claims another off Barbers Point"
+    }
+   ],
+   "outcome": "Credited with four. Distinguished Service Cross.",
+   "confidence": "medium",
+   "script": {
+    "kind": "welch",
+    "type": "p40",
+    "tail": 160
+   }
+  },
+  {
+   "id": "p40_taylor",
+   "kind": "army_fighter",
+   "unit": "47th Pursuit Squadron",
+   "aircraft": "P-40B",
+   "count": 1,
+   "crew": "2nd Lt Kenneth M. Taylor",
+   "route": [
+    {
+     "t": "08:30",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "take-off, Haleiwa"
+    },
+    {
+     "t": "08:45",
+     "lat": 21.3245,
+     "lon": -158.0455,
+     "altM": 300,
+     "note": "over Ewa"
+    },
+    {
+     "t": "09:00",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "lands Wheeler"
+    },
+    {
+     "t": "09:20",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "second take-off, into the strafers"
+    },
+    {
+     "t": "09:35",
+     "lat": 21.3245,
+     "lon": -158.0455,
+     "altM": 300,
+     "note": "Ewa"
+    },
+    {
+     "t": "09:50",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "lands Wheeler"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:45",
+     "event": "Two dive bombers claimed over Ewa"
+    },
+    {
+     "t": "09:21",
+     "event": "Takes off through a strafing run; hit in the arm and leg by a rear gunner"
+    }
+   ],
+   "outcome": "Credited with two; wounded. Distinguished Service Cross.",
+   "confidence": "medium",
+   "script": {
+    "kind": "taylor",
+    "type": "p40",
+    "tail": 155
+   }
+  },
+  {
+   "id": "p36_sanders",
+   "kind": "army_fighter",
+   "unit": "46th Pursuit Squadron",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "1st Lt Lewis M. Sanders (flight leader)",
+   "route": [
+    {
+     "t": "08:50",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "take-off, Wheeler"
+    },
+    {
+     "t": "09:15",
+     "lat": 21.42,
+     "lon": -157.76,
+     "altM": 3350,
+     "note": "over Bellows and Kaneohe at 11,000 ft"
+    },
+    {
+     "t": "09:18",
+     "lat": 21.48,
+     "lon": -157.8,
+     "altM": 2500,
+     "note": "dives on Soryu's fighters over Kaneohe Bay"
+    },
+    {
+     "t": "09:40",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "lands Wheeler"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:18",
+     "event": "Leads four P-36s down on the fighters leaving Kaneohe; hits the leader"
+    }
+   ],
+   "outcome": "Credited with one",
+   "confidence": "medium",
+   "script": {
+    "kind": "sanders",
+    "type": "p36",
+    "tail": 86,
+    "slot": null
+   }
+  },
+  {
+   "id": "p36_rasmussen",
+   "kind": "army_fighter",
+   "unit": "46th Pursuit Squadron",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "2nd Lt Philip M. Rasmussen",
+   "route": [
+    {
+     "t": "08:50",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "take-off, Wheeler"
+    },
+    {
+     "t": "09:18",
+     "lat": 21.48,
+     "lon": -157.8,
+     "altM": 2500,
+     "note": "Kaneohe Bay"
+    },
+    {
+     "t": "09:40",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "lands Wheeler without brakes, rudder or tail wheel"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:50",
+     "event": "Takes off in his pyjamas"
+    },
+    {
+     "t": "09:20",
+     "event": "Guns fire on their own, then hit a fighter crossing his nose; his P-36 takes about 500 holes"
+    }
+   ],
+   "outcome": "Credited with one",
+   "confidence": "medium",
+   "script": {
+    "kind": "sanders",
+    "type": "p36",
+    "tail": 91,
+    "slot": [
+     45,
+     4,
+     60
+    ]
+   }
+  },
+  {
+   "id": "p36_thacker",
+   "kind": "army_fighter",
+   "unit": "46th Pursuit Squadron",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "2nd Lt John M. Thacker",
+   "route": [
+    {
+     "t": "08:50",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "take-off, Wheeler"
+    },
+    {
+     "t": "09:18",
+     "lat": 21.48,
+     "lon": -157.8,
+     "altM": 2500,
+     "note": "Kaneohe Bay"
+    },
+    {
+     "t": "09:40",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "lands Wheeler"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:19",
+     "event": "Guns jam; aircraft hit; breaks off"
+    }
+   ],
+   "outcome": "No claim; aircraft damaged",
+   "confidence": "medium",
+   "script": {
+    "kind": "sanders",
+    "type": "p36",
+    "tail": 94,
+    "slot": [
+     -45,
+     8,
+     70
+    ]
+   }
+  },
+  {
+   "id": "p36_sterling",
+   "kind": "army_fighter",
+   "unit": "45th Pursuit Squadron (flying with the 46th)",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "2nd Lt Gordon H. Sterling Jr",
+   "route": [
+    {
+     "t": "08:50",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "take-off, Wheeler"
+    },
+    {
+     "t": "09:18",
+     "lat": 21.48,
+     "lon": -157.8,
+     "altM": 2500,
+     "note": "Kaneohe Bay"
+    },
+    {
+     "t": "09:21",
+     "lat": 21.475,
+     "lon": -157.79,
+     "altM": 0,
+     "note": "falls into the bay; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:50",
+     "event": "Takes another pilot's aircraft and hands his watch to the crew chief"
+    },
+    {
+     "t": "09:21",
+     "event": "Follows a fighter down with another on his own tail; both he and his target go into the bay"
+    }
+   ],
+   "outcome": "Killed; credited with one",
+   "confidence": "medium",
+   "script": {
+    "kind": "sanders",
+    "type": "p36",
+    "tail": 97,
+    "slot": [
+     90,
+     12,
+     130
+    ]
+   }
+  },
+  {
+   "id": "p36_brown",
+   "kind": "army_fighter",
+   "unit": "47th Pursuit Squadron",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "2nd Lt Harry W. Brown",
+   "route": [
+    {
+     "t": "09:10",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "take-off, Haleiwa; time approximate"
+    },
+    {
+     "t": "09:30",
+     "lat": 21.713,
+     "lon": -157.982,
+     "altM": 1000,
+     "note": "Kahuku Point"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.575,
+     "lon": -158.281,
+     "altM": 500,
+     "note": "Kaena Point"
+    },
+    {
+     "t": "10:05",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "lands Haleiwa; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:45",
+     "event": "Shoots down an aircraft off Kaena Point"
+    }
+   ],
+   "outcome": "Credited with one",
+   "confidence": "low",
+   "script": {
+    "kind": "north",
+    "type": "p36",
+    "tail": 71,
+    "from": "haleiwa",
+    "tOff": "09:10:00",
+    "tLand": "10:05:00",
+    "landRw": "haleiwa"
+   }
+  },
+  {
+   "id": "p36_rogers",
+   "kind": "army_fighter",
+   "unit": "47th Pursuit Squadron",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "1st Lt Robert J. Rogers",
+   "route": [
+    {
+     "t": "09:10",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "take-off, Haleiwa; time approximate"
+    },
+    {
+     "t": "09:30",
+     "lat": 21.713,
+     "lon": -157.982,
+     "altM": 1000,
+     "note": "Kahuku Point"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.575,
+     "lon": -158.281,
+     "altM": 500,
+     "note": "Kaena Point"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:45",
+     "event": "Boxed in by fighters off Kaena Point; Brown drives one off"
+    }
+   ],
+   "outcome": "One damaged claimed",
+   "confidence": "low",
+   "script": {
+    "kind": "north",
+    "type": "p36",
+    "tail": 73,
+    "from": "haleiwa",
+    "tOff": "09:10:20",
+    "follow": "p36_brown",
+    "slot": [
+     50,
+     5,
+     70
+    ],
+    "fire": [
+     "09:41:10",
+     "09:41:14"
+    ],
+    "tLand": "10:06:30",
+    "landRw": "haleiwa",
+    "landBasis": "interpolated (the research gives no landing)"
+   }
+  },
+  {
+   "id": "p36_moore",
+   "kind": "army_fighter",
+   "unit": "46th Pursuit Squadron",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "1st Lt Malcolm A. Moore",
+   "route": [
+    {
+     "t": "09:05",
+     "lat": 21.4786,
+     "lon": -158.0397,
+     "altM": 250,
+     "note": "take-off, Wheeler; time approximate"
+    },
+    {
+     "t": "09:35",
+     "lat": 21.713,
+     "lon": -157.982,
+     "altM": 1000,
+     "note": "Kahuku Point"
+    },
+    {
+     "t": "09:45",
+     "lat": 21.575,
+     "lon": -158.281,
+     "altM": 500,
+     "note": "Kaena Point"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:40",
+     "event": "Fires on a retiring aircraft off the north shore"
+    }
+   ],
+   "outcome": "One damaged claimed",
+   "confidence": "low",
+   "script": {
+    "kind": "north",
+    "type": "p36",
+    "tail": 88,
+    "from": "wheeler",
+    "tOff": "09:05:00",
+    "fire": [
+     "09:40:00",
+     "09:40:04"
+    ],
+    "tLand": "10:08:00",
+    "landRw": "wheeler",
+    "landBasis": "interpolated (the research gives no landing)"
+   }
+  },
+  {
+   "id": "p36_webster",
+   "kind": "army_fighter",
+   "unit": "47th Pursuit Squadron",
+   "aircraft": "P-36A",
+   "count": 1,
+   "crew": "1st Lt John J. Webster",
+   "route": [
+    {
+     "t": "09:10",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "take-off, Haleiwa; time approximate"
+    },
+    {
+     "t": "09:40",
+     "lat": 21.575,
+     "lon": -158.281,
+     "altM": 500,
+     "note": "Kaena Point"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:40",
+     "event": "Damages one aircraft; wounded in the leg"
+    }
+   ],
+   "outcome": "One damaged claimed; wounded",
+   "confidence": "low",
+   "script": {
+    "kind": "north",
+    "type": "p36",
+    "tail": 75,
+    "from": "haleiwa",
+    "tOff": "09:10:40",
+    "follow": "p36_brown",
+    "slot": [
+     -50,
+     9,
+     80
+    ],
+    "fire": [
+     "09:40:30",
+     "09:40:34"
+    ],
+    "damage": [
+     {
+      "t": "09:40:50",
+      "smoke": 0.15,
+      "fire": 0
+     }
+    ],
+    "tLand": "10:08:00",
+    "landRw": "haleiwa",
+    "landBasis": "interpolated (the research gives no landing)"
+   }
+  },
+  {
+   "id": "p40_dains",
+   "kind": "army_fighter",
+   "unit": "47th Pursuit Squadron",
+   "aircraft": "P-40B (two sorties), then P-36A",
+   "count": 1,
+   "crew": "2nd Lt John L. Dains",
+   "route": [
+    {
+     "t": "08:50",
+     "lat": 21.6035,
+     "lon": -158.101,
+     "altM": 2,
+     "note": "first take-off, Haleiwa; time approximate"
+    },
+    {
+     "t": "09:30",
+     "lat": 21.557,
+     "lon": -157.845,
+     "altM": 500,
+     "note": "Kaaawa, where a dive bomber fell; attribution to Dains is unofficial"
+    },
+    {
+     "t": "10:45",
+     "lat": 21.493,
+     "lon": -158.055,
+     "altM": 200,
+     "note": "approaching Wheeler over Schofield on his third sortie; time and place estimates"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:30",
+     "event": "Possibly shoots down a dive bomber over Kaaawa (never credited)"
+    },
+    {
+     "t": "10:45",
+     "event": "Shot down by American anti-aircraft fire from Schofield Barracks while returning to Wheeler with Welch"
+    }
+   ],
+   "outcome": "Killed by friendly fire",
+   "confidence": "low",
+   "script": {
+    "kind": "dains",
+    "type": "p40",
+    "tail": 152
+   }
+  },
+  {
+   "id": "p40_whiteman",
+   "kind": "army_fighter",
+   "unit": "44th Pursuit Squadron",
+   "aircraft": "P-40B",
+   "count": 1,
+   "crew": "2nd Lt George A. Whiteman",
+   "route": [
+    {
+     "t": "09:05",
+     "lat": 21.3705,
+     "lon": -157.7143,
+     "altM": 4,
+     "note": "starts take-off run toward the sea"
+    },
+    {
+     "t": "09:06",
+     "lat": 21.3745,
+     "lon": -157.7104,
+     "altM": 15,
+     "note": "lifts off"
+    },
+    {
+     "t": "09:06",
+     "lat": 21.376,
+     "lon": -157.7089,
+     "altM": 0,
+     "note": "crashes in the dunes; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:06",
+     "event": "Two fighters hit him as the wheels leave the ground; the P-40 crashes and burns"
+    }
+   ],
+   "outcome": "Killed",
+   "confidence": "medium",
+   "script": {
+    "kind": "bellows",
+    "type": "p40",
+    "tail": 44,
+    "who": "whiteman"
+   }
+  },
+  {
+   "id": "p40_bishop",
+   "kind": "army_fighter",
+   "unit": "44th Pursuit Squadron",
+   "aircraft": "P-40C",
+   "count": 1,
+   "crew": "2nd Lt Samuel W. Bishop",
+   "route": [
+    {
+     "t": "09:06",
+     "lat": 21.3705,
+     "lon": -157.7143,
+     "altM": 4,
+     "note": "take-off run"
+    },
+    {
+     "t": "09:07",
+     "lat": 21.376,
+     "lon": -157.7089,
+     "altM": 30,
+     "note": "over the beach"
+    },
+    {
+     "t": "09:08",
+     "lat": 21.3809,
+     "lon": -157.7023,
+     "altM": 0,
+     "note": "into the sea about 800 m offshore; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:08",
+     "event": "Shot down into the sea; wounded in the leg, swims ashore"
+    }
+   ],
+   "outcome": "Shot down; wounded",
+   "confidence": "medium",
+   "script": {
+    "kind": "bellows",
+    "type": "p40",
+    "tail": 47,
+    "who": "bishop"
+   }
+  },
+  {
+   "id": "pby_14p1_tanner",
+   "kind": "navy_patrol",
+   "unit": "VP-14",
+   "aircraft": "PBY-5 14-P-1",
+   "count": 1,
+   "crew": "Ens William P. Tanner and crew",
+   "route": [
+    {
+     "t": "06:00",
+     "lat": 21.4362,
+     "lon": -157.7719,
+     "altM": 0,
+     "note": "take-off, Kaneohe Bay; time approximate"
+    },
+    {
+     "t": "06:33",
+     "lat": 21.255,
+     "lon": -157.977,
+     "altM": 300,
+     "note": "over the midget submarine off the harbor entrance"
+    },
+    {
+     "t": "06:45",
+     "lat": 21.25,
+     "lon": -157.975,
+     "altM": 30,
+     "note": "depth-bomb run after Ward's attack"
+    },
+    {
+     "t": "09:30",
+     "lat": 21,
+     "lon": -158.3,
+     "altM": 300,
+     "note": "continues patrol to the south; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "06:33",
+     "event": "Marks the submarine with smoke floats for USS Ward"
+    },
+    {
+     "t": "06:45",
+     "event": "Drops depth bombs on the spot"
+    },
+    {
+     "t": "07:00",
+     "event": "Reports: 'Sunk one enemy submarine one mile south of Pearl Harbor'"
+    }
+   ],
+   "outcome": "Returned undamaged after the attack",
+   "confidence": "medium",
+   "script": {
+    "kind": "pby14p1",
+    "type": "pby",
+    "tail": 1,
+    "unitCode": "14-P"
+   }
+  },
+  {
+   "id": "pby_14p2_14p3",
+   "kind": "navy_patrol",
+   "unit": "VP-14",
+   "aircraft": "PBY-5 14-P-2 and 14-P-3",
+   "count": 2,
+   "crew": "Ens Fred Meyer (14-P-2); pilot of 14-P-3 not established",
+   "route": [
+    {
+     "t": "06:00",
+     "lat": 21.4362,
+     "lon": -157.7719,
+     "altM": 0,
+     "note": "take-off, Kaneohe Bay"
+    },
+    {
+     "t": "07:30",
+     "lat": 21.05,
+     "lon": -158,
+     "altM": 300,
+     "note": "fleet operating areas south of Oahu; estimate"
+    },
+    {
+     "t": "09:20",
+     "lat": 21.85,
+     "lon": -158.05,
+     "altM": 300,
+     "note": "north of Oahu, where 14-P-2 met retiring Japanese aircraft; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "09:20",
+     "event": "14-P-2 is attacked by several fighters while searching north of Oahu and is damaged"
+    }
+   ],
+   "outcome": "Both returned. With 14-P-1 they were the only serviceable Kaneohe PBYs that night.",
+   "confidence": "low",
+   "script": {
+    "kind": "pbypair",
+    "type": "pby",
+    "unitCode": "14-P"
+   }
+  },
+  {
+   "id": "pby_vp24_exercise",
+   "kind": "navy_patrol",
+   "unit": "VP-24",
+   "aircraft": "PBY-5",
+   "count": 4,
+   "crew": "not established",
+   "route": [
+    {
+     "t": "07:00",
+     "lat": 21.357,
+     "lon": -157.9645,
+     "altM": 0,
+     "note": "from Ford Island; time approximate"
+    },
+    {
+     "t": "08:00",
+     "lat": 20.9,
+     "lon": -156.75,
+     "altM": 300,
+     "note": "exercising with a submarine near Lahaina Roads, Maui; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "08:15",
+     "event": "Ordered to search to the north-west for the Japanese carriers"
+    }
+   ],
+   "outcome": "Found nothing; returned",
+   "confidence": "low",
+   "script": {
+    "kind": "pbyvp24",
+    "type": "pby",
+    "unitCode": "24-P"
+   }
+  },
+  {
+   "id": "civil_fort",
+   "kind": "civil",
+   "unit": "Andrew Flying Service, John Rodgers Airport",
+   "aircraft": "Interstate Cadet",
+   "count": 1,
+   "crew": "Cornelia Fort, instructor; student named Suomala",
+   "route": [
+    {
+     "t": "07:50",
+     "lat": 21.325,
+     "lon": -157.935,
+     "altM": 250,
+     "note": "in the pattern between John Rodgers and Hickam; estimate"
+    },
+    {
+     "t": "07:53",
+     "lat": 21.33,
+     "lon": -157.945,
+     "altM": 250,
+     "note": "near miss with an inbound Japanese aircraft"
+    },
+    {
+     "t": "07:58",
+     "lat": 21.322,
+     "lon": -157.92,
+     "altM": 2,
+     "note": "lands John Rodgers"
+    }
+   ],
+   "events": [
+    {
+     "t": "07:53",
+     "event": "Takes the controls and pulls up over an aircraft coming straight at her; sees red discs and smoke over Pearl Harbor"
+    },
+    {
+     "t": "07:58",
+     "event": "Lands and runs for the hangar as the ramp is strafed"
+    }
+   ],
+   "outcome": "Unhurt",
+   "confidence": "medium",
+   "script": {
+    "kind": "civil",
+    "type": "civil",
+    "start": {
+     "lat": 21.307,
+     "lon": -157.9,
+     "alt": 250
+    },
+    "startBasis": "research: in the pattern between John Rodgers and Hickam (estimate); started 4 km east so that she reaches the near-miss point at a flying speed",
+    "land": {
+     "rw": "john_rodgers",
+     "t": "07:58:00",
+     "turnOff": -40
+    },
+    "mids": [
+     {
+      "lat": 21.33,
+      "lon": -157.945,
+      "alt": 250,
+      "t": "07:53:00"
+     },
+     {
+      "lat": 21.3315,
+      "lon": -157.9475,
+      "alt": 335,
+      "t": "07:53:09"
+     },
+     {
+      "lat": 21.325,
+      "lon": -157.952,
+      "alt": 300
+     }
+    ],
+    "note": "near miss over the pattern: she hauls the Cadet up over an inbound aircraft"
+   }
+  },
+  {
+   "id": "civil_vitousek",
+   "kind": "civil",
+   "unit": "private",
+   "aircraft": "Aeronca 65TC",
+   "count": 1,
+   "crew": "Roy A. Vitousek and his son Martin",
+   "route": [
+    {
+     "t": "07:50",
+     "lat": 21.34,
+     "lon": -158,
+     "altM": 300,
+     "note": "sightseeing west of Pearl Harbor; estimate"
+    },
+    {
+     "t": "08:10",
+     "lat": 21.322,
+     "lon": -157.92,
+     "altM": 2,
+     "note": "lands John Rodgers"
+    }
+   ],
+   "events": [
+    {
+     "t": "07:55",
+     "event": "Finds himself among the attacking aircraft; fighters make passes at the Aeronca"
+    }
+   ],
+   "outcome": "Unhurt. The aircraft survives in a museum.",
+   "confidence": "low",
+   "script": {
+    "kind": "civil",
+    "type": "civil",
+    "loiter": {
+     "until": "07:54:20",
+     "radius": 600
+    },
+    "land": {
+     "rw": "john_rodgers",
+     "t": "08:10:00",
+     "turnOff": 40
+    },
+    "mids": [
+     {
+      "lat": 21.352,
+      "lon": -158.012,
+      "alt": 300
+     },
+     {
+      "lat": 21.335,
+      "lon": -158.03,
+      "alt": 120,
+      "t": "07:57:30"
+     },
+     {
+      "lat": 21.3,
+      "lon": -157.985,
+      "alt": 150
+     }
+    ],
+    "orbit": {
+     "lat": 21.292,
+     "lon": -157.975,
+     "alt": 150,
+     "radius": 500,
+     "until": "08:05:40"
+    }
+   }
+  },
+  {
+   "id": "civil_cubs_soldiers",
+   "kind": "civil",
+   "unit": "K-T Flying Service (rented)",
+   "aircraft": "Piper J-3 Cub",
+   "count": 2,
+   "crew": "Sgt Henry C. Blackwell, Cpl Clyde C. Brown, Sgt Warren D. Rasmussen, 251st Coast Artillery",
+   "route": [
+    {
+     "t": "07:35",
+     "lat": 21.322,
+     "lon": -157.92,
+     "altM": 2,
+     "note": "take-off, John Rodgers; time approximate"
+    },
+    {
+     "t": "07:55",
+     "lat": 21.29,
+     "lon": -157.99,
+     "altM": 150,
+     "note": "off Fort Weaver and the harbor entrance; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "07:55",
+     "event": "Both Cubs are shot down into the sea by fighters off the harbor entrance"
+    }
+   ],
+   "outcome": "All three men lost",
+   "confidence": "low",
+   "script": {
+    "kind": "cubs",
+    "type": "civil",
+    "tOff": [
+     "07:35:00",
+     "07:35:40"
+    ],
+    "crash": [
+     "07:55:20",
+     "07:56:05"
+    ]
+   }
+  },
+  {
+   "id": "civil_duncan",
+   "kind": "civil",
+   "unit": "Hui Lele flying club",
+   "aircraft": "Aeronca",
+   "count": 1,
+   "crew": "James Duncan, with instructor Tommy Tomberlin in some accounts",
+   "route": [
+    {
+     "t": "07:45",
+     "lat": 21.7,
+     "lon": -157.98,
+     "altM": 300,
+     "note": "near Kahuku Point; estimate"
+    },
+    {
+     "t": "08:30",
+     "lat": 21.322,
+     "lon": -157.92,
+     "altM": 2,
+     "note": "lands John Rodgers; estimate"
+    }
+   ],
+   "events": [
+    {
+     "t": "07:45",
+     "event": "Fired on by two fighters near Kahuku as the first wave comes in; dives for the shoreline"
+    }
+   ],
+   "outcome": "Aircraft holed; no one hurt",
+   "confidence": "low",
+   "script": {
+    "kind": "civil",
+    "type": "civil",
+    "land": {
+     "rw": "john_rodgers",
+     "t": "08:30:00",
+     "turnOff": -55
+    },
+    "mids": [
+     {
+      "lat": 21.712,
+      "lon": -157.995,
+      "alt": 40
+     }
+    ],
+    "orbit": {
+     "lat": 21.705,
+     "lon": -158.03,
+     "alt": 60,
+     "radius": 500,
+     "until": "07:59:00"
+    },
+    "mids2": [
+     {
+      "lat": 21.665,
+      "lon": -158.075,
+      "alt": 150
+     },
+     {
+      "lat": 21.61,
+      "lon": -158.125,
+      "alt": 150
+     },
+     {
+      "lat": 21.56,
+      "lon": -158.09,
+      "alt": 380
+     },
+     {
+      "lat": 21.5,
+      "lon": -158.035,
+      "alt": 540
+     },
+     {
+      "lat": 21.4,
+      "lon": -157.99,
+      "alt": 300
+     },
+     {
+      "lat": 21.335,
+      "lon": -157.925,
+      "alt": 200
+     }
+    ],
+    "viaBasis": "interpolated: research gives Kahuku 07:45 and the landing 08:30 (estimate) only"
+   }
+  },
+  {
+   "id": "civil_gambo",
+   "kind": "civil",
+   "unit": "Gambo Flying Service",
+   "aircraft": "Aeronca",
+   "count": 1,
+   "crew": "Marguerite Gambo and a student",
+   "route": [
+    {
+     "t": "07:55",
+     "lat": 21.3,
+     "lon": -157.85,
+     "altM": 300,
+     "note": "over Honolulu; estimate"
+    },
+    {
+     "t": "08:10",
+     "lat": 21.322,
+     "lon": -157.92,
+     "altM": 2,
+     "note": "lands John Rodgers"
+    }
+   ],
+   "events": [],
+   "outcome": "Unhurt",
+   "confidence": "low",
+   "script": {
+    "kind": "civil",
+    "type": "civil",
+    "loiter": {
+     "until": "08:04:00",
+     "radius": 700
+    },
+    "land": {
+     "rw": "john_rodgers",
+     "t": "08:10:50",
+     "turnOff": 60
+    },
+    "mids": [
+     {
+      "lat": 21.3,
+      "lon": -157.885,
+      "alt": 250
+     }
+    ]
+   }
+  }
+ ],
+ "notBuilt": [
+  {
+   "id": "civil_anzac_clipper",
+   "reason": "no Boeing 314 model; the Clipper was 500 km from Oahu and diverted to Hilo"
+  },
+  {
+   "id": "f4f_evening_friendly_fire",
+   "reason": "the evening of 7 December (21:00) lies outside the reconstructed morning"
+  },
+  {
+   "id": "p40_christiansen",
+   "reason": "killed boarding his aircraft: his P-40 is a parked aircraft (data/ground.json bases.bellows_field.named), damaged at 09:04:20"
+  },
+  {
+   "id": "ship floatplanes",
+   "reason": "the research records no ship-borne floatplane getting off during the attack"
+  }
+ ]
+}

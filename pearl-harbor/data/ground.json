@@ -91,7 +91,7 @@
       "groups": [
         { "model": "PBY", "id": "apron", "researchType": "PBY-5", "rows": ["PBY-5"], "excludeRowIds": ["kaneohe_nas_pby_5_r4", "kaneohe_nas_pby_5_moored"], "extra": [{ "x": 20160, "z": -8270, "heading": 225, "note": "one boat on a seaplane ramp (research: 25 on the apron and ramps)", "basis": "interpolated" }], "onHand": 25, "destroyed": 19, "damaged": 6, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0.85, "unitCodes": ["11P", "12P", "14P"], "basis": "research: 27 destroyed and 6 damaged of 33; all four moored and all four in Hangar 1 destroyed, so 19 + 6 on the apron" },
         { "model": "PBY", "id": "moored", "researchType": "PBY-5", "rowIds": ["kaneohe_nas_pby_5_moored"], "onHand": 4, "destroyed": 4, "damaged": 0, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 1, "firstAttack": true, "afloat": true, "unitCodes": ["12P"], "basis": "research: the four moored boats were strafed first and burned" },
-        { "model": "PBY", "id": "hangar1", "researchType": "PBY-5", "rows": [], "onHand": 4, "allHangared": true, "destroyed": 0, "damaged": 0, "hangar": { "destroyed": 4, "damaged": 0, "t": "08:57", "building": "Hangar 1" }, "burnShare": 1, "basis": "research: four inside Hangar 1, destroyed with it by the level bombers" }
+        { "model": "PBY", "id": "hangar1", "researchType": "PBY-5", "rows": [], "onHand": 4, "allHangared": true, "destroyed": 4, "damaged": 0, "hangar": { "destroyed": 4, "damaged": 0, "t": "08:57", "building": "Hangar 1" }, "burnShare": 1, "basis": "research: four inside Hangar 1, destroyed with it by the level bombers" }
       ],
       "researchTotals": { "onStation": 33, "destroyed": 27, "damaged": 6 },
       "attacks": [
