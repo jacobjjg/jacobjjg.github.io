@@ -1,0 +1,4489 @@
+{
+ "meta": {
+  "title": "Second attack wave - choreography data",
+  "generatedBy": "tools/w2-data.mjs",
+  "sources": [
+   "research/wave2.json",
+   "research/us_ships.json via the ships system hit timeline",
+   "data/installations.json"
+  ],
+  "note": "Times HH:MM:SS Hawaii time 7 Dec 1941. Routes and egress lists are the research waypoints (lead aircraft of each group). basis / confidence are given per record; \"interpolated\" marks choices of the reconstruction.",
+  "researchTotals": {
+   "total": 167,
+   "byType": {
+    "B5N2_level": 54,
+    "D3A1": 78,
+    "A6M2": 35
+   },
+   "aborts": [
+    {
+     "carrier": "kaga",
+     "type": "D3A1",
+     "count": 1
+    },
+    {
+     "carrier": "soryu",
+     "type": "D3A1",
+     "count": 1
+    },
+    {
+     "carrier": "hiryu",
+     "type": "D3A1",
+     "count": 1
+    },
+    {
+     "carrier": "hiryu",
+     "type": "A6M2",
+     "count": 1
+    }
+   ],
+   "losses": 20,
+   "lossesByType": {
+    "A6M2": 6,
+    "D3A1": 14,
+    "B5N2_level": 0
+   },
+   "damaged": {
+    "traditional": 74,
+    "traditionalByType": {
+     "A6M2": 23,
+     "D3A1": 41,
+     "B5N2": 10
+    },
+    "alternative": 111,
+    "alternativeByWave": {
+     "1": 46,
+     "2": 65
+    },
+    "writtenOff": "about 20 of the damaged aircraft are said to have been beyond repair and pushed overboard",
+    "note": "74 damaged is the figure in Fuchida, Prange and the US Strategic Bombing Survey. 111 damaged, of which about 20 were write-offs, is recalled from more recent work drawing on the carriers' own reports (Zimm and others). The by-type and by-wave splits are recalled and were not checked this session.",
+    "confidence": "low"
+   }
+  }
+ },
+ "launch": {
+  "t0": "07:15:00",
+  "lastBy": "07:21:30",
+  "intervalS": [
+   10.5,
+   16
+  ],
+  "intervalByType": {
+   "a6m": 9,
+   "d3a": 12,
+   "b5n": 15
+  },
+  "deckFrom": "06:28:00",
+  "deckStaggerS": 9,
+  "warmupS": 780,
+  "orbitRadius": 2100,
+  "orbitAltBase": 300,
+  "orbitAltStep": 80,
+  "guideStart": "07:10:30",
+  "basis": "07:15 documented; deck spotting, intervals and the form-up orbits interpolated (carrier positions from the ships system)"
+ },
+ "cruise": {
+  "vRef": 78,
+  "columnGapS": 4
+ },
+ "rendezvous": {
+  "lat": 21.888,
+  "lon": -158.4038,
+  "alt": 1000,
+  "radius": 2600,
+  "basis": "X: wave1.json, computed from the Japanese plan (20 nm bearing 340 deg from Kaena Point). The plan applied to both waves; whether every second-wave unit used it is not documented."
+ },
+ "recovery": {
+  "window": "11:15 to 12:15",
+  "intervalS": 40,
+  "patternS": 200,
+  "holdRadius": 2300,
+  "holdAlt": 320,
+  "deckClearS": 95,
+  "basis": "window from research (low); landing interval and holding pattern interpolated"
+ },
+ "damaged": {
+  "count": 65,
+  "heavyShare": 0.3,
+  "basis": "research lossSummary.damaged.alternativeByWave[2] = 65 (low confidence; the traditional total for both waves is 74); which aircraft: deterministic hash"
+ },
+ "shawMagazine": {
+  "t": "09:30:07",
+  "target": "shaw",
+  "local": [
+   0,
+   0.7,
+   -31.2
+  ],
+  "size": 15,
+  "basis": "research (high) for about 09:30; emitted from the fire, not from a bomb"
+ },
+ "groups": [
+  {
+   "id": "w2_fighter_akagi",
+   "key": "akagi_ftr",
+   "firstNumber": 1,
+   "carrier": "akagi",
+   "type": "a6m",
+   "role": "fighter",
+   "count": 9,
+   "planned": 9,
+   "chutai": [
+    9
+   ],
+   "name": "Akagi fighters (1st Fighter Combat Unit)",
+   "unit": "1st Fighter Combat Unit",
+   "leader": "Lt Saburo Shindo (overall fighter leader of the second wave; aircraft usually shown as AI-102)",
+   "tailPrefix": "AI-1",
+   "tailStart": 1,
+   "known": {
+    "0": {
+     "tail": "AI-102",
+     "crew": "Lt Saburo Shindo (fighter leader of the wave)"
+    },
+    "1": {
+     "tail": "AI-101"
+    }
+   },
+   "load": null,
+   "cruiseAlt": 4300,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": null,
+   "backFrom": 0,
+   "backHoldFrom": null,
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "First off Akagi's deck.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:25",
+     "lat": 25.2,
+     "lon": -157.75,
+     "alt": 1000,
+     "note": "Forms up above the bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:00",
+     "lat": 23.7013,
+     "lon": -157.825,
+     "alt": 4300,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:40",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 4300,
+     "note": "Deployment point; stays with Egusa's dive bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:47",
+     "lat": 21.69,
+     "lon": -157.935,
+     "alt": 4300,
+     "note": "Landfall east of Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:54",
+     "lat": 21.395,
+     "lon": -157.845,
+     "alt": 4300,
+     "note": "Koolau crest.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:56:30",
+     "lat": 21.36,
+     "lon": -157.95,
+     "alt": 4000,
+     "note": "Over Pearl Harbor. No American fighters in sight; orbits while the bombers go in.",
+     "basis": "M",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:01:30",
+     "lat": 21.34,
+     "lon": -157.93,
+     "alt": 500,
+     "note": "Lets down east of Hickam for the first strafing pass.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:15",
+     "lat": 21.36,
+     "lon": -157.95,
+     "alt": 3000,
+     "note": "Climbs back over the harbor. Shindo circles to assess the damage.",
+     "basis": "D that Shindo observed results; M position and time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:30",
+     "lat": 21.34,
+     "lon": -157.99,
+     "alt": 2000,
+     "note": "Leaves the harbor heading west.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:34",
+     "lat": 21.29,
+     "lon": -158.13,
+     "alt": 1500,
+     "note": "Barbers Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:42",
+     "lat": 21.575,
+     "lon": -158.31,
+     "alt": 1000,
+     "note": "Kaena Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:50",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous; waits for bombers to lead the fighters home.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "10:00",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers with the last bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:40",
+     "lat": 24.771,
+     "lon": -157.482,
+     "alt": 0,
+     "note": "Recovery aboard Akagi (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:40",
+   "confidence": "medium",
+   "researchNote": "No losses."
+  },
+  {
+   "id": "w2_dive_akagi",
+   "key": "akagi_dive",
+   "firstNumber": 1,
+   "carrier": "akagi",
+   "type": "d3a",
+   "role": "dive_bomber",
+   "count": 18,
+   "planned": 18,
+   "chutai": [
+    9,
+    9
+   ],
+   "name": "Akagi dive bombers (13th Attack Unit)",
+   "unit": "13th Attack Unit",
+   "leader": "Lt Takehiko Chihaya (observer in the lead aircraft, pilot PO1c Kiyoto Furuta); second chutai Lt Zenji Abe",
+   "tailPrefix": "AI-2",
+   "tailStart": 1,
+   "known": {
+    "0": {
+     "crew": "Lt Takehiko Chihaya (observer), PO1c Kiyoto Furuta (pilot)"
+    },
+    "9": {
+     "crew": "Lt Zenji Abe"
+    }
+   },
+   "load": "bomb250",
+   "cruiseAlt": 3500,
+   "timeShiftS": 90,
+   "shiftBasis": "interpolated: one slot back in the stream (see Kaga)",
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": {
+    "x": 300,
+    "z": -2600,
+    "r": 2600
+   },
+   "backFrom": 4,
+   "backHoldFrom": "09:08:00",
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "Launch begins aboard Akagi.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:28",
+     "lat": 25.19,
+     "lon": -157.755,
+     "alt": 500,
+     "note": "Departs.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:03",
+     "lat": 23.7013,
+     "lon": -157.825,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:23",
+     "lat": 22.8507,
+     "lon": -157.865,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:43",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 3500,
+     "note": "Deployment point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:50:08",
+     "lat": 21.69,
+     "lon": -157.935,
+     "alt": 3500,
+     "note": "Landfall east of Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:52:45",
+     "lat": 21.58,
+     "lon": -157.9,
+     "alt": 3500,
+     "note": "Windward slope of the Koolau.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:55:31",
+     "lat": 21.47,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "West shore of Kaneohe Bay.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:57:13",
+     "lat": 21.395,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "Crosses the Koolau crest.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:58:47",
+     "lat": 21.375,
+     "lon": -157.915,
+     "alt": 3500,
+     "note": "East of the harbor; continues west across Ford Island toward the north-west moorings, where Japanese intelligence had placed the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:15",
+     "lat": 21.36,
+     "lon": -157.975,
+     "alt": 300,
+     "note": "Pull out west of Ford Island and turn south-west.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:17",
+     "lat": 21.3245,
+     "lon": -158.0455,
+     "alt": 100,
+     "note": "Ewa; strafing circuits until about 09:33.",
+     "basis": "M",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:35",
+     "lat": 21.29,
+     "lon": -158.13,
+     "alt": 500,
+     "note": "Rounds Barbers Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:42:30",
+     "lat": 21.575,
+     "lon": -158.31,
+     "alt": 1000,
+     "note": "Kaena Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:50",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:55",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:35",
+     "lat": 24.767,
+     "lon": -157.493,
+     "alt": 0,
+     "note": "Recovery aboard Akagi (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:35",
+   "confidence": "low",
+   "researchNote": "Akagi lost four dive bombers (documented). Which four of the known wrecks were hers is not established here. Lt Zenji Abe's memoir has his chutai dive on a battleship rather than on the north-west moorings, so part of this unit may belong in the Battleship Row or Nevada attacks."
+  },
+  {
+   "id": "w2_fighter_kaga",
+   "key": "kaga_ftr",
+   "firstNumber": 1,
+   "carrier": "kaga",
+   "type": "a6m",
+   "role": "fighter",
+   "count": 9,
+   "planned": 9,
+   "chutai": [
+    9
+   ],
+   "name": "Kaga fighters",
+   "unit": "2nd Fighter Combat Unit",
+   "leader": "Lt Yasushi Nikaido",
+   "tailPrefix": "AII-1",
+   "tailStart": 1,
+   "known": {
+    "0": {
+     "crew": "Lt Yasushi Nikaido"
+    },
+    "4": {
+     "crew": "PO1c Ippei Goto"
+    },
+    "7": {
+     "crew": "PO1c Tomio Inanaga"
+    }
+   },
+   "load": null,
+   "cruiseAlt": 4300,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": null,
+   "backFrom": 0,
+   "backHoldFrom": null,
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "First off Kaga's deck.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:27",
+     "lat": 25.2,
+     "lon": -157.75,
+     "alt": 1000,
+     "note": "Forms up above the bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:02",
+     "lat": 23.7013,
+     "lon": -157.825,
+     "alt": 4300,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:42",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 4300,
+     "note": "Deployment point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:49",
+     "lat": 21.69,
+     "lon": -157.935,
+     "alt": 4300,
+     "note": "Landfall east of Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:56",
+     "lat": 21.395,
+     "lon": -157.845,
+     "alt": 4300,
+     "note": "Koolau crest.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:58:30",
+     "lat": 21.36,
+     "lon": -157.95,
+     "alt": 4000,
+     "note": "Over Pearl Harbor; orbits.",
+     "basis": "M",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:02:30",
+     "lat": 21.345,
+     "lon": -157.93,
+     "alt": 500,
+     "note": "Lets down to strafe.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:16",
+     "lat": 21.36,
+     "lon": -157.96,
+     "alt": 500,
+     "note": "Leaves the harbor northward.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:19:30",
+     "lat": 21.4856,
+     "lon": -158.0385,
+     "alt": 300,
+     "note": "Passes Wheeler Field, just ahead of the dive bombers that strafe it.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:22:30",
+     "lat": 21.6,
+     "lon": -158.1,
+     "alt": 800,
+     "note": "North shore at Haleiwa.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:31:30",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:50",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers behind Kaga's dive bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:30",
+     "lat": 24.7635,
+     "lon": -157.5045,
+     "alt": 0,
+     "note": "Recovery aboard Kaga (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:30",
+   "confidence": "low",
+   "researchNote": "Kaga lost four fighters in the raid: two in each wave. wave1.json carries Sano and Haneda as the first-wave pair; this file carries Goto and Inanaga as the second-wave pair. The split of the four names between the waves is recalled, not verified."
+  },
+  {
+   "id": "w2_dive_kaga",
+   "key": "kaga_dive",
+   "firstNumber": 1,
+   "carrier": "kaga",
+   "type": "d3a",
+   "role": "dive_bomber",
+   "count": 26,
+   "planned": 27,
+   "chutai": [
+    9,
+    9,
+    8
+   ],
+   "name": "Kaga dive bombers (14th Attack Unit)",
+   "unit": "14th Attack Unit",
+   "leader": "Lt Saburo Makino (killed in the attack; observer WO Sueo Sukida, name as recalled); other chutai Lt Shoichi Ogawa and Lt Toshio Watanabe",
+   "tailPrefix": "AII-2",
+   "tailStart": 1,
+   "known": {
+    "0": {
+     "crew": "Lt Saburo Makino, WO Sueo Sukida"
+    }
+   },
+   "load": "bomb250",
+   "cruiseAlt": 3500,
+   "timeShiftS": -180,
+   "shiftBasis": "interpolated: Kaga flies second in the dive-bomber stream (research: last, 4.5 min behind Soryu, modelled, low confidence) so that her aircraft can deliver the first hits on Nevada at the times of the ships timeline (09:00:14 on)",
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": {
+    "x": 3300,
+    "z": 300,
+    "r": 3000
+   },
+   "backFrom": 3,
+   "backHoldFrom": "09:08:00",
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "Launch begins aboard Kaga.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:29:30",
+     "lat": 25.19,
+     "lon": -157.755,
+     "alt": 500,
+     "note": "Departs.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:04:30",
+     "lat": 23.7013,
+     "lon": -157.825,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:24:30",
+     "lat": 22.8507,
+     "lon": -157.865,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:44:30",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 3500,
+     "note": "Deployment point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:51:38",
+     "lat": 21.69,
+     "lon": -157.935,
+     "alt": 3500,
+     "note": "Landfall east of Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:54:15",
+     "lat": 21.58,
+     "lon": -157.9,
+     "alt": 3500,
+     "note": "Windward slope of the Koolau.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:57:01",
+     "lat": 21.47,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "West shore of Kaneohe Bay.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:58:43",
+     "lat": 21.395,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "Crosses the Koolau crest.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:00:17",
+     "lat": 21.375,
+     "lon": -157.915,
+     "alt": 3500,
+     "note": "East of the harbor. A battleship is under way in the channel off the Navy Yard: Nevada.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:18",
+     "lat": 21.36,
+     "lon": -157.96,
+     "alt": 300,
+     "note": "Pull out over the harbor and turn north up the central plain.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:21",
+     "lat": 21.4856,
+     "lon": -158.0385,
+     "alt": 150,
+     "note": "Wheeler Field.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:24",
+     "lat": 21.6,
+     "lon": -158.1,
+     "alt": 500,
+     "note": "North shore at Haleiwa.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:33",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:50",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:30",
+     "lat": 24.7635,
+     "lon": -157.5045,
+     "alt": 0,
+     "note": "Recovery aboard Kaga (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:30",
+   "confidence": "low",
+   "researchNote": "Kaga lost six of her 26 dive bombers, the heaviest loss of any second-wave unit, as she had lost five of twelve torpedo bombers in the first. Only the Wahiawa wreck is placed, and its attribution to Kaga is a guess. Some published accounts have Makino shot down by fighters near Ewa rather than by anti-aircraft fire."
+  },
+  {
+   "id": "w2_fighter_soryu",
+   "key": "soryu_ftr",
+   "firstNumber": 1,
+   "carrier": "soryu",
+   "type": "a6m",
+   "role": "fighter",
+   "count": 9,
+   "planned": 9,
+   "chutai": [
+    9
+   ],
+   "name": "Soryu fighters",
+   "unit": "3rd Fighter Combat Unit",
+   "leader": "Lt Fusata Iida (aircraft BI-151; killed); then Lt (jg) Iyozo Fujita",
+   "tailPrefix": "BI-1",
+   "tailStart": 51,
+   "known": {
+    "0": {
+     "tail": "BI-151",
+     "crew": "Lt Fusata Iida"
+    },
+    "3": {
+     "crew": "Lt (jg) Iyozo Fujita"
+    },
+    "5": {
+     "crew": "PO1c Takashi Atsumi"
+    },
+    "8": {
+     "crew": "PO2c Saburo Ishii"
+    }
+   },
+   "load": null,
+   "cruiseAlt": 4300,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": null,
+   "backFrom": 0,
+   "backHoldFrom": "09:16:00",
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "First off Soryu's deck.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:25",
+     "lat": 25.2,
+     "lon": -157.72,
+     "alt": 1000,
+     "note": "Forms up above the level bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:00",
+     "lat": 23.7013,
+     "lon": -157.79,
+     "alt": 4300,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:40",
+     "lat": 22,
+     "lon": -157.87,
+     "alt": 4300,
+     "note": "Deployment point; turns south-east with the Kaneohe bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:46:25",
+     "lat": 21.7,
+     "lon": -157.8,
+     "alt": 4000,
+     "note": "Offshore, east of Laie.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:50:08",
+     "lat": 21.52,
+     "lon": -157.78,
+     "alt": 3500,
+     "note": "Northern Kaneohe Bay.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:51:42",
+     "lat": 21.4445,
+     "lon": -157.7685,
+     "alt": 3000,
+     "note": "Overhead NAS Kaneohe Bay; no fighters in the air; orbits as cover until the level bombers have dropped.",
+     "basis": "M",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "08:59:30",
+     "lat": 21.46,
+     "lon": -157.75,
+     "alt": 300,
+     "note": "Lets down over the bay for the first strafing pass.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:28",
+     "lat": 21.5,
+     "lon": -157.82,
+     "alt": 2000,
+     "note": "Fujita leads the survivors north.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:35",
+     "lat": 21.74,
+     "lon": -157.98,
+     "alt": 1500,
+     "note": "Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:44:30",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:55",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:35",
+     "lat": 24.767,
+     "lon": -157.493,
+     "alt": 0,
+     "note": "Recovery aboard Soryu (estimated). Fujita lands with a failing engine.",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:35",
+   "confidence": "medium",
+   "researchNote": "Soryu lost three of nine fighters, the heaviest fighter loss of the raid."
+  },
+  {
+   "id": "w2_dive_soryu",
+   "key": "soryu_dive",
+   "firstNumber": 1,
+   "carrier": "soryu",
+   "type": "d3a",
+   "role": "dive_bomber",
+   "count": 17,
+   "planned": 18,
+   "chutai": [
+    9,
+    8
+   ],
+   "name": "Soryu dive bombers (11th Attack Unit)",
+   "unit": "11th Attack Unit",
+   "leader": "Lt Cdr Takashige Egusa (overall dive-bomber leader of the second wave; aircraft usually shown as BI-231); second chutai Lt Masatake Ikeda (name as recalled, unverified)",
+   "tailPrefix": "BI-2",
+   "tailStart": 31,
+   "known": {
+    "0": {
+     "tail": "BI-231",
+     "crew": "Lt Cdr Takashige Egusa (dive-bomber leader of the wave)"
+    }
+   },
+   "load": "bomb250",
+   "cruiseAlt": 3500,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": {
+    "x": 2600,
+    "z": -500,
+    "r": 2600
+   },
+   "backFrom": 5,
+   "backHoldFrom": "09:08:00",
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "Launch begins aboard Soryu.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:25",
+     "lat": 25.19,
+     "lon": -157.755,
+     "alt": 500,
+     "note": "Departs alongside the level bombers, climbing.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:00",
+     "lat": 23.7013,
+     "lon": -157.825,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:20",
+     "lat": 22.8507,
+     "lon": -157.865,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:40",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 3500,
+     "note": "Deployment point; Egusa leads the dive bombers down the windward side of the island.",
+     "basis": "D time, M position",
+     "confidence": "low"
+    },
+    {
+     "t": "08:47:08",
+     "lat": 21.69,
+     "lon": -157.935,
+     "alt": 3500,
+     "note": "Landfall east of Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:49:45",
+     "lat": 21.58,
+     "lon": -157.9,
+     "alt": 3500,
+     "note": "Along the windward slope of the Koolau Range above Punaluu.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:52:31",
+     "lat": 21.47,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "West shore of Kaneohe Bay; turns south.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:54:13",
+     "lat": 21.395,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "Crosses the Koolau crest east of Pearl Harbor as the attack order goes out; the harbor is in sight under smoke.",
+     "basis": "D for 'over the mountains from the east' and for 08:54; M position",
+     "confidence": "low"
+    },
+    {
+     "t": "08:55:47",
+     "lat": 21.375,
+     "lon": -157.915,
+     "alt": 3500,
+     "note": "Over Halawa, about 2.5 nm east of Ford Island; shotai begin to roll in on about 245 deg.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:12",
+     "lat": 21.3335,
+     "lon": -157.949,
+     "alt": 100,
+     "note": "Low over Hickam, strafing, heading west.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:14",
+     "lat": 21.3245,
+     "lon": -158.0455,
+     "alt": 50,
+     "note": "Ewa.",
+     "basis": "M",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:20",
+     "lat": 21.29,
+     "lon": -158.13,
+     "alt": 500,
+     "note": "Rounds Barbers Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:24:30",
+     "lat": 21.45,
+     "lon": -158.24,
+     "alt": 1000,
+     "note": "North up the Waianae coast.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:27:30",
+     "lat": 21.575,
+     "lon": -158.31,
+     "alt": 1000,
+     "note": "Kaena Point. Army P-36s and P-40s from Haleiwa are in this area from about 09:30.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:35",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:45",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:25",
+     "lat": 24.76,
+     "lon": -157.516,
+     "alt": 0,
+     "note": "Recovery aboard Soryu (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:25",
+   "confidence": "low",
+   "researchNote": "Target-to-unit pairings for all four dive-bomber groups are illustrative. What is documented is the list of ships hit and when (from US action reports) and the number of aircraft each carrier sent and lost. Published reconstructions disagree on which carrier's aircraft attacked which ship; in particular the attack on Nevada is credited to Egusa's own unit in older accounts and to Kaga's in later ones. This file follows the later reading."
+  },
+  {
+   "id": "w2_fighter_hiryu",
+   "key": "hiryu_ftr",
+   "firstNumber": 1,
+   "carrier": "hiryu",
+   "type": "a6m",
+   "role": "fighter",
+   "count": 8,
+   "planned": 9,
+   "chutai": [
+    8
+   ],
+   "name": "Hiryu fighters",
+   "unit": "4th Fighter Combat Unit",
+   "leader": "Lt Sumio Nono",
+   "tailPrefix": "BII-1",
+   "tailStart": 11,
+   "known": {
+    "0": {
+     "crew": "Lt Sumio Nono"
+    },
+    "7": {
+     "tail": "BII-120",
+     "crew": "PO1c Shigenori Nishikaichi"
+    }
+   },
+   "load": null,
+   "cruiseAlt": 4300,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": null,
+   "backFrom": 0,
+   "backHoldFrom": null,
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "First off Hiryu's deck.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:26",
+     "lat": 25.2,
+     "lon": -157.72,
+     "alt": 1000,
+     "note": "Forms up above the level bombers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:01",
+     "lat": 23.7013,
+     "lon": -157.79,
+     "alt": 4300,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:41",
+     "lat": 22,
+     "lon": -157.87,
+     "alt": 4300,
+     "note": "Deployment point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:47:25",
+     "lat": 21.7,
+     "lon": -157.8,
+     "alt": 4000,
+     "note": "Offshore, east of Laie.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:51:08",
+     "lat": 21.52,
+     "lon": -157.78,
+     "alt": 3500,
+     "note": "Northern Kaneohe Bay.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:52:42",
+     "lat": 21.4445,
+     "lon": -157.7685,
+     "alt": 3000,
+     "note": "Overhead NAS Kaneohe Bay; orbits as cover.",
+     "basis": "M",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "08:59:30",
+     "lat": 21.45,
+     "lon": -157.74,
+     "alt": 300,
+     "note": "Lets down east of the Mokapu Peninsula.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:18",
+     "lat": 21.38,
+     "lon": -157.7,
+     "alt": 500,
+     "note": "Leaves Bellows northward along the coast.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:21",
+     "lat": 21.47,
+     "lon": -157.74,
+     "alt": 1500,
+     "note": "Passes east of the Mokapu Peninsula.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:29",
+     "lat": 21.74,
+     "lon": -157.98,
+     "alt": 1500,
+     "note": "Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:38:30",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous. Nishikaichi, losing fuel, turns away west for Niihau.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:50",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:30",
+     "lat": 24.7635,
+     "lon": -157.5045,
+     "alt": 0,
+     "note": "Recovery aboard Hiryu (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:30",
+   "confidence": "medium",
+   "researchNote": "One loss. Whether the ninth fighter failed to start or turned back is not established here."
+  },
+  {
+   "id": "w2_dive_hiryu",
+   "key": "hiryu_dive",
+   "firstNumber": 1,
+   "carrier": "hiryu",
+   "type": "d3a",
+   "role": "dive_bomber",
+   "count": 17,
+   "planned": 18,
+   "chutai": [
+    9,
+    8
+   ],
+   "name": "Hiryu dive bombers (12th Attack Unit)",
+   "unit": "12th Attack Unit",
+   "leader": "Lt Michio Kobayashi; second chutai Lt Shun Nakagawa (name as recalled, unverified)",
+   "tailPrefix": "BII-2",
+   "tailStart": 31,
+   "known": {
+    "0": {
+     "crew": "Lt Michio Kobayashi"
+    }
+   },
+   "load": "bomb250",
+   "cruiseAlt": 3500,
+   "timeShiftS": 90,
+   "shiftBasis": "interpolated: one slot back in the stream (see Kaga)",
+   "chutaiDelayS": null,
+   "dropLast": 0,
+   "deployIndex": 4,
+   "hold": {
+    "x": 2900,
+    "z": -1500,
+    "r": 2400
+   },
+   "backFrom": 3,
+   "backHoldFrom": "09:08:00",
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "Launch begins aboard Hiryu.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:26:30",
+     "lat": 25.19,
+     "lon": -157.755,
+     "alt": 500,
+     "note": "Departs.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:01:30",
+     "lat": 23.7013,
+     "lon": -157.825,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:21:30",
+     "lat": 22.8507,
+     "lon": -157.865,
+     "alt": 3500,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:41:30",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 3500,
+     "note": "Deployment point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:48:38",
+     "lat": 21.69,
+     "lon": -157.935,
+     "alt": 3500,
+     "note": "Landfall east of Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:51:15",
+     "lat": 21.58,
+     "lon": -157.9,
+     "alt": 3500,
+     "note": "Windward slope of the Koolau.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:54:01",
+     "lat": 21.47,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "West shore of Kaneohe Bay.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:55:43",
+     "lat": 21.395,
+     "lon": -157.845,
+     "alt": 3500,
+     "note": "Crosses the Koolau crest.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:57:17",
+     "lat": 21.375,
+     "lon": -157.915,
+     "alt": 3500,
+     "note": "East of the harbor; shotai separate to find targets.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:22",
+     "lat": 21.36,
+     "lon": -157.96,
+     "alt": 300,
+     "note": "Last aircraft pull out over the harbor and turn north.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:25:30",
+     "lat": 21.4856,
+     "lon": -158.0385,
+     "alt": 500,
+     "note": "Passes Wheeler Field.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:28:30",
+     "lat": 21.6,
+     "lon": -158.1,
+     "alt": 800,
+     "note": "North shore at Haleiwa.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:37:30",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:52",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:30",
+     "lat": 24.7635,
+     "lon": -157.5045,
+     "alt": 0,
+     "note": "Recovery aboard Hiryu (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:30",
+   "confidence": "low",
+   "researchNote": "See the note on w2_dive_soryu: unit-to-target pairings are illustrative."
+  },
+  {
+   "id": "w2_level_shokaku_kaneohe",
+   "key": "shokaku_level",
+   "firstNumber": 1,
+   "carrier": "shokaku",
+   "type": "b5n",
+   "role": "level_bomber",
+   "count": 18,
+   "planned": 18,
+   "chutai": [
+    9,
+    9
+   ],
+   "name": "Shokaku level bombers, 1st and 2nd divisions (Kaneohe)",
+   "unit": "5th Attack Unit, 1st and 2nd divisions",
+   "leader": "Lt Tatsuo Ichihara (Shokaku attack-bomber leader); second division Lt Tsutomu Hagiwara (name as recalled, unverified)",
+   "tailPrefix": "EI-3",
+   "tailStart": 1,
+   "known": {
+    "0": {
+     "crew": "Lt Tatsuo Ichihara"
+    }
+   },
+   "load": "bomb250",
+   "cruiseAlt": 3000,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": [
+    0,
+    180
+   ],
+   "dropLast": 1,
+   "deployIndex": 4,
+   "hold": null,
+   "backFrom": 0,
+   "backHoldFrom": null,
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "Launch begins aboard Shokaku.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:25",
+     "lat": 25.19,
+     "lon": -157.72,
+     "alt": 500,
+     "note": "Departs, climbing.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:00",
+     "lat": 23.7013,
+     "lon": -157.79,
+     "alt": 3000,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:20",
+     "lat": 22.8507,
+     "lon": -157.83,
+     "alt": 3000,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:40",
+     "lat": 22,
+     "lon": -157.87,
+     "alt": 3000,
+     "note": "Deployment; turns south-east to stay over the sea.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:47",
+     "lat": 21.72,
+     "lon": -157.76,
+     "alt": 3000,
+     "note": "Offshore, north-east of Laie.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:51",
+     "lat": 21.58,
+     "lon": -157.66,
+     "alt": 2700,
+     "note": "Offshore, east of Kaaawa; turns south-west.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:53:30",
+     "lat": 21.52,
+     "lon": -157.72,
+     "alt": 2500,
+     "note": "Initial point about 5 nm north-north-east of the Mokapu Peninsula; settles on 211 deg.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:56",
+     "lat": 21.4445,
+     "lon": -157.7685,
+     "alt": 2500,
+     "note": "First division over the Kaneohe hangars.",
+     "basis": "M position; time R (see attack note)",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "08:58",
+     "lat": 21.42,
+     "lon": -157.72,
+     "alt": 2500,
+     "note": "First division turns left over Kailua Bay and heads back north over the sea.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:04",
+     "lat": 21.6,
+     "lon": -157.8,
+     "alt": 2000,
+     "note": "North along the windward coast, offshore.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:08",
+     "lat": 21.74,
+     "lon": -157.98,
+     "alt": 1500,
+     "note": "Rounds Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:17:30",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:35",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:15",
+     "lat": 24.752,
+     "lon": -157.539,
+     "alt": 0,
+     "note": "Recovery aboard Shokaku (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:15",
+   "confidence": "medium",
+   "researchNote": "No losses. A direct return north from Kaneohe, skipping the rendezvous, is equally plausible and would land the unit about ten minutes earlier."
+  },
+  {
+   "id": "w2_level_shokaku_ford",
+   "key": "shokaku_level",
+   "firstNumber": 19,
+   "carrier": "shokaku",
+   "type": "b5n",
+   "role": "level_bomber",
+   "count": 9,
+   "planned": 9,
+   "chutai": [
+    9
+   ],
+   "name": "Shokaku level bombers, 3rd division (Ford Island)",
+   "unit": "5th Attack Unit, 3rd division",
+   "leader": "Lt Yoshiaki Irikiin (name as recalled, unverified)",
+   "tailPrefix": "EI-3",
+   "tailStart": 19,
+   "known": {
+    "0": {
+     "crew": "Lt Yoshiaki Irikiin (name as recalled)"
+    }
+   },
+   "load": "bomb250",
+   "cruiseAlt": 3000,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": [
+    0
+   ],
+   "dropLast": 2,
+   "deployIndex": 4,
+   "hold": null,
+   "backFrom": 0,
+   "backHoldFrom": null,
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "Launch begins aboard Shokaku.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:27",
+     "lat": 25.19,
+     "lon": -157.74,
+     "alt": 500,
+     "note": "Departs two minutes behind Shimazaki's lead chutai.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:02",
+     "lat": 23.7013,
+     "lon": -157.81,
+     "alt": 3000,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:22",
+     "lat": 22.8507,
+     "lon": -157.85,
+     "alt": 3000,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:42",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 3000,
+     "note": "Deployment point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:49:40",
+     "lat": 21.66,
+     "lon": -157.915,
+     "alt": 3000,
+     "note": "Landfall near Laie.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:53:18",
+     "lat": 21.52,
+     "lon": -157.83,
+     "alt": 3000,
+     "note": "Kualoa Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:56:49",
+     "lat": 21.367,
+     "lon": -157.793,
+     "alt": 2700,
+     "note": "Crosses the Koolau near Nuuanu Pali.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:59:48",
+     "lat": 21.275,
+     "lon": -157.895,
+     "alt": 2500,
+     "note": "Over Mamala Bay; turns to about 323 deg.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:01:20",
+     "lat": 21.3335,
+     "lon": -157.949,
+     "alt": 2500,
+     "note": "Passes over Hickam and the Navy Yard.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:02:10",
+     "lat": 21.36,
+     "lon": -157.9628,
+     "alt": 2500,
+     "note": "Over the hangars at the south end of Ford Island.",
+     "basis": "M",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:03",
+     "lat": 21.395,
+     "lon": -157.975,
+     "alt": 2500,
+     "note": "Continues north-west over Pearl City.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:05:30",
+     "lat": 21.49,
+     "lon": -158.06,
+     "alt": 2000,
+     "note": "West of Wheeler Field.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:08:20",
+     "lat": 21.6,
+     "lon": -158.1,
+     "alt": 1500,
+     "note": "Crosses the north shore at Haleiwa.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:17:30",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:37",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:15",
+     "lat": 24.752,
+     "lon": -157.539,
+     "alt": 0,
+     "note": "Recovery aboard Shokaku (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:15",
+   "confidence": "low",
+   "researchNote": "No losses."
+  },
+  {
+   "id": "w2_level_zuikaku",
+   "key": "zuikaku_level",
+   "firstNumber": 1,
+   "carrier": "zuikaku",
+   "type": "b5n",
+   "role": "level_bomber",
+   "count": 27,
+   "planned": 27,
+   "chutai": [
+    9,
+    9,
+    9
+   ],
+   "name": "Zuikaku level bombers (6th Attack Unit)",
+   "unit": "6th Attack Unit",
+   "leader": "Lt Cdr Shigekazu Shimazaki (wave commander; aircraft usually shown as EII-301)",
+   "tailPrefix": "EII-3",
+   "tailStart": 1,
+   "known": {
+    "0": {
+     "tail": "EII-301",
+     "crew": "Lt Cdr Shigekazu Shimazaki (wave commander)"
+    }
+   },
+   "load": "bomb250",
+   "cruiseAlt": 3000,
+   "timeShiftS": 0,
+   "shiftBasis": null,
+   "chutaiDelayS": [
+    0,
+    75,
+    150
+   ],
+   "dropLast": 1,
+   "deployIndex": 4,
+   "hold": null,
+   "backFrom": 0,
+   "backHoldFrom": null,
+   "route": [
+    {
+     "t": "07:15",
+     "lat": 25.169,
+     "lon": -157.793,
+     "alt": 0,
+     "note": "Launch begins aboard Zuikaku. Carrier position from kido_butai.json.",
+     "basis": "D time, X position",
+     "confidence": "low",
+     "hold": true,
+     "launch": true
+    },
+    {
+     "t": "07:25",
+     "lat": 25.19,
+     "lon": -157.74,
+     "alt": 500,
+     "note": "Formed up; departs on about 182 deg, climbing.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:00",
+     "lat": 23.7013,
+     "lon": -157.81,
+     "alt": 3000,
+     "note": "Cruise above the cloud layer.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:20",
+     "lat": 22.8507,
+     "lon": -157.85,
+     "alt": 3000,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": "08:40",
+     "lat": 22,
+     "lon": -157.89,
+     "alt": 3000,
+     "note": "Oahu in sight, Kahuku Point ahead to starboard. Deployment begins.",
+     "basis": "D time (Fuchida), M position",
+     "confidence": "low"
+    },
+    {
+     "t": "08:47:40",
+     "lat": 21.66,
+     "lon": -157.915,
+     "alt": 3000,
+     "note": "Landfall on the windward coast near Laie, east of Kahuku Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:51:18",
+     "lat": 21.52,
+     "lon": -157.83,
+     "alt": 3000,
+     "note": "Kualoa Point, north end of Kaneohe Bay.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:54",
+     "lat": 21.4,
+     "lon": -157.8,
+     "alt": 2800,
+     "note": "Over Kaneohe town. Shimazaki sends the attack order.",
+     "basis": "D time, M position",
+     "confidence": "low"
+    },
+    {
+     "t": "08:54:49",
+     "lat": 21.367,
+     "lon": -157.793,
+     "alt": 2700,
+     "note": "Crosses the Koolau crest near Nuuanu Pali.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:56:44",
+     "lat": 21.31,
+     "lon": -157.86,
+     "alt": 2600,
+     "note": "Over Honolulu, descending below the cloud deck.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:57:48",
+     "lat": 21.275,
+     "lon": -157.895,
+     "alt": 2500,
+     "note": "Over Mamala Bay off Honolulu harbor; turns right to about 319 deg for the run.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "08:59:32",
+     "lat": 21.3335,
+     "lon": -157.949,
+     "alt": 2500,
+     "note": "First chutai over the Hickam hangar line; bombs released about 20 seconds earlier strike at 09:00.",
+     "basis": "M position and second; D for 'about 09:00'",
+     "confidence": "low"
+    }
+   ],
+   "egress": [
+    {
+     "t": "09:00:20",
+     "lat": 21.345,
+     "lon": -157.985,
+     "alt": 2500,
+     "note": "Lead chutai crosses the harbor entrance and turns west.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:02:20",
+     "lat": 21.3,
+     "lon": -158.07,
+     "alt": 2000,
+     "note": "Off Ewa Beach.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:03:40",
+     "lat": 21.29,
+     "lon": -158.13,
+     "alt": 1500,
+     "note": "Rounds Barbers Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:08",
+     "lat": 21.45,
+     "lon": -158.24,
+     "alt": 1000,
+     "note": "North up the Waianae coast.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:11",
+     "lat": 21.575,
+     "lon": -158.31,
+     "alt": 1000,
+     "note": "Passes Kaena Point.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "09:18:30",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Rendezvous; orbits to collect fighters.",
+     "basis": "plan position; M time",
+     "confidence": "low",
+     "hold": true
+    },
+    {
+     "t": "09:35",
+     "lat": 21.888,
+     "lon": -158.4038,
+     "alt": 1000,
+     "note": "Leaves for the carriers on about 015 deg.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": "11:13",
+     "lat": 24.752,
+     "lon": -157.539,
+     "alt": 0,
+     "note": "Recovery aboard Zuikaku begins (estimated).",
+     "basis": "X position, M time",
+     "confidence": "low",
+     "recovery": true
+    }
+   ],
+   "recovery": "11:13",
+   "confidence": "medium",
+   "researchNote": "No level bomber of the second wave was lost, though Fuchida says many were holed. Shimazaki was a pilot and is recalled as flying the lead aircraft himself; not verified."
+  }
+ ],
+ "level": {
+  "speedKn": 138,
+  "stickIntervalS": 0.3,
+  "secondBombS": 0.4,
+  "humanDelayS": 0.35,
+  "runs": [
+   {
+    "group": "w2_level_zuikaku",
+    "chutai": 0,
+    "tHit": "09:00:00",
+    "heading": 319,
+    "alt": 2500,
+    "aim": {
+     "x": -102.6,
+     "z": 3507.7,
+     "y": 3.8,
+     "object": "hickam_hangar_15_17"
+    },
+    "base": "hickam_field",
+    "load": [
+     [
+      "bomb250",
+      2
+     ]
+    ],
+    "what": "hangar line and Hawaiian Air Depot",
+    "basis": "research time and target area (low); aim point and load interpolated"
+   },
+   {
+    "group": "w2_level_zuikaku",
+    "chutai": 1,
+    "tHit": "09:01:15",
+    "heading": 319,
+    "alt": 2500,
+    "aim": {
+     "x": 165.9,
+     "z": 3166.6,
+     "y": 5.1,
+     "object": "hickam_barracks_mess_hall"
+    },
+    "base": "hickam_field",
+    "load": [
+     [
+      "bomb250",
+      1
+     ],
+     [
+      "bomb60",
+      6
+     ]
+    ],
+    "what": "consolidated barracks and parade ground",
+    "basis": "research time and target area (low); aim point and load interpolated"
+   },
+   {
+    "group": "w2_level_zuikaku",
+    "chutai": 2,
+    "tHit": "09:02:30",
+    "heading": 319,
+    "alt": 2500,
+    "aim": {
+     "x": 51.1,
+     "z": 3262.4,
+     "y": 4.7,
+     "object": "hickam_fire_station"
+    },
+    "base": "hickam_field",
+    "load": [
+     [
+      "bomb250",
+      1
+     ],
+     [
+      "bomb60",
+      6
+     ]
+    ],
+    "what": "baseball diamond, guardhouse, fire station",
+    "basis": "research time and target area (low); aim point and load interpolated"
+   },
+   {
+    "group": "w2_level_shokaku_kaneohe",
+    "chutai": 0,
+    "tHit": "08:56:00",
+    "heading": 211,
+    "alt": 2500,
+    "aim": {
+     "x": 20162.3,
+     "z": -8492.4,
+     "y": 3.2,
+     "object": "kaneohe_hangar_1"
+    },
+    "base": "kaneohe_nas",
+    "load": [
+     [
+      "bomb250",
+      1
+     ],
+     [
+      "bomb60",
+      6
+     ]
+    ],
+    "what": "Hangar 1 and the seaplane ramp",
+    "basis": "research (medium for the hits on Hangar 1; time reconstructed)",
+    "fire": {
+     "object": "kaneohe_hangar_1",
+     "radius": 34,
+     "plume": 420,
+     "hours": 3
+    }
+   },
+   {
+    "group": "w2_level_shokaku_kaneohe",
+    "chutai": 1,
+    "tHit": "08:59:00",
+    "heading": 211,
+    "alt": 2500,
+    "aim": {
+     "x": 19946,
+     "z": -8463.8,
+     "y": 3.2,
+     "object": "kaneohe_hangar_2"
+    },
+    "base": "kaneohe_nas",
+    "load": [
+     [
+      "bomb250",
+      1
+     ],
+     [
+      "bomb60",
+      6
+     ]
+    ],
+    "what": "hangar line, ramp and the bay alongside",
+    "basis": "research (low); aim point interpolated"
+   },
+   {
+    "group": "w2_level_shokaku_ford",
+    "chutai": 0,
+    "tHit": "09:02:30",
+    "heading": 323,
+    "alt": 2500,
+    "aim": {
+     "x": -116.69999999999999,
+     "z": 958.6,
+     "y": 5.2,
+     "object": "ford_hangar_6"
+    },
+    "base": "ford_island_nas",
+    "load": [
+     [
+      "bomb250",
+      2
+     ]
+    ],
+    "what": "south-east Ford Island beside Hangar 6 and the water off the seaplane ramps (no hangar destroyed)",
+    "basis": "research (low); aim point interpolated"
+   }
+  ]
+ },
+ "dive": {
+  "defaults": {
+   "diveAngle": 50,
+   "releaseAlt": 450,
+   "headingJitterDeg": 11,
+   "leaveMargin": 1
+  },
+  "angle": {
+   "w2_dive_akagi": 45
+  },
+  "post": {
+   "w2_dive_soryu": {
+    "strafers": 8,
+    "program": "hickam_ewa",
+    "tHickam": "09:12:00",
+    "route": [
+     "barbers",
+     "waianae",
+     "kaena"
+    ],
+    "basis": "research: eight strafe Hickam and Ewa on the way out (low)"
+   },
+   "w2_dive_kaga": {
+    "strafers": 7,
+    "program": "wheeler",
+    "tWheeler": "09:20:30",
+    "route": [
+     "wheeler_w",
+     "haleiwa"
+    ],
+    "basis": "research: seven cross Wheeler in line astern at about 150 m, one pass (medium; 09:20 reconstructed)"
+   },
+   "w2_dive_hiryu": {
+    "strafers": 0,
+    "program": null,
+    "route": [
+     "wheeler_w",
+     "haleiwa"
+    ],
+    "basis": "research egress (low)"
+   },
+   "w2_dive_akagi": {
+    "strafers": 12,
+    "program": "ewa",
+    "tEwa": "09:17:10",
+    "passes": 4,
+    "route": [
+     "barbers",
+     "kaena"
+    ],
+    "basis": "research: about twelve circle Ewa in a racetrack, 09:17 to 09:33 (low)"
+   }
+  },
+  "points": {
+   "barbers": {
+    "lat": 21.29,
+    "lon": -158.13,
+    "alt": 500
+   },
+   "waianae": {
+    "lat": 21.45,
+    "lon": -158.24,
+    "alt": 900
+   },
+   "kaena": {
+    "lat": 21.575,
+    "lon": -158.31,
+    "alt": 1000
+   },
+   "wheeler_w": {
+    "lat": 21.4856,
+    "lon": -158.062,
+    "alt": 650
+   },
+   "haleiwa": {
+    "lat": 21.6,
+    "lon": -158.1,
+    "alt": 700
+   },
+   "ewa": {
+    "lat": 21.3245,
+    "lon": -158.0455,
+    "alt": 350
+   }
+  },
+  "holds": {
+   "hickam_ewa": {
+    "x": 4300,
+    "z": 3300,
+    "r": 800,
+    "alt": 450
+   },
+   "wheeler": {
+    "x": -2600,
+    "z": -3900,
+    "r": 800,
+    "alt": 450
+   },
+   "ewa": {
+    "x": -5200,
+    "z": 1700,
+    "r": 800,
+    "alt": 400
+   }
+  },
+  "jobs": {
+   "w2_dive_akagi": [
+    {
+     "t": "09:05:05",
+     "target": "curtiss",
+     "side": 1,
+     "off": 16,
+     "along": 0.15,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 16,
+     "note": "the aircraft that crashes into the No. 1 crane",
+     "heading": 267
+    },
+    {
+     "t": "09:05:30",
+     "target": "medusa",
+     "side": 1,
+     "off": 30,
+     "along": 0.2,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 267
+    },
+    {
+     "t": "09:07:55",
+     "target": "raleigh",
+     "side": 1,
+     "off": 26,
+     "along": 0.2,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 264
+    },
+    {
+     "t": "09:08:05",
+     "target": "aylwin",
+     "side": 1,
+     "off": 60,
+     "along": -0.8,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "destroyers standing down the west channel are dive-bombed without result (research names Dale, which the ships system already has outside the entrance)",
+     "heading": 255
+    },
+    {
+     "t": "09:08:13",
+     "target": "raleigh",
+     "local": [
+      -3.4,
+      6.8,
+      50.8
+     ],
+     "pos": [
+      -148.2,
+      5,
+      -548.7
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_raleigh_2",
+      "kind": "bomb",
+      "note": "aft, frame 112"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "high",
+     "heading": 264
+    },
+    {
+     "t": "09:08:16",
+     "target": "raleigh",
+     "local": [
+      -30.1,
+      0,
+      67.8
+     ],
+     "pos": [
+      -177.2,
+      -6.7,
+      -557.2
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_raleigh_3",
+      "kind": "near_miss",
+      "note": "port quarter"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 264
+    },
+    {
+     "t": "09:08:30",
+     "target": "detroit",
+     "side": -1,
+     "off": 30,
+     "along": 0.6,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "near misses astern of Detroit (research)",
+     "heading": 264
+    },
+    {
+     "t": "09:08:35",
+     "target": "patterson",
+     "side": -1,
+     "off": 50,
+     "along": -0.9,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 255
+    },
+    {
+     "t": "09:08:45",
+     "target": "detroit",
+     "side": 1,
+     "off": 44,
+     "along": 0.65,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 264
+    },
+    {
+     "t": "09:09:50",
+     "target": "curtiss",
+     "side": -1,
+     "off": 24,
+     "along": -0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 17,
+     "heading": 267
+    },
+    {
+     "t": "09:11:40",
+     "target": "tangier",
+     "side": 1,
+     "off": 18,
+     "along": -0.4,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "medium",
+     "note": "five near misses along the starboard side (Tangier report)",
+     "heading": 260
+    },
+    {
+     "t": "09:11:52",
+     "target": "tangier",
+     "side": 1,
+     "off": 24,
+     "along": -0.15,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "medium",
+     "heading": 260
+    },
+    {
+     "t": "09:11:58",
+     "target": "curtiss",
+     "side": 0,
+     "off": 0,
+     "along": 0,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "local": [
+      3,
+      0,
+      105
+     ],
+     "note": "on the mooring buoy astern (research)",
+     "heading": 267
+    },
+    {
+     "t": "09:12:04",
+     "target": "tangier",
+     "side": 1,
+     "off": 15,
+     "along": 0.1,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "medium",
+     "heading": 260
+    },
+    {
+     "t": "09:12:05",
+     "target": "curtiss",
+     "local": [
+      4.2,
+      7.6,
+      8
+     ],
+     "pos": [
+      -939.5,
+      7.6,
+      -414
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_curtiss_3",
+      "kind": "bomb",
+      "note": "boat deck near No. 1 crane"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "high",
+     "heading": 267
+    },
+    {
+     "t": "09:12:09",
+     "target": "curtiss",
+     "local": [
+      -26.9,
+      0,
+      0
+     ],
+     "pos": [
+      -942.6,
+      0,
+      -446
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_curtiss_4",
+      "kind": "near_miss",
+      "note": "close aboard"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 267
+    },
+    {
+     "t": "09:12:16",
+     "target": "tangier",
+     "side": 1,
+     "off": 28,
+     "along": 0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "medium",
+     "heading": 260
+    },
+    {
+     "t": "09:12:28",
+     "target": "tangier",
+     "side": 1,
+     "off": 20,
+     "along": 0.5,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "medium",
+     "heading": 260
+    }
+   ],
+   "w2_dive_kaga": [
+    {
+     "t": "09:00:14",
+     "target": "nevada",
+     "local": [
+      0,
+      7.6,
+      -71.1
+     ],
+     "pos": [
+      -164.9,
+      5.1,
+      1130.7
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_nevada_3",
+      "kind": "bomb",
+      "note": "forecastle, frame 15"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 245
+    },
+    {
+     "t": "09:00:28",
+     "target": "nevada",
+     "side": 1,
+     "off": 22,
+     "along": -0.2,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "first bombs miss close aboard on both sides (research)",
+     "heading": 245
+    },
+    {
+     "t": "09:00:42",
+     "target": "nevada",
+     "side": -1,
+     "off": 30,
+     "along": 0.1,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 245
+    },
+    {
+     "t": "09:01:07",
+     "target": "nevada",
+     "local": [
+      0,
+      7.6,
+      -58.6
+     ],
+     "pos": [
+      -242.3,
+      5.2,
+      1163.3
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_nevada_4",
+      "kind": "bomb",
+      "note": "forecastle, frame 25, near the anchor windlass"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 245
+    },
+    {
+     "t": "09:01:30",
+     "target": "nevada",
+     "side": 1,
+     "off": 38,
+     "along": 0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 245
+    },
+    {
+     "t": "09:01:52",
+     "target": "nevada",
+     "side": -1,
+     "off": 70,
+     "along": -0.5,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 245
+    },
+    {
+     "t": "09:02:16",
+     "target": "nevada",
+     "local": [
+      -6.6,
+      7.6,
+      -51.5
+     ],
+     "pos": [
+      -354.9,
+      5,
+      1202
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_nevada_5",
+      "kind": "bomb",
+      "note": "forecastle just forward of Turret I, frame 30"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 245
+    },
+    {
+     "t": "09:02:45",
+     "target": "nevada",
+     "side": 1,
+     "off": 18,
+     "along": -0.42,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 245
+    },
+    {
+     "t": "09:03:16",
+     "target": "nevada",
+     "local": [
+      -6.6,
+      7.6,
+      3.6
+     ],
+     "pos": [
+      -410.8,
+      5.9,
+      1208.8
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_nevada_6",
+      "kind": "bomb",
+      "note": "port anti-aircraft director platform and foremast structure, frame 80"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 245
+    },
+    {
+     "t": "09:03:38",
+     "target": "nevada",
+     "side": -1,
+     "off": 26,
+     "along": 0.4,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 245
+    },
+    {
+     "t": "09:04:00",
+     "target": "nevada",
+     "local": [
+      6.6,
+      7.6,
+      8.9
+     ],
+     "pos": [
+      -488.6,
+      6.5,
+      1219.8
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_nevada_7",
+      "kind": "bomb",
+      "note": "boat deck over the crew galley, about frame 80"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 245
+    },
+    {
+     "t": "09:04:30",
+     "target": "nevada",
+     "side": 1,
+     "off": 45,
+     "along": 0.15,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 245
+    },
+    {
+     "t": "09:05:11",
+     "target": "nevada",
+     "local": [
+      34.4,
+      0,
+      -62.2
+     ],
+     "pos": [
+      -686,
+      -1.4,
+      1292.9
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_nevada_8",
+      "kind": "near_miss",
+      "note": "close aboard forward"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 245
+    },
+    {
+     "t": "09:05:30",
+     "target": "nevada",
+     "side": -1,
+     "off": 12,
+     "along": -0.47,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "the sixth hit forward of some accounts, taken as a near miss (the damage survey supports five)",
+     "heading": 245
+    },
+    {
+     "t": "09:05:40",
+     "target": "maryland",
+     "side": -1,
+     "off": 60,
+     "along": -0.55,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "Battleship Row: near misses only (research)",
+     "heading": 250
+    },
+    {
+     "t": "09:05:52",
+     "target": "nevada",
+     "side": 1,
+     "off": 30,
+     "along": 0.45,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 22,
+     "heading": 245
+    },
+    {
+     "t": "09:06:15",
+     "target": "tennessee",
+     "side": -1,
+     "off": 85,
+     "along": 0.6,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 250
+    },
+    {
+     "t": "09:06:25",
+     "target": "nevada",
+     "side": -1,
+     "off": 55,
+     "along": 0.2,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 245
+    },
+    {
+     "t": "09:06:50",
+     "target": "maryland",
+     "side": -1,
+     "off": 75,
+     "along": 0.62,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 23,
+     "heading": 250
+    },
+    {
+     "t": "09:07:30",
+     "target": "west_virginia",
+     "side": -1,
+     "off": 55,
+     "along": -0.6,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 250
+    },
+    {
+     "t": "09:08:10",
+     "target": "maryland",
+     "side": -1,
+     "off": 95,
+     "along": -0.2,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 250
+    },
+    {
+     "t": "09:08:50",
+     "target": "west_virginia",
+     "side": -1,
+     "off": 80,
+     "along": 0.5,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 250
+    },
+    {
+     "t": "09:09:50",
+     "target": "nevada",
+     "side": 1,
+     "off": 28,
+     "along": -0.4,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 24,
+     "note": "Nevada aground at Hospital Point",
+     "heading": 245
+    },
+    {
+     "t": "09:13:00",
+     "target": "nevada",
+     "side": -1,
+     "off": 20,
+     "along": -0.5,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "near misses off the bow as the tugs close in (research 09:13)",
+     "heading": 245
+    },
+    {
+     "t": "09:13:45",
+     "target": "nevada",
+     "side": 1,
+     "off": 40,
+     "along": -0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 25,
+     "heading": 245
+    },
+    {
+     "t": "09:15:14",
+     "target": "helm",
+     "local": [
+      25.3,
+      0,
+      -46.8
+     ],
+     "pos": [
+      -1706.2,
+      0,
+      8278.8
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_helm_1",
+      "kind": "near_miss",
+      "note": "bow"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "high",
+     "heading": 200
+    }
+   ],
+   "w2_dive_soryu": [
+    {
+     "t": "08:59:50",
+     "target": "california",
+     "side": -1,
+     "off": 14,
+     "along": -0.42,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "near miss off the port bow (research). The 250 kg hit on California is carried by the ships timeline at 08:45, before the wave arrived: not delivered here",
+     "heading": 248
+    },
+    {
+     "t": "09:00:05",
+     "target": "california",
+     "side": 1,
+     "off": 35,
+     "along": 0.1,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 248
+    },
+    {
+     "t": "09:00:20",
+     "target": "california",
+     "side": -1,
+     "off": 60,
+     "along": 0.4,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 248
+    },
+    {
+     "t": "09:05:11",
+     "target": "new_orleans",
+     "local": [
+      27.5,
+      0,
+      53.8
+     ],
+     "pos": [
+      780.6,
+      0,
+      1145
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_new_orleans_1",
+      "kind": "near_miss",
+      "note": "starboard quarter"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 240
+    },
+    {
+     "t": "09:05:40",
+     "target": "san_francisco",
+     "side": 1,
+     "off": 26,
+     "along": 0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "Navy Yard piers",
+     "heading": 240
+    },
+    {
+     "t": "09:06:01",
+     "target": "cassin",
+     "local": [
+      -2.1,
+      5.1,
+      10.4
+     ],
+     "pos": [
+      104.9,
+      -0.3,
+      1621.1
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_cassin_1",
+      "kind": "bomb",
+      "note": "dock floor between the two destroyers"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 241
+    },
+    {
+     "t": "09:06:06",
+     "target": "pennsylvania",
+     "local": [
+      6.5,
+      7.6,
+      9.3
+     ],
+     "pos": [
+      165.9,
+      7.8,
+      1483.6
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_pennsylvania_1",
+      "kind": "bomb",
+      "note": "boat deck, frame 83"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "high",
+     "heading": 241
+    },
+    {
+     "t": "09:06:07",
+     "target": "downes",
+     "local": [
+      -2.1,
+      5.1,
+      10.4
+     ],
+     "pos": [
+      94,
+      -0.3,
+      1615.3
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_downes_1",
+      "kind": "bomb",
+      "note": "dock floor between the two destroyers"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 241
+    },
+    {
+     "t": "09:06:40",
+     "target": "pennsylvania",
+     "side": -1,
+     "off": 30,
+     "along": -0.35,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "dock coping and travelling crane (research 09:06)",
+     "heading": 241
+    },
+    {
+     "t": "09:07:08",
+     "target": "pennsylvania",
+     "local": [
+      32.1,
+      0,
+      0
+     ],
+     "pos": [
+      139,
+      0.2,
+      1479.2
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_pennsylvania_2",
+      "kind": "near_miss",
+      "note": "dock wall abreast the ship"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 241
+    },
+    {
+     "t": "09:08:20",
+     "target": "downes",
+     "side": 1,
+     "off": 28,
+     "along": -0.6,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 241
+    },
+    {
+     "t": "09:09:10",
+     "target": "pennsylvania",
+     "side": 1,
+     "off": 44,
+     "along": 0.45,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 241
+    },
+    {
+     "t": "09:10:04",
+     "target": "cassin",
+     "local": [
+      0,
+      5.1,
+      -5.2
+     ],
+     "pos": [
+      95.3,
+      -0.3,
+      1633.6
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_cassin_2",
+      "kind": "bomb",
+      "note": "aft of the bridge"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 241
+    },
+    {
+     "t": "09:10:06",
+     "target": "rigel",
+     "local": [
+      -22.9,
+      0,
+      45.2
+     ],
+     "pos": [
+      780.4,
+      0,
+      998.5
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_rigel_1",
+      "kind": "near_miss",
+      "note": "port quarter"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 240
+    },
+    {
+     "t": "09:10:14",
+     "target": "downes",
+     "local": [
+      0,
+      5.1,
+      26
+     ],
+     "pos": [
+      99.8,
+      -0.3,
+      1600.6
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_downes_2",
+      "kind": "bomb",
+      "note": "aft"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 241
+    },
+    {
+     "t": "09:10:14",
+     "target": "ramapo",
+     "local": [
+      29.6,
+      0,
+      0
+     ],
+     "pos": [
+      732.4,
+      0,
+      1035.2
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_ramapo_1",
+      "kind": "near_miss",
+      "note": "close aboard"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "low",
+     "heading": 240
+    },
+    {
+     "t": "09:10:19",
+     "target": "cummings",
+     "local": [
+      29,
+      0,
+      0
+     ],
+     "pos": [
+      878.6,
+      0,
+      1082.8
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_cummings_1",
+      "kind": "near_miss",
+      "note": "close aboard"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "low",
+     "heading": 240
+    }
+   ],
+   "w2_dive_hiryu": [
+    {
+     "t": "09:09:50",
+     "target": "helena",
+     "side": 1,
+     "off": 34,
+     "along": -0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 244
+    },
+    {
+     "t": "09:09:52",
+     "target": "dobbin",
+     "side": 1,
+     "off": 30,
+     "along": 0.2,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 269
+    },
+    {
+     "t": "09:10:02",
+     "target": "helena",
+     "local": [
+      21.4,
+      0,
+      0
+     ],
+     "pos": [
+      348.6,
+      -1.3,
+      1194.2
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_helena_2",
+      "kind": "near_miss",
+      "note": "close aboard"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 244
+    },
+    {
+     "t": "09:10:04",
+     "target": "dobbin",
+     "local": [
+      22.7,
+      0,
+      66.4
+     ],
+     "pos": [
+      529,
+      0,
+      -917.7
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_dobbin_1",
+      "kind": "near_miss",
+      "note": "close astern"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "high",
+     "heading": 269
+    },
+    {
+     "t": "09:10:14",
+     "target": "helena",
+     "side": 1,
+     "off": 48,
+     "along": 0.35,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 244
+    },
+    {
+     "t": "09:10:16",
+     "target": "dobbin",
+     "side": -1,
+     "off": 40,
+     "along": 0.5,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 269
+    },
+    {
+     "t": "09:12:04",
+     "target": "yfd_2",
+     "local": [
+      0,
+      7.6,
+      0
+     ],
+     "pos": [
+      -414.9,
+      7.6,
+      1361.9
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_yfd_2_1",
+      "kind": "bomb",
+      "note": "dock and ships inside"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 242
+    },
+    {
+     "t": "09:12:09",
+     "target": "shaw",
+     "side": 0,
+     "off": 0,
+     "along": 0,
+     "result": "hit",
+     "basis": "research wave2.json (high): third bomb, through the port wing of the bridge; not in the ships timeline",
+     "confidence": "medium",
+     "local": [
+      -3.5,
+      8.5,
+      -14
+     ],
+     "heading": 242
+    },
+    {
+     "t": "09:12:15",
+     "target": "shaw",
+     "local": [
+      0,
+      5.1,
+      -26
+     ],
+     "pos": [
+      -374.1,
+      10.8,
+      1341.2
+     ],
+     "result": "hit",
+     "doc": {
+      "hitId": "hit_shaw_1",
+      "kind": "bomb",
+      "note": "forward machine-gun platform"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "high",
+     "heading": 242
+    },
+    {
+     "t": "09:12:17",
+     "target": "pyro",
+     "local": [
+      -31.8,
+      0,
+      0
+     ],
+     "pos": [
+      -5073.9,
+      0,
+      842.8
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_pyro_1",
+      "kind": "near_miss",
+      "note": "wharf abreast the ship"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "medium",
+     "heading": 262
+    },
+    {
+     "t": "09:12:30",
+     "target": "yfd_2",
+     "side": 1,
+     "off": 30,
+     "along": 0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "note": "bombs meant for Nevada falling round the floating dock (research)",
+     "heading": 242
+    },
+    {
+     "t": "09:14:45",
+     "target": "yfd_2",
+     "side": -1,
+     "off": 35,
+     "along": -0.3,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 29,
+     "heading": 242
+    },
+    {
+     "t": "09:19:35",
+     "target": "st_louis",
+     "side": -1,
+     "off": 30,
+     "along": 0.2,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 237
+    },
+    {
+     "t": "09:19:50",
+     "target": "honolulu",
+     "side": 1,
+     "off": 40,
+     "along": -0.1,
+     "result": "near_miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 237
+    },
+    {
+     "t": "09:20:05",
+     "target": "honolulu",
+     "local": [
+      -22.9,
+      0,
+      -44.5
+     ],
+     "pos": [
+      912.6,
+      0,
+      1322.5
+     ],
+     "result": "near_miss",
+     "doc": {
+      "hitId": "hit_honolulu_1",
+      "kind": "near_miss",
+      "note": "frame 40, port side forward"
+     },
+     "basis": "documented (ships timeline from research/us_ships.json)",
+     "confidence": "high",
+     "heading": 237
+    },
+    {
+     "t": "09:20:20",
+     "target": "st_louis",
+     "side": -1,
+     "off": 45,
+     "along": -0.4,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "heading": 237
+    },
+    {
+     "t": "09:20:40",
+     "target": "honolulu",
+     "side": 1,
+     "off": 55,
+     "along": 0.4,
+     "result": "miss",
+     "basis": "interpolated",
+     "confidence": "low",
+     "loss": 28,
+     "heading": 237
+    }
+   ]
+  },
+  "undeliverable": [
+   {
+    "t": "08:35:05",
+    "target": "medusa",
+    "kind": "near_miss",
+    "note": "close aboard",
+    "why": "before the second wave reaches the harbor (08:54 attack order)"
+   },
+   {
+    "t": "08:40:18",
+    "target": "curtiss",
+    "kind": "near_miss",
+    "note": "astern",
+    "why": "before the second wave reaches the harbor (08:54 attack order)"
+   },
+   {
+    "t": "08:43:05",
+    "target": "monaghan",
+    "kind": "crash",
+    "note": "bow",
+    "why": "not an aircraft of the second wave"
+   },
+   {
+    "t": "08:45:14",
+    "target": "california",
+    "kind": "bomb",
+    "note": "upper deck, frame 59",
+    "why": "before the second wave reaches the harbor (08:54 attack order)"
+   }
+  ],
+  "crashOnCurtiss": {
+   "t": "09:05:08",
+   "target": "curtiss",
+   "local": [
+    4.2,
+    9.2,
+    16.1
+   ],
+   "hitId": "hit_curtiss_2",
+   "note": "No. 1 crane, starboard side"
+  }
+ },
+ "strafe": {
+  "hickam": [
+   {
+    "x": 59,
+    "z": 3533.2,
+    "heading": 57,
+    "length": 279,
+    "bearing": 237,
+    "len": 300,
+    "what": "B-18 line"
+   },
+   {
+    "x": 373.4,
+    "z": 3410.2,
+    "heading": 57,
+    "length": 242,
+    "bearing": 250,
+    "len": 280,
+    "what": "A-20 line and hangar avenue"
+   },
+   {
+    "x": 342.3,
+    "z": 3365.9,
+    "heading": 57,
+    "length": 252,
+    "bearing": 250,
+    "len": 280,
+    "what": "B-17 line"
+   },
+   {
+    "x": 150,
+    "z": 3060,
+    "bearing": 262,
+    "len": 260,
+    "what": "gun positions on the parade ground"
+   },
+   {
+    "x": -145,
+    "z": 3676,
+    "bearing": 237,
+    "len": 200,
+    "what": "depot apron"
+   }
+  ],
+  "ford": [
+   {
+    "x": -260,
+    "z": 1010,
+    "bearing": 285,
+    "len": 320,
+    "what": "seaplane ramps and the PBY apron at the south end of Ford Island"
+   }
+  ],
+  "ewa": [
+   {
+    "x": -9006.9,
+    "z": 4197,
+    "heading": 120,
+    "length": 154,
+    "bearing": 300,
+    "len": 220,
+    "what": "SBD line"
+   },
+   {
+    "x": -9033.6,
+    "z": 4240.6,
+    "heading": 120,
+    "length": 130,
+    "bearing": 285,
+    "len": 200,
+    "what": "F4F line"
+   },
+   {
+    "x": -8992.1,
+    "z": 4174.2,
+    "heading": 120,
+    "length": 98,
+    "bearing": 270,
+    "len": 180,
+    "what": "SB2U line and the tent camp"
+   }
+  ],
+  "wheeler": [
+   {
+    "x": -8549.9,
+    "z": -12854.1,
+    "heading": 70,
+    "length": 221,
+    "bearing": 350,
+    "len": 320,
+    "what": "P-40s being re-armed on the flight line"
+   },
+   {
+    "x": -8245.4,
+    "z": -12965.5,
+    "heading": 70,
+    "length": 117,
+    "bearing": 350,
+    "len": 300,
+    "what": "P-36 line"
+   }
+  ],
+  "kaneohe": [
+   {
+    "x": 20017.1,
+    "z": -8403.8,
+    "heading": 117,
+    "length": 266,
+    "bearing": 240,
+    "len": 300,
+    "what": "PBYs on the ramp"
+   },
+   {
+    "x": 20035.3,
+    "z": -8439.4,
+    "heading": 117,
+    "length": 266,
+    "bearing": 297,
+    "len": 300,
+    "what": "PBY line along the apron"
+   },
+   {
+    "x": 20130,
+    "z": -8500,
+    "bearing": 250,
+    "len": 260,
+    "what": "burning hangar line"
+   },
+   {
+    "x": 19509,
+    "z": -7883,
+    "bearing": 215,
+    "len": 420,
+    "what": "PBYs at their moorings"
+   },
+   {
+    "x": 20330,
+    "z": -8800,
+    "bearing": 240,
+    "len": 240,
+    "what": "vehicles and men by the barracks"
+   }
+  ],
+  "bellows": [
+   {
+    "x": 25565.9,
+    "z": -786.1,
+    "heading": 43,
+    "length": 143,
+    "bearing": 215,
+    "len": 240,
+    "what": "P-40s of the 44th Pursuit Squadron"
+   },
+   {
+    "x": 25389.6,
+    "z": -597.9,
+    "heading": 43,
+    "length": 80,
+    "bearing": 212,
+    "len": 200,
+    "what": "O-47 observation aircraft and the tent area"
+   },
+   {
+    "x": 25500,
+    "z": -660,
+    "bearing": 218,
+    "len": 220,
+    "what": "stranded B-17C and the fuel truck"
+   },
+   {
+    "x": 25607,
+    "z": -748,
+    "bearing": 215,
+    "len": 300,
+    "what": "across the runway, as Whiteman lifts off (hand-off to the US air module)",
+    "t": "09:05:00"
+   }
+  ]
+ },
+ "fighters": {
+  "w2_fighter_akagi": {
+   "first": "09:02:10",
+   "staggerS": 5,
+   "passes": [
+    [
+     "hickam",
+     5
+    ]
+   ],
+   "endBy": "09:14:00",
+   "basis": "research (medium): strafes Hickam 09:02 to 09:14; number of passes per aircraft interpolated"
+  },
+  "w2_fighter_kaga": {
+   "first": "09:03:10",
+   "staggerS": 5,
+   "passes": [
+    [
+     "hickam",
+     3
+    ],
+    [
+     "ford",
+     1
+    ],
+    [
+     "hickam",
+     1
+    ]
+   ],
+   "endBy": "09:15:00",
+   "basis": "research (medium): Hickam and the south end of Ford Island, 09:03 to 09:15"
+  },
+  "w2_fighter_soryu": {
+   "first": "09:00:10",
+   "staggerS": 5,
+   "passes": [
+    [
+     "kaneohe",
+     5
+    ]
+   ],
+   "endBy": "09:13:00",
+   "basis": "research (medium): four or more passes on NAS Kaneohe Bay 09:00 to 09:14",
+   "iida": {
+    "index": 0,
+    "tHit": "09:10:00",
+    "tTurnBack": "09:13:50",
+    "tCrash": "09:15:00",
+    "site": {
+     "lat": 21.4478,
+     "lon": -157.759
+    },
+    "basis": "research (medium)"
+   },
+   "fight": {
+    "t0": "09:18:00",
+    "t1": "09:28:00",
+    "lat": 21.48,
+    "lon": -157.8,
+    "altLo": 1900,
+    "altHi": 3000,
+    "assembleFrom": "09:13:30",
+    "basis": "research (medium): turning fight with Sanders's four P-36s over Kaneohe Bay"
+   }
+  },
+  "w2_fighter_hiryu": {
+   "first": "09:00:30",
+   "staggerS": 4,
+   "passes": [
+    [
+     "kaneohe",
+     1
+    ],
+    [
+     "bellows",
+     5
+    ]
+   ],
+   "endBy": "09:15:30",
+   "firstExit": "right",
+   "transit": [
+    {
+     "x": 22500,
+     "z": -10900,
+     "alt": 420
+    }
+   ],
+   "pattern": {
+    "offset": 2000,
+    "down": 3200,
+    "run": 3300,
+    "speed": 68,
+    "passSpeed": 86,
+    "alt": 300
+   },
+   "basis": "research (medium): one pass at Kaneohe, then Bellows 09:04 to 09:18 from over the sea in threes; run-in on about 215 deg (research model: 250) with a climbing left turn out over Waimanalo Bay, because hills stand north and west of the field; transit from Kaneohe round the Mokapu Peninsula by sea (interpolated)"
+  }
+ },
+ "losses": [
+  {
+   "n": 10,
+   "carrier": "soryu",
+   "type": "A6M2",
+   "tail": "BI-151",
+   "crew": "Lt Fusata Iida, killed",
+   "t": "09:15",
+   "lat": 21.4478,
+   "lon": -157.759,
+   "cause": "Ground fire at NAS Kaneohe Bay holed his fuel tank; deliberate crash into a hillside on the station.",
+   "confidence": "medium",
+   "group": "w2_fighter_soryu",
+   "index": 0,
+   "how": "iida"
+  },
+  {
+   "n": 11,
+   "carrier": "soryu",
+   "type": "A6M2",
+   "tail": null,
+   "crew": "PO1c Takashi Atsumi, killed",
+   "t": "09:22",
+   "lat": 21.47,
+   "lon": -157.8,
+   "cause": "Shot down by Army P-36s over Kaneohe Bay.",
+   "confidence": "low",
+   "group": "w2_fighter_soryu",
+   "index": 5,
+   "how": "fight",
+   "tFatal": "09:21:38",
+   "style": "dive",
+   "by": "us_p36 (Sanders flight)",
+   "tolM": 2500
+  },
+  {
+   "n": 12,
+   "carrier": "soryu",
+   "type": "A6M2",
+   "tail": null,
+   "crew": "PO2c Saburo Ishii, killed",
+   "t": "10:30",
+   "lat": null,
+   "lon": null,
+   "cause": "Failed to return; damaged by P-36s or lost, came down at sea.",
+   "confidence": "low",
+   "group": "w2_fighter_soryu",
+   "index": 8,
+   "how": "ditch",
+   "tLeave": "10:27:40",
+   "damageT": "09:24:10",
+   "siteBasis": "interpolated: at sea on the way back (research: site not established)"
+  },
+  {
+   "n": 13,
+   "carrier": "kaga",
+   "type": "A6M2",
+   "tail": null,
+   "crew": "PO1c Ippei Goto, killed",
+   "t": "09:10",
+   "lat": null,
+   "lon": null,
+   "cause": "Failed to return; believed anti-aircraft fire over Hickam or Pearl Harbor.",
+   "confidence": "low",
+   "group": "w2_fighter_kaga",
+   "index": 4,
+   "how": "strafing",
+   "tFatal": "09:09:52",
+   "near": {
+    "x": -1000,
+    "z": 3400
+   },
+   "style": "dive",
+   "siteBasis": "interpolated: harbor entrance channel off Hickam (research: site not established)"
+  },
+  {
+   "n": 14,
+   "carrier": "kaga",
+   "type": "A6M2",
+   "tail": null,
+   "crew": "PO1c Tomio Inanaga, killed",
+   "t": "09:12",
+   "lat": null,
+   "lon": null,
+   "cause": "Failed to return; believed anti-aircraft fire over Hickam or Pearl Harbor.",
+   "confidence": "low",
+   "group": "w2_fighter_kaga",
+   "index": 7,
+   "how": "strafing",
+   "tFatal": "09:11:52",
+   "near": {
+    "x": 300,
+    "z": 5600
+   },
+   "style": "disintegrate",
+   "siteBasis": "interpolated: Mamala Bay off Fort Kamehameha (research: site not established)"
+  },
+  {
+   "n": 15,
+   "carrier": "hiryu",
+   "type": "A6M2",
+   "tail": "BII-120",
+   "crew": "PO1c Shigenori Nishikaichi; survived the landing, killed 13 December",
+   "t": "14:00",
+   "lat": 21.897,
+   "lon": -160.16,
+   "cause": "Fuel tank holed over Oahu; crash-landed on Niihau.",
+   "confidence": "medium",
+   "group": "w2_fighter_hiryu",
+   "index": 7,
+   "how": "niihau",
+   "damageT": "09:12:00",
+   "tLeave": "09:38:30"
+  },
+  {
+   "n": 16,
+   "carrier": "akagi",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:05",
+   "lat": 21.3722,
+   "lon": -157.9722,
+   "cause": "Hit by USS Curtiss's guns; crashed into her starboard forward crane.",
+   "confidence": "medium",
+   "group": "w2_dive_akagi",
+   "how": "pullout",
+   "onShip": true
+  },
+  {
+   "n": 17,
+   "carrier": "akagi",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:10",
+   "lat": 21.37,
+   "lon": -157.975,
+   "cause": "Shot down by ships north-west of Ford Island; fell in the channel west of Curtiss.",
+   "confidence": "low",
+   "group": "w2_dive_akagi",
+   "how": "pullout",
+   "fatalAfterS": 1.2
+  },
+  {
+   "n": 18,
+   "carrier": "akagi",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:33",
+   "lat": 21.27,
+   "lon": -158.15,
+   "cause": "Shot down by Welch (P-40B) into the sea off Barbers Point.",
+   "confidence": "low",
+   "group": "w2_dive_akagi",
+   "how": "chase",
+   "pick": "last_strafer",
+   "by": "us_p40_welch",
+   "tCrash": "09:33:00",
+   "fromBearing": 60,
+   "alt": 180,
+   "style": "dive"
+  },
+  {
+   "n": 19,
+   "carrier": "akagi",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:20",
+   "lat": null,
+   "lon": null,
+   "cause": "Anti-aircraft or ground fire; site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_akagi",
+   "how": "ground_fire",
+   "pick": "first_strafer",
+   "tCrash": "09:20:00",
+   "site": {
+    "x": -8650,
+    "z": 3050
+   },
+   "siteBasis": "interpolated: cane field north of Ewa (research: wreckage of at least one dive bomber was found in the cane around Ewa)"
+  },
+  {
+   "n": 20,
+   "carrier": "kaga",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "Lt Saburo Makino and WO Sueo Sukida, killed",
+   "t": "09:08",
+   "lat": null,
+   "lon": null,
+   "cause": "Failed to return; believed anti-aircraft fire during the attack on Nevada. Site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_kaga",
+   "how": "observe",
+   "index": 0,
+   "tFatal": "09:07:44",
+   "orbit": {
+    "x": -1300,
+    "z": 2900,
+    "r": 950,
+    "alt": 650
+   },
+   "near": {
+    "x": -1000,
+    "z": 3500
+   },
+   "siteBasis": "interpolated: harbor entrance channel (research: site not identified)"
+  },
+  {
+   "n": 21,
+   "carrier": "kaga",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:22",
+   "lat": 21.501,
+   "lon": -158.0255,
+   "cause": "Shot down by Welch (P-40B) over Wheeler; crashed at 711 Neal Avenue, Wahiawa.",
+   "confidence": "medium",
+   "group": "w2_dive_kaga",
+   "how": "chase",
+   "pick": "strafer",
+   "strafer": 3,
+   "by": "us_p40_welch",
+   "tCrash": "09:22:00",
+   "fromBearing": 20,
+   "alt": 170,
+   "style": "dive"
+  },
+  {
+   "n": 22,
+   "carrier": "kaga",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:06",
+   "lat": null,
+   "lon": null,
+   "cause": "Anti-aircraft fire; site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_kaga",
+   "how": "pullout",
+   "fatalAfterS": 1.6,
+   "near": {
+    "ahead": 430,
+    "right": 40
+   },
+   "siteBasis": "interpolated: in the channel beside Nevada (research: site not identified)"
+  },
+  {
+   "n": 23,
+   "carrier": "kaga",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:07",
+   "lat": null,
+   "lon": null,
+   "cause": "Anti-aircraft fire; site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_kaga",
+   "how": "pullout",
+   "fatalAfterS": 1.4,
+   "near": {
+    "ahead": 440,
+    "right": -50
+   },
+   "siteBasis": "interpolated: in the water off Ford Island (research: site not identified)"
+  },
+  {
+   "n": 24,
+   "carrier": "kaga",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:10",
+   "lat": null,
+   "lon": null,
+   "cause": "Anti-aircraft fire; site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_kaga",
+   "how": "pullout",
+   "fatalAfterS": 1.8,
+   "near": {
+    "ahead": 450,
+    "right": 60
+   },
+   "siteBasis": "interpolated: in the channel off Hospital Point (research: site not identified)"
+  },
+  {
+   "n": 25,
+   "carrier": "kaga",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:14",
+   "lat": null,
+   "lon": null,
+   "cause": "Anti-aircraft fire; site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_kaga",
+   "how": "pullout",
+   "fatalAfterS": 1.5,
+   "near": {
+    "ahead": 430,
+    "right": -60
+   },
+   "siteBasis": "interpolated: in the channel off Hospital Point (research: site not identified)"
+  },
+  {
+   "n": 26,
+   "carrier": "soryu",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:07",
+   "lat": null,
+   "lon": null,
+   "cause": "Anti-aircraft fire over the Navy Yard; site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_soryu",
+   "how": "pullout",
+   "job": {
+    "target": "pennsylvania",
+    "t": "09:07:08"
+   },
+   "fatalAfterS": 1.5,
+   "near": {
+    "ahead": 470,
+    "right": 80
+   },
+   "siteBasis": "interpolated: in the main channel south-west of Dry Dock One (research: over the Navy Yard, site not identified)"
+  },
+  {
+   "n": 27,
+   "carrier": "soryu",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:40",
+   "lat": 21.6,
+   "lon": -158.33,
+   "cause": "Shot down by an Army fighter (probably Brown's P-36) into the sea off Kaena Point.",
+   "confidence": "low",
+   "group": "w2_dive_soryu",
+   "how": "chase",
+   "pick": "last_strafer",
+   "by": "us_p36_brown",
+   "tCrash": "09:40:00",
+   "fromBearing": 330,
+   "alt": 200,
+   "style": "dive",
+   "via": [
+    {
+     "lat": 21.29,
+     "lon": -158.13,
+     "alt": 300
+    },
+    {
+     "lat": 21.45,
+     "lon": -158.24,
+     "alt": 300
+    }
+   ]
+  },
+  {
+   "n": 28,
+   "carrier": "hiryu",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:30",
+   "lat": 21.557,
+   "lon": -157.845,
+   "cause": "Shot down by an Army fighter (attributed to Dains) and crashed at Kaaawa.",
+   "confidence": "low",
+   "group": "w2_dive_hiryu",
+   "how": "chase",
+   "by": "us_fighter_dains (unofficial)",
+   "tCrash": "09:30:00",
+   "fromBearing": 318,
+   "alt": 300,
+   "style": "dive",
+   "via": [
+    {
+     "lat": 21.43,
+     "lon": -157.9,
+     "alt": 1300
+    },
+    {
+     "lat": 21.5,
+     "lon": -157.82,
+     "alt": 700
+    },
+    {
+     "lat": 21.535,
+     "lon": -157.8,
+     "alt": 420
+    }
+   ],
+   "land": true
+  },
+  {
+   "n": 29,
+   "carrier": "hiryu",
+   "type": "D3A1",
+   "tail": null,
+   "crew": "2 killed",
+   "t": "09:15",
+   "lat": null,
+   "lon": null,
+   "cause": "Anti-aircraft fire or Army fighters; site not identified.",
+   "confidence": "low",
+   "group": "w2_dive_hiryu",
+   "how": "pullout",
+   "fatalAfterS": 1.6,
+   "near": {
+    "ahead": 450,
+    "right": 40
+   },
+   "siteBasis": "interpolated: in the channel off the floating dock (research: site not identified)"
+  }
+ ]
+}

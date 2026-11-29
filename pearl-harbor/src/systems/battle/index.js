@@ -6,7 +6,7 @@
 //   app.getSystem('battle').validate() run validate.js on the live plan (console helper; returns the report object)
 //
 // The choreography lives in builder modules next to this file, each exporting  async build(app, plan, kit):
-//   fleetops.js (carrier decks, scouts, the Ward action)   wave1.js   wave2.js   usair.js   ground.js
+//   ground.js (parked aircraft: plan.parked, plan.claimParked)   fleetops.js (carrier deck operations, scouts)   wave1.js   wave2.js   usair.js
 // Whichever exist are run in that order.  With none present, or with ?battle=demo, demo.js supplies a compact
 // demonstration plan.  ?battle=wave1,usair restricts the build to the named modules; ?battle=none gives an empty plan.
 //
@@ -14,7 +14,7 @@
 import { BattlePlan } from './plan.js';
 import { createKit } from './flightkit.js';
 
-export const BUILDERS = ['fleetops', 'wave1', 'wave2', 'usair', 'ground'];
+export const BUILDERS = ['ground', 'fleetops', 'wave1', 'wave2', 'usair'];
 const isNode = typeof window === 'undefined';
 
 async function exists(url) {

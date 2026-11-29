@@ -1,0 +1,180 @@
+# installations
+
+Buildings and base infrastructure of Oahu as of 7 December 1941: Ford Island, the Navy Yard, the Submarine Base
+and tank farms, Hickam, Wheeler + Schofield, Kaneohe, Ewa, Bellows, Haleiwa, Honolulu, Waikiki, Fort Shafter.
+System id `installations`, update order 34.
+
+```
+src/systems/installations/
+  layout.js          renderer-free placement builder (ground levels, water / overlap rejection, parking fit, exports)
+  sites/pearl.js     Ford Island, Navy Yard, Submarine Base, tank farms          (renderer-free)
+  sites/airfields.js Hickam, Wheeler + Schofield, Kaneohe, Ewa, Bellows, Haleiwa  (renderer-free)
+  sites/honolulu.js  Honolulu harbor + downtown, Waikiki, Fort Shafter            (renderer-free)
+  sites/all.js       buildAll(L, R) - runs the site modules
+  buildkit.js        building kit: texture array, material, MeshBuilder, prototypes
+  index.js           the system: loads data/installations.json, builds meshes, culling, damage
+data/installations.json     baked placement + exports (generated - do not edit by hand)
+tools/ins-check.mjs         bake + invariants      tools/ins-overlay.py   2D placement QA plots
+dev/scenes/ins_damage.js    fixture: fake plan with bomb hits on buildings
+```
+
+## Pipeline
+
+`sites/*.js` describe what stands where, from `research/geography.json` (landmarks), `research/airfields.json`
+(base layouts, runways, parking) and `research/us_ships.json` (berths). `layout.js` samples the real terrain for
+ground levels, drops or slides dry structures that would stand in water, rejects overlaps, fits parking blocks on
+free ground and assembles the exports. The result is **baked**:
+
+```
+node --import ./tools/node-three.mjs tools/ins-check.mjs --write   # re-bake data/installations.json + tables + invariants
+node --import ./tools/node-three.mjs tools/ins-check.mjs           # check only (also: JSON in sync with the site modules)
+python3 tools/ins-overlay.py OUTDIR [ford yard tanks hickam wheeler kaneohe ewa honolulu schofield bellows haleiwa waikiki]
+```
+
+The runtime only reads the JSON, so the file is exactly what is drawn and what other systems place things on.
+After editing a site module, re-bake.
+
+## Public API - `app.getSystem('installations')`
+
+| member | description |
+| --- | --- |
+| `data` | the parsed `data/installations.json` (see below) |
+| `getSite(id)` | `{ id, name, x, z, radius, info, group, main, decal, detail, objects, ranges }` or null. Site ids: `ford yard subbase hickam wheeler kaneohe ewa bellows haleiwa honolulu waikiki shafter` |
+| `getObject(id)` | layout record of one object |
+| `objectAt(x, z, margin = 0)` | the building whose footprint contains the point, or null |
+| `hitTime(id)` | sim time at which the object burns out (from `app.plan`), `Infinity` if never |
+| `stats` | `{ initMs, objects, triangles, sites }` |
+
+Place entities registered in `app.registry` (kind `place`, `info.text`, `info.lat/lon`, only if the id is free):
+`ford_island_nas, hickam_field, wheeler_field, ewa_mcas, kaneohe_nas, bellows_field, haleiwa_field, battleship_row,
+navy_yard, dry_dock_1, ten_ten_dock, submarine_base, hospital_point, fuel_farm_upper, fuel_farm_lower,
+harbor_entrance, aloha_tower, honolulu, fort_shafter, schofield_barracks`.
+
+No events are emitted. The system tolerates `app.plan === null` and picks a plan up when the battle system sets it.
+
+## data/installations.json
+
+World frame (metres, +x east, +z south, origin Ford Island), headings degrees true.
+
+```js
+{
+  meta, sites: [{ id, name, x, z, radius, info, count }],
+  places:  [{ id, name, x, y, z, lat, lon, radius, info }],
+  objects: [{ id, site, name?, kind, type, x, z, y, y0?, h, L, W, H, lat, lon, src, basis, ...kit options }],
+  quays:   [{ id, x, z, headingDeg, blocks: [objectId], onQuayLine, shipSideBearingDeg?, confidence, note }],
+  dryDocks:[{ id, x, z, headingDeg, length, width, floorY, copingY, note }],
+  aprons:  [{ id, base, polygon: [[x, z] x 4], surface }],
+  parkingRows: [{ id, base, type, x, y, z, headingDeg /* row direction */, aircraftHeadingDeg, length, count, spacing, shiftM, basis, afloat? }],
+  runways: [{ id, base, x1, z1, x2, z2, width, surface: 'asphalt'|'coral'|'sand'|'grass', headingDeg, basis }],
+  targets: [{ id, base /* site id */, kind: 'hangar'|'barracks'|'tank'|'shop'|'warehouse'|'hospital'|'tower'|'building'|'hq', x, y, z, headingDeg, length, width, height, name }],
+}
+```
+
+- `objects[].kind` is the meaning (hangar, barracks, tank, shop, warehouse, hospital, tower, quarters, house, tent, pier,
+  quay, drydock, crane, ramp, apron, runway, flagpole, vehicle, hotel, hq, building); `type` is the kit prototype
+  (`hangar hangar2 shed saw block hipblock quad house tent tank tower pier quay drydock gantry hammerhead ramp flag vehicle apron runway`).
+  `h` = heading of the long axis (`L`); `W` across; `H` height; `y` = floor / deck level, `y0` = bottom of the plinth.
+  `src` = research id (`geography:<id>`, `airfields:<base>.<id>`, `us_ships:<berth>`), `map reading` or `interpolated`;
+  `basis` repeats the research basis / says what was interpolated.
+- `quays`: one entry per berth (F-1..F-13, B-1..B-3, S-1..S-4). For `onQuayLine: true` the point is on the quay line
+  and a ship's centre-line lies 13 m plus half her beam toward `shipSideBearingDeg` (us_ships.json convention).
+- `dryDocks`: `x, z` is the basin centre; the head (closed end) is at `-length/2` and the caisson at `+length/2` along
+  `headingDeg`; a ship bow-in points `headingDeg + 180`. `floorY` -10 m, `copingY` the wall top.
+- `parkingRows`: one entry per row; aircraft `i` of `count` stands at `(x, z) + dir(headingDeg) * (i - (count-1)/2) * spacing`.
+  `shiftM` > 0 means the researched block centre was moved to free dry ground. `afloat: true` = moored flying boats
+  (Kaneohe), `count` aircraft spread over `length` in the bay.
+- `aprons` are the paved rectangles (clipped at the shore when drawn). Grass fields (Wheeler) have a `runways` entry with
+  `surface: 'grass'` and no decal.
+
+## Rendering
+
+- Per site three merged meshes on one material family: `main` (buildings, tanks, piers, cranes; casts and receives
+  shadows), `decal` (runways / aprons draped on `app.height` at 16 m (harbor) or 28 m steps, +0.16-0.2 m, depth-biased by
+  0.1 % of the view distance in the log-depth fragment stage because `polygonOffset` has no effect on `gl_FragDepth`),
+  `detail` (bollards, fenders, flagpoles, vehicles, crane cables; hidden beyond 2.6 km).
+- Surfaces: one procedurally generated `DataArrayTexture` (10 layers of 256 x 256: painted concrete, corrugated iron,
+  window wall, industrial glazing, roofing, concrete paving, asphalt, lattice truss (alpha-tested), 48-star flag, earth).
+  Layer = vertex attribute `aL`, tint = vertex colour, roughness = texture alpha. UVs are in metres / tile size.
+- Colours: `PALETTE` in `buildkit.js` (cream concrete and dark roofs at Hickam, red-brown hip roofs at Wheeler /
+  Schofield / hospital, pale grey hangars with blue-green glazing on Ford Island, camouflaged tanks per the research).
+- Damage (stateless): every vertex carries `aDmg = (burn-out time - SIM_EPOCH, roof flag)`. `_applyPlan()` gives every
+  building whose footprint (+3 m) contains a plan `Impact` with `surface: 'building'` the earliest such time; the shader
+  compares it with `uSimTime`, eats the roof away and soots the walls. Works for every building, not only hangars.
+- Culling: sites further than 42 km from the camera are hidden; three.js frustum-culls the per-site meshes.
+
+Tunables: `FAR`, `DETAIL` (index.js); `PALETTE`, `TILE`, texture functions `LAYER_FN`, decal bias `0.9990` (buildkit.js);
+`SCHOFIELD_QUADS` (sites/all.js); per-object kit options in the site modules (`col`, `roof`, `bays`, `frame`, `berm`,
+`bollards`, `wood`, `style`).
+
+## Performance (measured, headless software GL)
+
+| | |
+| --- | --- |
+| objects / triangles (whole island) | about 1,200 objects, 50 k triangles |
+| init | 180 ms loaded alone; 780-980 ms in a sky+ocean+terrain+installations session on the shared software-GL machine |
+| whole harbor in view from 3 km, `high`, installations only | 9 draw calls, 26 k triangles (no shadow pass in that run: sky system absent) |
+| budget | 80 draw calls / 900 k triangles / 2.5 s |
+
+With the sky system's shadow pass every visible `main` mesh is drawn once more (about +4 calls over the harbor).
+
+## Checks (tools/ins-check.mjs)
+
+No layout warnings; no dry structure in water; plinths; unique ids; 16 + 10 tanks; 5 Hickam double hangars, 4 Wheeler
+and 3 Kaneohe hangars; 12 yard shops; 22 mooring quay blocks; all 20 places; parking places = the 326 modelled places
+of airfields.json (John Rodgers not built), every one on dry ground and clear of buildings; baked JSON in sync.
+
+## Limitations
+
+- The dry docks are modelled dry (floor at -10 m), but the ocean system draws water at y = 0 over the basin, so they
+  look flooded. Needs a water mask from the ocean / terrain systems (see `dryDocks`).
+- The terrain shows blurred modern satellite imagery under and between the 1941 buildings; nothing here hides it.
+- No roads, railway, fences, trees or vegetation; no interiors; hangar doors are closed.
+- Flags are static (shaped to stream down the trade wind, no animation). Lattice structures thin out with distance
+  (alpha-tested mip-maps) and cast solid shadows.
+- Shadows of burnt-out roofs are still cast (the depth pass does not know the damage state).
+- Not built: John Rodgers airport, Bishop Point section base, coast-artillery batteries, sugar mills, plantation and
+  country towns, the class-raster town fabric (brief item g), the anti-torpedo net, YFD-2 (a ship). Radar sites are
+  left clear for the radar system.
+- Checked only on the headless software renderer (`low`, `medium`, `high`); frame times on a real GPU not measured.
+
+## Reconstruction notes
+
+Everything below is recorded per object in `basis` / `src`.
+
+- **Ford Island hangars.** The two dossiers disagree. Used geography.json: Hangars 37, 54, 79 are the three surviving
+  roofs it measured on Sentinel-2 along the south-east side, the tower between 37 and 54, Hangars 6 and 38 (estimates)
+  on the seaplane apron. airfields.json's "Hangar 79" position coincides with geography.json's barracks and is drawn as
+  the barracks. The dispensary follows geography.json.
+- **Landing mat** 150 m wide (dossiers: 90 m and 200 m), ends from the 1953 sheet.
+- **Ford Island parking** could not stand where airfields.json models it (inside the hangars as placed): the 24 PBY
+  places are two rows of eight between the hangars and the south shore plus one row along the west side of the tip;
+  the OS2U and J2F rows sit on interpolated apron strips in front of the hangar lines.
+- **Mooring quays.** F-3, F-6, F-7, F-8 and one F-2 quay are the Sentinel-2 positions from us_ships.json; the F-2
+  partner and the pairs of F-5 and F-9..F-13 are interpolated 40 m either side of the berth centre. Berth numbering on
+  the north-west side follows us_ships.json (geography.json numbers them the other way). Eleven blocks coincide with
+  present-day piers or fill in the modern raster and therefore stand on "land" there. Block size 16 x 9 x 4.8 m is the
+  research estimate. F-4's T-head is set 9 m inshore of the berth line; the F-1 dock is an estimate.
+- **Navy Yard.** Twelve shops are generic saw-tooth / gabled sheds fitted into the researched block; dock and pier
+  cranes, the transit detail and the Marine Barracks U-plan are interpolated; hammerhead crane position is the
+  dossier's low-confidence estimate; pier B and C exist only on the 1953 sheet.
+- **Tank farms.** Upper: six tanks at the positions of today's six, four interpolated beside them. Lower: sixteen on
+  an interpolated 70 m grid east of the Submarine Base quay. Diameters 37-48 m, camouflage and berms per the research.
+- **Submarine Base.** Barracks U-plan, shops and headquarters footprint interpolated; finger piers placed between the
+  researched submarine berth centres.
+- **Hickam.** Hangar line from airfields.json (geography.json spaces it differently). Hale Makai is a spine, a central
+  mess hall and ten wings (plan interpolated inside the researched footprint). The water tower stands on the barracks
+  mall axis 290 m north-west of the barracks because the two dossier positions are estimates 480 m apart. Apron
+  lengthened 240 m to front all six flight-line buildings. Runways are the 1953 triangle (low confidence). Quarters
+  and the Fort Kamehameha bungalows are scattered deterministically.
+- **Wheeler / Schofield.** Four hangars, three barracks, tents and club per airfields.json (low confidence); quarters
+  scattered; four Schofield quadrangles read off the Sentinel-2 island raster (about 30 m).
+- **Kaneohe.** Three hangars, the third as a bare steel frame; ramps moved along 207/027 to the raster shoreline; apron
+  enlarged to reach hangars and shore; the landplane runway is drawn although its completion on 7 December is not
+  verified; barracks interpolated.
+- **Ewa, Bellows, Haleiwa.** Runways per airfields.json (Ewa's are the 1953 extents); tent rows and frame buildings
+  interpolated; Haleiwa's strip is a sand-coloured decal.
+- **Honolulu.** Aloha Tower, Iolani Palace, railway depot, Dole water tower, Royal Hawaiian and Moana at researched
+  positions; pier sheds are set algorithmically along the raster quay edge within 1,150 m of the tower (not the real
+  pier plan); downtown blocks and houses are procedural. Fort Shafter's Palm Circle ring and the Tripler wards are
+  interpolated.
+- Building heights, bay counts, roof forms and all colours not given by the research are kit defaults.

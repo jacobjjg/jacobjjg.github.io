@@ -1,0 +1,225 @@
+{
+  "meta": {
+    "title": "American side on the ground and at sea, 7 December 1941: parked aircraft, ground anti-aircraft fire, shells on Honolulu, incidents at sea",
+    "consumedBy": "src/systems/battle/ground.js (+ ground_parked.js, ground_defence.js)",
+    "sources": "research/airfields.json (bases[].aircraft, losses, attacks, groundDefence), research/warnings.json (seaContacts), research/people.json (vignettes: where men fought back, honolulu_struck_by_american_shells), data/installations.json (parkingRows, aprons, targets)",
+    "conventions": "Times HH:MM[:SS] Hawaii time. Positions either lat / lon or world x / z (metres, +x east, +z south, origin Ford Island). basis: research | interpolated | modelled. Every count that is not in the research carries basis 'interpolated'.",
+    "geometry": "Aircraft stand on the parking rows of data/installations.json (slot i of a row of n: centre + axis * (i - (n - 1) / 2) * spacing, the formula wave1.js uses). A slot that would foul a building, the water or another aircraft is left empty and its aircraft is counted as hangared."
+  },
+  "types": {
+    "comment": "model = true designation; type = aircraft model that is drawn (src/systems/aircraft/types). standIn = true where no model of the real type exists.",
+    "P-40":   { "type": "p40",  "span": 11.38, "length": 9.66,  "fuel": 1.0, "burnS": [900, 1500] },
+    "P-36A":  { "type": "p36",  "span": 11.38, "length": 8.69,  "fuel": 0.9, "burnS": [900, 1400] },
+    "P-26":   { "type": "p36",  "span": 8.5,   "length": 7.2,   "fuel": 0.6, "burnS": [600, 1000], "standIn": true, "standInNote": "no P-26 model: a P-36 is drawn" },
+    "B-17D":  { "type": "b17d", "span": 31.62, "length": 20.68, "fuel": 2.2, "burnS": [2400, 3600] },
+    "B-18":   { "type": "b18",  "span": 27.28, "length": 17.63, "fuel": 1.8, "burnS": [1800, 3000] },
+    "A-20A":  { "type": "a20",  "span": 18.69, "length": 14.5,  "fuel": 1.5, "burnS": [1500, 2400] },
+    "B-24A":  { "type": "b17d", "span": 33.5,  "length": 19.4,  "fuel": 2.2, "burnS": [2400, 3600], "standIn": true, "standInNote": "no B-24 model: a B-17D is drawn" },
+    "O-47B":  { "type": "sb2u", "span": 14.1,  "length": 10.2,  "fuel": 1.0, "burnS": [900, 1400], "standIn": true, "standInNote": "no O-47 model: an SB2U is drawn" },
+    "PBY":    { "type": "pby",  "span": 31.7,  "length": 19.46, "fuel": 2.0, "burnS": [1800, 3000] },
+    "OS2U":   { "type": "os2u", "span": 10.95, "length": 10.31, "fuel": 0.8, "burnS": [800, 1300] },
+    "SOC":    { "type": "soc",  "span": 10.97, "length": 9.58,  "fuel": 0.8, "burnS": [800, 1300] },
+    "J2F":    { "type": "j2f",  "span": 11.89, "length": 10.36, "fuel": 0.8, "burnS": [800, 1300] },
+    "JRS-1":  { "type": "j2f",  "span": 11.89, "length": 10.36, "fuel": 1.0, "burnS": [900, 1500], "standIn": true, "standInNote": "no JRS-1 (Sikorsky S-43) model: a J2F is drawn" },
+    "F4F-3":  { "type": "f4f",  "span": 11.58, "length": 8.76,  "fuel": 0.9, "burnS": [900, 1400] },
+    "SBD":    { "type": "sbd",  "span": 12.66, "length": 9.96,  "fuel": 1.0, "burnS": [900, 1500] },
+    "SB2U-3": { "type": "sb2u", "span": 12.8,  "length": 10.36, "fuel": 1.0, "burnS": [900, 1500] },
+    "utility":{ "type": "j2f",  "span": 11.89, "length": 10.36, "fuel": 0.9, "burnS": [900, 1400], "standIn": true, "standInNote": "R3D-2, JRS-1, JO-2, SNJ-3, J2F-4: a J2F is drawn for all" },
+    "light":  { "type": "cub",  "span": 10.74, "length": 6.83,  "fuel": 0.3, "burnS": [400, 700] }
+  },
+  "bases": {
+    "wheeler_field": {
+      "groups": [
+        { "model": "P-40", "researchType": "P-40B and P-40C", "rows": ["P-40B"], "onHand": 79, "destroyed": 40, "damaged": 20, "hangar": { "destroyed": 3, "damaged": 2 }, "burnShare": 0.85, "unitCodes": ["15P", "18P"], "basis": "research counts; damaged split of the 29 'all types' is interpolated (20 / 6 / 3); hangar shares interpolated" },
+        { "model": "P-36A", "researchType": "P-36A", "rows": ["P-36A"], "onHand": 33, "destroyed": 2, "damaged": 6, "hangar": { "destroyed": 0, "damaged": 1 }, "burnShare": 0.5, "unitCodes": ["15P"], "basis": "research counts; damaged share interpolated" },
+        { "model": "P-26", "researchType": "P-26A and P-26B", "rows": ["P-26A"], "onHand": 14, "destroyed": 6, "damaged": 3, "hangar": { "destroyed": 1, "damaged": 0 }, "burnShare": 0.7, "basis": "research counts; damaged share interpolated" }
+      ],
+      "unplaced": [{ "researchType": "other (AT-6, B-12A, OA-9, OA-8, A-12A)", "count": 12, "destroyed": 6, "reason": "no parking position in the research and no models" }],
+      "attacks": [
+        { "id": "w1_dive", "t0": "07:51:30", "t1": "08:00", "share": 0.3, "passes": 3, "dir": 250, "speed": 85, "what": "Zuikaku dive bombers: bombs on Hangars 1 and 3 and the apron, then strafing along the rows", "basis": "research" },
+        { "id": "w1_strafe", "t0": "07:54", "t1": "08:09", "share": 0.62, "passes": 9, "dir": 70, "speed": 85, "what": "dive bombers and Soryu / Hiryu fighters strafing the rows from both ends at roof height", "basis": "research (passes interpolated)" },
+        { "id": "w2_strafe", "t0": "09:20:20", "t1": "09:23", "share": 0.08, "passes": 2, "dir": 340, "speed": 85, "what": "about seven aircraft on the way to the rendezvous, one run", "basis": "research (low confidence)" }
+      ]
+    },
+    "hickam_field": {
+      "groups": [
+        { "model": "B-17D", "researchType": "B-17D", "rows": ["B-17D"], "onHand": 12, "destroyed": 4, "damaged": 4, "hangar": { "destroyed": 1, "damaged": 1 }, "burnShare": 0.75, "unitCodes": ["5B", "11B"], "basis": "research counts; hangar shares interpolated" },
+        { "model": "B-18", "researchType": "B-18", "rows": ["B-18"], "onHand": 33, "destroyed": 12, "damaged": 10, "hangar": { "destroyed": 3, "damaged": 2 }, "burnShare": 0.75, "unitCodes": ["5B", "11B"], "basis": "research counts; hangar shares interpolated" },
+        { "model": "A-20A", "researchType": "A-20A", "rows": ["A-20A"], "onHand": 12, "destroyed": 2, "damaged": 1, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 1, "unitCodes": ["58B"], "basis": "research" },
+        { "model": "B-24A", "researchType": "B-24A", "rows": ["B-24A"], "onHand": 1, "destroyed": 1, "damaged": 0, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 1, "firstAttack": true, "basis": "research (position an estimate)" }
+      ],
+      "unplaced": [{ "researchType": "C-33", "count": 2, "reason": "no parking position in the research" }, { "researchType": "other (A-12, P-26, B-12 hacks)", "count": 6, "reason": "no parking position in the research" }],
+      "attacks": [
+        { "id": "w1_dive", "t0": "07:55:30", "t1": "08:05", "share": 0.3, "passes": 3, "dir": 235, "speed": 80, "what": "Shokaku dive bombers: depot and hangar line, then strafing", "basis": "research" },
+        { "id": "w1_fighters", "t0": "08:07", "t1": "08:24", "share": 0.35, "passes": 6, "dir": 20, "speed": 90, "what": "Akagi and Kaga fighters strafing the parked bombers from the south and south-west", "basis": "research" },
+        { "id": "w2_level", "t0": "09:00", "t1": "09:02:40", "share": 0.2, "passes": 3, "dir": 319, "speed": 70, "what": "Zuikaku level bombers: pattern across the hangar line", "basis": "research" },
+        { "id": "w2_fighters", "t0": "09:04", "t1": "09:14", "share": 0.15, "passes": 3, "dir": 30, "speed": 90, "what": "Akagi and Kaga fighters, about three strafing passes", "basis": "research" }
+      ]
+    },
+    "bellows_field": {
+      "groups": [
+        { "model": "P-40", "researchType": "P-40B and P-40C", "rows": ["P-40B"], "onHand": 12, "flown": 2, "destroyed": 0, "damaged": 4, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0, "unitCodes": ["44P"], "basis": "research: the two destroyed P-40s are Whiteman's and Bishop's (flights of usair.js); four damaged on the line, one of them Christiansen's" },
+        { "model": "O-47B", "researchType": "O-47B", "rows": ["O-47B"], "onHand": 6, "destroyed": 0, "damaged": 1, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0, "unitCodes": ["86O"], "basis": "research" }
+      ],
+      "unplaced": [{ "researchType": "O-49", "count": 2, "damaged": 1, "reason": "no parking position in the research and no model" }],
+      "attacks": [
+        { "id": "w2_fighters", "t0": "09:04", "t1": "09:17", "share": 1, "passes": 5, "dir": 215, "speed": 90, "what": "Hiryu fighters, about fifteen minutes of strafing in threes", "basis": "research" }
+      ],
+      "named": [{ "model": "P-40", "index": 3, "name": "P-40 of 2nd Lt Hans C. Christiansen (killed climbing into the cockpit)", "fate": { "t": "09:04:20", "kind": "damaged" }, "basis": "research (which aircraft on the line: interpolated)" }]
+    },
+    "haleiwa_field": {
+      "groups": [
+        { "model": "P-40", "researchType": "P-40B", "rows": ["P-40B"], "onHand": 8, "flown": 3, "destroyed": 0, "damaged": 0, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0, "unitCodes": ["47P"], "basis": "research (count low confidence)" },
+        { "model": "P-36A", "researchType": "P-36A", "rows": ["P-36A"], "onHand": 6, "flown": 4, "destroyed": 0, "damaged": 0, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0, "unitCodes": ["47P"], "basis": "research (sources give 2 to 10)" }
+      ],
+      "attacks": []
+    },
+    "ford_island_nas": {
+      "groups": [
+        { "model": "PBY", "researchType": "PBY-3 and PBY-5", "rows": ["PBY"], "onHand": 29, "destroyed": 19, "damaged": 4, "hangar": { "destroyed": 3, "damaged": 1 }, "burnShare": 0.85, "unitCodes": ["21P", "22P", "23P"], "basis": "research: 19 PBYs destroyed; damaged 4 of the 7 'all types' and the hangar shares are interpolated" },
+        { "model": "OS2U", "researchType": "OS2U and SOC floatplanes", "rows": ["OS2U_SOC"], "alternate": "SOC", "onHand": 15, "destroyed": 5, "damaged": 2, "hangar": { "destroyed": 1, "damaged": 0 }, "burnShare": 0.8, "basis": "research count 15; the split of the 7 'other' destroyed (5 floatplanes, 2 utility) is interpolated" },
+        { "model": "J2F", "researchType": "J2F and JRS-1 utility aircraft", "rows": ["J2F_JRS"], "alternate": "JRS-1", "onHand": 19, "destroyed": 2, "damaged": 1, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0.5, "basis": "research count 19; losses interpolated" }
+      ],
+      "unplaced": [{ "researchType": "carrier types (F4F, SBD, TBD) in pool", "count": 7, "reason": "no parking position in the research" }],
+      "attacks": [
+        { "id": "w1_dive", "t0": "07:55:10", "t1": "07:59", "share": 0.55, "passes": 3, "dir": 235, "speed": 80, "what": "Shokaku dive bombers: seaplane ramp and Hangar 6; the PBYs on the apron burn", "basis": "research" },
+        { "id": "w1_fighters", "t0": "08:08", "t1": "08:24", "share": 0.3, "passes": 4, "dir": 320, "speed": 90, "what": "Kaga fighters low over the channel from Hickam", "basis": "research (low confidence)" },
+        { "id": "w2", "t0": "09:02:30", "t1": "09:10", "share": 0.15, "passes": 2, "dir": 323, "speed": 80, "what": "Shokaku level bombers beside Hangar 6 and more strafing", "basis": "research (low confidence)" }
+      ]
+    },
+    "kaneohe_nas": {
+      "groups": [
+        { "model": "PBY", "id": "apron", "researchType": "PBY-5", "rows": ["PBY-5"], "excludeRowIds": ["kaneohe_nas_pby_5_r4", "kaneohe_nas_pby_5_moored"], "extra": [{ "x": 20160, "z": -8270, "heading": 225, "note": "one boat on a seaplane ramp (research: 25 on the apron and ramps)", "basis": "interpolated" }], "onHand": 25, "destroyed": 19, "damaged": 6, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0.85, "unitCodes": ["11P", "12P", "14P"], "basis": "research: 27 destroyed and 6 damaged of 33; all four moored and all four in Hangar 1 destroyed, so 19 + 6 on the apron" },
+        { "model": "PBY", "id": "moored", "researchType": "PBY-5", "rowIds": ["kaneohe_nas_pby_5_moored"], "onHand": 4, "destroyed": 4, "damaged": 0, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 1, "firstAttack": true, "afloat": true, "unitCodes": ["12P"], "basis": "research: the four moored boats were strafed first and burned" },
+        { "model": "PBY", "id": "hangar1", "researchType": "PBY-5", "rows": [], "onHand": 4, "allHangared": true, "destroyed": 0, "damaged": 0, "hangar": { "destroyed": 4, "damaged": 0, "t": "08:57", "building": "Hangar 1" }, "burnShare": 1, "basis": "research: four inside Hangar 1, destroyed with it by the level bombers" }
+      ],
+      "researchTotals": { "onStation": 33, "destroyed": 27, "damaged": 6 },
+      "attacks": [
+        { "id": "w1_fighters", "t0": "07:48", "t1": "08:04", "share": 0.6, "passes": 8, "dir": 207, "speed": 90, "what": "Shokaku and Zuikaku fighters: the moored boats first, then the apron", "basis": "research" },
+        { "id": "w2_level", "t0": "08:56", "t1": "08:59:20", "share": 0.22, "passes": 2, "dir": 211, "speed": 70, "what": "Shokaku level bombers, two nine-plane formations", "basis": "research" },
+        { "id": "w2_fighters", "t0": "09:01", "t1": "09:14", "share": 0.18, "passes": 4, "dir": 120, "speed": 90, "what": "Soryu fighters (Iida) and one pass by Hiryu's", "basis": "research" }
+      ]
+    },
+    "ewa_mcas": {
+      "groups": [
+        { "model": "F4F-3", "researchType": "F4F-3", "rows": ["F4F-3"], "onHand": 11, "destroyed": 9, "damaged": 2, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0.9, "unitCodes": ["211"], "basis": "research" },
+        { "model": "SBD", "researchType": "SBD-1 and SBD-2", "rows": ["SBD-1"], "onHand": 23, "destroyed": 13, "damaged": 10, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0.9, "unitCodes": ["232"], "basis": "research: 18 scout bombers destroyed (split 13 SBD / 5 SB2U interpolated); all but one of the rest damaged" },
+        { "model": "SB2U-3", "researchType": "SB2U-3", "rows": ["SB2U-3"], "onHand": 8, "destroyed": 5, "damaged": 3, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0.9, "unitCodes": ["231"], "basis": "research (split interpolated)" },
+        { "model": "utility", "researchType": "utility (R3D-2, JRS-1, J2F-4, JO-2, SNJ-3)", "rows": ["utility"], "onHand": 6, "destroyed": 6, "damaged": 0, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0.8, "basis": "research" }
+      ],
+      "attacks": [
+        { "id": "w1_fighters", "t0": "07:55:30", "t1": "08:24", "share": 0.82, "passes": 14, "dir": 120, "speed": 90, "what": "Akagi and Kaga fighters, then Hiryu and Soryu: about 25 minutes of strafing along the rows until nearly every aircraft burned", "basis": "research" },
+        { "id": "w1_dive", "t0": "08:36", "t1": "08:58", "share": 0.12, "passes": 4, "dir": 250, "speed": 80, "what": "dive bombers leaving Pearl Harbor", "basis": "research (low confidence)" },
+        { "id": "w2", "t0": "09:12", "t1": "09:32", "share": 0.06, "passes": 3, "dir": 270, "speed": 85, "what": "third and lightest attack", "basis": "research (low confidence)" }
+      ]
+    },
+    "john_rodgers_airport": {
+      "groups": [
+        { "model": "light", "researchType": "light aircraft (Piper Cub, Aeronca, Interstate Cadet)", "rows": [], "line": { "lat": 21.3229, "lon": -157.9192, "axis": 78, "noseHeading": 348, "count": 9, "spacing": 13.5 }, "onHand": 15, "flown": 6, "destroyed": 0, "damaged": 0, "hangar": { "destroyed": 0, "damaged": 0 }, "burnShare": 0, "basis": "interpolated: research gives the count (15) but no parking; six were in the air (usair.js), nine stand in one line beside the DC-3's position" }
+      ],
+      "unplaced": [{ "researchType": "DC-3 (Hawaiian Airlines)", "count": 1, "damaged": 1, "reason": "no DC-3 model" }],
+      "attacks": []
+    }
+  },
+  "reserved": {
+    "comment": "Slots left empty for aircraft that fly (usair.js parks its Flight there until take-off): [base, row type, row number among the rows of that type, slot index]",
+    "us_p40_welch":    ["haleiwa_field", "P-40B", 0, 7],
+    "us_p40_taylor":   ["haleiwa_field", "P-40B", 0, 6],
+    "us_p40_dains":    ["haleiwa_field", "P-40B", 0, 5],
+    "us_p36_brown":    ["haleiwa_field", "P-36A", 0, 5],
+    "us_p36_rogers":   ["haleiwa_field", "P-36A", 0, 4],
+    "us_p36_webster":  ["haleiwa_field", "P-36A", 0, 3],
+    "us_p36_dains":    ["haleiwa_field", "P-36A", 0, 2],
+    "us_p36_sanders":  ["wheeler_field", "P-36A", 2, 9],
+    "us_p36_rasmussen":["wheeler_field", "P-36A", 2, 8],
+    "us_p36_thacker":  ["wheeler_field", "P-36A", 2, 7],
+    "us_p36_sterling": ["wheeler_field", "P-36A", 2, 6],
+    "us_p36_moore":    ["wheeler_field", "P-36A", 2, 5],
+    "us_p40_whiteman": ["bellows_field", "P-40B", 0, 11],
+    "us_p40_bishop":   ["bellows_field", "P-40B", 0, 10]
+  },
+  "fires": { "radiusPerSpan": 0.3, "rampS": [8, 25], "smoke": 0.95, "plumePerFuel": 90, "mooredBurnS": [480, 720], "comment": "burned aircraft: Fire kind 'aircraft' from fate.t + 1; duration from types[].burnS (hash between the bounds); interpolated" },
+  "aa": {
+    "comment": "Ground anti-aircraft fire beyond the ships (those come from the ships system). Each cluster becomes n AASites scattered within r metres (hash). activity = [[time, 0..1], ...]. Research: no AA guns were in place on any airfield; fire was small arms and machine guns taken from armouries and aircraft, almost nothing in the first minutes, heavy by the second wave.",
+    "clusters": [
+      { "id": "kaneohe_finn", "x": 20080, "z": -8430, "r": 0, "n": 1, "caliber": ".50", "rate": 7, "activity": [["08:00", 0], ["08:02", 0.7], ["08:06", 0.4], ["08:20", 0.05], ["08:55", 0.2], ["09:00", 1], ["09:15", 0.9], ["09:20", 0.3], ["10:15", 0]], "note": "Chief Aviation Ordnanceman John W. Finn's .50 calibre on an instruction stand on the open apron (Medal of Honor)", "basis": "research (vignette 08:00-10:15; the vignette coordinate lies 250 m north of the modelled apron, the gun is put on the apron)", "confidence": "medium" },
+      { "id": "kaneohe_guns", "x": 20020, "z": -8470, "r": 130, "n": 6, "caliber": ".30", "activity": [["07:52", 0], ["08:00", 0.25], ["08:06", 0.3], ["08:20", 0.03], ["08:55", 0.3], ["09:01", 0.9], ["09:15", 0.8], ["09:20", 0.1], ["09:40", 0]], "note": ".30 calibre guns from the PBYs on pipe stands and benches", "basis": "research", "confidence": "medium" },
+      { "id": "kaneohe_rifles", "x": 20060, "z": -8560, "r": 220, "n": 8, "caliber": "rifle", "activity": [["07:50", 0], ["07:56", 0.3], ["08:05", 0.4], ["08:20", 0.03], ["08:56", 0.5], ["09:15", 0.9], ["09:20", 0.1], ["09:40", 0]], "note": "rifles and automatic rifles from the armory", "basis": "research", "confidence": "medium" },
+      { "id": "hickam_parade", "lat": 21.3332, "lon": -157.9535, "r": 90, "n": 5, "caliber": ".30", "activity": [["08:00", 0], ["08:06", 0.3], ["08:25", 0.5], ["08:40", 0.1], ["08:58", 0.6], ["09:14", 1], ["09:30", 0]], "note": "machine guns set up on the parade ground", "basis": "research (vignette hickam_parade_ground_guns)", "confidence": "medium" },
+      { "id": "hickam_craters", "lat": 21.331, "lon": -157.9545, "r": 140, "n": 12, "caliber": ".50", "rate": 6, "activity": [["08:20", 0], ["08:45", 0.15], ["08:58", 0.7], ["09:02", 1], ["09:14", 1], ["09:20", 0.2], ["09:45", 0]], "note": "about twelve .50 calibre guns set in fresh bomb craters by TSgt Wilbur Hunt between the waves", "basis": "research", "confidence": "medium" },
+      { "id": "hickam_hangar_line", "x": 150, "z": 3500, "r": 260, "n": 4, "caliber": ".30", "activity": [["07:58", 0], ["08:04", 0.2], ["08:24", 0.5], ["08:40", 0.05], ["09:00", 0.6], ["09:14", 0.8], ["09:30", 0]], "note": "a .30 from the nose of a parked B-18, a gun on a hangar roof, guns on the baseball diamond", "basis": "research (positions interpolated)", "confidence": "low" },
+      { "id": "hickam_rifles", "x": 300, "z": 3600, "r": 420, "n": 10, "caliber": "rifle", "activity": [["07:57", 0], ["08:02", 0.3], ["08:24", 0.6], ["08:40", 0.05], ["09:00", 0.7], ["09:14", 1], ["09:30", 0]], "note": "rifles and pistols", "basis": "research", "confidence": "medium" },
+      { "id": "fort_kamehameha_small_arms", "lat": 21.3235, "lon": -157.9585, "r": 300, "n": 6, "caliber": ".30", "activity": [["08:00", 0], ["08:08", 0.6], ["08:25", 0.5], ["08:40", 0.1], ["09:00", 0.8], ["09:15", 0.8], ["09:45", 0]], "note": "coast artillerymen with small arms and machine guns; they hit Hirano's Zero, which crashed on the post at 08:10", "basis": "research", "confidence": "medium" },
+      { "id": "fort_kamehameha_3in", "lat": 21.3215, "lon": -157.9545, "r": 60, "n": 3, "caliber": "3in", "activity": [["08:30", 0], ["08:55", 0.5], ["09:05", 1], ["09:30", 0.7], ["09:50", 0]], "note": "3-inch anti-aircraft guns brought into action late", "basis": "research ('late'); times and battery position interpolated", "confidence": "low" },
+      { "id": "fort_weaver", "lat": 21.3185, "lon": -157.9825, "r": 200, "n": 5, "caliber": ".50", "rate": 6, "activity": [["08:05", 0], ["08:15", 0.4], ["08:35", 0.6], ["08:45", 0.1], ["09:00", 0.7], ["09:30", 0.6], ["09:50", 0]], "note": "Fort Weaver (west side of the entrance): machine guns; fire from here and from ships brought down Deacon's SBD at 08:31", "basis": "interpolated (brief; position and times estimated)", "confidence": "low" },
+      { "id": "camp_malakole", "lat": 21.3085, "lon": -158.1105, "r": 200, "n": 6, "caliber": ".50", "rate": 6, "activity": [["08:02", 0], ["08:08", 0.5], ["08:30", 0.6], ["08:50", 0.2], ["09:15", 0.5], ["09:35", 0.4], ["09:50", 0]], "note": "251st Coast Artillery at Camp Malakole near Barbers Point firing machine guns and rifles at aircraft passing to and from Ewa", "basis": "interpolated (recalled; not in the dossiers)", "confidence": "low" },
+      { "id": "ewa_small_arms", "x": -8930, "z": 4330, "r": 170, "n": 9, "caliber": "rifle", "activity": [["07:56", 0], ["07:59", 0.4], ["08:24", 0.7], ["08:34", 0.2], ["08:40", 0.7], ["09:00", 0.6], ["09:12", 0.7], ["09:33", 0.5], ["09:40", 0]], "note": "Marines standing in the open with rifles, pistols and Thompson guns", "basis": "research", "confidence": "medium" },
+      { "id": "ewa_sbd_rear_gun", "x": -8985, "z": 4165, "r": 0, "n": 1, "caliber": ".30", "activity": [["08:35", 0], ["08:37", 0.9], ["09:00", 0.7], ["09:10", 0.3], ["09:14", 0.9], ["09:30", 0.5], ["09:33", 0]], "note": "MTSgt Emil Peters and Pvt William Turner firing the rear gun of a parked SBD", "basis": "research (vignette 08:35-09:30; which aircraft: interpolated)", "confidence": "medium" },
+      { "id": "ewa_machine_guns", "x": -8960, "z": 4290, "r": 120, "n": 3, "caliber": ".30", "activity": [["08:10", 0], ["08:22", 0.4], ["08:36", 0.7], ["09:00", 0.5], ["09:12", 0.8], ["09:33", 0.5], ["09:40", 0]], "note": "machine guns dragged from damaged aircraft", "basis": "research", "confidence": "medium" },
+      { "id": "wheeler_guns", "x": -8380, "z": -12990, "r": 300, "n": 5, "caliber": ".30", "activity": [["08:00", 0], ["08:06", 0.3], ["08:12", 0.2], ["08:30", 0.05], ["09:19", 0.3], ["09:21", 1], ["09:25", 0.2], ["09:40", 0]], "note": "machine guns taken from the burning hangars and set on the apron and barracks", "basis": "research", "confidence": "medium" },
+      { "id": "wheeler_rifles", "x": -8300, "z": -13060, "r": 380, "n": 8, "caliber": "rifle", "activity": [["07:54", 0], ["08:00", 0.4], ["08:10", 0.5], ["08:20", 0.05], ["09:19", 0.3], ["09:21", 1], ["09:25", 0.1], ["09:40", 0]], "note": "rifles and pistols", "basis": "research", "confidence": "medium" },
+      { "id": "schofield_quads", "lat": 21.4965, "lon": -158.064, "r": 420, "n": 10, "caliber": ".30", "activity": [["07:56", 0], ["08:02", 0.4], ["08:10", 0.5], ["08:25", 0.1], ["09:00", 0.1], ["09:20", 0.8], ["09:25", 0.2], ["10:30", 0.05], ["10:44", 0.9], ["10:46", 0.9], ["10:50", 0]], "note": "rifles, automatic rifles and machine guns from the quadrangle roofs; at 10:45 they shoot down Dains's fighter (friendly fire)", "basis": "research (vignette 07:55-09:00; Dains from airfields.json)", "confidence": "medium" },
+      { "id": "bellows_o47_guns", "x": 25389, "z": -598, "r": 40, "n": 2, "caliber": ".30", "activity": [["09:04", 0], ["09:05", 0.9], ["09:17", 0.9], ["09:19", 0]], "note": "Pfc Raymond McBriarty and Pvt William Burt firing the rear-cockpit guns of parked O-47s", "basis": "research", "confidence": "medium" },
+      { "id": "bellows_rifles", "x": 25480, "z": -690, "r": 200, "n": 5, "caliber": "rifle", "activity": [["08:30", 0], ["08:30:30", 0.3], ["08:32", 0], ["09:04", 0], ["09:06", 0.8], ["09:17", 0.8], ["09:19", 0]], "note": "rifles and automatic rifles from the ground", "basis": "research", "confidence": "medium" },
+      { "id": "ford_ramp_guns", "x": -330, "z": 900, "r": 220, "n": 8, "caliber": ".30", "activity": [["07:57", 0], ["08:03", 0.3], ["08:10", 0.6], ["08:25", 0.6], ["08:40", 0.2], ["09:02", 0.9], ["09:20", 0.8], ["09:45", 0.5], ["09:50", 0]], "note": "aircraft machine guns on benches, vises and tripods on the ramp", "basis": "research", "confidence": "medium" },
+      { "id": "ford_rifles", "x": -200, "z": 500, "r": 500, "n": 8, "caliber": "rifle", "activity": [["07:57", 0], ["08:02", 0.4], ["08:25", 0.6], ["08:40", 0.2], ["09:02", 0.9], ["09:20", 0.8], ["09:50", 0]], "note": "sailors and Marines with rifles", "basis": "research", "confidence": "medium" },
+      { "id": "marine_barracks", "lat": 21.35, "lon": -157.95, "r": 110, "n": 8, "caliber": ".30", "activity": [["07:56", 0], ["08:02", 0.5], ["08:25", 0.7], ["08:40", 0.2], ["08:58", 0.8], ["09:20", 1], ["09:45", 0.4], ["10:00", 0]], "note": "Marines on the barracks parade ground with rifles and machine guns", "basis": "research (vignette marine_barracks_parade_ground)", "confidence": "medium" },
+      { "id": "marine_barracks_3in", "lat": 21.3497, "lon": -157.9494, "r": 30, "n": 2, "caliber": "3in", "activity": [["08:40", 0], ["08:58", 0.6], ["09:20", 1], ["09:45", 0.3], ["10:00", 0]], "note": "3-inch anti-aircraft guns emplaced on the parade ground during the lull", "basis": "interpolated (recalled)", "confidence": "low" },
+      { "id": "navy_yard_roofs", "lat": 21.352, "lon": -157.955, "r": 350, "n": 8, "caliber": ".50", "rate": 6, "activity": [["08:00", 0], ["08:10", 0.4], ["08:25", 0.6], ["08:40", 0.3], ["09:00", 0.9], ["09:20", 1], ["09:45", 0.4], ["10:00", 0]], "note": "machine guns on yard roofs and at the dry docks", "basis": "interpolated (brief)", "confidence": "low" },
+      { "id": "sand_island_3in", "lat": 21.3075, "lon": -157.886, "r": 60, "n": 3, "caliber": "3in", "activity": [["08:20", 0], ["08:35", 0.3], ["08:45", 0.1], ["09:00", 0.8], ["09:30", 0.8], ["09:50", 0]], "note": "Army 3-inch battery on Sand Island", "basis": "interpolated (recalled)", "confidence": "low" }
+    ]
+  },
+  "honolulu": {
+    "comment": "American anti-aircraft shells (mostly Navy 5-inch with fuzes unset or faulty) that came down in the city: about 40 explosions (research; one count gives 51 sites on Oahu). Four sites are named by the research; the others are scattered by hash inside the neighbourhoods the research lists. Impact kind 'bomb_ground', size 0.3 (a 5-inch shell bursts with about 3.3 kg of explosive).",
+    "total": 40, "size": 0.3, "seed": "honolulu_shells",
+    "windows": [{ "t0": "08:10", "t1": "08:35", "weight": 0.3 }, { "t0": "08:35", "t1": "08:58", "weight": 0.1 }, { "t0": "08:58", "t1": "09:50", "weight": 0.55 }, { "t0": "09:50", "t1": "10:30", "weight": 0.05 }],
+    "sites": [
+      { "id": "nuuanu_kukui", "name": "Nuuanu Avenue and Kukui Street", "lat": 21.3147, "lon": -157.8597, "t": "09:20", "surface": "building", "fire": { "minutes": 50, "radius": 9 }, "note": "restaurant and shops; about 12 killed", "basis": "research (time interpolated)", "confidence": "low" },
+      { "id": "judd_street", "name": "Judd Street", "lat": 21.3255, "lon": -157.8545, "t": "09:10", "surface": "ground", "fire": { "minutes": 12, "radius": 3 }, "note": "bursts beside a car of Navy Yard workers", "basis": "research (time interpolated)", "confidence": "low" },
+      { "id": "king_mccully", "name": "King and McCully Streets", "lat": 21.2946, "lon": -157.8327, "t": "09:15", "surface": "building", "fire": { "minutes": 165, "radius": 28 }, "note": "a block of wooden shops and houses burns until about noon", "basis": "research (vignette mccully_fire 09:15-12:00)", "confidence": "low" },
+      { "id": "washington_place", "name": "Washington Place", "lat": 21.309, "lon": -157.8573, "t": "08:25", "surface": "ground", "note": "near the governor's residence; a passer-by killed", "basis": "research (time interpolated)", "confidence": "medium" }
+    ],
+    "areas": [
+      { "name": "Iolani Palace grounds", "lat": 21.3068, "lon": -157.8587, "r": 250, "weight": 2 },
+      { "name": "Nuuanu", "lat": 21.3185, "lon": -157.856, "r": 500, "weight": 5 },
+      { "name": "Iwilei", "lat": 21.3165, "lon": -157.868, "r": 400, "weight": 4 },
+      { "name": "Liliha", "lat": 21.325, "lon": -157.862, "r": 450, "weight": 5 },
+      { "name": "Dowsett", "lat": 21.337, "lon": -157.848, "r": 450, "weight": 3 },
+      { "name": "McCully", "lat": 21.2935, "lon": -157.8315, "r": 450, "weight": 5 },
+      { "name": "Diamond Head", "lat": 21.268, "lon": -157.812, "r": 500, "weight": 2 },
+      { "name": "Kalihi", "lat": 21.334, "lon": -157.876, "r": 600, "weight": 4 },
+      { "name": "downtown", "lat": 21.3105, "lon": -157.862, "r": 450, "weight": 6 }
+    ],
+    "areasBasis": "names from research/people.json (honolulu_struck_by_american_shells); centres are estimates, low confidence; Kalihi and downtown added (interpolated)"
+  },
+  "sea": {
+    "ward": {
+      "ship": "ward", "tFirstShot": "06:45:00", "tSecondShot": "06:45:07",
+      "gun1": [0, 6.5, -31], "gun3": [4.2, 6.8, -4],
+      "subOffset": [42, 0.6, -6], "firstShotOver": 260,
+      "depthCharges": { "t0": "06:45:13", "n": 4, "intervalS": 2.5, "depth": 30 },
+      "second": { "t0": "07:05:00", "n": 5, "intervalS": 4, "depth": 30, "note": "sonar contact; black oil bubble 300 yards astern at 07:06" },
+      "note": "No. 1 gun at about 100 yards, over the conning tower; No. 3 gun at 50 yards or less, a hit at the waterline of the conning tower; four depth charges as she passes over. Position: the ships system's track of Ward (research 21.25 N 157.975 W).",
+      "basis": "research (seconds interpolated; gun positions in model space estimated)", "confidence": "high"
+    },
+    "helm": {
+      "ship": "helm", "t0": "08:20:00", "rounds": 7, "intervalS": 5, "gun": [0, 7.5, -36], "range": 900, "relBearing": 78, "scatter": 60,
+      "note": "Helm sights a midget submarine (Ha-19) on Tripod Reef to the right of the channel at 08:17 and opens fire at 08:20; no hits; the submarine slides off the reef and submerges.",
+      "basis": "research (number of rounds and the point on the reef interpolated)", "confidence": "medium"
+    },
+    "monaghan": {
+      "ship": "monaghan", "tRam": "08:43:05", "ramPoint": [-1196, -231],
+      "subTrack": [["08:36:00", -1180, 170], ["08:40:00", -1190, -40], ["08:43:05", -1196, -231]],
+      "curtiss": { "ship": "curtiss", "t0": "08:37:20", "rounds": 6, "intervalS": 12, "gun": [6, 12, 30], "hitRound": 3, "caliber": "5in" },
+      "medusa": { "ship": "medusa", "t0": "08:37:50", "rounds": 5, "intervalS": 14, "gun": [4, 10, 20], "caliber": "5in" },
+      "monaghanGun": { "t0": "08:41:30", "rounds": 2, "intervalS": 20, "gun": [0, 7.5, -36], "caliber": "5in", "note": "one round over the submarine hits a derrick barge" },
+      "torpedoes": [
+        { "t": "08:40:10", "x": -1560, "z": -1560, "what": "the midget's first torpedo misses Curtiss and explodes against a dock at Pearl City", "search": 500 },
+        { "t": "08:42:30", "x": -640, "z": -330, "what": "the second passes Monaghan and explodes on the Ford Island shore", "search": 300 }
+      ],
+      "depthCharges": { "t0": "08:43:25", "n": 2, "intervalS": 4, "depth": 9, "note": "two depth charges set shallow explode 50 to 100 yards astern and lift her stern" },
+      "note": "Monaghan rams the midget submarine a glancing blow north-west of Ford Island about 08:43 and depth-charges it. The ramming itself is in the ships system's damage timeline (hit_monaghan_1).",
+      "basis": "research; the submarine's track before the ramming and the torpedo end points are interpolated", "confidence": "medium"
+    }
+  }
+}

@@ -37,6 +37,10 @@ export function checkFlight(f, o = {}) {
     const kind = f.segKindAt(tc), phase = f.phaseAt(tc);
     const air = !!AIR[kind] || (kind === 'attach' && _p.y - ground(_p.x, _p.z) > 30);
     const speed = _v.length(), sh = Math.hypot(_v.x, _v.z), gam = Math.atan2(_v.y, Math.max(sh, 1e-3)) / DEG;
+    // stall margins are judged on airspeed: ground speed corrected for the plan wind, plus the extra wind over deck a
+    // carrier take-off declared for its launch position (fading out as the aircraft leaves the ship)
+    const wb = f.wodBoost && tc >= f.wodBoost.t0 && tc < f.wodBoost.t1 ? f.wodBoost.dv * (1 - (tc - f.wodBoost.t0) / (f.wodBoost.t1 - f.wodBoost.t0)) : 0;
+    const aspd = (f.wind ? Math.hypot(_v.x - f.wind.x, _v.y, _v.z - f.wind.z) : speed) + wb;
     f.state(tc, state);
     st.samples++;
     if (air) {
@@ -60,8 +64,8 @@ export function checkFlight(f, o = {}) {
         } else fastSince = null;
         if (fastSince != null && tc - fastSince >= 4) flag(speed > vMaxL * 1.25 ? 'error' : 'warning', 'too_fast', tc, speed, `${(speed / KT).toFixed(0)} kn in level flight; maximum with ${load || 'no load'} is ${(vMaxL / KT).toFixed(0)} kn`);
         if (phase !== 'takeoff' && phase !== 'landing' && phase !== 'deck') {
-          if (speed < vS * 0.8) flag('error', 'stall', tc, speed, `${(speed / KT).toFixed(0)} kn is below the stall (${(vS / KT).toFixed(0)} kn)`);
-          else if (speed < vS * 1.02) flag('warning', 'slow', tc, speed, `${(speed / KT).toFixed(0)} kn is at the stall (${(vS / KT).toFixed(0)} kn)`);
+          if (aspd < vS * 0.8) flag('error', 'stall', tc, speed, `${(speed / KT).toFixed(0)} kn is below the stall (${(vS / KT).toFixed(0)} kn)`);
+          else if (aspd < vS * 1.02) flag('warning', 'slow', tc, speed, `${(speed / KT).toFixed(0)} kn is at the stall (${(vS / KT).toFixed(0)} kn)`);
         }
         if (n > P.gMax * 1.12) flag('error', 'over_g', tc, n, `${n.toFixed(1)} g exceeds the limit load factor ${P.gMax}`);
         // demanded lift beyond what the wing gives at this speed

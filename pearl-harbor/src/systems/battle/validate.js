@@ -155,6 +155,7 @@ export function validatePlan(plan, app, o = {}) {
     if (im.ordnanceId) {
       const x = plan.ordnanceById.get(im.ordnanceId);
       if (!x) add('error', 'impact_ordnance', im.id, im.t, `ordnance ${im.ordnanceId} is not in the plan`);
+      else if (im.kind === 'magazine_explosion') { /* a consequence of the weapon, seconds later and deeper in the ship: linked, not co-located */ }
       else if (Math.abs(x.t1 - im.t) > 0.05 || Math.hypot(x.p1[0] - im.pos[0], x.p1[1] - im.pos[1], x.p1[2] - im.pos[2]) > 1.5) add('error', 'impact_mismatch', im.id, im.t, `impact is not where / when ${im.ordnanceId} ends`);
     } else if (NEEDS_ORD[im.kind]) add('warning', 'impact_without_ordnance', im.id, im.t, `${im.kind} on ${im.targetId || 'nothing'} has no ordnance (nothing is seen to arrive)`);
     const tgt = ent(im.targetId);

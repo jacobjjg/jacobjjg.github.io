@@ -501,7 +501,13 @@ export class FlightBuilder {
           // the length of a dog-leg is not continuous in its offset (a turn can flip into a full circle):
           // accept it only when it really is about the length wanted, otherwise fly the direct path slowly
           if (bestLeg && bestLeg.len <= want * 1.25 && bestLeg.len / dt <= vmax) { pl = bestLeg; if (!o.quiet) this._note(`dog-leg inserted to absorb ${(dt - best.len / vmin).toFixed(0)} s`); }
-          else this._problem('warning', 'early', `arrives ${(dt - pl.len / vmin).toFixed(0)} s early for its next manoeuvre and has to fly at ${(vReq / KT).toFixed(0)} kn (minimum ${(vmin / KT).toFixed(0)} kn): give it more to do or a later time`);
+          else if (E / (2 * Math.PI) >= perf.turnRadius(vT, Math.min(45, perf.maxBankAt(type, load, vT)))) {
+            // no dog-leg fits, but the spare distance is one orbit tighter than the standard one
+            const Rh = E / (2 * Math.PI), hp = new Planar(c.x, c.z, c.hdg).arc(Rh, dir, 360);
+            for (const e of pl.els) { if (e.R) hp.arc(e.R, e.dir, (e.len / e.R) / DEG); else hp.line(e.len); }
+            pl = hp; holds = 1;
+            if (!o.quiet) this._note(`hold: one orbit of radius ${Rh.toFixed(0)} m inserted to absorb ${(E / vT).toFixed(0)} s`);
+          } else this._problem('warning', 'early', `arrives ${(dt - pl.len / vmin).toFixed(0)} s early for its next manoeuvre and has to fly at ${(vReq / KT).toFixed(0)} kn (minimum ${(vmin / KT).toFixed(0)} kn): give it more to do or a later time`);
         }
       }
     }
@@ -522,12 +528,12 @@ export class FlightBuilder {
   /**
    * Earliest time at which a moving state (formation slot, groove entry ...) can be reached from the cursor.
    * @param {function} stateFn  t -> { x, z, y, hdg?, v? }
-   * @param {object} [o] speed (catch-up speed), margin (factor, default 1.03), start (earliest time)
+   * @param {object} [o] speed (catch-up speed), margin (factor, default 1.03), start (earliest time), bank (deg, default the type's standard bank)
    */
   _asap(stateFn, o = {}) {
     const c = this.c;
     const vC = o.speed || Math.min(this.vMax() * 0.92, this.vCruise() * 1.3);
-    const R = perf.turnRadius(vC, this.P.bankStd);
+    const R = perf.turnRadius(vC, o.bank || this.P.bankStd);
     const climb = perf.climbRate(this.type, this.load, c.y), margin = o.margin || 1.03;
     const need = (t) => {
       const s = stateFn(t);
@@ -745,11 +751,13 @@ export class FlightBuilder {
   }
   /**
    * Fly the leader's own path `delay` seconds behind (attack streams in line astern).
-   * @param {object} o  until (time, required), from, lateral (m, + right), vertical (m), bob
+   * @param {object} o  until (time, required), from, lateral (m, + right), vertical (m), bob, joinSpeed.
+   *   delay, lateral and vertical may be functions of t (see TrailSeg): e.g. a delay growing from 2 s to 90 s stretches a formation into a stream.
    */
   trail(leader, delay, o = {}) {
     if (!leader || !leader.frameAt) throw new Error(`[battle] ${this.f.id}: trail needs a built leader Flight`);
-    const until = T(o.until != null ? o.until : leader.t1 + delay);
+    const dAt = (t) => (typeof delay === 'function' ? delay(t) : delay);
+    const until = T(o.until != null ? o.until : leader.t1 + dAt(leader.t1));
     const seg = new TrailSeg(leader, { t0: 0, t1: until, delay, lateral: o.lateral || 0, vertical: o.vertical || 0, bob: o.bob, seed: hashString(this.f.id) });
     let from;
     if (!this.c) {
@@ -758,7 +766,7 @@ export class FlightBuilder {
       this.f._phase.set(from, o.phase || 'cruise');
       this.f._gear.key(from, this.P.gear === 'retract' ? 0 : 1);
     } else {
-      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: o.joinSpeed, start: leader.t0 + delay });
+      from = o.from != null ? T(o.from) : this._asap((t) => this._joinState(seg, t), { speed: o.joinSpeed, start: leader.t0 + dAt(leader.t0) });
       if (from > until - 0.5) { this._problem('warning', 'join', `cannot fall into trail behind ${leader.id} before ${until.toFixed(0)}`); return this; }
       this._connect(this._joinState(seg, from), { speed: o.joinSpeed, quiet: true });
     }
@@ -809,7 +817,7 @@ export class FlightBuilder {
    * pitching deck; the wind over deck (ship speed + the plan wind along the deck) shortens the run.
    * @param {string|object} ship
    * @param {number|string} tRelease   brakes off
-   * @param {object} [o]  run (m: force the length of the deck run), liftoffSpeed (m/s airspeed), duration (s of climb-out, default 22),
+   * @param {object} [o]  run (m: force the length of the deck run), liftoffSpeed (m/s airspeed), duration (s of climb-out, default 22), wod (m/s: override the wind over deck),
    *                      turn (deg, + right: clearing turn after lift-off), turnAfter (s), lineUp (x in model space to converge on; default: 40 % toward the centreline)
    */
   carrierTakeoff(ship, tRelease, o = {}) {
@@ -819,6 +827,7 @@ export class FlightBuilder {
     c.deckSeg.t1 = tR;
     const deck = this.kit.deckOf(E), spot = c.spot, cg = P.cgHeight;
     const w = this._wod(E, tR);
+    if (o.wod != null) { this.f.wodBoost = { t0: tR, t1: tR + 90, dv: o.wod - w.wod }; w.headwind += o.wod - w.wod; w.wod = o.wod; }   // local wind at the launch position (the plan wind is the trade over Oahu)
     const dr = perf.deckRun(this.type, this.load, w.wod);
     let vd = o.liftoffSpeed ? Math.max(5, o.liftoffSpeed - w.wod) : dr.deckSpeed;
     let acc = dr.accel, run = o.run || (vd * vd) / (2 * acc);

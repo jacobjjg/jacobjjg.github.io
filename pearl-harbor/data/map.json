@@ -1,0 +1,4667 @@
+{
+ "meta": {
+  "title": "Strategic map dataset (map system)",
+  "builtBy": "tools/map-build.mjs",
+  "derivedFrom": [
+   "research/kido_butai.json",
+   "research/airfields.json (carriers)",
+   "research/chronology.json (simultaneousOps)",
+   "research/wave1.json",
+   "research/wave2.json"
+  ],
+  "conventions": "t = sim seconds after 1941-12-07 00:00 Hawaii time (HST = UTC-10:30); lat / lon decimal degrees, east positive; distances nautical miles unless a field says Mi (statute).",
+  "researchStatus": "The research dossiers are first drafts that were not independently fact-checked; confidence levels are theirs."
+ },
+ "places": [
+  {
+   "id": "tokyo",
+   "name": "Tokyo",
+   "lat": 35.68,
+   "lon": 139.77,
+   "kind": "city",
+   "sets": [
+    "core",
+    "asia",
+    "ops"
+   ]
+  },
+  {
+   "id": "hitokappu",
+   "name": "Hitokappu Bay",
+   "lat": 44.95,
+   "lon": 147.68,
+   "kind": "base",
+   "sets": [
+    "core",
+    "voyage"
+   ],
+   "basis": "research/kido_butai.json voyage[0] (bay position approximate)"
+  },
+  {
+   "id": "pearl",
+   "name": "Pearl Harbor",
+   "lat": 21.3639,
+   "lon": -157.9603,
+   "kind": "base",
+   "sets": [
+    "core",
+    "voyage"
+   ]
+  },
+  {
+   "id": "midway",
+   "name": "Midway",
+   "lat": 28.21,
+   "lon": -177.37,
+   "kind": "island",
+   "sets": [
+    "core",
+    "voyage"
+   ]
+  },
+  {
+   "id": "wake",
+   "name": "Wake",
+   "lat": 19.28,
+   "lon": 166.65,
+   "kind": "island",
+   "sets": [
+    "core"
+   ]
+  },
+  {
+   "id": "guam",
+   "name": "Guam",
+   "lat": 13.44,
+   "lon": 144.66,
+   "kind": "island",
+   "sets": [
+    "core",
+    "asia"
+   ]
+  },
+  {
+   "id": "manila",
+   "name": "Manila",
+   "lat": 14.6,
+   "lon": 120.98,
+   "kind": "city",
+   "sets": [
+    "core",
+    "asia"
+   ]
+  },
+  {
+   "id": "hongkong",
+   "name": "Hong Kong",
+   "lat": 22.33,
+   "lon": 114.19,
+   "kind": "city",
+   "sets": [
+    "core",
+    "asia"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "singapore",
+   "name": "Singapore",
+   "lat": 1.29,
+   "lon": 103.85,
+   "kind": "city",
+   "sets": [
+    "core",
+    "asia"
+   ]
+  },
+  {
+   "id": "kotabharu",
+   "name": "Kota Bharu",
+   "lat": 6.17,
+   "lon": 102.31,
+   "kind": "city",
+   "sets": [
+    "malaya"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "sanfrancisco",
+   "name": "San Francisco",
+   "lat": 37.77,
+   "lon": -122.42,
+   "kind": "city",
+   "sets": [
+    "core"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "sandiego",
+   "name": "San Diego",
+   "lat": 32.71,
+   "lon": -117.19,
+   "kind": "city",
+   "sets": [
+    "core"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "hashirajima",
+   "name": "Hashirajima",
+   "lat": 34,
+   "lon": 132.4,
+   "kind": "base",
+   "sets": [
+    "aftermath"
+   ],
+   "align": "right"
+  },
+  {
+   "id": "shanghai",
+   "name": "Shanghai",
+   "lat": 31.24,
+   "lon": 121.49,
+   "kind": "city",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "peking",
+   "name": "Peking",
+   "lat": 39.9,
+   "lon": 116.4,
+   "kind": "city",
+   "sets": [
+    "asia"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "nanking",
+   "name": "Nanking",
+   "lat": 32.06,
+   "lon": 118.78,
+   "kind": "city",
+   "sets": [
+    "asia"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "chungking",
+   "name": "Chungking",
+   "lat": 29.56,
+   "lon": 106.55,
+   "kind": "city",
+   "sets": [
+    "asia"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "saigon",
+   "name": "Saigon",
+   "lat": 10.78,
+   "lon": 106.7,
+   "kind": "city",
+   "sets": [
+    "asia"
+   ],
+   "align": "left"
+  },
+  {
+   "id": "dutchharbor",
+   "name": "Dutch Harbor",
+   "lat": 53.89,
+   "lon": -166.54,
+   "kind": "base",
+   "sets": [
+    "voyage"
+   ]
+  },
+  {
+   "id": "truk",
+   "name": "Truk",
+   "lat": 7.42,
+   "lon": 151.78,
+   "kind": "base",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "oahu",
+   "name": "OAHU",
+   "lat": 21.47,
+   "lon": -157.98,
+   "kind": "note",
+   "sets": [
+    "hawaii"
+   ],
+   "dx": 34,
+   "dy": -6,
+   "align": "left"
+  },
+  {
+   "id": "kauai",
+   "name": "Kauai",
+   "lat": 22.07,
+   "lon": -159.52,
+   "kind": "note",
+   "sets": [
+    "hawaii"
+   ],
+   "dy": 20,
+   "align": "center"
+  },
+  {
+   "id": "maui",
+   "name": "Maui",
+   "lat": 20.8,
+   "lon": -156.33,
+   "kind": "note",
+   "sets": [
+    "hawaii"
+   ],
+   "dy": 20,
+   "align": "center"
+  },
+  {
+   "id": "hawaii_island",
+   "name": "Hawaii",
+   "lat": 19.6,
+   "lon": -155.5,
+   "kind": "note",
+   "sets": [
+    "hawaii"
+   ],
+   "align": "center",
+   "dy": 0
+  },
+  {
+   "id": "r_japan",
+   "name": "JAPAN",
+   "lat": 36.6,
+   "lon": 138.6,
+   "kind": "region",
+   "sets": [
+    "asia",
+    "core",
+    "ops"
+   ],
+   "dy": -16
+  },
+  {
+   "id": "r_korea",
+   "name": "KOREA",
+   "lat": 38.4,
+   "lon": 127.2,
+   "kind": "region",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "r_manchukuo",
+   "name": "MANCHUKUO",
+   "lat": 45.6,
+   "lon": 126,
+   "kind": "region",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "r_china",
+   "name": "CHINA",
+   "lat": 33.5,
+   "lon": 108.5,
+   "kind": "region",
+   "sets": [
+    "asia",
+    "core",
+    "ops"
+   ]
+  },
+  {
+   "id": "r_ussr",
+   "name": "U . S . S . R .",
+   "lat": 58.5,
+   "lon": 128,
+   "kind": "region",
+   "sets": [
+    "asia",
+    "core"
+   ]
+  },
+  {
+   "id": "r_formosa",
+   "name": "FORMOSA",
+   "lat": 23.7,
+   "lon": 121,
+   "kind": "region",
+   "sets": [
+    "asia"
+   ],
+   "align": "right",
+   "dx": -8
+  },
+  {
+   "id": "r_indochina",
+   "name": "FRENCH INDOCHINA",
+   "lat": 15.4,
+   "lon": 106.3,
+   "kind": "region",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "r_thailand",
+   "name": "THAILAND",
+   "lat": 17.2,
+   "lon": 101,
+   "kind": "region",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "r_philippines",
+   "name": "PHILIPPINES",
+   "lat": 13.4,
+   "lon": 126.3,
+   "kind": "region",
+   "sets": [
+    "asia",
+    "ops"
+   ],
+   "sub": "(U.S.)",
+   "align": "left"
+  },
+  {
+   "id": "r_malaya",
+   "name": "MALAYA",
+   "lat": 4.3,
+   "lon": 102,
+   "kind": "region",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "r_nei",
+   "name": "NETHERLANDS EAST INDIES",
+   "lat": -3.8,
+   "lon": 118,
+   "kind": "region",
+   "sets": [
+    "asia",
+    "ops"
+   ]
+  },
+  {
+   "id": "r_mandates",
+   "name": "JAPANESE MANDATE",
+   "lat": 9.2,
+   "lon": 153.5,
+   "kind": "region",
+   "sets": [
+    "asia",
+    "mandates",
+    "ops"
+   ]
+  },
+  {
+   "id": "r_kurils",
+   "name": "Kuril Is.",
+   "lat": 47.3,
+   "lon": 152.6,
+   "kind": "note",
+   "sets": [
+    "voyage",
+    "asia"
+   ],
+   "align": "left",
+   "dx": 10
+  },
+  {
+   "id": "r_aleutians",
+   "name": "Aleutian Is.",
+   "lat": 51.6,
+   "lon": -176.5,
+   "kind": "note",
+   "sets": [
+    "voyage",
+    "core"
+   ],
+   "dy": 16,
+   "align": "center"
+  },
+  {
+   "id": "r_hawaii",
+   "name": "HAWAIIAN IS.",
+   "lat": 20.6,
+   "lon": -156.4,
+   "kind": "region",
+   "sets": [
+    "core",
+    "ops"
+   ],
+   "dy": 20,
+   "align": "left",
+   "dx": 4
+  },
+  {
+   "id": "r_alaska",
+   "name": "ALASKA",
+   "lat": 64,
+   "lon": -152,
+   "kind": "region",
+   "sets": [
+    "core"
+   ]
+  },
+  {
+   "id": "r_usa",
+   "name": "UNITED STATES",
+   "lat": 41,
+   "lon": -113,
+   "kind": "region",
+   "sets": [
+    "core"
+   ]
+  },
+  {
+   "id": "r_canada",
+   "name": "CANADA",
+   "lat": 57,
+   "lon": -120,
+   "kind": "region",
+   "sets": [
+    "core"
+   ]
+  },
+  {
+   "id": "s_pacific",
+   "name": "P A C I F I C     O C E A N",
+   "lat": 31.5,
+   "lon": -143,
+   "kind": "sea",
+   "sets": [
+    "core",
+    "voyage"
+   ]
+  },
+  {
+   "id": "s_pacific_w",
+   "name": "P A C I F I C     O C E A N",
+   "lat": 27,
+   "lon": 168,
+   "kind": "sea",
+   "sets": [
+    "ops"
+   ]
+  },
+  {
+   "id": "s_japan",
+   "name": "Sea of Japan",
+   "lat": 40.2,
+   "lon": 134.6,
+   "kind": "sea",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "s_okhotsk",
+   "name": "Sea of Okhotsk",
+   "lat": 54.5,
+   "lon": 149,
+   "kind": "sea",
+   "sets": [
+    "asia",
+    "voyage"
+   ]
+  },
+  {
+   "id": "s_bering",
+   "name": "Bering Sea",
+   "lat": 57.5,
+   "lon": -178,
+   "kind": "sea",
+   "sets": [
+    "core",
+    "voyage"
+   ]
+  },
+  {
+   "id": "s_echina",
+   "name": "East China Sea",
+   "lat": 28.6,
+   "lon": 125.2,
+   "kind": "sea",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "s_schina",
+   "name": "South China Sea",
+   "lat": 13.5,
+   "lon": 114.2,
+   "kind": "sea",
+   "sets": [
+    "asia"
+   ]
+  },
+  {
+   "id": "s_philippine",
+   "name": "Philippine Sea",
+   "lat": 19.5,
+   "lon": 132.5,
+   "kind": "sea",
+   "sets": [
+    "asia"
+   ]
+  }
+ ],
+ "territory": {
+  "note": "Generalised from standard historical atlases; front lines in China were never continuous - the areas mark the zones Japan held or dominated in late 1941, not every county. Modern coastlines and borders.",
+  "tint": "#a8402f",
+  "stages": [
+   {
+    "id": "empire",
+    "title": "Empire of Japan before 1931",
+    "years": "1895-1920"
+   },
+   {
+    "id": "manchuria",
+    "title": "Manchuria seized; Manchukuo proclaimed",
+    "years": "1931-1933"
+   },
+   {
+    "id": "china",
+    "title": "War in China: the north, the Yangtze, the ports",
+    "years": "1937-1941"
+   },
+   {
+    "id": "indochina",
+    "title": "French Indochina occupied",
+    "years": "1940-1941"
+   }
+  ],
+  "areas": [
+   {
+    "id": "japan",
+    "stage": 0,
+    "type": "country",
+    "country": "jpn",
+    "name": "Japan",
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "korea_n",
+    "stage": 0,
+    "type": "country",
+    "country": "prk",
+    "name": "Korea (Chosen), annexed 1910",
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "korea_s",
+    "stage": 0,
+    "type": "country",
+    "country": "kor",
+    "name": "Korea (Chosen), annexed 1910",
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "formosa",
+    "stage": 0,
+    "type": "country",
+    "country": "twn",
+    "name": "Formosa (Taiwan), ceded 1895",
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "karafuto",
+    "stage": 0,
+    "type": "clip",
+    "country": "rus",
+    "name": "Karafuto (Sakhalin south of 50 N), 1905",
+    "poly": [
+     [
+      141,
+      45.5
+     ],
+     [
+      141,
+      50
+     ],
+     [
+      145.5,
+      50
+     ],
+     [
+      145.5,
+      45.5
+     ]
+    ],
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "kurils",
+    "stage": 0,
+    "type": "clip",
+    "country": "rus",
+    "name": "Kuril Islands (Chishima), 1875",
+    "poly": [
+     [
+      145.2,
+      43.3
+     ],
+     [
+      146.5,
+      43.2
+     ],
+     [
+      157.2,
+      50
+     ],
+     [
+      157.2,
+      50.83
+     ],
+     [
+      155,
+      50.83
+     ],
+     [
+      145.2,
+      44.6
+     ]
+    ],
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "kwantung",
+    "stage": 0,
+    "type": "clip",
+    "country": "chn",
+    "name": "Kwantung Leased Territory (Port Arthur, Dairen), 1905",
+    "poly": [
+     [
+      120.9,
+      38.6
+     ],
+     [
+      120.9,
+      39.45
+     ],
+     [
+      122.6,
+      39.45
+     ],
+     [
+      122.6,
+      38.6
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "medium"
+   },
+   {
+    "id": "mandates",
+    "stage": 0,
+    "type": "sea",
+    "name": "Mandated islands: Marianas (less Guam), Carolines, Marshalls - held since 1914, League mandate 1920",
+    "poly": [
+     [
+      131,
+      2
+     ],
+     [
+      131,
+      10.5
+     ],
+     [
+      142.5,
+      21.5
+     ],
+     [
+      147,
+      21.5
+     ],
+     [
+      160,
+      16.5
+     ],
+     [
+      173,
+      15
+     ],
+     [
+      173,
+      2
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "medium",
+    "note": "Schematic envelope of the island groups, not a legal boundary. Guam (U.S.) lies inside it."
+   },
+   {
+    "id": "manchukuo",
+    "stage": 1,
+    "type": "clip",
+    "country": "chn",
+    "name": "Manchukuo (with Jehol, 1933)",
+    "poly": [
+     [
+      121.3,
+      38.4
+     ],
+     [
+      119.4,
+      39.9
+     ],
+     [
+      117,
+      42.2
+     ],
+     [
+      115.5,
+      47
+     ],
+     [
+      118,
+      54.5
+     ],
+     [
+      140,
+      54.5
+     ],
+     [
+      140,
+      38.4
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "low",
+    "note": "Western boundary generalised; drawn on modern borders."
+   },
+   {
+    "id": "mengjiang",
+    "stage": 2,
+    "type": "clip",
+    "country": "chn",
+    "name": "Inner Mongolia (Mengjiang), 1937-39",
+    "poly": [
+     [
+      109.5,
+      39.4
+     ],
+     [
+      110.5,
+      42.6
+     ],
+     [
+      116.2,
+      45.8
+     ],
+     [
+      117.9,
+      42.5
+     ],
+     [
+      116.2,
+      39.4
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "id": "north_china",
+    "stage": 2,
+    "type": "clip",
+    "country": "chn",
+    "name": "North China, occupied 1937-38",
+    "poly": [
+     [
+      110.6,
+      34
+     ],
+     [
+      110.8,
+      38.6
+     ],
+     [
+      112.2,
+      40.4
+     ],
+     [
+      117.6,
+      42.8
+     ],
+     [
+      120.1,
+      40.4
+     ],
+     [
+      123,
+      37.6
+     ],
+     [
+      121,
+      34
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "id": "yangtze",
+    "stage": 2,
+    "type": "clip",
+    "country": "chn",
+    "name": "Lower and middle Yangtze, occupied 1937-40",
+    "poly": [
+     [
+      113.4,
+      35
+     ],
+     [
+      121.6,
+      35
+     ],
+     [
+      122.6,
+      31
+     ],
+     [
+      122.2,
+      29.6
+     ],
+     [
+      120,
+      29.3
+     ],
+     [
+      115.4,
+      28.3
+     ],
+     [
+      112.6,
+      29.1
+     ],
+     [
+      111,
+      30.6
+     ],
+     [
+      112,
+      32.6
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "id": "canton",
+    "stage": 2,
+    "type": "clip",
+    "country": "chn",
+    "name": "Canton and the Pearl River delta, 1938",
+    "poly": [
+     [
+      112.6,
+      21.6
+     ],
+     [
+      112.4,
+      23.5
+     ],
+     [
+      113.6,
+      23.9
+     ],
+     [
+      114.6,
+      23.2
+     ],
+     [
+      114.5,
+      22.2
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "id": "swatow_amoy",
+    "stage": 2,
+    "type": "clip",
+    "country": "chn",
+    "name": "Amoy and Swatow, 1938-39",
+    "poly": [
+     [
+      116.3,
+      23.1
+     ],
+     [
+      116.5,
+      23.75
+     ],
+     [
+      117.9,
+      24.75
+     ],
+     [
+      118.4,
+      24.3
+     ],
+     [
+      117,
+      23.1
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "id": "hainan",
+    "stage": 2,
+    "type": "clip",
+    "country": "chn",
+    "name": "Hainan, 1939",
+    "poly": [
+     [
+      108.3,
+      17.9
+     ],
+     [
+      108.3,
+      20.4
+     ],
+     [
+      111.3,
+      20.4
+     ],
+     [
+      111.3,
+      17.9
+     ]
+    ],
+    "basis": "general reference",
+    "confidence": "medium"
+   },
+   {
+    "id": "indochina_v",
+    "stage": 3,
+    "type": "country",
+    "country": "vnm",
+    "name": "French Indochina (north 1940, south July 1941)",
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "indochina_l",
+    "stage": 3,
+    "type": "country",
+    "country": "lao",
+    "name": "French Indochina",
+    "basis": "general reference",
+    "confidence": "high"
+   },
+   {
+    "id": "indochina_c",
+    "stage": 3,
+    "type": "country",
+    "country": "khm",
+    "name": "French Indochina",
+    "basis": "general reference",
+    "confidence": "high"
+   }
+  ],
+  "labels": [
+   {
+    "stage": 0,
+    "text": "Formosa 1895",
+    "lat": 21.6,
+    "lon": 123.4,
+    "align": "left"
+   },
+   {
+    "stage": 0,
+    "text": "Korea 1910",
+    "lat": 36.4,
+    "lon": 130.6,
+    "align": "left"
+   },
+   {
+    "stage": 0,
+    "text": "Karafuto 1905",
+    "lat": 47.2,
+    "lon": 143.6,
+    "align": "left",
+    "dx": 8
+   },
+   {
+    "stage": 0,
+    "text": "Mandated islands 1914",
+    "lat": 4.6,
+    "lon": 153.5,
+    "align": "center"
+   },
+   {
+    "stage": 1,
+    "text": "Manchuria 1931",
+    "lat": 43.8,
+    "lon": 126,
+    "align": "center"
+   },
+   {
+    "stage": 2,
+    "text": "North China 1937",
+    "lat": 37.6,
+    "lon": 115.6,
+    "align": "center"
+   },
+   {
+    "stage": 2,
+    "text": "Shanghai, Nanking 1937",
+    "lat": 30,
+    "lon": 123.2,
+    "align": "left"
+   },
+   {
+    "stage": 2,
+    "text": "Canton 1938",
+    "lat": 21.3,
+    "lon": 114.4,
+    "align": "left",
+    "dy": 14
+   },
+   {
+    "stage": 2,
+    "text": "Hainan 1939",
+    "lat": 18.2,
+    "lon": 111.6,
+    "align": "left"
+   },
+   {
+    "stage": 3,
+    "text": "Indochina 1940-41",
+    "lat": 9.3,
+    "lon": 108.2,
+    "align": "left"
+   }
+  ]
+ },
+ "voyage": {
+  "source": "research/kido_butai.json voyage[] + dec7[]; positions between the sortie and the launch are dead-reckoned estimates (see each point).",
+  "tickClock": "HST",
+  "note": "Dates on the track are Hawaii dates at 12:00 Hawaii time. The force itself kept Tokyo time, 19 h 30 min ahead: the sortie at 06:00 on 26 November (Tokyo) is 10:30 on 25 November in Hawaii.",
+  "sortie": {
+   "t": -999000,
+   "label": "Sortie 26 November",
+   "sub": "06:00 Tokyo time"
+  },
+  "launch": {
+   "t": 21600,
+   "lat": 25.4,
+   "lon": -158,
+   "distanceNmFromPearlHarbor": 242,
+   "distanceNmFromKahukuPoint": 221,
+   "errorNm": 20,
+   "confidence": "medium"
+  },
+  "standbyPoint": {
+   "lat": 42,
+   "lon": -170,
+   "note": "JM-97 prints 42 N 165 W; the 1946 Joint Committee narrative prints '42 north, 170 east' (an obvious slip for west); Wallin has 'longitude about 170 W, then course about 135'. 170 W adopted."
+  },
+  "points": [
+   {
+    "t": -999000,
+    "date": "1941-11-25",
+    "timeHST": "10:30",
+    "lat": 44.95,
+    "lon": 147.68,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Sortie from Hitokappu Bay begins (06:00 JST 26 November; the Joint Committee narrative gives 09:00 JST). Radio silence; course east across the empty North Pacific between the Aleutian and Midway shipping lanes.",
+    "basis": "S: USSBS, Joint Committee report, combinedfleet.",
+    "confidence": "high",
+    "phase": "approach"
+   },
+   {
+    "t": -907200,
+    "date": "1941-11-26",
+    "timeHST": "12:00",
+    "lat": 44.527,
+    "lon": 153.743,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Noon position (interpolated).",
+    "basis": "E: straight-line interpolation Hitokappu to 42 N 170 W at the 10.4 kn average speed made good.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -820800,
+    "date": "1941-11-27",
+    "timeHST": "12:00",
+    "lat": 44.13,
+    "lon": 159.449,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Noon position (interpolated). Refuelling at sea whenever weather allowed; fog and heavy seas.",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -734400,
+    "date": "1941-11-28",
+    "timeHST": "12:00",
+    "lat": 43.732,
+    "lon": 165.155,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Noon position (interpolated).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -648000,
+    "date": "1941-11-29",
+    "timeHST": "12:00",
+    "lat": 43.334,
+    "lon": 170.861,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Noon position (interpolated).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -561600,
+    "date": "1941-11-30",
+    "timeHST": "12:00",
+    "lat": 42.936,
+    "lon": 176.567,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Noon position (interpolated).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -509400,
+    "date": "1941-12-01",
+    "timeHST": "02:30",
+    "lat": 42.697,
+    "lon": -180,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Crosses the 180th meridian (about 22:00 JST 1 December; estimated).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -475200,
+    "date": "1941-12-01",
+    "timeHST": "12:00",
+    "lat": 42.539,
+    "lon": -177.727,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Noon position (interpolated).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -430200,
+    "date": "1941-12-02",
+    "timeHST": "00:30",
+    "lat": 42.331,
+    "lon": -174.755,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Receipt of Combined Fleet signal 'Niitakayama nobore 1208' (Climb Mount Niitaka 1208): hostilities to open 8 December Japan time. Transmitted 17:30 JST 2 December (22:00 HST 1 December); received that evening. TROMs put the force about 940 miles north of Midway.",
+    "basis": "S: combinedfleet TROMs for the signal and the Midway distance; receipt time M; position E.",
+    "confidence": "medium",
+    "phase": "approach"
+   },
+   {
+    "t": -388800,
+    "date": "1941-12-02",
+    "timeHST": "12:00",
+    "lat": 42.141,
+    "lon": -172.021,
+    "courseDeg": 95,
+    "speedKn": 13,
+    "event": "Noon position (interpolated).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -358200,
+    "date": "1941-12-02",
+    "timeHST": "20:30",
+    "lat": 42,
+    "lon": -170,
+    "courseDeg": 95,
+    "speedKn": 9,
+    "event": "Standby point reached ('afternoon of 3 December' JST in the operation order; the Joint Committee narrative says 4 December JST). Combat ships fuelled to capacity.",
+    "basis": "S: operation order, Joint Committee report, USSBS ('refuelling successfully completed on 3 December'). Longitude conflict 170 W / 165 W; arrival time E.",
+    "confidence": "medium",
+    "phase": "approach"
+   },
+   {
+    "t": -315000,
+    "date": "1941-12-03",
+    "timeHST": "08:30",
+    "lat": 42,
+    "lon": -170,
+    "courseDeg": 134,
+    "speedKn": 13,
+    "event": "Turns south-east toward the approach point (course about 134 deg computed; Wallin 'about 135'; some accounts 145).",
+    "basis": "M for the 04:00 JST turn (Prange); E for the course.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -302400,
+    "date": "1941-12-03",
+    "timeHST": "12:00",
+    "lat": 41.567,
+    "lon": -169.443,
+    "courseDeg": 134,
+    "speedKn": 13,
+    "event": "Noon position (interpolated).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -216000,
+    "date": "1941-12-04",
+    "timeHST": "12:00",
+    "lat": 38.594,
+    "lon": -165.626,
+    "courseDeg": 134,
+    "speedKn": 13,
+    "event": "Noon position (interpolated). Heavy weather.",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -131400,
+    "date": "1941-12-05",
+    "timeHST": "11:30",
+    "lat": 35.683,
+    "lon": -161.888,
+    "courseDeg": 134,
+    "speedKn": 13,
+    "event": "After fuelling, the 2nd Supply Group (Toho Maru, Toei Maru, Nippon Maru) with destroyer Arare is detached to the return rendezvous.",
+    "basis": "S: combinedfleet Akagi and Nippon Maru TROMs ('about 1130', 5 December). Time base of the TROM entry is ambiguous; position E.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -57000,
+    "date": "1941-12-06",
+    "timeHST": "08:10",
+    "lat": 33.123,
+    "lon": -158.6,
+    "courseDeg": 134,
+    "speedKn": 9,
+    "event": "Final refuelling (from 06:30); 1st Supply Group (Kyokuto Maru, Kenyo Maru, Kokuyo Maru, Shinkoku Maru) with destroyer Kasumi detached to the return rendezvous.",
+    "basis": "S: combinedfleet Soryu and Nippon Maru TROMs (0810 on 6 December; the Kyokuto Maru TROM dates it 5 December). Position E.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -45000,
+    "date": "1941-12-06",
+    "timeHST": "11:30",
+    "lat": 32.711,
+    "lon": -158.07,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "Turn due south and increase to 24 knots for the run-in. Yamamoto's message read to all hands; 'Z' flag hoisted on Akagi. About 660 nm north of Kahuku Point.",
+    "basis": "S: operation order (07:00 JST X-1, 24 kn), TROMs (24 kn). M: flag and message (Prange). Position E, back-calculated from the launch point; the plan says 32 N 157 W. The Joint Committee narrative (M) gives 26 kn.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -21600,
+    "date": "1941-12-06",
+    "timeHST": "18:00",
+    "lat": 30.111,
+    "lon": -158.07,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "Run-in, darkened ships (dead reckoning).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": -3600,
+    "date": "1941-12-06",
+    "timeHST": "23:00",
+    "lat": 28.111,
+    "lon": -158.07,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "About 400 nm north of Oahu (dead reckoning).",
+    "basis": "E; TROMs note '400 miles north of Oahu' for 6 December.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": 0,
+    "date": "1941-12-07",
+    "timeHST": "00:00",
+    "lat": 27.711,
+    "lon": -158.07,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "Run-in at 24 knots, ships darkened, radio silence. About 360 nm north of Kahuku Point.",
+    "basis": "E: dead reckoning back from the launch point.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": 10800,
+    "date": "1941-12-07",
+    "timeHST": "03:00",
+    "lat": 26.511,
+    "lon": -158.07,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "Aircrews called; aircraft armed and brought up from the hangars; engines warmed up on deck over the next two hours.",
+    "basis": "E for position; M for the routine.",
+    "confidence": "low",
+    "phase": "approach"
+   },
+   {
+    "t": 18000,
+    "date": "1941-12-07",
+    "timeHST": "05:00",
+    "lat": 25.711,
+    "lon": -158.07,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "Force takes up No. 6 alert cruising disposition, the launch formation (00:30 JST).",
+    "basis": "S: Genda memoir excerpt for the time; position E.",
+    "confidence": "medium",
+    "phase": "approach"
+   },
+   {
+    "t": 19800,
+    "date": "1941-12-07",
+    "timeHST": "05:30",
+    "lat": 25.511,
+    "lon": -158.07,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "Tone and Chikuma each catapult one Aichi E13A1 Type 0 reconnaissance floatplane into the dark: Tone's for Lahaina Roads, Chikuma's for Pearl Harbor (01:00 JST).",
+    "basis": "S: Fuchida 1952, NPS study, Genda. combinedfleet TROMs print 05:00. Position E.",
+    "confidence": "high",
+    "phase": "approach"
+   },
+   {
+    "t": 21000,
+    "date": "1941-12-07",
+    "timeHST": "05:50",
+    "lat": 25.378,
+    "lon": -158.07,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "All ships turn together to port into the wind (01:20 JST); carriers hold 24 knots. Battle ensign and 'Z' flag at Akagi's masthead.",
+    "basis": "S: Japanese chronologies (turn 01:20 JST), Fuchida ('turned to port'). Course 070 is E from 'ENE 13 m/s'; most English accounts just say 'east'.",
+    "confidence": "medium",
+    "phase": "approach"
+   },
+   {
+    "t": 21600,
+    "date": "1941-12-07",
+    "timeHST": "06:00",
+    "lat": 25.4,
+    "lon": -158.001,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "First-wave launch begins: green lamp swung in a circle on each flight deck, fighters first. Position about 221 nm from Kahuku Point bearing 000 deg (about 242 nm from Pearl Harbor): the '230 miles due north of Oahu' of the Japanese record.",
+    "basis": "S: 01:30 JST launch (Japanese chronologies, Fuchida, USNI, Wallin). Other accounts give 06:05, 06:10 or 06:18. Position E, see launchPointAnalysis.",
+    "confidence": "medium",
+    "phase": "strike"
+   },
+   {
+    "t": 22500,
+    "date": "1941-12-07",
+    "timeHST": "06:15",
+    "lat": 25.435,
+    "lon": -157.897,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "183 aircraft airborne in about 15 minutes; six of the planned 189 did not go. Aircraft climb in a wide left-hand orbit over the force to form up.",
+    "basis": "S: Arakaki & Kuborn, Jiji, NPS. Position E.",
+    "confidence": "medium",
+    "phase": "strike"
+   },
+   {
+    "t": 22800,
+    "date": "1941-12-07",
+    "timeHST": "06:20",
+    "lat": 25.446,
+    "lon": -157.862,
+    "courseDeg": 180,
+    "speedKn": 24,
+    "event": "First wave, formed up, passes over the flagship and departs south behind Fuchida. Force swings back to course 180.",
+    "basis": "S: NPS (06:20 departure). Position E; matches the wave departure point in research/wave1.json.",
+    "confidence": "medium",
+    "phase": "strike"
+   },
+   {
+    "t": 25500,
+    "date": "1941-12-07",
+    "timeHST": "07:05",
+    "lat": 25.146,
+    "lon": -157.862,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "Second-wave aircraft spotted and warmed up; carriers swing into the wind again.",
+    "basis": "S: NPS ('at 7:05 the carriers again swung eastward into the wind'). Position E.",
+    "confidence": "low",
+    "phase": "strike"
+   },
+   {
+    "t": 26100,
+    "date": "1941-12-07",
+    "timeHST": "07:15",
+    "lat": 25.169,
+    "lon": -157.793,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "Second-wave launch begins (02:45 JST). About 208 nm from Kahuku Point bearing 003 deg (plan: 200 nm).",
+    "basis": "S: operation order and standard accounts for 07:15. Position E.",
+    "confidence": "medium",
+    "phase": "strike"
+   },
+   {
+    "t": 27000,
+    "date": "1941-12-07",
+    "timeHST": "07:30",
+    "lat": 25.203,
+    "lon": -157.689,
+    "courseDeg": 180,
+    "speedKn": 20,
+    "event": "Second wave (167 aircraft) formed up and gone south under LtCdr Shimazaki. Force stands on south to shorten the return flight instead of withdrawing north as the order had laid down.",
+    "basis": "E for time and position. M (Prange): Nagumo closed to about 190 miles from Oahu.",
+    "confidence": "low",
+    "phase": "strike"
+   },
+   {
+    "t": 27300,
+    "date": "1941-12-07",
+    "timeHST": "07:35",
+    "lat": 25.175,
+    "lon": -157.689,
+    "courseDeg": 180,
+    "speedKn": 20,
+    "event": "Scout reports received: Chikuma's plane reports the fleet in Pearl Harbor, Tone's reports Lahaina anchorage empty; 07:38 wind and cloud over the target.",
+    "basis": "S for the reports; position E.",
+    "confidence": "medium",
+    "phase": "strike"
+   },
+   {
+    "t": 28380,
+    "date": "1941-12-07",
+    "timeHST": "07:53",
+    "lat": 25.075,
+    "lon": -157.689,
+    "courseDeg": 180,
+    "speedKn": 20,
+    "event": "'Tora, Tora, Tora' received aboard Akagi.",
+    "basis": "Well attested time; position E.",
+    "confidence": "medium",
+    "phase": "strike"
+   },
+   {
+    "t": 32400,
+    "date": "1941-12-07",
+    "timeHST": "09:00",
+    "lat": 24.703,
+    "lon": -157.689,
+    "courseDeg": 180,
+    "speedKn": 10,
+    "event": "Force reaches its recovery area about 180-190 nm north of Kahuku Point (about 200 nm from Pearl Harbor) and waits, combat air patrol overhead.",
+    "basis": "E, constrained by 'about 190 miles' (M: Prange) and by return flight times.",
+    "confidence": "low",
+    "phase": "strike"
+   },
+   {
+    "t": 36600,
+    "date": "1941-12-07",
+    "timeHST": "10:10",
+    "lat": 24.703,
+    "lon": -157.689,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "First returning first-wave aircraft land. Carriers steam into the wind for each recovery cycle in a heavy swell; several aircraft are wrecked on landing and pushed over the side.",
+    "basis": "M: 10:10 (Prange and others). Position E.",
+    "confidence": "low",
+    "phase": "strike"
+   },
+   {
+    "t": 40500,
+    "date": "1941-12-07",
+    "timeHST": "11:15",
+    "lat": 24.752,
+    "lon": -157.539,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "First wave largely aboard; second-wave aircraft begin to return (plan: 11:15-11:45).",
+    "basis": "E, from the planned return windows.",
+    "confidence": "low",
+    "phase": "strike"
+   },
+   {
+    "t": 44100,
+    "date": "1941-12-07",
+    "timeHST": "12:15",
+    "lat": 24.798,
+    "lon": -157.401,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "Most second-wave aircraft aboard. Aircraft being refuelled and rearmed with anti-ship ordnance on the hangar and flight decks.",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "strike"
+   },
+   {
+    "t": 46800,
+    "date": "1941-12-07",
+    "timeHST": "13:00",
+    "lat": 24.832,
+    "lon": -157.298,
+    "courseDeg": 70,
+    "speedKn": 24,
+    "event": "Fuchida, last to return, lands on Akagi and reports to Nagumo on the bridge. Third-strike discussion.",
+    "basis": "M: about 13:00 (Prange; Fuchida says he was about the last back - S). Some accounts say about noon. Position E.",
+    "confidence": "low",
+    "phase": "strike"
+   },
+   {
+    "t": 48600,
+    "date": "1941-12-07",
+    "timeHST": "13:30",
+    "lat": 24.855,
+    "lon": -157.229,
+    "courseDeg": 330,
+    "speedKn": 26,
+    "event": "Nagumo orders withdrawal; flag hoist on Akagi; force turns north-north-west at high speed toward the tanker rendezvous.",
+    "basis": "M: 13:30 and 'north-north-west, 26 kn' (Prange). S: Fuchida ('flag signals... steamed north at high speed'). Course value E within NW-N.",
+    "confidence": "low",
+    "phase": "withdrawal"
+   },
+   {
+    "t": 54000,
+    "date": "1941-12-07",
+    "timeHST": "15:00",
+    "lat": 25.418,
+    "lon": -157.588,
+    "courseDeg": 330,
+    "speedKn": 26,
+    "event": "Withdrawing (dead reckoning).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "withdrawal"
+   },
+   {
+    "t": 64800,
+    "date": "1941-12-07",
+    "timeHST": "18:00",
+    "lat": 26.544,
+    "lon": -158.311,
+    "courseDeg": 330,
+    "speedKn": 26,
+    "event": "Withdrawing at dusk (dead reckoning).",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "withdrawal"
+   },
+   {
+    "t": 86340,
+    "date": "1941-12-07",
+    "timeHST": "23:59",
+    "lat": 28.796,
+    "lon": -159.778,
+    "courseDeg": 330,
+    "speedKn": 26,
+    "event": "Withdrawing (dead reckoning). Never found by US searches, which looked mainly south and west.",
+    "basis": "E",
+    "confidence": "low",
+    "phase": "withdrawal"
+   }
+  ],
+  "return": [
+   {
+    "t": 216000,
+    "lat": 34.5,
+    "lon": -166.5,
+    "event": "Withdrawing north-west toward the tanker rendezvous (schematic).",
+    "phase": "return",
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "t": 388800,
+    "lat": 37,
+    "lon": -177,
+    "event": "Schematic position.",
+    "phase": "return",
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "t": 707400,
+    "lat": 35.5,
+    "lon": 162,
+    "event": "Soryu, Hiryu, Tone, Chikuma, Tanikaze and Urakaze detached for Wake Island (16 December JST). Position schematic.",
+    "detach": "wake",
+    "phase": "return",
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "t": 1080000,
+    "lat": 31.5,
+    "lon": 142,
+    "event": "Schematic position.",
+    "phase": "return",
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "t": 1339200,
+    "lat": 32.6,
+    "lon": 132.3,
+    "event": "Bungo Strait (schematic).",
+    "phase": "return",
+    "basis": "interpolated",
+    "confidence": "low"
+   },
+   {
+    "t": 1382400,
+    "lat": 34,
+    "lon": 132.4,
+    "event": "Main body anchors at Hashirajima (23-24 December).",
+    "phase": "return",
+    "basis": "interpolated",
+    "confidence": "low"
+   }
+  ],
+  "wakeDetachment": {
+   "from": [
+    35.5,
+    162
+   ],
+   "to": [
+    19.28,
+    166.65
+   ],
+   "label": "Soryu, Hiryu to Wake",
+   "basis": "interpolated",
+   "confidence": "low"
+  },
+  "aftermath": [
+   {
+    "date": "1941-12-07",
+    "note": "Midway Neutralization Unit (Ushio, Sazanami) shells Midway that night."
+   },
+   {
+    "date": "1941-12-10",
+    "note": "I-70 sunk north-east of Oahu by SBDs from USS Enterprise."
+   },
+   {
+    "date": "1941-12-16",
+    "note": "JST: Soryu, Hiryu, Tone, Chikuma, Tanikaze and Urakaze detached for Wake Island."
+   },
+   {
+    "date": "1941-12-23",
+    "note": "JST: main body anchors at Hashirajima (23-24 December)."
+   }
+  ]
+ },
+ "carriers": [
+  {
+   "id": "enterprise",
+   "name": "USS Enterprise",
+   "points": [
+    {
+     "t": 22680,
+     "lat": 21.2,
+     "lon": -161.8,
+     "note": "Task Force 8 (Vice Adm Halsey) about 215 nautical miles west of Oahu, steering east, a day late from Wake. Launches 18 SBDs to search ahead and land at Ford Island. Position is derived from the stated distance, not from the log.",
+     "confidence": "medium"
+    },
+    {
+     "t": 28800,
+     "lat": 21.2,
+     "lon": -161.2,
+     "note": "About 180 nautical miles west of Oahu when the air-raid message is received (dead reckoning at 20 knots). Launches a combat air patrol.",
+     "confidence": "low"
+    },
+    {
+     "t": 61200,
+     "lat": 21,
+     "lon": -159.6,
+     "note": "West-south-west of Oahu. Launches 18 TBDs, 6 SBDs and 6 F4Fs against a false report of carriers to the south. Position is a rough estimate.",
+     "confidence": "low"
+    },
+    {
+     "t": 149400,
+     "lat": 21.3639,
+     "lon": -157.9603,
+     "note": "Enters Pearl Harbor at dusk on 8 December, refuels and sails before dawn.",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "id": "lexington",
+   "name": "USS Lexington",
+   "points": [
+    {
+     "t": 28800,
+     "lat": 25.8,
+     "lon": -170,
+     "note": "Task Force 12 (Rear Adm Newton) about 420 nautical miles south-east of Midway, carrying 18 Marine SB2U-3s of VMSB-231 for Midway. The ferry flight was cancelled and the force turned to search. Position derived from the stated distance.",
+     "confidence": "low"
+    }
+   ]
+  },
+  {
+   "id": "saratoga",
+   "name": "USS Saratoga",
+   "points": [
+    {
+     "t": 28500,
+     "lat": 32.71,
+     "lon": -117.19,
+     "note": "Entering San Diego (North Island) after refit at Puget Sound, to embark her air group. Sailed for Hawaii on 8 December.",
+     "confidence": "high"
+    }
+   ]
+  }
+ ],
+ "ops": [
+  {
+   "id": "kota_bharu",
+   "label": "Kota Bharu",
+   "place": "Kota Bharu, Malaya",
+   "lat": 6.17,
+   "lon": 102.31,
+   "t": 23100,
+   "tHST": "06:25",
+   "local": "00:25 on 8 December (shelling); about 00:45 first troops ashore",
+   "minutesRelativeToFirstBomb": -90,
+   "event": "The Takumi Detachment (about 5,300 men of the 18th Division) lands against the 8th Indian Brigade. RAAF Hudsons sink the transport Awazisan Maru. The first battle of the Pacific War, before Pearl Harbor.",
+   "confidence": "medium",
+   "minor": false,
+   "from": {
+    "name": "Samah, Hainan (invasion convoy)",
+    "lat": 18.23,
+    "lon": 109.5,
+    "via": [
+     [
+      9.2,
+      104.6
+     ]
+    ],
+    "basis": "interpolated"
+   }
+  },
+  {
+   "id": "ward",
+   "label": "USS Ward",
+   "place": "USS Ward, off Pearl Harbor",
+   "lat": 21.25,
+   "lon": -157.975,
+   "t": 24300,
+   "tHST": "06:45",
+   "local": "06:45",
+   "minutesRelativeToFirstBomb": -70,
+   "event": "First American shots: a midget submarine sunk off the harbour entrance.",
+   "confidence": "high",
+   "minor": true,
+   "from": null
+  },
+  {
+   "id": "pearl_harbor",
+   "label": "Pearl Harbor",
+   "place": "Pearl Harbor and the Oahu airfields",
+   "lat": 21.3639,
+   "lon": -157.9603,
+   "t": 28500,
+   "tHST": "07:55",
+   "local": "07:55 (03:25 on 8 December, Tokyo)",
+   "minutesRelativeToFirstBomb": 0,
+   "event": "350 carrier aircraft in two waves, 07:55 to about 09:45.",
+   "confidence": "high",
+   "minor": false,
+   "from": {
+    "name": "Kido Butai launch point",
+    "lat": 25.4,
+    "lon": -158,
+    "basis": "research"
+   }
+  },
+  {
+   "id": "cynthia_olson",
+   "label": "SS Cynthia Olson",
+   "place": "North Pacific, 1,000 nm north-east of Oahu",
+   "lat": 33.7,
+   "lon": -145.48,
+   "t": 28800,
+   "tHST": "08:00",
+   "local": "about 08:00 Hawaii time",
+   "minutesRelativeToFirstBomb": 5,
+   "event": "Submarine I-26 sinks the freighter Cynthia Olson; 35 dead. Exact minute disputed.",
+   "confidence": "low",
+   "minor": true,
+   "from": null
+  },
+  {
+   "id": "singora",
+   "label": "Singora, Patani",
+   "place": "Singora and Patani, Thailand",
+   "lat": 7.2,
+   "lon": 100.6,
+   "t": 30600,
+   "tHST": "08:30",
+   "local": "about 02:00 on 8 December",
+   "minutesRelativeToFirstBomb": 35,
+   "event": "Main landings of the 25th Army (5th Division); Thailand ceases resistance within hours.",
+   "confidence": "medium",
+   "minor": false,
+   "from": {
+    "name": "Samah, Hainan (invasion convoy)",
+    "lat": 18.23,
+    "lon": 109.5,
+    "via": [
+     [
+      9.6,
+      104
+     ]
+    ],
+    "basis": "interpolated"
+   }
+  },
+  {
+   "id": "shanghai",
+   "label": "Shanghai",
+   "place": "Shanghai",
+   "lat": 31.24,
+   "lon": 121.49,
+   "t": 34200,
+   "tHST": "09:30",
+   "local": "about 04:00 on 8 December",
+   "minutesRelativeToFirstBomb": 95,
+   "event": "HMS Peterel sunk, USS Wake captured; the International Settlement occupied.",
+   "confidence": "low",
+   "minor": false,
+   "from": null
+  },
+  {
+   "id": "singapore",
+   "label": "Singapore",
+   "place": "Singapore",
+   "lat": 1.29,
+   "lon": 103.85,
+   "t": 36900,
+   "tHST": "10:15",
+   "local": "about 04:15 on 8 December",
+   "minutesRelativeToFirstBomb": 140,
+   "event": "First air raid, by 17 naval bombers from southern Indochina; 61 killed.",
+   "confidence": "medium",
+   "minor": false,
+   "from": {
+    "name": "airfields in southern Indochina",
+    "lat": 10.9,
+    "lon": 106.7,
+    "basis": "research (bombers from southern Indochina); airfield position interpolated"
+   }
+  },
+  {
+   "id": "guam",
+   "label": "Guam",
+   "place": "Guam",
+   "lat": 13.44,
+   "lon": 144.66,
+   "t": 43020,
+   "tHST": "11:57",
+   "local": "08:27 on 8 December",
+   "minutesRelativeToFirstBomb": 242,
+   "event": "Air attack from Saipan; USS Penguin sunk. The island is invaded and surrenders on 10 December.",
+   "confidence": "medium",
+   "minor": false,
+   "from": {
+    "name": "Saipan",
+    "lat": 15.2,
+    "lon": 145.75,
+    "basis": "research"
+   }
+  },
+  {
+   "id": "davao",
+   "label": "Davao",
+   "place": "Davao, Mindanao, Philippines",
+   "lat": 7.07,
+   "lon": 125.61,
+   "t": 43200,
+   "tHST": "12:00",
+   "local": "about 06:30 on 8 December",
+   "minutesRelativeToFirstBomb": 245,
+   "event": "Ryujo's aircraft attack Davao and the seaplane tender William B. Preston. Hour approximate.",
+   "confidence": "low",
+   "minor": false,
+   "from": {
+    "name": "carrier Ryujo, east of Mindanao",
+    "lat": 7.3,
+    "lon": 128.4,
+    "basis": "research (Ryujo); position interpolated"
+   }
+  },
+  {
+   "id": "hong_kong",
+   "label": "Hong Kong",
+   "place": "Hong Kong",
+   "lat": 22.33,
+   "lon": 114.19,
+   "t": 46800,
+   "tHST": "13:00",
+   "local": "08:00 on 8 December",
+   "minutesRelativeToFirstBomb": 305,
+   "event": "Kai Tak bombed; the 38th Division crosses the frontier. The colony surrenders on 25 December.",
+   "confidence": "medium",
+   "minor": false,
+   "from": {
+    "name": "Canton",
+    "lat": 23.1,
+    "lon": 113.3,
+    "basis": "interpolated"
+   }
+  },
+  {
+   "id": "wake",
+   "label": "Wake",
+   "place": "Wake Island",
+   "lat": 19.28,
+   "lon": 166.65,
+   "t": 48480,
+   "tHST": "13:28",
+   "local": "11:58 on 8 December",
+   "minutesRelativeToFirstBomb": 333,
+   "event": "36 bombers from Roi destroy seven of twelve Wildcats on the ground. The garrison repels a landing on 11 December and falls on 23 December.",
+   "confidence": "medium",
+   "minor": false,
+   "from": {
+    "name": "Roi, Kwajalein Atoll",
+    "lat": 9.4,
+    "lon": 167.47,
+    "basis": "research"
+   }
+  },
+  {
+   "id": "clark",
+   "label": "Clark Field",
+   "place": "Clark Field and Iba, Luzon, Philippines",
+   "lat": 15.186,
+   "lon": 120.56,
+   "t": 65100,
+   "tHST": "18:05",
+   "local": "about 12:35 on 8 December",
+   "minutesRelativeToFirstBomb": 610,
+   "event": "About 190 bombers and fighters from Formosa, delayed by fog, destroy half the Far East Air Force on the ground - ten hours after Manila heard of Pearl Harbor.",
+   "confidence": "medium",
+   "minor": false,
+   "from": {
+    "name": "airfields on Formosa",
+    "lat": 22.9,
+    "lon": 120.3,
+    "basis": "research"
+   }
+  },
+  {
+   "id": "midway",
+   "label": "Midway",
+   "place": "Midway Atoll",
+   "lat": 28.21,
+   "lon": -177.37,
+   "t": 79500,
+   "tHST": "22:05",
+   "local": "about 21:35 on 7 December",
+   "minutesRelativeToFirstBomb": 850,
+   "event": "Destroyers Ushio and Sazanami shell the air station; four killed. Hawaii time uncertain by an hour.",
+   "confidence": "low",
+   "minor": false,
+   "from": {
+    "name": "destroyers Ushio and Sazanami",
+    "lat": 29.6,
+    "lon": 177.2,
+    "basis": "research (ships); approach position interpolated"
+   }
+  }
+ ],
+ "waves": [
+  {
+   "id": "wave1",
+   "title": "First wave",
+   "count": 183,
+   "launchT": 21600,
+   "attackT": 28500,
+   "label": "First wave - 183 aircraft",
+   "sub": "launched 06:00",
+   "source": "research/wave1.json groups[level_akagi].route",
+   "points": [
+    {
+     "t": 22800,
+     "lat": 25.45,
+     "lon": -157.85,
+     "altM": 500,
+     "note": "Form-up complete over the carriers, course about 180 deg, climbing.",
+     "basis": "estimate",
+     "confidence": "low"
+    },
+    {
+     "t": 25320,
+     "lat": 23.594,
+     "lon": -157.9,
+     "altM": 3000,
+     "note": "First Opana radar plot: 132 statute miles (some records 136-137), 3 deg east of north of Opana.",
+     "basis": "computed from radar range/bearing",
+     "confidence": "medium"
+    },
+    {
+     "t": 27000,
+     "lat": 22.36,
+     "lon": -157.96,
+     "altM": 3000,
+     "note": "About now Fuchida sees surf on Oahu's north shore through a break in the cloud.",
+     "basis": "interpolated at 158 kt",
+     "confidence": "low"
+    },
+    {
+     "t": 27600,
+     "lat": 21.9,
+     "lon": -157.99,
+     "altM": 3000,
+     "note": "Deployment point off Kahuku Point. Fuchida fires the 'black dragon' flare, then a second.",
+     "basis": "Compromise between Fuchida ('over Kahuku Point' at 07:40) and the Opana track (echo lost about 20 statute miles out at 07:39).",
+     "confidence": "low"
+    },
+    {
+     "t": 28500,
+     "lat": 21.3639,
+     "lon": -157.9603,
+     "altM": 0,
+     "note": "Attack opens over Pearl Harbor (straight line from the deployment point; the tactical routes are in `routes`).",
+     "basis": "interpolated",
+     "confidence": "medium"
+    }
+   ]
+  },
+  {
+   "id": "wave2",
+   "title": "Second wave",
+   "count": 167,
+   "launchT": 26100,
+   "attackT": 32040,
+   "label": "Second wave - 167 aircraft",
+   "sub": "launched 07:15",
+   "source": "research/wave2.json groups[w2_level_zuikaku].route",
+   "points": [
+    {
+     "t": 26100,
+     "lat": 25.169,
+     "lon": -157.793,
+     "altM": 0,
+     "note": "Launch begins aboard Zuikaku. Carrier position from kido_butai.json.",
+     "basis": "D time, X position",
+     "confidence": "low"
+    },
+    {
+     "t": 26700,
+     "lat": 25.19,
+     "lon": -157.74,
+     "altM": 500,
+     "note": "Formed up; departs on about 182 deg, climbing.",
+     "basis": "M",
+     "confidence": "low"
+    },
+    {
+     "t": 28800,
+     "lat": 23.7013,
+     "lon": -157.81,
+     "altM": 3000,
+     "note": "Cruise above the cloud layer.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": 30000,
+     "lat": 22.8507,
+     "lon": -157.85,
+     "altM": 3000,
+     "note": "Cruise.",
+     "basis": "M interpolation",
+     "confidence": "low"
+    },
+    {
+     "t": 31200,
+     "lat": 22,
+     "lon": -157.89,
+     "altM": 3000,
+     "note": "Oahu in sight, Kahuku Point ahead to starboard. Deployment begins.",
+     "basis": "D time (Fuchida), M position",
+     "confidence": "low"
+    },
+    {
+     "t": 32040,
+     "lat": 21.3639,
+     "lon": -157.9603,
+     "altM": 0,
+     "note": "Attack opens over Pearl Harbor (straight line from the deployment point; the tactical routes are in `routes`).",
+     "basis": "interpolated",
+     "confidence": "medium"
+    }
+   ]
+  }
+ ],
+ "radar": {
+  "id": "opana_radar",
+  "name": "Opana radar",
+  "lat": 21.6856,
+  "lon": -158.0092,
+  "firstPlot": {
+   "t": 25320,
+   "rangeMi": 132,
+   "bearingDeg": 3
+  },
+  "lost": {
+   "t": 27540,
+   "rangeMi": 20
+  },
+  "ringMi": 132,
+  "label": "Opana radar",
+  "sub": "first plot 07:02 at 132 miles",
+  "basis": "research/kido_butai.json launchPointAnalysis.radarCrossCheck, research/wave1.json timeline (132-137 statute miles, 3 deg east of north)",
+  "confidence": "high",
+  "note": "The ring is the range of the 07:02 plot (132 statute miles), not a hard limit of the SCR-270."
+ },
+ "routes": {
+  "wave1": [
+   {
+    "id": "level_akagi",
+    "role": "level_bomber",
+    "carrier": "akagi",
+    "count": 15,
+    "pts": [
+     [
+      22800,
+      25.45,
+      -157.85,
+      500
+     ],
+     [
+      25320,
+      23.594,
+      -157.9,
+      3000
+     ],
+     [
+      27000,
+      22.36,
+      -157.96,
+      3000
+     ],
+     [
+      27600,
+      21.9,
+      -157.99,
+      3000
+     ],
+     [
+      28020,
+      21.66,
+      -158.12,
+      3000
+     ],
+     [
+      28140,
+      21.635,
+      -158.19,
+      3000
+     ],
+     [
+      28230,
+      21.61,
+      -158.25,
+      3000
+     ],
+     [
+      28380,
+      21.48,
+      -158.245,
+      3000
+     ],
+     [
+      28620,
+      21.33,
+      -158.16,
+      3000
+     ],
+     [
+      28740,
+      21.275,
+      -158.08,
+      3000
+     ],
+     [
+      28800,
+      21.283,
+      -158.038,
+      3000
+     ],
+     [
+      28955,
+      21.358,
+      -157.9575,
+      3000
+     ],
+     [
+      28970,
+      21.3649,
+      -157.95,
+      3000
+     ],
+     [
+      29040,
+      21.385,
+      -157.915,
+      3000
+     ],
+     [
+      29160,
+      21.33,
+      -157.87,
+      3000
+     ],
+     [
+      29280,
+      21.285,
+      -157.93,
+      3000
+     ],
+     [
+      29460,
+      21.283,
+      -158.038,
+      3000
+     ],
+     [
+      29640,
+      21.3623,
+      -157.9531,
+      3000
+     ],
+     [
+      30600,
+      21.36,
+      -157.96,
+      3500
+     ],
+     [
+      31200,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      36900,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "level_kaga",
+    "role": "level_bomber",
+    "carrier": "kaga",
+    "count": 14,
+    "pts": [
+     [
+      22800,
+      25.46,
+      -157.85,
+      500
+     ],
+     [
+      25320,
+      23.604,
+      -157.9,
+      3000
+     ],
+     [
+      27600,
+      21.91,
+      -157.99,
+      3000
+     ],
+     [
+      28260,
+      21.61,
+      -158.25,
+      3000
+     ],
+     [
+      28830,
+      21.275,
+      -158.08,
+      3000
+     ],
+     [
+      28890,
+      21.283,
+      -158.038,
+      3000
+     ],
+     [
+      29055,
+      21.3649,
+      -157.95,
+      3000
+     ],
+     [
+      29220,
+      21.39,
+      -157.93,
+      3000
+     ],
+     [
+      29580,
+      21.5,
+      -158.1,
+      2500
+     ],
+     [
+      30600,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      36900,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "level_soryu",
+    "role": "level_bomber",
+    "carrier": "soryu",
+    "count": 10,
+    "pts": [
+     [
+      22800,
+      25.47,
+      -157.85,
+      500
+     ],
+     [
+      25320,
+      23.614,
+      -157.9,
+      3000
+     ],
+     [
+      27600,
+      21.92,
+      -157.99,
+      3000
+     ],
+     [
+      28290,
+      21.61,
+      -158.25,
+      3000
+     ],
+     [
+      28890,
+      21.275,
+      -158.08,
+      3000
+     ],
+     [
+      28950,
+      21.283,
+      -158.038,
+      3000
+     ],
+     [
+      29100,
+      21.3636,
+      -157.9515,
+      3000
+     ],
+     [
+      29280,
+      21.39,
+      -157.93,
+      3000
+     ],
+     [
+      29640,
+      21.5,
+      -158.1,
+      2500
+     ],
+     [
+      30660,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37200,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "level_hiryu",
+    "role": "level_bomber",
+    "carrier": "hiryu",
+    "count": 10,
+    "pts": [
+     [
+      22800,
+      25.48,
+      -157.85,
+      500
+     ],
+     [
+      25320,
+      23.624,
+      -157.9,
+      3000
+     ],
+     [
+      27600,
+      21.93,
+      -157.99,
+      3000
+     ],
+     [
+      28320,
+      21.61,
+      -158.25,
+      3000
+     ],
+     [
+      28950,
+      21.275,
+      -158.08,
+      3000
+     ],
+     [
+      29010,
+      21.283,
+      -158.038,
+      3000
+     ],
+     [
+      29160,
+      21.3649,
+      -157.95,
+      3000
+     ],
+     [
+      29340,
+      21.39,
+      -157.93,
+      3000
+     ],
+     [
+      29700,
+      21.5,
+      -158.1,
+      2500
+     ],
+     [
+      30720,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37200,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "torpedo_akagi",
+    "role": "torpedo",
+    "carrier": "akagi",
+    "count": 12,
+    "pts": [
+     [
+      22800,
+      25.45,
+      -157.88,
+      500
+     ],
+     [
+      25320,
+      23.594,
+      -157.93,
+      2800
+     ],
+     [
+      27600,
+      21.9,
+      -158.02,
+      2800
+     ],
+     [
+      27930,
+      21.66,
+      -158.12,
+      2000
+     ],
+     [
+      28120,
+      21.52,
+      -158.19,
+      1200
+     ],
+     [
+      28280,
+      21.4,
+      -158.15,
+      500
+     ],
+     [
+      28380,
+      21.33,
+      -158.075,
+      300
+     ],
+     [
+      28465,
+      21.305,
+      -158.03,
+      150
+     ],
+     [
+      28530,
+      21.305,
+      -157.975,
+      100
+     ],
+     [
+      28575,
+      21.325,
+      -157.945,
+      50
+     ],
+     [
+      28610,
+      21.3455,
+      -157.9345,
+      30
+     ],
+     [
+      28630,
+      21.3587,
+      -157.9483,
+      20
+     ],
+     [
+      28640,
+      21.3621,
+      -157.9528,
+      20
+     ],
+     [
+      28680,
+      21.367,
+      -157.966,
+      50
+     ],
+     [
+      28980,
+      21.42,
+      -158.08,
+      500
+     ],
+     [
+      30000,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      36600,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "torpedo_kaga",
+    "role": "torpedo",
+    "carrier": "kaga",
+    "count": 12,
+    "pts": [
+     [
+      22800,
+      25.46,
+      -157.88,
+      500
+     ],
+     [
+      25320,
+      23.604,
+      -157.93,
+      2800
+     ],
+     [
+      27600,
+      21.91,
+      -158.02,
+      2800
+     ],
+     [
+      28020,
+      21.66,
+      -158.12,
+      2000
+     ],
+     [
+      28260,
+      21.52,
+      -158.19,
+      1200
+     ],
+     [
+      28455,
+      21.4,
+      -158.15,
+      500
+     ],
+     [
+      28590,
+      21.33,
+      -158.075,
+      300
+     ],
+     [
+      28720,
+      21.305,
+      -157.975,
+      100
+     ],
+     [
+      28770,
+      21.325,
+      -157.945,
+      50
+     ],
+     [
+      28800,
+      21.3455,
+      -157.9345,
+      30
+     ],
+     [
+      28830,
+      21.3587,
+      -157.9483,
+      20
+     ],
+     [
+      29160,
+      21.367,
+      -157.966,
+      50
+     ],
+     [
+      30480,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      36900,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "torpedo_soryu",
+    "role": "torpedo",
+    "carrier": "soryu",
+    "count": 8,
+    "pts": [
+     [
+      22800,
+      25.47,
+      -157.88,
+      500
+     ],
+     [
+      25320,
+      23.614,
+      -157.93,
+      2800
+     ],
+     [
+      27600,
+      21.92,
+      -158.02,
+      2800
+     ],
+     [
+      27930,
+      21.66,
+      -158.12,
+      2000
+     ],
+     [
+      28280,
+      21.4,
+      -158.15,
+      500
+     ],
+     [
+      28380,
+      21.365,
+      -158.07,
+      300
+     ],
+     [
+      28465,
+      21.378,
+      -158,
+      100
+     ],
+     [
+      28495,
+      21.377,
+      -157.975,
+      50
+     ],
+     [
+      28515,
+      21.3715,
+      -157.9665,
+      20
+     ],
+     [
+      28680,
+      21.39,
+      -157.99,
+      100
+     ],
+     [
+      30120,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      36900,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "torpedo_hiryu",
+    "role": "torpedo",
+    "carrier": "hiryu",
+    "count": 8,
+    "pts": [
+     [
+      22800,
+      25.48,
+      -157.88,
+      500
+     ],
+     [
+      25320,
+      23.624,
+      -157.93,
+      2800
+     ],
+     [
+      27600,
+      21.93,
+      -158.02,
+      2800
+     ],
+     [
+      28290,
+      21.4,
+      -158.15,
+      500
+     ],
+     [
+      28410,
+      21.365,
+      -158.07,
+      300
+     ],
+     [
+      28500,
+      21.372,
+      -157.99,
+      100
+     ],
+     [
+      28560,
+      21.33,
+      -157.985,
+      80
+     ],
+     [
+      28605,
+      21.318,
+      -157.955,
+      50
+     ],
+     [
+      28660,
+      21.3455,
+      -157.9345,
+      30
+     ],
+     [
+      28690,
+      21.36,
+      -157.9467,
+      20
+     ],
+     [
+      28800,
+      21.367,
+      -157.966,
+      50
+     ],
+     [
+      30120,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      36900,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "dive_shokaku",
+    "role": "dive_bomber",
+    "carrier": "shokaku",
+    "count": 26,
+    "pts": [
+     [
+      22800,
+      25.45,
+      -157.82,
+      500
+     ],
+     [
+      25320,
+      23.594,
+      -157.87,
+      3500
+     ],
+     [
+      27600,
+      21.9,
+      -157.96,
+      3500
+     ],
+     [
+      27960,
+      21.68,
+      -158.03,
+      4000
+     ],
+     [
+      28140,
+      21.56,
+      -158.02,
+      4000
+     ],
+     [
+      28280,
+      21.47,
+      -158,
+      4000
+     ],
+     [
+      28420,
+      21.4,
+      -157.94,
+      3500
+     ],
+     [
+      28465,
+      21.372,
+      -157.948,
+      3000
+     ],
+     [
+      28500,
+      21.36,
+      -157.9628,
+      450
+     ],
+     [
+      29520,
+      21.3245,
+      -158.0455,
+      100
+     ],
+     [
+      30900,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37200,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "dive_zuikaku",
+    "role": "dive_bomber",
+    "carrier": "zuikaku",
+    "count": 25,
+    "pts": [
+     [
+      22800,
+      25.46,
+      -157.82,
+      500
+     ],
+     [
+      25320,
+      23.604,
+      -157.87,
+      3500
+     ],
+     [
+      27600,
+      21.91,
+      -157.96,
+      3500
+     ],
+     [
+      27960,
+      21.68,
+      -158.03,
+      4000
+     ],
+     [
+      28140,
+      21.56,
+      -158.02,
+      4000
+     ],
+     [
+      28225,
+      21.5,
+      -158.015,
+      3500
+     ],
+     [
+      28260,
+      21.484,
+      -158.0375,
+      450
+     ],
+     [
+      29520,
+      21.3245,
+      -158.0455,
+      100
+     ],
+     [
+      30900,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37200,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "fighter_akagi",
+    "role": "fighter",
+    "carrier": "akagi",
+    "count": 9,
+    "pts": [
+     [
+      22800,
+      25.45,
+      -157.85,
+      1000
+     ],
+     [
+      25320,
+      23.594,
+      -157.9,
+      4300
+     ],
+     [
+      27600,
+      21.9,
+      -157.99,
+      4300
+     ],
+     [
+      27925,
+      21.66,
+      -158.12,
+      3500
+     ],
+     [
+      28110,
+      21.52,
+      -158.19,
+      2000
+     ],
+     [
+      28260,
+      21.4,
+      -158.15,
+      600
+     ],
+     [
+      28380,
+      21.365,
+      -158.09,
+      300
+     ],
+     [
+      28500,
+      21.3245,
+      -158.0455,
+      20
+     ],
+     [
+      29100,
+      21.3245,
+      -158.0455,
+      100
+     ],
+     [
+      29180,
+      21.315,
+      -157.975,
+      100
+     ],
+     [
+      29220,
+      21.3335,
+      -157.949,
+      20
+     ],
+     [
+      30300,
+      21.3,
+      -158.1,
+      500
+     ],
+     [
+      31500,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37200,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "fighter_kaga",
+    "role": "fighter",
+    "carrier": "kaga",
+    "count": 9,
+    "pts": [
+     [
+      22800,
+      25.46,
+      -157.85,
+      1000
+     ],
+     [
+      25320,
+      23.604,
+      -157.9,
+      4300
+     ],
+     [
+      27600,
+      21.91,
+      -157.99,
+      4300
+     ],
+     [
+      28155,
+      21.52,
+      -158.19,
+      2000
+     ],
+     [
+      28425,
+      21.365,
+      -158.09,
+      300
+     ],
+     [
+      28560,
+      21.3245,
+      -158.0455,
+      20
+     ],
+     [
+      29160,
+      21.3245,
+      -158.0455,
+      100
+     ],
+     [
+      29280,
+      21.3335,
+      -157.949,
+      20
+     ],
+     [
+      31500,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37200,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "fighter_soryu",
+    "role": "fighter",
+    "carrier": "soryu",
+    "count": 8,
+    "pts": [
+     [
+      22800,
+      25.47,
+      -157.84,
+      1000
+     ],
+     [
+      25320,
+      23.614,
+      -157.89,
+      4300
+     ],
+     [
+      27600,
+      21.92,
+      -157.98,
+      4300
+     ],
+     [
+      27960,
+      21.68,
+      -158.03,
+      4300
+     ],
+     [
+      28140,
+      21.56,
+      -158.02,
+      3000
+     ],
+     [
+      28260,
+      21.51,
+      -157.975,
+      2000
+     ],
+     [
+      28380,
+      21.484,
+      -158.0375,
+      20
+     ],
+     [
+      29100,
+      21.484,
+      -158.0375,
+      200
+     ],
+     [
+      29310,
+      21.3245,
+      -158.0455,
+      20
+     ],
+     [
+      31500,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37500,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "fighter_hiryu",
+    "role": "fighter",
+    "carrier": "hiryu",
+    "count": 6,
+    "pts": [
+     [
+      22800,
+      25.48,
+      -157.84,
+      1000
+     ],
+     [
+      25320,
+      23.624,
+      -157.89,
+      4300
+     ],
+     [
+      27600,
+      21.93,
+      -157.98,
+      4300
+     ],
+     [
+      28155,
+      21.56,
+      -158.02,
+      3000
+     ],
+     [
+      28275,
+      21.51,
+      -157.975,
+      2000
+     ],
+     [
+      28380,
+      21.484,
+      -158.0375,
+      500
+     ],
+     [
+      28680,
+      21.484,
+      -158.0375,
+      500
+     ],
+     [
+      28890,
+      21.3245,
+      -158.0455,
+      20
+     ],
+     [
+      31500,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37500,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "fighter_shokaku",
+    "role": "fighter",
+    "carrier": "shokaku",
+    "count": 5,
+    "pts": [
+     [
+      22800,
+      25.45,
+      -157.83,
+      1000
+     ],
+     [
+      25320,
+      23.594,
+      -157.88,
+      4300
+     ],
+     [
+      27600,
+      21.9,
+      -157.97,
+      4300
+     ],
+     [
+      27795,
+      21.72,
+      -157.94,
+      3000
+     ],
+     [
+      27960,
+      21.56,
+      -157.86,
+      1500
+     ],
+     [
+      28100,
+      21.444,
+      -157.769,
+      30
+     ],
+     [
+      29700,
+      21.72,
+      -157.94,
+      1000
+     ],
+     [
+      31800,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37500,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "fighter_zuikaku",
+    "role": "fighter",
+    "carrier": "zuikaku",
+    "count": 6,
+    "pts": [
+     [
+      22800,
+      25.46,
+      -157.83,
+      1000
+     ],
+     [
+      25320,
+      23.604,
+      -157.88,
+      4300
+     ],
+     [
+      27600,
+      21.91,
+      -157.97,
+      4300
+     ],
+     [
+      27810,
+      21.72,
+      -157.94,
+      3000
+     ],
+     [
+      27975,
+      21.56,
+      -157.86,
+      1500
+     ],
+     [
+      28120,
+      21.444,
+      -157.769,
+      30
+     ],
+     [
+      29700,
+      21.72,
+      -157.94,
+      1000
+     ],
+     [
+      31800,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      37500,
+      24.7,
+      -157.69,
+      0
+     ]
+    ]
+   }
+  ],
+  "wave2": [
+   {
+    "id": "w2_level_zuikaku",
+    "role": "level_bomber",
+    "carrier": "zuikaku",
+    "count": 27,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26700,
+      25.19,
+      -157.74,
+      500
+     ],
+     [
+      28800,
+      23.7013,
+      -157.81,
+      3000
+     ],
+     [
+      30000,
+      22.8507,
+      -157.85,
+      3000
+     ],
+     [
+      31200,
+      22,
+      -157.89,
+      3000
+     ],
+     [
+      31660,
+      21.66,
+      -157.915,
+      3000
+     ],
+     [
+      31878,
+      21.52,
+      -157.83,
+      3000
+     ],
+     [
+      32040,
+      21.4,
+      -157.8,
+      2800
+     ],
+     [
+      32089,
+      21.367,
+      -157.793,
+      2700
+     ],
+     [
+      32204,
+      21.31,
+      -157.86,
+      2600
+     ],
+     [
+      32268,
+      21.275,
+      -157.895,
+      2500
+     ],
+     [
+      32372,
+      21.3335,
+      -157.949,
+      2500
+     ],
+     [
+      32420,
+      21.345,
+      -157.985,
+      2500
+     ],
+     [
+      32540,
+      21.3,
+      -158.07,
+      2000
+     ],
+     [
+      32620,
+      21.29,
+      -158.13,
+      1500
+     ],
+     [
+      32880,
+      21.45,
+      -158.24,
+      1000
+     ],
+     [
+      33060,
+      21.575,
+      -158.31,
+      1000
+     ],
+     [
+      33510,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      34500,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      40380,
+      24.752,
+      -157.539,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_level_shokaku_kaneohe",
+    "role": "level_bomber",
+    "carrier": "shokaku",
+    "count": 18,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26700,
+      25.19,
+      -157.72,
+      500
+     ],
+     [
+      28800,
+      23.7013,
+      -157.79,
+      3000
+     ],
+     [
+      30000,
+      22.8507,
+      -157.83,
+      3000
+     ],
+     [
+      31200,
+      22,
+      -157.87,
+      3000
+     ],
+     [
+      31620,
+      21.72,
+      -157.76,
+      3000
+     ],
+     [
+      31860,
+      21.58,
+      -157.66,
+      2700
+     ],
+     [
+      32010,
+      21.52,
+      -157.72,
+      2500
+     ],
+     [
+      32160,
+      21.4445,
+      -157.7685,
+      2500
+     ],
+     [
+      32280,
+      21.42,
+      -157.72,
+      2500
+     ],
+     [
+      32640,
+      21.6,
+      -157.8,
+      2000
+     ],
+     [
+      32880,
+      21.74,
+      -157.98,
+      1500
+     ],
+     [
+      33450,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      34500,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      40500,
+      24.752,
+      -157.539,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_level_shokaku_ford",
+    "role": "level_bomber",
+    "carrier": "shokaku",
+    "count": 9,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26820,
+      25.19,
+      -157.74,
+      500
+     ],
+     [
+      28920,
+      23.7013,
+      -157.81,
+      3000
+     ],
+     [
+      30120,
+      22.8507,
+      -157.85,
+      3000
+     ],
+     [
+      31320,
+      22,
+      -157.89,
+      3000
+     ],
+     [
+      31780,
+      21.66,
+      -157.915,
+      3000
+     ],
+     [
+      31998,
+      21.52,
+      -157.83,
+      3000
+     ],
+     [
+      32209,
+      21.367,
+      -157.793,
+      2700
+     ],
+     [
+      32388,
+      21.275,
+      -157.895,
+      2500
+     ],
+     [
+      32480,
+      21.3335,
+      -157.949,
+      2500
+     ],
+     [
+      32530,
+      21.36,
+      -157.9628,
+      2500
+     ],
+     [
+      32580,
+      21.395,
+      -157.975,
+      2500
+     ],
+     [
+      32730,
+      21.49,
+      -158.06,
+      2000
+     ],
+     [
+      32900,
+      21.6,
+      -158.1,
+      1500
+     ],
+     [
+      33450,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      34620,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      40500,
+      24.752,
+      -157.539,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_dive_soryu",
+    "role": "dive_bomber",
+    "carrier": "soryu",
+    "count": 17,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26700,
+      25.19,
+      -157.755,
+      500
+     ],
+     [
+      28800,
+      23.7013,
+      -157.825,
+      3500
+     ],
+     [
+      30000,
+      22.8507,
+      -157.865,
+      3500
+     ],
+     [
+      31200,
+      22,
+      -157.89,
+      3500
+     ],
+     [
+      31628,
+      21.69,
+      -157.935,
+      3500
+     ],
+     [
+      31785,
+      21.58,
+      -157.9,
+      3500
+     ],
+     [
+      31951,
+      21.47,
+      -157.845,
+      3500
+     ],
+     [
+      32053,
+      21.395,
+      -157.845,
+      3500
+     ],
+     [
+      32147,
+      21.375,
+      -157.915,
+      3500
+     ],
+     [
+      33120,
+      21.3335,
+      -157.949,
+      100
+     ],
+     [
+      33240,
+      21.3245,
+      -158.0455,
+      50
+     ],
+     [
+      33600,
+      21.29,
+      -158.13,
+      500
+     ],
+     [
+      33870,
+      21.45,
+      -158.24,
+      1000
+     ],
+     [
+      34050,
+      21.575,
+      -158.31,
+      1000
+     ],
+     [
+      34500,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      35100,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      41100,
+      24.76,
+      -157.516,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_dive_hiryu",
+    "role": "dive_bomber",
+    "carrier": "hiryu",
+    "count": 17,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26790,
+      25.19,
+      -157.755,
+      500
+     ],
+     [
+      28890,
+      23.7013,
+      -157.825,
+      3500
+     ],
+     [
+      30090,
+      22.8507,
+      -157.865,
+      3500
+     ],
+     [
+      31290,
+      22,
+      -157.89,
+      3500
+     ],
+     [
+      31718,
+      21.69,
+      -157.935,
+      3500
+     ],
+     [
+      31875,
+      21.58,
+      -157.9,
+      3500
+     ],
+     [
+      32041,
+      21.47,
+      -157.845,
+      3500
+     ],
+     [
+      32143,
+      21.395,
+      -157.845,
+      3500
+     ],
+     [
+      32237,
+      21.375,
+      -157.915,
+      3500
+     ],
+     [
+      33720,
+      21.36,
+      -157.96,
+      300
+     ],
+     [
+      33930,
+      21.4856,
+      -158.0385,
+      500
+     ],
+     [
+      34110,
+      21.6,
+      -158.1,
+      800
+     ],
+     [
+      34650,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      35520,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      41400,
+      24.7635,
+      -157.5045,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_dive_akagi",
+    "role": "dive_bomber",
+    "carrier": "akagi",
+    "count": 18,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26880,
+      25.19,
+      -157.755,
+      500
+     ],
+     [
+      28980,
+      23.7013,
+      -157.825,
+      3500
+     ],
+     [
+      30180,
+      22.8507,
+      -157.865,
+      3500
+     ],
+     [
+      31380,
+      22,
+      -157.89,
+      3500
+     ],
+     [
+      31808,
+      21.69,
+      -157.935,
+      3500
+     ],
+     [
+      31965,
+      21.58,
+      -157.9,
+      3500
+     ],
+     [
+      32131,
+      21.47,
+      -157.845,
+      3500
+     ],
+     [
+      32233,
+      21.395,
+      -157.845,
+      3500
+     ],
+     [
+      32327,
+      21.375,
+      -157.915,
+      3500
+     ],
+     [
+      33300,
+      21.36,
+      -157.975,
+      300
+     ],
+     [
+      33420,
+      21.3245,
+      -158.0455,
+      100
+     ],
+     [
+      34500,
+      21.29,
+      -158.13,
+      500
+     ],
+     [
+      34950,
+      21.575,
+      -158.31,
+      1000
+     ],
+     [
+      35400,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      35700,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      41700,
+      24.767,
+      -157.493,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_dive_kaga",
+    "role": "dive_bomber",
+    "carrier": "kaga",
+    "count": 26,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26970,
+      25.19,
+      -157.755,
+      500
+     ],
+     [
+      29070,
+      23.7013,
+      -157.825,
+      3500
+     ],
+     [
+      30270,
+      22.8507,
+      -157.865,
+      3500
+     ],
+     [
+      31470,
+      22,
+      -157.89,
+      3500
+     ],
+     [
+      31898,
+      21.69,
+      -157.935,
+      3500
+     ],
+     [
+      32055,
+      21.58,
+      -157.9,
+      3500
+     ],
+     [
+      32221,
+      21.47,
+      -157.845,
+      3500
+     ],
+     [
+      32323,
+      21.395,
+      -157.845,
+      3500
+     ],
+     [
+      32417,
+      21.375,
+      -157.915,
+      3500
+     ],
+     [
+      33480,
+      21.36,
+      -157.96,
+      300
+     ],
+     [
+      33660,
+      21.4856,
+      -158.0385,
+      150
+     ],
+     [
+      33840,
+      21.6,
+      -158.1,
+      500
+     ],
+     [
+      34380,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      35400,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      41400,
+      24.7635,
+      -157.5045,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_fighter_akagi",
+    "role": "fighter",
+    "carrier": "akagi",
+    "count": 9,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26700,
+      25.2,
+      -157.75,
+      1000
+     ],
+     [
+      28800,
+      23.7013,
+      -157.825,
+      4300
+     ],
+     [
+      31200,
+      22,
+      -157.89,
+      4300
+     ],
+     [
+      31620,
+      21.69,
+      -157.935,
+      4300
+     ],
+     [
+      32040,
+      21.395,
+      -157.845,
+      4300
+     ],
+     [
+      32190,
+      21.36,
+      -157.95,
+      4000
+     ],
+     [
+      32490,
+      21.34,
+      -157.93,
+      500
+     ],
+     [
+      33300,
+      21.36,
+      -157.95,
+      3000
+     ],
+     [
+      34200,
+      21.34,
+      -157.99,
+      2000
+     ],
+     [
+      34440,
+      21.29,
+      -158.13,
+      1500
+     ],
+     [
+      34920,
+      21.575,
+      -158.31,
+      1000
+     ],
+     [
+      35400,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      36000,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      42000,
+      24.771,
+      -157.482,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_fighter_kaga",
+    "role": "fighter",
+    "carrier": "kaga",
+    "count": 9,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26820,
+      25.2,
+      -157.75,
+      1000
+     ],
+     [
+      28920,
+      23.7013,
+      -157.825,
+      4300
+     ],
+     [
+      31320,
+      22,
+      -157.89,
+      4300
+     ],
+     [
+      31740,
+      21.69,
+      -157.935,
+      4300
+     ],
+     [
+      32160,
+      21.395,
+      -157.845,
+      4300
+     ],
+     [
+      32310,
+      21.36,
+      -157.95,
+      4000
+     ],
+     [
+      32550,
+      21.345,
+      -157.93,
+      500
+     ],
+     [
+      33360,
+      21.36,
+      -157.96,
+      500
+     ],
+     [
+      33570,
+      21.4856,
+      -158.0385,
+      300
+     ],
+     [
+      33750,
+      21.6,
+      -158.1,
+      800
+     ],
+     [
+      34290,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      35400,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      41400,
+      24.7635,
+      -157.5045,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_fighter_soryu",
+    "role": "fighter",
+    "carrier": "soryu",
+    "count": 9,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26700,
+      25.2,
+      -157.72,
+      1000
+     ],
+     [
+      28800,
+      23.7013,
+      -157.79,
+      4300
+     ],
+     [
+      31200,
+      22,
+      -157.87,
+      4300
+     ],
+     [
+      31585,
+      21.7,
+      -157.8,
+      4000
+     ],
+     [
+      31808,
+      21.52,
+      -157.78,
+      3500
+     ],
+     [
+      31902,
+      21.4445,
+      -157.7685,
+      3000
+     ],
+     [
+      32370,
+      21.46,
+      -157.75,
+      300
+     ],
+     [
+      34080,
+      21.5,
+      -157.82,
+      2000
+     ],
+     [
+      34500,
+      21.74,
+      -157.98,
+      1500
+     ],
+     [
+      35070,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      35700,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      41700,
+      24.767,
+      -157.493,
+      0
+     ]
+    ]
+   },
+   {
+    "id": "w2_fighter_hiryu",
+    "role": "fighter",
+    "carrier": "hiryu",
+    "count": 8,
+    "pts": [
+     [
+      26100,
+      25.169,
+      -157.793,
+      0
+     ],
+     [
+      26760,
+      25.2,
+      -157.72,
+      1000
+     ],
+     [
+      28860,
+      23.7013,
+      -157.79,
+      4300
+     ],
+     [
+      31260,
+      22,
+      -157.87,
+      4300
+     ],
+     [
+      31645,
+      21.7,
+      -157.8,
+      4000
+     ],
+     [
+      31868,
+      21.52,
+      -157.78,
+      3500
+     ],
+     [
+      31962,
+      21.4445,
+      -157.7685,
+      3000
+     ],
+     [
+      32370,
+      21.45,
+      -157.74,
+      300
+     ],
+     [
+      33480,
+      21.38,
+      -157.7,
+      500
+     ],
+     [
+      33660,
+      21.47,
+      -157.74,
+      1500
+     ],
+     [
+      34140,
+      21.74,
+      -157.98,
+      1500
+     ],
+     [
+      34710,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      35400,
+      21.888,
+      -158.4038,
+      1000
+     ],
+     [
+      41400,
+      24.7635,
+      -157.5045,
+      0
+     ]
+    ]
+   }
+  ]
+ }
+}

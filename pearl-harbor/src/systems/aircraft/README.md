@@ -1,0 +1,159 @@
+# aircraft - every aircraft of the battle plan, from sim time alone
+
+System id `aircraft`, update order 40. Procedural models (no model files), an instanced renderer, and the system
+that feeds it from `app.plan` each frame. Nothing is remembered between frames.
+
+```
+index.js            the system: plan binding, per-frame feed, shadows near the ground, API          (this pass)
+glints.js           gun muzzle flashes + exhaust flames, one additive draw call                     (this pass)
+renderer.js         AircraftRenderer (instanced, LODs, propeller discs, far specks), buildAircraft(), AIRCRAFT_TYPES, resolveVariant()
+planekit.js         Kit: the modelling kit (bodies, aerofoil surfaces, canopies, joints, propellers ...)
+planekit_parts.js   shared parts: Type 91 torpedo, bombs, drop tank, radial engine, nacelle, floats, hook, marking layouts
+planekit_shader.js  one patched MeshStandardMaterial for every type / LOD: camouflage, weathering, markings, wrecks, joints
+planekit_atlas.js   palette texture (scheme rows) and the SDF glyph atlas for tail codes
+palette.js          colours, carrier markings (CARRIERS), SCHEMES
+types/*.js          one module per type: `meta` + `build(k)`; types/index.js registers them and their aliases
+```
+Dev fixtures: `dev/scenes/air_one.js` (one aircraft), `air_sheet.js` (type sheet), `air_lod.js`, `air_form.js` (nine-plane
+chutai through the renderer), `air_wreck.js` (intact / burnt / broken), `air_perf.js` (renderer stress),
+`acw_perf.js` (synthetic plan: 400 flights + 400 parked through the system; `window.__acwPerf()`).
+
+## The system (`index.js`)
+
+```js
+const air = app.getSystem('aircraft');
+air.renderer            // the AircraftRenderer (air.renderer.stats: added, hero, mid, far, speck, culled, discs, buckets, cpuMs)
+air.stats               // { flights, parked, static, glints, cpuMs }  numbers of the last frame (cpuMs = the whole update)
+air.tuning              // TUNING (below), live
+air.types               // AIRCRAFT_TYPES
+air.buildAircraft(type, opts)   air.resolveVariant(type, variant)   air.variantFor(flight, plan, leaderIdSet)
+```
+It tolerates no plan, the demo plan, a plan replaced at run time (`app.plan !== bound plan` is checked every frame)
+and `plan-ready` events (the per-plan tables are rebuilt; the renderer is re-created only when a type needs more
+instances than it was built for).
+
+What is drawn at sim time `t`:
+
+| source | rule |
+|---|---|
+| `plan.flights` with `t0 <= t <= t1` and `state(t).phase !== 'gone'` | position / quaternion from the flight's getters at exactly `t` (an aircraft on a carrier deck therefore follows the ship exactly: the plan's attach segment and the ship are evaluated at the same time) |
+| `state(t).load` | the weapon is visible until release (`'torpedo' 'bomb800' 'bomb250' 'bomb60'`, any key of `AIRCRAFT_TYPES[type].loads`) |
+| `state(t).gear / flaps / hook / brake` | passed through (0..1) |
+| propeller | `throttle <= 0.01` stopped (blades), idle = `tuning.idleProp` (blades through a faint disc), full power = disc; an aircraft in the air never shows less than 0.5 |
+| canopy | open in phases `deck` and `takeoff` |
+| `plan.parked` | static instance at `pos` (wheels on the ground: the type's resting height and pitch are added; seaplanes on water float, on land they sit on beaching gear); at `fate.t`: `burned` -> wreck 1 (burnt out), `destroyed` -> wreck 2 (broken), `damaged` -> unchanged |
+| flights with `fate.kind === 'landed'` after `t1` | left where they stopped, propeller still |
+| flights with `fate.kind` `crashed` / `shot_down` whose last position is on land and within 30 m of the ground | a broken wreck (wreck 2) at the crash site after `t1` (heading = last direction of flight) |
+
+Markings (`variantFor`): Japanese aircraft take `unit` (or `info.carrier`) as the carrier (`akagi kaga soryu hiryu
+shokaku zuikaku tone chikuma` pick prefix and fuselage bands; an unknown unit falls back to Akagi's bands), `tail`
+as the full tail code when it contains letters (`'AI-311'`) or as the aircraft number; command stripes from
+`info.stripes` (0..3) or `info.command` (`'hikotaicho' | 'buntaicho' | 'shotaicho'`), otherwise 2 for the leader of a
+plan group with more than one member, 1 for a flight other flights name as `leader`, 0 for wingmen. US aircraft:
+`tail` is the number, `info.unitCode` (or a `unit` of at most four characters) the unit text. `info.scheme` selects
+a camouflage scheme. Parked aircraft: `info.tail`, `info.unitCode`, `info.scheme` (a deterministic number otherwise).
+
+Level of detail: the renderer chooses by projected span; aircraft inside the hero distance are handed over
+nearest-first so the per-type hero capacity (24) always goes to the closest ones.
+Shadows: a type's hero / mid meshes cast shadows only while one of its aircraft is within `shadowRange` of the camera
+and lower than `shadowAgl` above the ground (parked aircraft always count).
+Glints: while `state(t).firing` a flickering four-pointed flash at each gun anchor (within `glintRange`); before
+sunrise (`env.dayFactor < exhaustDay`) a small flame at each exhaust of a running engine (within `exhaustRange`).
+
+`TUNING`: `heroRange 1.25`, `shadowAgl 260 m`, `shadowRange 3500 m`, `glintRange 2200 m`, `exhaustRange 700 m`,
+`exhaustDay 0.6`, `idleProp 0.28`.
+
+### Performance (measured, headless software GL, `dev/scenes/acw_perf.js`)
+400 flights + 400 parked: **1.14 ms** per update (system + renderer; budget 2.5 ms) with the fixture's cheap
+analytic getters; the real flight kit costs about 1.2 microseconds per aircraft for position + quaternion + state
+(`tools/plan-check.mjs`), i.e. about 0.5 ms more for 400 flights. Draw calls: one per (type, LOD) bucket in view +
+1 hero glazing per type + 1 propeller discs + 1 specks + 1 glints; the renderer merges LODs to stay within its
+`maxDrawCalls` (40). In that scene: 4-9 buckets.
+
+## AircraftRenderer (`renderer.js`)
+
+```js
+const r = new AircraftRenderer(app, { capacityPerType = 64 | { a6m: 80, default: 32 }, heroCapacity = 24,
+                                      shadows = 'near' | 'all' | false, maxDrawCalls = 40, types = null, maxAircraft = 1024 });
+r.begin();
+r.add({ type, position /* Vector3, global, centre of gravity */, quaternion, variant, load, gear, prop, wreck,
+        flaps, brake, canopy, hook, crew, beach, alpha });        // -> false when the type is unknown or the list is full
+r.end(camera);            // cull, choose LODs, write instance buffers
+r.stats; r.lodPx; r.root /* Group in app.world, re-anchored near the camera every frame */; r.dispose();
+```
+- `type`: `a6m b5n d3a e13a p40 p36 b17d b17e b18 a20 pby sbd f4f sb2u os2u soc j2f cub` or an alias (`zero kate val
+  jake b17 b17c catalina dauntless wildcat vindicator kingfisher seagull duck civil trainer j3 p40b p40c p36a b18a a20a
+  pby5 sbd2 sbd3 f4f3`); `resolveType(name)` returns the id or null.
+- `variant`: `{ carrier | unit, number | tail | code, leader (0..3 | 'hikotaicho' ...), scheme, seed, ring }`. Keep the
+  same object from frame to frame: the resolved marking parameters are cached on it (`variant.__ac`; delete that
+  after changing a variant in place).
+- `load`: string, string[] or `{ station: bool }`; `gear` 0 up .. 1 down; `prop` 0 stopped .. 1 full; `wreck` 0 | 1
+  burnt out | 2 broken (parked attitude expected); `flaps`, `brake` (dive brakes), `canopy`, `hook` 0..1;
+  `crew` bool (default: `prop > 0` and not a wreck); `beach` bool (beaching gear of seaplanes); `alpha` speck fade.
+- LODs by projected wing span in pixels (`lodPx`: hero 150, mid 34, far 5, cull 0.2, scaled by quality tier):
+  hero (4-8 k triangles, glazing with crew), mid (about 1-1.7 k), far (100-240), then a two-triangle speck.
+- One `InstancedMesh` per (type, LOD) with per-instance attributes `iA..iD`, one for all propeller discs, one for
+  all specks. Instance matrices are written relative to `r.root.position` (camera snapped to 1024 m).
+
+`buildAircraft(type, { app, detail = 2, variant, load, gear, prop, wreck, flaps, brake, canopy, hook, crew, beach, shadows })`
+returns a Group (model frame: nose -Z, right wing +X, origin at the centre of gravity) for close-ups and static
+props; `group.userData = { type, setState(partial), state, anchors, ground, triangles }`.
+
+`AIRCRAFT_TYPES[id]`: `{ name, side, span, length, height, cruiseKn, maxKn, crew, gearTrack, propDiameter, engines,
+schemes[], loads[], fixedGear, floatplane, water: { y, pitch } | null, ground: { y, pitch } /* resting attitude: height
+of the origin above the ground, nose-up degrees */, anchors: { engines[], cockpit, wingTanks[], guns[], exhausts[],
+loadStations{} } /* model space */, triangles: [far, mid, hero] }`.
+
+| id | type | triangles far / mid / hero | schemes | loads |
+|---|---|---|---|---|
+| a6m | Mitsubishi A6M2 Model 21 | 130 / 1071 / 4186 | ijn_ameiro | tank |
+| b5n | Nakajima B5N2 | 152 / 1349 / 5922 | ijn_green, ijn_green_brown, ijn_green_grey, ijn_green_redtail | torpedo, bomb800, bomb250, bomb60 |
+| d3a | Aichi D3A1 | 154 / 1383 / 5328 | ijn_grey, ijn_grey_redtail | bomb250, bomb60 |
+| e13a | Aichi E13A1 | 194 / 1067 / 4482 | ijn_grey | - |
+| p40 / p36 | Curtiss P-40B/C, P-36A | 150 / 1099 / 4078, 114 / 954 / 3698 | army_od (p36 also army_metal) | - |
+| b17d / b17e | Boeing B-17C/D, B-17E | 152 / 1742 / 8000, 164 / 1782 / 7876 | army_metal, army_od | - |
+| b18, a20 | Douglas B-18, A-20A | 152 / 1306 / 5632, 160 / 1214 / 5276 | army_od (b18 also army_metal) | - |
+| pby | Consolidated PBY-5 | 240 / 1582 / 6520 | navy_bluegray, navy_lightgray | depth |
+| sbd, f4f, sb2u | SBD-2/3, F4F-3, SB2U-3 | 126 / 1064 / 4350, 102 / 862 / 3654, 130 / 1068 / 4230 | navy_bluegray, navy_lightgray | sbd: bomb500, bomb100; sb2u: bomb500 |
+| os2u, soc, j2f | OS2U, SOC, J2F | 186 / 1006 / 3906, 178 / 1178 / 4336, 222 / 1394 / 5324 | navy schemes (j2f also navy_prewar) | - |
+| cub | light civil trainer | 136 / 950 / 3192 | civil_yellow, civil_blue, civil_red | - |
+
+## The kit (`planekit.js`), for adding a type
+
+A type module exports `meta` and `build(k)`; register it in `types/index.js` (`MODULES`, optional `ALIASES`).
+```js
+export const meta = { id, name, side: 'jp'|'us'|'civ', nat: 'jp'|'army'|'navy'|'civil', span, length, height, cruiseKn, maxKn, crew,
+  gearTrack, propDiameter, engines, schemes: [...], loads: { torpedo: VIS.LOAD_A, ... }, loadAlso, fixedGear, floatplane,
+  water: { y, pitch }, defaultUnit, wreck: { rootX, zA, zB }, marks: ijnMarks({...}) | usArmyMarks({...}) | usNavyMarks({...}) };
+export function build(k) { ... }      // called once per level of detail: k.detail 0 far, 1 mid, 2 hero (k.far, k.hero)
+```
+Kit calls: `k.body({ st: [[z, y, halfW, up, down, opts]...], deck, lines, dem, capA, zPart })` lofted fuselages / floats,
+`k.surf(...)` aerofoil surfaces (taper, dihedral, tips, control-surface lines), `k.canopy(profile, o)`, `k.crew(x, y, z)`,
+`k.lathe`, `k.tube`, `k.ellipsoid`, `k.box`, `k.plate`, `k.cowl`, `k.prop({ c, dia, n, spinner, chord })` (registers a
+spinning disc), `k.gearLeg`, `k.wheel`, `k.tailWheel`, `k.joint({ pivot, axis, a0, a1, ch: CH.GEAR|FLAP|BRAKE|CANOPY|HOOK|PROP|AUX })`
+for animated rigid sub-parts (at most 24 joints), `k.with({ part: PART.X, vis: VIS.X, mirror }, fn)`, `k.at({ t, rx, ry, rz, s }, fn)`,
+`k.anchors` (fill `cockpit`, `wingTanks`, `loadStations`; guns / exhausts / engines are recorded by `gun()`,
+`exhaustStubs()`, `k.cowl` / `nacelle()`), `k.finish()` -> `{ geometry, glass, joints, props, anchors, ground, beach, bellyY, triangles }`.
+Vertex format: `aA = (part id, upper/lower camouflage field, line field X, line field Y)`, `aB = (shade, joint + 1,
+visibility group, flag)`; per-instance `iA = (scheme row, seed, visibility bits, wreck)`, `iB = (gear, flap, brake,
+canopy)`, `iC = (hook, prop angle, aux, -)`, `iD = (code glyphs 1-4, 5-8, second line, marking bits)`.
+Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc takes over), `LOAD_A..D`, `BEACH`, `CREW`.
+
+## Limitations
+- The exhaust-flame positions come from one anchor per engine bank (mirrored); multi-engine types without exhaust
+  anchors (B-17, PBY) use a point under each engine. The flames were only checked with the daylight override
+  (`tuning.exhaustDay = 5`), not in a real pre-dawn launch (the demo plan launches at 07:50).
+- Hero ordering sorts only the candidates inside the hero distance; mid / far capacity overflows fall back to the next
+  LOD or a speck in plan order.
+- A `landed` aircraft stays for the rest of the day; a `recovered` carrier aircraft disappears at `t1` (struck below).
+- Wrecks of aircraft that crash into water or blow up in the air are not drawn (fx shows the crash).
+- Type ids unknown to the renderer are skipped with one console warning.
+
+## Reconstruction notes
+- Command stripes for flights without `info.stripes` / `info.command` are inferred from the plan's group structure
+  (group leader 2, section leader 1): interpolated, not from the record.
+- An unknown Japanese unit (the demo carrier) is drawn with Akagi's single red band; US parked aircraft without
+  `info.tail` get a deterministic two-digit number. Both are placeholders for missing plan data, not history.
+- Canopies open on deck and during the take-off run: common practice for carrier launches, applied to every type.
+- Colour schemes, carrier bands, number blocks and the per-type notes are documented in `palette.js` and the type
+  modules by the engineer who built them (not re-verified in this pass).

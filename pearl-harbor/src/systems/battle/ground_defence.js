@@ -1,0 +1,129 @@
+// Ground anti-aircraft fire ashore, the American shells that fell on Honolulu, and the incidents at sea
+// (Ward 06:45, Helm 08:20, Curtiss / Medusa / Monaghan 08:37 to 08:44).  Renderer-free.
+import * as THREE from 'three';
+import { T } from '../../core/timeutil.js';
+import { hashString } from '../../core/math.js';
+import { toWorld } from '../../core/geo.js';
+
+const DEG = Math.PI / 180;
+const h01 = (s, k = 0) => ((hashString(`${s}:${k}`) >>> 4) & 0xffffff) / 0xffffff;
+const xz = (o) => { if (o.lat != null) { const w = toWorld(o.lat, o.lon, 0); return [w.x, w.z]; } return [o.x, o.z]; };
+/** Deterministic point in a disc that lies on land (or on water when wantWater). */
+function scatter(kit, cx, cz, r, seed, wantWater = false) {
+  for (let k = 0; k < 12; k++) {
+    const a = h01(seed, 20 + k) * 2 * Math.PI, d = r * Math.sqrt(h01(seed, 40 + k));
+    const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+    if (kit.isWater(x, z) === wantWater) return [x, z];
+  }
+  return [cx, cz];
+}
+
+// ---- guns ashore ------------------------------------------------------------------------------------------------------
+export function buildDefence(app, plan, kit, D, G) {
+  for (const c of D.aa.clusters) {
+    const [cx, cz] = xz(c);
+    for (let i = 0; i < c.n; i++) {
+      const id = `aa_${c.id}${c.n > 1 ? `_${String(i + 1).padStart(2, '0')}` : ''}`;
+      const [x, z] = c.r > 0 ? scatter(kit, cx, cz, c.r, id) : [cx, cz];
+      // every gun its own temperament: a little earlier or later, a little more or less busy
+      const dt = c.n > 1 ? (h01(id, 1) - 0.3) * 50 : 0, k = c.n > 1 ? 0.55 + 0.45 * h01(id, 2) : 1;
+      const activity = c.activity.map(([t, v]) => [T(t) + (v > 0 ? dt : 0), Math.min(1, v * k)]);
+      const site = plan.addAASite({ id, pos: [x, kit.ground(x, z) + (c.caliber === '3in' ? 2.2 : 1.3), z], caliber: c.caliber, rate: c.rate, activity, side: 'us', note: c.note });
+      if (site) G.aa.push({ id, cluster: c.id, caliber: c.caliber, pos: site.pos, basis: c.basis, confidence: c.confidence });
+    }
+  }
+}
+
+// ---- Honolulu ---------------------------------------------------------------------------------------------------------
+export function buildHonolulu(app, plan, kit, D, G) {
+  const H = D.honolulu, size = H.size || 0.3;
+  const add = (id, x, z, t, surface, note, fire, name, basis) => {
+    const y = kit.ground(x, z);
+    const imp = plan.addImpact({ id: `hon_${id}`, t, kind: 'bomb_ground', pos: [x, y, z], surface, size, targetId: kit.hasEntity('honolulu') ? 'honolulu' : null, note: `American anti-aircraft shell: ${note}` });
+    if (fire) plan.addFire({ id: `hon_fire_${id}`, kind: 'building', pos: [x, y + 2, z], t0: t + 20, t1: t + 20 + fire.minutes * 60, radius: fire.radius, smoke: 0.7, plume: 40 + 6 * fire.radius, note: `${name}: fire started by an American anti-aircraft shell` });
+    if (imp) G.honolulu.push({ id: imp.id, name, t, pos: imp.pos, basis });
+  };
+  for (const s of H.sites) { const [x, z] = xz(s); add(s.id, x, z, T(s.t), s.surface || 'ground', `${s.name} - ${s.note}`, s.fire, s.name, s.basis); }
+  const n = Math.max(0, (H.total || 40) - H.sites.length), wA = H.areas.reduce((a, b) => a + b.weight, 0), wW = H.windows.reduce((a, b) => a + b.weight, 0);
+  for (let i = 0; i < n; i++) {
+    const seed = `${H.seed}:${i}`;
+    let u = h01(seed, 1) * wA, area = H.areas[0];
+    for (const a of H.areas) { area = a; u -= a.weight; if (u <= 0) break; }
+    let v = ((i + h01(seed, 2)) / n) * wW, win = H.windows[0];            // stratified in time: the shells follow the ships' firing
+    for (const w of H.windows) { win = w; if (v <= w.weight) break; v -= w.weight; }
+    const t = T(win.t0) + (T(win.t1) - T(win.t0)) * Math.min(1, v / win.weight);
+    const [cx, cz] = xz(area), [x, z] = scatter(kit, cx, cz, area.r, seed);
+    const fire = h01(seed, 3) < 0.3 ? { minutes: 6 + 18 * h01(seed, 4), radius: 3 + 3 * h01(seed, 5) } : null;
+    add(`${String(i + 1).padStart(2, '0')}`, x, z, Math.round(t), h01(seed, 6) < 0.4 ? 'building' : 'ground', `${area.name} (site interpolated)`, fire, area.name, 'interpolated');
+  }
+}
+
+// ---- incidents at sea -------------------------------------------------------------------------------------------------
+export function buildSea(app, plan, kit, D, G) {
+  const S = D.sea, v = new THREE.Vector3();
+  const need = (id) => { if (kit.hasEntity(id)) return true; G.notes.push(`sea: ship entity "${id}" missing - incident skipped`); return false; };
+  const water = (x, z, seed, r = 60) => (kit.isWater(x, z) ? [x, z] : scatter(kit, x, z, r, seed, true));
+
+  // -- USS Ward, 06:45: the first American shots ---------------------------------------------------------------------
+  if (need(S.ward.ship)) {
+    const W = S.ward, t1 = T(W.tFirstShot), t2 = T(W.tSecondShot);
+    const sub = kit.entityPoint(W.ship, t2, W.subOffset, new THREE.Vector3()).clone();           // where the conning tower is when No. 3 gun hits it
+    const m1 = kit.entityPoint(W.ship, t1, W.gun1, new THREE.Vector3()).clone();
+    const d = Math.hypot(sub.x - m1.x, sub.z - m1.z) || 1, over = W.firstShotOver || 250;
+    const far = [sub.x + ((sub.x - m1.x) / d) * over, 0, sub.z + ((sub.z - m1.z) / d) * over];
+    kit.shell({ id: 'ward_shot_1', by: W.ship, t: t1, from: W.gun1, at: far, caliber: '4in', result: 'miss', targetId: 'midget_ward', note: 'USS Ward, No. 1 gun: the first American shot of the Pacific war passes over the conning tower' });
+    kit.shell({ id: 'ward_shot_2', by: W.ship, t: t2, from: W.gun3, at: [sub.x, sub.y, sub.z], caliber: '4in', result: 'hit', surface: 'water', targetId: 'midget_ward', note: 'USS Ward, No. 3 gun: hit at the waterline of the conning tower; the midget submarine heels and sinks' });
+    const dc = W.depthCharges, tc = [];
+    for (let i = 0; i < dc.n; i++) { const t = T(dc.t0) + i * dc.intervalS; tc.push(t); kit.depthCharge({ id: `ward_dc_${i + 1}`, by: W.ship, t, depth: dc.depth, targetId: 'midget_ward', result: i < 2 ? 'hit' : 'near_miss', note: 'USS Ward: depth charges on the midget submarine as she passes over it' }); }
+    if (W.second) for (let i = 0; i < W.second.n; i++) kit.depthCharge({ id: `ward_dc2_${i + 1}`, by: W.ship, t: T(W.second.t0) + i * W.second.intervalS, depth: W.second.depth, result: 'miss', note: `USS Ward: second depth-charge attack (${W.second.note})` });
+    G.sea.ward = { ship: W.ship, tFirstShot: t1, tHit: t2, pos: [sub.x, 0, sub.z], depthCharges: tc, basis: W.basis };
+  }
+
+  // -- USS Helm, 08:20: the midget on Tripod Reef -----------------------------------------------------------------------
+  if (need(S.helm.ship)) {
+    const Hm = S.helm, t0 = T(Hm.t0);
+    const p = kit.entityPoint(Hm.ship, t0, [0, 0, 0], v).clone(), hd = kit.entityHeading(Hm.ship, t0) + Hm.relBearing;
+    let R = Hm.range, tx, tz;
+    do { tx = p.x + Math.sin(hd * DEG) * R; tz = p.z - Math.cos(hd * DEG) * R; R -= 60; } while (!kit.isWater(tx, tz) && R > 200);
+    for (let i = 0; i < Hm.rounds; i++) {
+      const id = `helm_shot_${i + 1}`, [x, z] = water(tx + (h01(id, 1) - 0.5) * 2 * Hm.scatter, tz + (h01(id, 2) - 0.5) * 2 * Hm.scatter, id);
+      kit.shell({ id, by: Hm.ship, t: t0 + i * Hm.intervalS + h01(id, 3), from: Hm.gun, at: [x, 0, z], caliber: '5in', result: 'miss', targetId: 'midget_ha19', note: 'USS Helm firing at the midget submarine on Tripod Reef; no hits' });
+    }
+    G.sea.helm = { ship: Hm.ship, t0, pos: [tx, 0, tz], rounds: Hm.rounds, basis: Hm.basis };
+  }
+
+  // -- Curtiss, Medusa and Monaghan, 08:37 to 08:44: the midget north-west of Ford Island -------------------------------
+  const M = S.monaghan;
+  const track = M.subTrack.map(([t, x, z]) => [T(t), x, z]);
+  const subAt = (t) => {
+    if (t <= track[0][0]) return [track[0][1], track[0][2]];
+    for (let i = 1; i < track.length; i++) if (t <= track[i][0]) { const a = track[i - 1], b = track[i], u = (t - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; }
+    return [track[track.length - 1][1], track[track.length - 1][2]];
+  };
+  const tRam = T(M.tRam);
+  const guns = (g, name) => {
+    if (!g || !need(g.ship || M.ship)) return 0;
+    const ship = g.ship || M.ship;
+    for (let i = 0; i < g.rounds; i++) {
+      const id = `${ship}_sub_shot_${i + 1}`, t = T(g.t0) + i * g.intervalS + 2 * h01(id, 1), hit = g.hitRound === i + 1;
+      const [sx, sz] = subAt(t + 1), e = hit ? 0 : 12 + 30 * h01(id, 2), a = h01(id, 3) * 2 * Math.PI;
+      const [x, z] = water(sx + Math.cos(a) * e, sz + Math.sin(a) * e, id, 40);
+      kit.shell({ id, by: ship, t, from: g.gun, at: [x, hit ? 0.8 : 0, z], caliber: g.caliber || '5in', result: hit ? 'hit' : 'miss', surface: 'water', targetId: 'midget_ford', note: `${name} firing at the conning tower of the midget submarine${hit ? ': a hit through the conning tower' : ''}` });
+    }
+    return g.rounds;
+  };
+  const nC = guns(M.curtiss, 'USS Curtiss'), nM = guns(M.medusa, 'USS Medusa'), nG = guns(M.monaghanGun, 'USS Monaghan');
+  for (const [i, tp] of M.torpedoes.entries()) {
+    // end point on the nearest shore
+    let x = tp.x, z = tp.z, land = !kit.isWater(x, z);
+    for (let r = 20; !land && r <= tp.search; r += 20) for (let a = 0; a < 16 && !land; a++) { const xx = tp.x + Math.cos(a * Math.PI / 8) * r, zz = tp.z + Math.sin(a * Math.PI / 8) * r; if (!kit.isWater(xx, zz)) { x = xx; z = zz; land = true; } }
+    plan.addImpact({ id: `midget_ford_torpedo_${i + 1}`, t: T(tp.t), kind: 'torpedo_hit', pos: [x, land ? kit.ground(x, z) : 0, z], surface: land ? 'ground' : 'water', size: 2, note: `Midget submarine in the north channel: ${tp.what}` });
+  }
+  const dcs = [];
+  if (need(M.ship)) {
+    const dc = M.depthCharges;
+    for (let i = 0; i < dc.n; i++) { const t = T(dc.t0) + i * dc.intervalS; dcs.push(t); kit.depthCharge({ id: `monaghan_dc_${i + 1}`, by: M.ship, t, depth: dc.depth, targetId: 'midget_ford', result: 'hit', note: `USS Monaghan: ${dc.note}` }); }
+    const b = kit.entityPoint(M.ship, tRam, [0, 0, -(kit.entity(M.ship).length || 104) / 2], v);
+    G.sea.monaghan = { ship: M.ship, tRam, pos: [M.ramPoint[0], 0, M.ramPoint[1]], bowAtRam: [b.x, 0, b.z], bowMiss: Math.hypot(b.x - M.ramPoint[0], b.z - M.ramPoint[1]), depthCharges: dcs, subTrack: track, rounds: { curtiss: nC, medusa: nM, monaghan: nG }, basis: M.basis };
+  }
+}

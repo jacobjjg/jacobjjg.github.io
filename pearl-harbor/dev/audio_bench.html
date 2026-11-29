@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pearl Harbor - audio bench</title>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+</script>
+<style>body { background: #101214; color: #cfd3d6; font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 12px; } canvas { display: block; margin: 8px 0; } button { margin-right: 6px; }</style>
+</head>
+<body>
+<p>Audio bench: every synthesised sound rendered offline through the real audio system (OfflineAudioContext), with level
+statistics and spectrograms (log frequency 30 Hz - 16 kHz, 80 dB range). Driven by <code>node tools/pa-audio-bench.mjs</code>;
+or open in a browser and press Run. Click a tile's name in the table to hear it.</p>
+<button id="run">Run all</button><span id="status"></span>
+<div id="sheets"></div>
+<pre id="table"></pre>
+<script type="module">
+import * as THREE from 'three';
+import { AudioSystem } from '../src/systems/audio/index.js';
+import { SOUNDS, renderSound } from '../src/systems/audio/dsp.js';
+import * as L from '../src/systems/audio/logic.js';
+import { Emitter } from '../src/core/util.js';
+import { T } from '../src/core/timeutil.js';
+
+const RATE = 44100, FPS = 30;
+
+// ---- a minimal app for the audio system ------------------------------------------------------------------
+function fakeApp(c) {
+  const plan = { flights: [], flightById: new Map(), impacts: [], fires: [], strafes: [], aa: [],
+    impactsBetween(a, b) { return this.impacts.filter((i) => i.t >= a && i.t < b); },
+    firesActive(t) { return this.fires.filter((f) => t >= f.t0 && t <= f.t1); },
+    strafesActive(t) { return this.strafes.filter((s) => t >= s.t0 && t <= s.t1); } };
+  const entities = new Map();
+  const app = {
+    params: { bool: () => false, has: () => false }, events: new Emitter(), dev: true, plan,
+    time: { sim: c.sim != null ? c.sim : T('08:10'), prevSim: 0, dSim: 0, scale: c.scale != null ? c.scale : 1, doc: 0, dt: 1 / FPS, frame: 0, mode: c.mode || 'explore', playing: true, rate: 1, jumped: true },
+    camera: { position: new THREE.Vector3(0, 10, 0), quaternion: new THREE.Quaternion() },
+    env: { wind: new THREE.Vector3(-4.3, 0, 2.5) },
+    height: { at: () => -12, isWater: () => true },
+    registry: { get: (id) => entities.get(id) || null, list: (kind) => [...entities.values()].filter((e) => e.kind === kind), add: (e) => entities.set(e.id, e) },
+    director: { state: { music: null, narration: null } },
+    getSystem(id) { return id === 'director' ? this.director : null; },
+    asset: (rel) => '../' + rel,
+  };
+  return app;
+}
+const T0 = T('08:10');
+/** straight and level (or diving) flight through p at time tc with velocity v. */
+function flight(id, type, p, v, tc, phase = 'attack') {
+  const P = new THREE.Vector3(...p), V = new THREE.Vector3(...v);
+  return { id, type, side: 'jp', t0: tc - 600, t1: tc + 600, isActive(t) { return t >= this.t0 && t <= this.t1; },
+    getPosition: (t, out) => out.copy(P).addScaledVector(V, t - tc), getVelocity: (t, out) => out.copy(V), state: () => ({ phase }) };
+}
+const impact = (id, t, kind, pos, size, surface) => ({ id, t, kind, pos, size, surface });
+const muteAmb = (app, sys) => sys.setVolume('ambience', 0);
+
+// ---- test cases ---------------------------------------------------------------------------------------------
+const cases = [];
+// 1. every buffer on its own, through a one-shot voice (no distance, unit gain)
+for (const name of Object.keys(SOUNDS)) {
+  if (name.startsWith('hall') || name.startsWith('noise')) continue;
+  const loop = SOUNDS[name].loop;
+  cases.push({ name: 'buf:' + name, group: 'buffers', dur: loop ? 3 : null, buffer: name,
+    setup(app, sys) { muteAmb(app, sys); if (loop) this._loop = name; },
+    step(app, t, sys) { if (!loop && Math.abs(t - 1 / FPS) < 0.2 / FPS) sys.engine.playOneShot(name, { gain: 0.9, bus: 'explosions', delay: 0.02 }); if (this._loop) { if (t < 2.4) sys.engine.sustain('bench', name, { gain: 0.8, pan: 0, lowpass: 20000, rate: 1, bus: 'weapons' }); } } });
+}
+// 2. scenes through the whole system
+cases.push({ name: 'delay_2km_bomb', group: 'scenes', dur: 10, expectOnset: 1 + 2000 / 343, setup(app, sys) { muteAmb(app, sys); app.plan.impacts.push(impact('i1', T0 + 1, 'bomb_ground', [2000, 0, 0], 1, 'ground')); } });
+cases.push({ name: 'near_bomb_150m', group: 'scenes', dur: 6, expectOnset: 0.5 + 150 / 343, setup(app, sys) { muteAmb(app, sys); app.plan.impacts.push(impact('i2', T0 + 0.5, 'bomb_hit', [0, 5, -150], 1, 'ship')); } });
+cases.push({ name: 'torpedo_400m', group: 'scenes', dur: 9, expectOnset: 0.5 + 400 / 343, setup(app, sys) { muteAmb(app, sys); app.plan.impacts.push(impact('i3', T0 + 0.5, 'torpedo_hit', [-400, 0, 0], 2.5, 'ship')); } });
+cases.push({ name: 'magazine_1km', group: 'scenes', dur: 20, expectOnset: 0.5 + 1000 / 343, setup(app, sys) { muteAmb(app, sys); app.plan.impacts.push(impact('i4', T0 + 0.5, 'magazine_explosion', [707, 0, -707], 40, 'ship')); } });
+for (const [type, speed] of [['a6m', 115], ['b5n', 85], ['p40', 120], ['b17', 75]]) {
+  cases.push({ name: 'flyby_' + type, group: 'scenes', dur: 12, setup(app, sys) { muteAmb(app, sys); app.plan.flights.push(flight('f_' + type, type, [60, 40, 0], [0, 0, -speed], T0 + 6)); } });
+}
+cases.push({ name: 'dive_d3a', group: 'scenes', dur: 12, setup(app, sys) { muteAmb(app, sys); app.plan.flights.push(flight('f_dive', 'd3a', [150, 250, -100], [0, -105, 85], T0 + 8)); } });
+cases.push({ name: 'formation_45_at_2500m', group: 'scenes', dur: 16, setup(app, sys) { muteAmb(app, sys);
+  for (let i = 0; i < 45; i++) app.plan.flights.push(flight('fm' + i, 'b5n', [(i % 9 - 4) * 45 + (Math.floor(i / 9) % 2) * 20, 2500 + (i % 3) * 8, Math.floor(i / 9) * 70 - 140], [0, 0, -72], T0 + 8, 'cruise')); } });
+cases.push({ name: 'strafe_a6m_cannon', group: 'scenes', dur: 7, setup(app, sys) { muteAmb(app, sys); const f = flight('f_str', 'a6m', [40, 25, 0], [0, -2, -105], T0 + 3.2); app.plan.flights.push(f); app.plan.flightById.set(f.id, f);
+  app.plan.strafes.push({ id: 's1', by: 'f_str', t0: T0 + 1.2, t1: T0 + 3.4, p0: [30, 0, 150], p1: [30, 0, -80] }); } });
+cases.push({ name: 'aa_guns_near_and_far', group: 'scenes', dur: 14, setup(app, sys) { muteAmb(app, sys);
+  const k = [[T0 - 10, 1], [T0 + 60, 1]];
+  app.plan.aa.push({ id: 'aa5', pos: [250, 10, -120], caliber: '5in', activity: k, rate: 0.25 }, { id: 'aa3', pos: [-600, 10, 300], caliber: '3in', activity: k, rate: 0.3 }, { id: 'aa50', pos: [-40, 8, -50], caliber: '.50', activity: [[T0, 0.8], [T0 + 60, 0.8]], rate: 9 }, { id: 'aa11', pos: [90, 9, 60], caliber: '1.1in', activity: [[T0, 0.6], [T0 + 60, 0.6]], rate: 2.5 });
+  for (let i = 0; i < 40; i++) app.plan.aa.push({ id: 'far' + i, pos: [3000 + i * 90, 10, -2500 + (i % 7) * 400], caliber: '5in', activity: k, rate: 0.25 }); } });
+cases.push({ name: 'oil_fire_60m', group: 'scenes', dur: 8, setup(app, sys) { sys.setVolume('ambience', 0.8); sys.engine.amb.wind.disconnect(); sys.engine.amb.wash.disconnect(); sys.engine.amb.lap.disconnect();
+  app.plan.fires.push({ id: 'fi1', t0: T0 - 100, t1: T0 + 900, attach: null, pos: [35, 3, -50], kind: 'oil', radius: 30, intensity: [[T0 - 100, 0], [T0 - 40, 1], [T0 + 900, 0.6]] }); } });
+cases.push({ name: 'amb_harbor_3m', group: 'scenes', dur: 12, setup(app) { app.camera.position.set(0, 3, 0); app.height.at = (x, z) => (Math.hypot(x, z) > 200 ? 4 : -8); app.height.isWater = (x, z) => Math.hypot(x, z) <= 200; } });
+cases.push({ name: 'amb_open_ocean_8m', group: 'scenes', dur: 12, setup(app) { app.camera.position.set(0, 8, 0); app.env.wind.set(-7, 0, 4); } });
+cases.push({ name: 'amb_high_3000m_fast', group: 'scenes', dur: 10, setup(app) { app.camera.position.set(0, 3000, 0); }, step(app, t) { app.camera.position.set(0, 3000, -85 * t); } });
+cases.push({ name: 'radio_to_to_to_0749', group: 'scenes', dur: 13, sim: T('07:48:59.5'), setup: muteAmb });
+cases.push({ name: 'radio_tora_tora_tora_0753', group: 'scenes', dur: 15, sim: T('07:52:59.5'), setup: muteAmb });
+cases.push({ name: 'eight_bells_0800', group: 'scenes', dur: 11, sim: T('07:59:59.5'), setup(app, sys) { sys.engine.amb.wind.disconnect(); sys.engine.amb.wash.disconnect(); sys.engine.amb.lap.disconnect(); app.registry.add({ id: 'nevada', kind: 'ship', side: 'us', getPosition: (t, out) => out.set(60, 0, -90) }); } });
+for (const cue of L.CUE_NAMES) if (cue !== 'silence') cases.push({ name: 'music_' + cue, group: 'music', dur: 26, setup(app, sys) { muteAmb(app, sys); sys.setVolume('music', 1); sys.setMusicCue(cue); } });
+cases.push({ name: 'music_crossfade_dawn_to_attack', group: 'music', dur: 20, mode: 'doc', setup(app, sys) { muteAmb(app, sys); sys.setVolume('music', 1); app.director.state.music = { cue: 'dawn', start: 0 }; }, step(app, t) { if (t > 8) app.director.state.music = { cue: 'attack', start: 8 }; } });
+cases.push({ name: 'full_mix_attack', group: 'mix', dur: 16, setup(app, sys) { sys.setMusicCue('attack');
+  for (let i = 0; i < 30; i++) app.plan.flights.push(flight('m' + i, i % 3 ? 'b5n' : 'a6m', [(i % 6 - 3) * 80, 60 + (i % 5) * 60, 600 - Math.floor(i / 6) * 260], [10, 0, -80 - (i % 4) * 8], T0 + 4 + i * 0.3));
+  const kinds = [['torpedo_hit', 2.5, 'ship'], ['bomb_hit', 1, 'ship'], ['bomb_water', 1, 'water'], ['bomb_ground', 2, 'ground'], ['aircraft_crash', 0.8, 'ground']];
+  for (let i = 0; i < 26; i++) { const k = kinds[i % 5]; app.plan.impacts.push(impact('mx' + i, T0 + 0.3 + i * 0.45, k[0], [Math.sin(i * 1.7) * (150 + i * 30), 5, Math.cos(i * 1.7) * (150 + i * 30)], k[1], k[2])); }
+  app.plan.impacts.push(impact('mxmag', T0 + 6, 'magazine_explosion', [500, 10, -300], 40, 'ship'));
+  const k = [[T0 - 10, 1], [T0 + 60, 1]];
+  for (let i = 0; i < 60; i++) app.plan.aa.push({ id: 'x' + i, pos: [Math.sin(i) * (200 + i * 60), 10, Math.cos(i) * (200 + i * 60)], caliber: ['5in', '3in', '.50', '1.1in'][i % 4], activity: k, rate: [0.25, 0.3, 9, 2.5][i % 4] });
+  app.plan.fires.push({ id: 'fx', t0: T0 - 100, t1: T0 + 900, attach: null, pos: [-80, 3, -90], kind: 'oil', radius: 40, intensity: [[T0 - 100, 1], [T0 + 900, 1]] }); } });
+// gates: these must stay silent apart from ambience / music
+cases.push({ name: 'gate_timelapse_x60', group: 'gates', dur: 5, scale: 60, expectFired: 0, setup(app, sys) { muteAmb(app, sys); for (let i = 0; i < 20; i++) app.plan.impacts.push(impact('g' + i, T0 + 5 + i * 12, 'bomb_hit', [100, 0, 0], 1, 'ship')); app.plan.flights.push(flight('gf', 'a6m', [50, 40, 0], [0, 0, -1], T0 + 100)); } });
+cases.push({ name: 'gate_seek_past_impact', group: 'gates', dur: 5, expectFired: 0, setup(app, sys) { muteAmb(app, sys); app.plan.impacts.push(impact('gs', T0 + 2, 'bomb_hit', [100, 0, 0], 1, 'ship')); },
+  step(app, t) { if (Math.abs(t - 1) < 0.5 / FPS) { app.time.sim += 30; app.time.jumped = true; } } });
+cases.push({ name: 'cut_resumes_roll', group: 'gates', dur: 8, expectFired: 2, setup(app, sys) { muteAmb(app, sys); app.plan.impacts.push(impact('gc', T0 + 0.3, 'magazine_explosion', [300, 0, 0], 40, 'ship')); },
+  step(app, t) { if (Math.abs(t - 3) < 0.5 / FPS) { app.camera.position.set(-400, 30, 200); app.time.jumped = true; } } });
+
+// ---- offline render of one case through the real system ---------------------------------------------------------
+async function renderCase(c) {
+  const dur = c.dur || Math.min(15.5, renderSound(c.buffer).length / 32000 + 0.4);
+  const ctx = new OfflineAudioContext(2, Math.ceil(RATE * dur), RATE);
+  const app = fakeApp(c), sys = new AudioSystem();
+  sys.init(app);
+  await sys.start({ ctx });
+  sys.engine.out.gain.cancelScheduledValues(0); sys.engine.out.gain.value = 1;       // no fade-in: level statistics from sample 0
+  if (c.setup) c.setup.call(c, app, sys);
+  const dt = 1 / FPS, frames = Math.floor(dur * FPS), time = app.time;
+  let js = 0, jsMax = 0, n = 0;
+  const frame = (k) => {
+    time.dt = dt; time.frame++; time.jumped = k === 0;
+    if (k > 0) { time.dSim = dt * time.scale; time.sim += time.dSim; time.doc += dt; } else time.dSim = 0;
+    if (c.step) c.step.call(c, app, k * dt, sys);
+    const t0 = performance.now(); sys.update(app); const ms = performance.now() - t0;
+    if (k > 2) { js += ms; n++; jsMax = Math.max(jsMax, ms); }
+  };
+  frame(0);
+  for (let k = 1; k < frames; k++) ctx.suspend(k * dt).then(() => { frame(k); ctx.resume(); });
+  const buf = await ctx.startRendering();
+  const st = sys.getState();
+  return { buf, dur, state: st, jsMs: n ? js / n : 0, jsMsMax: jsMax };
+}
+
+// ---- analysis ---------------------------------------------------------------------------------------------------
+function analyse(buf) {
+  const l = buf.getChannelData(0), r = buf.getChannelData(1), n = l.length, mono = new Float32Array(n);
+  let peak = 0, sq = 0, sum = 0, clipped = 0;
+  for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (a > peak) peak = a; if (a >= 0.999) clipped++; const m = (l[i] + r[i]) / 2; mono[i] = m; sq += (l[i] * l[i] + r[i] * r[i]) / 2; sum += m; }
+  let onset = -1; const th = Math.max(0.004, peak * 0.1);
+  for (let i = 0; i < n; i++) if (Math.abs(mono[i]) > th) { onset = i / RATE; break; }
+  let nan = false; for (let i = 0; i < n; i += 13) if (!Number.isFinite(mono[i])) { nan = true; break; }
+  return { mono, peak, rms: Math.sqrt(sq / n), dc: sum / n, clipped, onset, nan };
+}
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= n; len <<= 1) { const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+}
+const W = 470, H = 150, N = 4096;
+const hann = new Float32Array(N); for (let i = 0; i < N; i++) hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+function colour(v) { v = Math.max(0, Math.min(1, v)); const r = Math.min(1, v * 2.2), g = Math.max(0, Math.min(1, v * 2.4 - 0.75)), b = Math.max(0, v < 0.35 ? v * 1.6 : 0.56 - (v - 0.35) * 1.2) + Math.max(0, v - 0.85) * 5; return [r * 255, g * 255, Math.min(1, b) * 255]; }
+function drawTile(g, x0, y0, name, a, dur, extra) {
+  const img = g.createImageData(W, H), re = new Float32Array(N), im = new Float32Array(N), mono = a.mono, fLo = 30, fHi = 16000;
+  for (let x = 0; x < W; x++) {
+    const c = Math.floor((x + 0.5) / W * mono.length), s = c - N / 2;
+    for (let i = 0; i < N; i++) { const k = s + i; re[i] = k >= 0 && k < mono.length ? mono[k] * hann[i] : 0; im[i] = 0; }
+    fft(re, im);
+    for (let y = 0; y < H; y++) {
+      const f = fLo * Math.pow(fHi / fLo, 1 - y / (H - 1)), f2 = fLo * Math.pow(fHi / fLo, 1 - (y - 1) / (H - 1));
+      const b0 = Math.max(1, Math.floor(f * N / RATE)), b1 = Math.max(b0 + 1, Math.ceil(f2 * N / RATE));
+      let p = 0; for (let b = b0; b < b1 && b < N / 2; b++) p = Math.max(p, re[b] * re[b] + im[b] * im[b]);
+      const db = 10 * Math.log10(p / (N * N / 16) + 1e-12), col = colour((db + 80) / 80), o = (y * W + x) * 4;
+      img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, x0, y0 + 16);
+  g.fillStyle = '#e8eaec'; g.font = '11px ui-monospace, Menlo, monospace'; g.textBaseline = 'top';
+  g.fillText(`${name}  ${dur.toFixed(1)}s  pk ${a.peak.toFixed(2)} rms ${a.rms.toFixed(3)}${extra || ''}`, x0 + 2, y0 + 2);
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  for (const f of [100, 1000, 10000]) { const y = y0 + 16 + (1 - Math.log(f / fLo) / Math.log(fHi / fLo)) * (H - 1); g.fillRect(x0, y, 5, 1); g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), x0 + 7, y - 6); }
+}
+
+// ---- run ---------------------------------------------------------------------------------------------------------
+const kept = new Map();
+async function run(filter) {
+  const list = cases.filter((c) => !filter || c.name.includes(filter) || c.group === filter), results = [], groups = [...new Set(list.map((c) => c.group))];
+  const sheets = document.getElementById('sheets'); sheets.innerHTML = '';
+  const status = document.getElementById('status');
+  for (const grp of groups) {
+    const items = list.filter((c) => c.group === grp), cols = 3, rows = Math.ceil(items.length / cols);
+    const cv = document.createElement('canvas'); cv.id = 'sheet_' + grp; cv.width = cols * (W + 10) + 10; cv.height = rows * (H + 26) + 10; sheets.appendChild(cv);
+    const g = cv.getContext('2d'); g.fillStyle = '#101214'; g.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < items.length; i++) {
+      const c = items[i]; status.textContent = ' rendering ' + c.name;
+      const r = await renderCase(c), a = analyse(r.buf);
+      kept.set(c.name, r.buf);
+      const res = { name: c.name, group: grp, dur: +r.dur.toFixed(2), peak: +a.peak.toFixed(4), rms: +a.rms.toFixed(4), dc: +a.dc.toExponential(2), clipped: a.clipped, onset: +a.onset.toFixed(3), nan: a.nan,
+        expectOnset: c.expectOnset != null ? +c.expectOnset.toFixed(3) : null, expectFired: c.expectFired != null ? c.expectFired : null, fired: r.state.fired, maxVoices: r.state.maxVoices, dropped: r.state.dropped, jsMs: +r.jsMs.toFixed(3), jsMsMax: +r.jsMsMax.toFixed(2) };
+      results.push(res);
+      drawTile(g, 10 + (i % cols) * (W + 10), 6 + Math.floor(i / cols) * (H + 26), c.name.replace('buf:', ''), a, r.dur, c.expectOnset != null ? ` onset ${a.onset.toFixed(2)}s (exp ${c.expectOnset.toFixed(2)})` : ` v${r.state.maxVoices}`);
+      await new Promise((r2) => setTimeout(r2, 0));
+    }
+  }
+  status.textContent = ' done';
+  document.getElementById('table').textContent = results.map((r) => `${r.name.padEnd(34)} ${String(r.dur).padStart(5)}s peak ${r.peak.toFixed(3)} rms ${r.rms.toFixed(3)} dc ${String(r.dc).padStart(9)} clip ${r.clipped} voices ${r.maxVoices} js ${r.jsMs} ms`).join('\n');
+  return results;
+}
+function play(name) { const b = kept.get(name); if (!b) return; const ctx = new AudioContext(); const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); s.onended = () => ctx.close(); }
+document.getElementById('run').onclick = () => run();
+document.getElementById('table').onclick = (e) => { const sel = window.getSelection().toString().trim(); if (kept.has(sel)) play(sel); };
+window.__bench = { run, play, cases: cases.map((c) => c.name), sheet: (id) => document.getElementById(id).toDataURL('image/png'), sheets: () => [...document.querySelectorAll('#sheets canvas')].map((c) => c.id) };
+</script>
+</body>
+</html>

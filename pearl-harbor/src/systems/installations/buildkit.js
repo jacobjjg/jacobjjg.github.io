@@ -1,0 +1,447 @@
+// installations / buildkit - period building kit (three.js r187).
+//
+// Everything of one site is merged into three meshes that share ONE material family:
+//   main   - buildings, tanks, piers, cranes (casts + receives shadows, can burn out: see damage below)
+//   detail - bollards, flagpoles, vehicles, fenders (hidden beyond ~2.5 km)
+//   decal  - runways / aprons draped on the terrain (depth-biased in the log-depth fragment stage)
+// Surfaces come from a small procedurally generated texture ARRAY (corrugated iron, painted concrete, window
+// walls, industrial glazing, roofing, paving, asphalt, lattice truss, the 48-star flag, earth); the layer is a
+// vertex attribute, the tint is the vertex colour, roughness sits in the texture alpha.  So a whole site is
+// 2-3 draw calls whatever it contains.
+//
+// Damage (stateless): every vertex carries aDmg = (hit time relative to SIM_EPOCH, roof flag).  When
+// uSimTime >= hit time the roof is eaten away and the walls are sooted - a roofless blackened shell.
+import * as THREE from 'three';
+import { dirOf, rightOf, hash, hashStr } from './layout.js';
+
+export const PALETTE = {
+  cream: '#d6ccb0', white: '#e2ded2', tan: '#c9b998', buff: '#bdb293', pink: '#dfa49b', palegrey: '#c3c1b5', lightgrey: '#b4b5b0',
+  corr: '#a2a49e', steel: '#6a6d6e', darksteel: '#3f4344', wood: '#8d7c62', khaki: '#8f8560', tankgrey: '#9a9a90',
+  roof_dark: '#55534f', roof_redbrown: '#7a4937', roof_green: '#4c5a45', roof_rust: '#6f4a39', roof_flat: '#8a857a', roof_corr: '#a9aba5',
+  glass: '#ffffff', concrete: '#aaa798', quay: '#cfccc0', asphalt: '#79756d', coral: '#b3ab94', sand: '#b4a47c', earth: '#6a6048',
+  camo: ['#59603f', '#6b5f45', '#74766a', '#4d5340', '#7d7257'], timber: '#4a3c2e', olive: '#4b4f3a', black: '#1c1c1c', soot: '#1a1815',
+};
+export const LAYER = { PLAIN: 0, CORR: 1, WIN: 2, GLAZ: 3, ROOF: 4, PAVE: 5, ASPH: 6, LATT: 7, FLAG: 8, EARTH: 9 };
+// metres covered by one texture tile [u, v]
+const TILE = [[6, 6], [2, 2], [4, 3.4], [4, 4], [3, 3], [12, 12], [16, 16], [1, 1], [1, 1], [8, 8]];
+const NEVER = 1e9;
+const _c = new THREE.Color();
+const colCache = new Map();
+function rgb(name) {
+  if (Array.isArray(name)) return name;
+  let c = colCache.get(name);
+  if (!c) { _c.set(PALETTE[name] || name); c = [_c.r, _c.g, _c.b]; colCache.set(name, c); }   // linear working space
+  return c;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Procedural texture array
+// ---------------------------------------------------------------------------------------------------------
+const TS = 256;
+/** well-mixed integer hash for texture synthesis (the layout hash shows lattice patterns on small grids) */
+function th(a, b, c) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
+function vn(x, y, s) { // tileable value noise on a TS grid
+  const p = TS / s, xi = Math.floor(x / s), yi = Math.floor(y / s), fx = x / s - xi, fy = y / s - yi;
+  const h = (i, j) => th(((i % p) + p) % p, ((j % p) + p) % p, s);
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
+}
+const fb = (x, y) => vn(x, y, 64) * 0.5 + vn(x, y, 16) * 0.3 + vn(x, y, 4) * 0.2;
+/** pixel functions: (x, y in 0..255, y up) -> [r, g, b, a] 0..255 (sRGB tint, alpha = roughness or coverage) */
+const LAYER_FN = [
+  (x, y) => { const n = fb(x, y), s = vn(x, y * 0.25, 8); const v = 222 + n * 26 - s * 10 - (y < 14 ? (14 - y) * 1.6 : 0); return [v, v, v * 0.985, 222]; },                    // PLAIN
+  (x, y) => { const rib = Math.sin(x / 16 * Math.PI * 2), n = fb(x, y), lap = (y % 128) < 3 ? -26 : 0, rust = vn(x, y * 0.2, 16) > 0.78 ? 1 : 0;
+    const v = 196 + rib * 30 + n * 20 + lap; return [v + rust * 6, v - rust * 22, v - rust * 34, 140 + rust * 70]; },                                                           // CORR
+  (x, y) => { const u = x / TS, v = y / TS, n = fb(x, y); const inW = u > 0.2 && u < 0.8 && v > 0.3 && v < 0.8;
+    if (!inW) { const sill = u > 0.17 && u < 0.83 && v > 0.26 && v <= 0.3 ? -30 : 0, band = v < 0.045 ? -24 : 0; const w = 226 + n * 22 + sill + band; return [w, w, w * 0.985, 220]; }
+    const frame = u < 0.225 || u > 0.775 || v < 0.325 || v > 0.775 || Math.abs(u - 0.5) < 0.014 || Math.abs(v - 0.56) < 0.012;
+    if (frame) return [205, 203, 196, 180];
+    const g = 46 + n * 26 + (v - 0.3) * 40; return [g * 0.85, g, g * 1.08, 84]; },                                                                                            // WIN
+  (x, y) => { const px = x % 32, py = y % 32, i = x >> 5, j = y >> 5, r = th(i, j, 77);
+    if (px < 3 || py < 3) return [150, 152, 146, 170];
+    const g = 74 + r * 16 + fb(x, y) * 12; return [g * 0.72, g * 1.0, g * 1.04, 96]; },                                                                                      // GLAZ (blue-green)
+  (x, y) => { const n = fb(x, y), course = (y % 43) < 2 ? -22 : 0, seam = ((x + (Math.floor(y / 43) % 2) * 64) % 128) < 2 ? -12 : 0; const v = 208 + n * 34 + course + seam; return [v, v, v, 236]; }, // ROOF
+  (x, y) => { const n = fb(x, y), joint = (x % 128) < 2 || (y % 128) < 2 ? -34 : 0, stain = (vn(x + 40, y + 90, 32) - 0.5) * -14, tyre = vn(x * 0.15, y, 4) > 0.8 && (x % 128) > 40 && (x % 128) < 88 ? -9 : 0;
+    const v = 220 + n * 26 + joint + stain + tyre; return [v, v, v * 0.98, 236]; },                                                                                           // PAVE
+  (x, y) => { const n = fb(x, y), sp = th(x, y, 5) * 26, patch = vn(x + 11, y + 70, 64) > 0.62 ? 14 : 0; const v = 196 + n * 30 + sp - 13 + patch; return [v, v, v * 0.99, 244]; }, // ASPH
+  (x, y) => { const u = x / TS, v = y / TS, w = 0.07; const chord = v < w || v > 1 - w, post = u < w * 0.6 || u > 1 - w * 0.6, d1 = Math.abs(u - v) < w * 0.62, d2 = Math.abs(u + v - 1) < w * 0.62;
+    const on = chord || post || d1 || d2; const g = 206 + fb(x, y) * 30; return [g, g, g, on ? 255 : 0]; },                                                                  // LATT (alpha = coverage)
+  (x, y) => { const u = x / TS, v = y / TS;                                                                                                                                 // FLAG: 48 stars, 6 rows of 8
+    if (u < 0.4 && v > 6 / 13) { const su = (u / 0.4) * 8, sv = ((v - 6 / 13) / (7 / 13)) * 6, dx = su - Math.floor(su) - 0.5, dy = sv - Math.floor(sv) - 0.5; return dx * dx + dy * dy * 0.7 < 0.055 ? [240, 240, 240, 200] : [34, 40, 92, 200]; }
+    return Math.floor(v * 13) % 2 === 0 ? [168, 30, 42, 200] : [238, 236, 230, 200]; },
+  (x, y) => { const n = fb(x, y), t = vn(x + 5, y + 9, 8); const v = 200 + n * 44 - t * 16; return [v, v * 0.97, v * 0.9, 246]; },                                            // EARTH
+];
+export function makeTextureArray(anisotropy = 4) {
+  const n = LAYER_FN.length, data = new Uint8Array(TS * TS * 4 * n);
+  for (let l = 0; l < n; l++) for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+    const p = LAYER_FN[l](x, y), o = ((l * TS + y) * TS + x) * 4;
+    data[o] = Math.max(0, Math.min(255, p[0])); data[o + 1] = Math.max(0, Math.min(255, p[1])); data[o + 2] = Math.max(0, Math.min(255, p[2])); data[o + 3] = p[3];
+  }
+  const tex = new THREE.DataArrayTexture(data, TS, TS, n);
+  tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true; tex.anisotropy = anisotropy; tex.needsUpdate = true;
+  return tex;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Materials
+// ---------------------------------------------------------------------------------------------------------
+/** kind: 'main' | 'detail' | 'decal' */
+export function makeMaterial(app, tex, kind) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: kind === 'decal' ? THREE.FrontSide : THREE.DoubleSide });
+  mat.shadowSide = THREE.BackSide;
+  mat.envMapIntensity = 0.55;
+  const uSim = app.uniforms.uSimTime;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uInsTex = { value: tex };
+    sh.uniforms.uSimTime = uSim;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aL;\nattribute vec2 aDmg;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aL; vInsUv = uv; vDmg = aDmg; vInsW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uInsTex;\nuniform float uSimTime;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;\nfloat insHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+      .replace('#include <map_fragment>', `
+        float insLayer = floor(vL + 0.5);
+        vec4 insT = texture(uInsTex, vec3(vInsUv, insLayer));
+        bool insLatt = abs(insLayer - 7.0) < 0.5;
+        if (insLatt && insT.a < 0.22) discard;
+        diffuseColor.rgb *= insT.rgb;
+        float insRough = insLatt ? 0.7 : insT.a;
+        float insBurnt = step(vDmg.x, uSimTime);
+        if (insBurnt > 0.5) {
+          vec2 cell = floor(vInsW.xz / 2.6);
+          float hole = insHash(cell) * 0.6 + insHash(floor(vInsW.xz / 9.0)) * 0.4;
+          if (vDmg.y > 0.5 && hole > 0.2) discard;                                  // roof gone except a few rafters / sheets
+          float streak = insHash(vec2(floor(vInsW.x / 1.1) + floor(vInsW.z / 1.1), floor(vInsW.y / 4.0)));
+          float soot = vDmg.y > 0.5 ? 0.08 : 0.16 + 0.42 * streak * insHash(floor(vInsW.xz / 6.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.012, 0.011, 0.01), vDmg.y > 0.5 ? 0.6 : 0.25);
+          insRough = 0.95;
+        }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = insRough;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = (abs(insLayer - 1.0) < 0.5 && insBurnt < 0.5) ? 0.3 : 0.0;');
+    if (kind === 'decal') sh.fragmentShader = sh.fragmentShader.replace('#include <logdepthbuf_fragment>',
+      '#if defined( USE_LOGARITHMIC_DEPTH_BUFFER )\n\tgl_FragDepth = vIsPerspective == 0.0 ? gl_FragCoord.z : log2( vFragDepth * 0.9990 ) * logDepthBufFC * 0.5;\n#endif');
+  };
+  mat.customProgramCacheKey = () => 'ins-' + kind;
+  return mat;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Mesh builder: quads / triangles in a local right-handed frame (u along the heading, y up, v to the right)
+// ---------------------------------------------------------------------------------------------------------
+export class MeshBuilder {
+  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.l = []; this.d = []; this.idx = []; this.nv = 0; this.roof = 0; this.uvs = 1; }
+  frame(o, sx, sz, y) { const [ax, az] = dirOf(o.h || 0), [bx, bz] = rightOf(o.h || 0); return { ox: o.x - sx, oy: y == null ? o.y : y, oz: o.z - sz, ax, az, bx, bz }; }
+  _v(F, q, nrm, u, v, layer, col) {
+    this.p.push(F.ox + F.ax * q[0] + F.bx * q[2], F.oy + q[1], F.oz + F.az * q[0] + F.bz * q[2]);
+    this.n.push(F.ax * nrm[0] + F.bx * nrm[2], nrm[1], F.az * nrm[0] + F.bz * nrm[2]);
+    this.uv.push(u * this.uvs / TILE[layer][0], v * this.uvs / TILE[layer][1]); this.c.push(col[0], col[1], col[2]); this.l.push(layer); this.d.push(NEVER, this.roof);
+    return this.nv++;
+  }
+  /** counter-clockwise seen from outside; uvs optional [[u,v] x n] in metres */
+  poly(F, pts, layer, colName, uvs = null, nrms = null) {
+    const col = rgb(colName), a = pts[0], b = pts[1], c = pts[pts.length - 1];
+    let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const len = Math.hypot(nx, ny, nz) || 1; nx /= len; ny /= len; nz /= len;
+    if (!uvs) { // planar mapping: flats use the two horizontal axes; walls and slopes use (horizontal run, distance up the slope)
+      if (Math.abs(ny) > 0.9) uvs = pts.map((q) => [q[0], q[2]]);
+      else { const hl = Math.hypot(nx, nz) || 1, hx = -nz / hl, hz = nx / hl, ex = -hz * ny, ey = hz * nx - hx * nz, ez = hx * ny;   // e = h x n
+        uvs = pts.map((q) => [q[0] * hx + q[2] * hz, q[0] * ex + q[1] * ey + q[2] * ez]); }
+    }
+    const i0 = this.nv;
+    for (let i = 0; i < pts.length; i++) this._v(F, pts[i], nrms ? nrms[i] : [nx, ny, nz], uvs[i][0], uvs[i][1], layer, col);
+    for (let i = 1; i < pts.length - 1; i++) this.idx.push(i0, i0 + i, i0 + i + 1);
+  }
+  /** vertical wall from (x0,z0) to (x1,z1); outward normal = (-(z1-z0), 0, x1-x0) */
+  wall(F, x0, z0, x1, z1, y0, y1, layer, col, vOff = 0) {
+    const run = Math.hypot(x1 - x0, z1 - z0);
+    this.poly(F, [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]], layer, col, [[0, y0 + vOff], [run, y0 + vOff], [run, y1 + vOff], [0, y1 + vOff]]);
+  }
+  /** four walls of a rectangle */
+  walls(F, x0, x1, z0, z1, y0, y1, layer, col, vOff = 0) {
+    this.wall(F, x0, z1, x1, z1, y0, y1, layer, col, vOff); this.wall(F, x1, z1, x1, z0, y0, y1, layer, col, vOff);
+    this.wall(F, x1, z0, x0, z0, y0, y1, layer, col, vOff); this.wall(F, x0, z0, x0, z1, y0, y1, layer, col, vOff);
+  }
+  top(F, x0, x1, z0, z1, y, layer, col) { this.poly(F, [[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]], layer, col); }
+  box(F, x0, x1, y0, y1, z0, z1, layer, col, topLayer = layer, topCol = col) { this.walls(F, x0, x1, z0, z1, y0, y1, layer, col); this.top(F, x0, x1, z0, z1, y1, topLayer, topCol); }
+  /** gable roof, ridge along x */
+  gableX(F, x0, x1, z0, z1, yE, yR, layer, col, endLayer, endCol) {
+    const zm = (z0 + z1) / 2;
+    this.roof = 1;
+    this.poly(F, [[x0, yE, z0], [x0, yR, zm], [x1, yR, zm], [x1, yE, z0]], layer, col);
+    this.poly(F, [[x0, yR, zm], [x0, yE, z1], [x1, yE, z1], [x1, yR, zm]], layer, col);
+    this.roof = 0;
+    this.poly(F, [[x0, yE, z0], [x0, yE, z1], [x0, yR, zm]], endLayer, endCol, [[z0, yE], [z1, yE], [zm, yR]]);
+    this.poly(F, [[x1, yE, z1], [x1, yE, z0], [x1, yR, zm]], endLayer, endCol, [[z1, yE], [z0, yE], [zm, yR]]);
+  }
+  /** gable roof, ridge along z */
+  gableZ(F, x0, x1, z0, z1, yE, yR, layer, col, endLayer, endCol) {
+    const xm = (x0 + x1) / 2;
+    this.roof = 1;
+    this.poly(F, [[x0, yE, z0], [x0, yE, z1], [xm, yR, z1], [xm, yR, z0]], layer, col);
+    this.poly(F, [[xm, yR, z0], [xm, yR, z1], [x1, yE, z1], [x1, yE, z0]], layer, col);
+    this.roof = 0;
+    this.poly(F, [[x0, yE, z1], [x1, yE, z1], [xm, yR, z1]], endLayer, endCol, [[x0, yE], [x1, yE], [xm, yR]]);
+    this.poly(F, [[x1, yE, z0], [x0, yE, z0], [xm, yR, z0]], endLayer, endCol, [[x1, yE], [x0, yE], [xm, yR]]);
+  }
+  /** hip roof (ridge along the longer side) */
+  hip(F, x0, x1, z0, z1, yE, yR, layer, col) {
+    this.roof = 1;
+    if (x1 - x0 >= z1 - z0) { const w = (z1 - z0) / 2, zm = (z0 + z1) / 2, a = x0 + w, b = x1 - w;
+      this.poly(F, [[x0, yE, z0], [a, yR, zm], [b, yR, zm], [x1, yE, z0]], layer, col); this.poly(F, [[a, yR, zm], [x0, yE, z1], [x1, yE, z1], [b, yR, zm]], layer, col);
+      this.poly(F, [[x0, yE, z0], [x0, yE, z1], [a, yR, zm]], layer, col); this.poly(F, [[x1, yE, z1], [x1, yE, z0], [b, yR, zm]], layer, col);
+    } else { const w = (x1 - x0) / 2, xm = (x0 + x1) / 2, a = z0 + w, b = z1 - w;
+      this.poly(F, [[x0, yE, z0], [x0, yE, z1], [xm, yR, b], [xm, yR, a]], layer, col); this.poly(F, [[xm, yR, a], [xm, yR, b], [x1, yE, z1], [x1, yE, z0]], layer, col);
+      this.poly(F, [[x0, yE, z1], [x1, yE, z1], [xm, yR, b]], layer, col); this.poly(F, [[x1, yE, z0], [x0, yE, z0], [xm, yR, a]], layer, col);
+    }
+    this.roof = 0;
+  }
+  /** barrel roof, ridge along z, arc across x; closes both ends with the end colour */
+  archZ(F, x0, x1, z0, z1, yE, yR, seg, layer, col, endLayer, endCol) {
+    const X = (i) => x0 + (x1 - x0) * i / seg, Y = (i) => yE + (yR - yE) * Math.sin(Math.PI * i / seg) ** 0.8;
+    for (let i = 0; i < seg; i++) {
+      this.roof = 1; this.poly(F, [[X(i), Y(i), z0], [X(i), Y(i), z1], [X(i + 1), Y(i + 1), z1], [X(i + 1), Y(i + 1), z0]], layer, col); this.roof = 0;
+      this.poly(F, [[X(i), yE, z1], [X(i + 1), yE, z1], [X(i + 1), Y(i + 1), z1], [X(i), Y(i), z1]], endLayer, endCol, [[X(i), yE], [X(i + 1), yE], [X(i + 1), Y(i + 1)], [X(i), Y(i)]]);
+      this.poly(F, [[X(i + 1), yE, z0], [X(i), yE, z0], [X(i), Y(i), z0], [X(i + 1), Y(i + 1), z0]], endLayer, endCol, [[X(i + 1), yE], [X(i), yE], [X(i), Y(i)], [X(i + 1), Y(i + 1)]]);
+    }
+  }
+  /** saw-tooth roof: teeth across z, glazed vertical faces looking toward -z, ridges along x */
+  saw(F, x0, x1, z0, z1, yE, yR, n, layer, col, endLayer, endCol) {
+    const d = (z1 - z0) / n;
+    for (let k = 0; k < n; k++) { const za = z0 + k * d, zb = za + d;
+      this.roof = 1;
+      this.poly(F, [[x1, yE, za], [x0, yE, za], [x0, yR, za], [x1, yR, za]], LAYER.GLAZ, 'glass', [[0, 0], [x1 - x0, 0], [x1 - x0, yR - yE], [0, yR - yE]]);
+      this.poly(F, [[x0, yR, za], [x0, yE, zb], [x1, yE, zb], [x1, yR, za]], layer, col);
+      this.roof = 0;
+      this.poly(F, [[x0, yE, za], [x0, yE, zb], [x0, yR, za]], endLayer, endCol, [[za, yE], [zb, yE], [za, yR]]);
+      this.poly(F, [[x1, yE, zb], [x1, yE, za], [x1, yR, za]], endLayer, endCol, [[zb, yE], [za, yE], [za, yR]]);
+    }
+  }
+  /** (truncated) cone / cylinder shell between two rings, smooth normals; cols may be a function of the facet */
+  ring(F, cx, cz, r0, y0, r1, y1, seg, layer, col) {
+    const sl = Math.atan2(r0 - r1, y1 - y0), ny = Math.sin(sl), nr = Math.cos(sl), circ = 2 * Math.PI * Math.max(r0, r1), hgt = Math.hypot(y1 - y0, r1 - r0);
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      // going round with increasing angle in (x, z) seen from above is clockwise -> order so the face looks outward
+      this.poly(F, [[cx + c1 * r0, y0, cz + s1 * r0], [cx + c0 * r0, y0, cz + s0 * r0], [cx + c0 * r1, y1, cz + s0 * r1], [cx + c1 * r1, y1, cz + s1 * r1]], layer, typeof col === 'function' ? col(i) : col,
+        [[(i + 1) / seg * circ, 0], [i / seg * circ, 0], [i / seg * circ, hgt], [(i + 1) / seg * circ, hgt]], [[c1 * nr, ny, s1 * nr], [c0 * nr, ny, s0 * nr], [c0 * nr, ny, s0 * nr], [c1 * nr, ny, s1 * nr]]);
+    }
+  }
+  disc(F, cx, cz, r, y, seg, layer, col) { const pts = []; for (let i = seg - 1; i >= 0; i--) { const a = i / seg * Math.PI * 2; pts.push([cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]); } this.poly(F, pts, layer, col); }
+  /** square prism between two local points (crane jibs, lattice legs, poles) */
+  beam(F, p0, p1, w, layer, col, w1 = w) {
+    const d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], len = Math.hypot(d[0], d[1], d[2]); d[0] /= len; d[1] /= len; d[2] /= len;
+    const up = Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0];
+    let s = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]]; const sl = Math.hypot(s[0], s[1], s[2]); s = s.map((v) => v / sl);
+    const t = [s[1] * d[2] - s[2] * d[1], s[2] * d[0] - s[0] * d[2], s[0] * d[1] - s[1] * d[0]];
+    const cor = (p, hw, i) => { const a = [[1, 1], [-1, 1], [-1, -1], [1, -1]][i & 3]; return [p[0] + (s[0] * a[0] + t[0] * a[1]) * hw, p[1] + (s[1] * a[0] + t[1] * a[1]) * hw, p[2] + (s[2] * a[0] + t[2] * a[1]) * hw]; };
+    const rep = layer === LAYER.LATT ? Math.max(1, Math.round(len / ((w + w1) / 2))) : len;
+    for (let i = 0; i < 4; i++) this.poly(F, [cor(p0, w / 2, i + 1), cor(p0, w / 2, i), cor(p1, w1 / 2, i), cor(p1, w1 / 2, i + 1)], layer, col, layer === LAYER.LATT ? [[0, 1], [0, 0], [rep, 0], [rep, 1]] : [[0, w], [0, 0], [len, 0], [len, w]]);
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('aL', new THREE.Float32BufferAttribute(this.l, 1)); g.setAttribute('aDmg', new THREE.Float32BufferAttribute(this.d, 2));
+    g.setIndex(this.nv > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    return g;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Prototypes.  B = { main, detail, decal: MeshBuilder, sx, sz (site anchor), height (app.height) }
+// ---------------------------------------------------------------------------------------------------------
+const L = LAYER;
+const roofCol = (o, d = 'dark') => 'roof_' + (o.roof || d);
+const wallLayer = (o) => (o.col === 'corr' || o.col === 'lightgrey' || o.col === 'palegrey' || o.col === 'wood' ? L.CORR : L.PLAIN);
+function plinth(m, F, o, x0, x1, z0, z1) { const dy = o.y0 - o.y; if (dy < -0.05) m.walls(F, x0, x1, z0, z1, dy, 0, L.PLAIN, 'concrete'); }
+
+const PROTO = {
+  hangar(B, o) { // row of gabled bays, ridges across the line, full-width glazed doors front and back
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, n = o.bays || Math.max(1, Math.round(o.L / 45)), yE = o.H * 0.64, yR = o.H, wl = o.frame ? L.LATT : L.CORR, col = o.frame ? 'steel' : o.col || 'palegrey';
+    plinth(m, F, o, -l, l, -w, w);
+    if (o.frame) m.uvs = 1 / 7;
+    const yD = yE * 0.9;
+    for (let k = 0; k < n; k++) { const xa = -l + k * o.L / n, xb = xa + o.L / n;
+      if (o.frame) { m.wall(F, xa, w, xb, w, 0, yE, L.LATT, col); m.wall(F, xb, -w, xa, -w, 0, yE, L.LATT, col); }
+      else { m.wall(F, xa + 1.5, w, xb - 1.5, w, 0, yD, L.GLAZ, 'glass'); m.wall(F, xb - 1.5, -w, xa + 1.5, -w, 0, yD, L.GLAZ, 'glass');
+        m.wall(F, xa, w, xa + 1.5, w, 0, yD, wl, col); m.wall(F, xb - 1.5, w, xb, w, 0, yD, wl, col); m.wall(F, xa, w, xb, w, yD, yE, wl, col);
+        m.wall(F, xa + 1.5, -w, xa, -w, 0, yD, wl, col); m.wall(F, xb, -w, xb - 1.5, -w, 0, yD, wl, col); m.wall(F, xb, -w, xa, -w, yD, yE, wl, col); }
+      m.gableZ(F, xa, xb, -w, w, yE, yR, o.frame ? L.LATT : L.ROOF, o.frame ? 'steel' : 'roof_corr', wl, col);
+    }
+    for (const s of [-1, 1]) { const A = s > 0 ? [l, w, l, -w] : [-l, -w, -l, w];
+      if (o.frame) { m.wall(F, ...A, 0, yE, L.LATT, col); continue; }
+      m.wall(F, ...A, 0, yE * 0.3, wl, col); m.wall(F, ...A, yE * 0.3, yE * 0.78, L.GLAZ, 'glass'); m.wall(F, ...A, yE * 0.78, yE, wl, col); }
+    m.uvs = 1;
+  },
+  hangar2(B, o) { // Hickam double hangar: two arched bays, a three-storey office spine between them, lean-tos at the ends
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, yE = o.H * 0.55, yR = o.H, col = o.col || 'cream', sp = 7, lt = 5;
+    plinth(m, F, o, -l, l, -w, w);
+    for (const s of [-1, 1]) { const xa = s > 0 ? sp : -l + lt, xb = s > 0 ? l - lt : -sp;
+      m.wall(F, xa + 2, w, xb - 2, w, 0, yE - 1.2, L.GLAZ, 'glass'); m.wall(F, xb - 2, -w, xa + 2, -w, 0, yE - 1.2, L.GLAZ, 'glass');
+      m.wall(F, xa, w, xa + 2, w, 0, yE - 1.2, L.PLAIN, col); m.wall(F, xb - 2, w, xb, w, 0, yE - 1.2, L.PLAIN, col); m.wall(F, xa, w, xb, w, yE - 1.2, yE, L.PLAIN, col);
+      m.wall(F, xa + 2, -w, xa, -w, 0, yE - 1.2, L.PLAIN, col); m.wall(F, xb, -w, xb - 2, -w, 0, yE - 1.2, L.PLAIN, col); m.wall(F, xb, -w, xa, -w, yE - 1.2, yE, L.PLAIN, col);
+      m.archZ(F, xa, xb, -w, w, yE, yR, 8, L.ROOF, 'roof_dark', L.PLAIN, col);
+      // lean-to at the outer end
+      const xo = s > 0 ? [l - lt, l] : [-l, -l + lt];
+      m.box(F, xo[0], xo[1], 0, yE * 0.7, -w, w, L.WIN, col, L.ROOF, 'roof_flat');
+      m.wall(F, s > 0 ? xb : xa, s > 0 ? w : -w, s > 0 ? xb : xa, s > 0 ? -w : w, yE * 0.7, yE, L.PLAIN, col);
+    }
+    m.box(F, -sp, sp, 0, yE + 2.5, -w - 1.5, w + 1.5, L.WIN, col, L.ROOF, 'roof_flat');
+  },
+  shed(B, o) { // gabled shed, ridge along the length
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, yE = o.H * 0.7, wl = wallLayer({ col: o.col || 'corr' }), col = o.col || 'corr';
+    plinth(m, F, o, -l, l, -w, w);
+    if (o.win || o.H > 7) { m.walls(F, -l, l, -w, w, 0, yE * 0.35, wl, col); m.walls(F, -l, l, -w, w, yE * 0.35, yE * 0.75, L.GLAZ, 'glass'); m.walls(F, -l, l, -w, w, yE * 0.75, yE, wl, col); }
+    else m.walls(F, -l, l, -w, w, 0, yE, wl, col);
+    m.gableX(F, -l - 0.6, l + 0.6, -w - 0.6, w + 0.6, yE, o.H, L.ROOF, roofCol(o, 'rust'), wl, col);
+  },
+  saw(B, o) { // saw-tooth north-light shop
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, yE = o.H * 0.72, wl = wallLayer({ col: o.col || 'corr' }), col = o.col || 'corr';
+    plinth(m, F, o, -l, l, -w, w);
+    m.walls(F, -l, l, -w, w, 0, yE * 0.3, wl, col); m.walls(F, -l, l, -w, w, yE * 0.3, yE * 0.8, L.GLAZ, 'glass'); m.walls(F, -l, l, -w, w, yE * 0.8, yE, wl, col);
+    m.saw(F, -l, l, -w, w, yE, o.H, Math.max(2, Math.round(o.W / 9.5)), L.ROOF, roofCol(o, 'dark'), wl, col);
+  },
+  block(B, o) { // flat-roofed concrete block with window walls
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, col = o.col || 'cream';
+    plinth(m, F, o, -l, l, -w, w);
+    m.walls(F, -l, l, -w, w, 0, o.H, L.WIN, col); m.walls(F, -l, l, -w, w, o.H, o.H + 0.7, L.PLAIN, col);
+    m.roof = 1; m.top(F, -l + 0.3, l - 0.3, -w + 0.3, w - 0.3, o.H + 0.25, L.ROOF, 'roof_flat'); m.roof = 0;
+  },
+  hipblock(B, o) { // window walls under a hip roof
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, col = o.col || 'cream', yE = o.H * 0.74;
+    plinth(m, F, o, -l, l, -w, w);
+    m.walls(F, -l, l, -w, w, 0, yE, L.WIN, col);
+    m.hip(F, -l - 0.8, l + 0.8, -w - 0.8, w + 0.8, yE, o.H, L.ROOF, roofCol(o, 'redbrown'));
+  },
+  quad(B, o) { // Schofield quadrangle: four three-storey wings round a square
+    const S = o.L / 2, dpt = 17;
+    for (const [x, z, Lm, hd] of [[0, -(S - dpt / 2), o.L, 0], [0, S - dpt / 2, o.L, 0], [-(S - dpt / 2), 0, o.L - 2 * dpt, 90], [S - dpt / 2, 0, o.L - 2 * dpt, 90]]) {
+      const [ax, az] = dirOf(o.h), [bx, bz] = rightOf(o.h);
+      PROTO.hipblock(B, { ...o, x: o.x + ax * x + bx * z, z: o.z + az * x + bz * z, h: o.h + hd, L: Lm, W: dpt });
+    }
+  },
+  house(B, o) { // bungalow / quarters
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, v = o.v || 0, col = o.col || 'white';
+    const rc = o.roof === 'green' ? ['roof_green', 'roof_rust', 'roof_green', 'roof_dark'][v & 3] : roofCol(o, 'redbrown');
+    plinth(m, F, o, -l, l, -w, w);
+    m.walls(F, -l, l, -w, w, 0, o.H, L.WIN, v & 4 && o.col === 'white' ? 'cream' : col);
+    if (v & 1) m.hip(F, -l - 0.7, l + 0.7, -w - 0.7, w + 0.7, o.H, o.H + o.W * 0.24, L.ROOF, rc); else m.gableX(F, -l - 0.7, l + 0.7, -w - 0.7, w + 0.7, o.H, o.H + o.W * 0.26, L.ROOF, rc, L.PLAIN, col);
+  },
+  tent(B, o) { // pyramidal Army tent
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2;
+    m.walls(F, -l, l, -l, l, o.y0 - o.y, 1.1, L.PLAIN, 'khaki'); m.hip(F, -l, l, -l, l, 1.1, o.H, L.PLAIN, 'khaki');
+  },
+  tank(B, o) { // welded steel tank, low conical roof, earth berm; camouflage in broad patches
+    const m = B.main, F = m.frame(o, B.sx, B.sz), r = o.L / 2, seg = r > 12 ? 28 : 16, id = hashStr(o.id);
+    const camo = o.col === 'camo', a = PALETTE.camo[Math.floor(hash(id, 1) * 5)], b = PALETTE.camo[Math.floor(hash(id, 2) * 5)];
+    const col = camo ? (i) => (hash(id, Math.floor((i + hash(id, 3) * 7) / 4), 9) < 0.55 ? a : b) : () => o.col || 'tankgrey';
+    m.ring(F, 0, 0, r, o.y0 - o.y, r, o.H, seg, L.PLAIN, col);
+    m.ring(F, 0, 0, r, o.H, 0.6, o.H + r * 0.13, seg, L.ROOF, camo ? (i) => (hash(id, Math.floor((i + 3) / 5), 11) < 0.5 ? a : b) : () => 'roof_corr');
+    if (o.berm) { const y0 = o.y0 - o.y; m.ring(F, 0, 0, r + 13, y0, r + 9, 2.4, 20, L.EARTH, 'earth'); m.ring(F, 0, 0, r + 9, 2.4, r + 7.5, 2.4, 20, L.EARTH, 'earth'); m.ring(F, 0, 0, r + 7.5, 2.4, r + 4.5, y0, 20, L.EARTH, 'earth'); }
+  },
+  tower(B, o) {
+    const m = B.main, F = m.frame(o, B.sx, B.sz), H = o.H, r = o.L / 2, col = o.col || 'cream', y0 = (o.y0 ?? o.y) - o.y;
+    switch (o.style) {
+      case 'watertank': m.beam(F, [0, y0, 0], [0, H * 0.74, 0], o.L * 0.95, L.LATT, 'steel', o.L * 0.7); m.ring(F, 0, 0, r * 0.95, H * 0.74, r * 0.95, H * 0.93, 14, L.PLAIN, 'tankgrey'); m.ring(F, 0, 0, r * 0.95, H * 0.93, 0.3, H, 14, L.ROOF, 'roof_corr'); m.disc(F, 0, 0, r * 0.95, H * 0.74, 14, L.PLAIN, 'steel'); break;
+      case 'hickam': m.ring(F, 0, 0, r, y0, r * 0.92, H * 0.2, 8, L.PLAIN, col); m.ring(F, 0, 0, r * 0.86, H * 0.2, r * 0.8, H * 0.74, 8, L.PLAIN, col); m.ring(F, 0, 0, r * 0.95, H * 0.74, r * 0.95, H * 0.88, 8, L.WIN, col); m.ring(F, 0, 0, r * 0.95, H * 0.88, r * 0.55, H * 0.94, 8, L.PLAIN, col); m.ring(F, 0, 0, r * 0.5, H * 0.94, 0.4, H, 8, L.ROOF, 'roof_redbrown'); break;
+      case 'cyl': m.ring(F, 0, 0, r, y0, r, H, 14, L.PLAIN, col); m.disc(F, 0, 0, r, H, 14, L.ROOF, 'roof_flat'); break;
+      case 'aloha': m.walls(F, -r, r, -r, r, y0, H * 0.7, L.WIN, col); m.box(F, -r * 0.85, r * 0.85, H * 0.7, H * 0.84, -r * 0.85, r * 0.85, L.PLAIN, col); m.ring(F, 0, 0, r * 0.6, H * 0.84, r * 0.6, H * 0.92, 10, L.PLAIN, col); m.ring(F, 0, 0, r * 0.62, H * 0.92, 0.3, H, 10, L.ROOF, 'roof_green'); m.beam(F, [0, H, 0], [0, H + 9, 0], 0.4, L.PLAIN, 'white'); break;
+      case 'lattice': m.beam(F, [0, y0, 0], [0, H - 3, 0], o.L, L.LATT, 'steel', o.L * 0.5); m.box(F, -2, 2, H - 3, H, -2, 2, L.GLAZ, 'glass', L.ROOF, 'roof_flat'); break;
+      case 'cab': m.walls(F, -r * 0.7, r * 0.7, -r * 0.7, r * 0.7, y0, H - 3.2, L.PLAIN, col); m.box(F, -r, r, H - 3.2, H, -r, r, L.GLAZ, 'glass', L.ROOF, 'roof_flat'); break;
+      case 'pineapple': m.beam(F, [0, y0, 0], [0, H * 0.62, 0], o.L, L.LATT, 'steel', o.L * 0.7); m.ring(F, 0, 0, r * 0.55, H * 0.62, r, H * 0.7, 12, L.PLAIN, '#c9952f'); m.ring(F, 0, 0, r, H * 0.7, r, H * 0.82, 12, L.PLAIN, '#c9952f'); m.ring(F, 0, 0, r, H * 0.82, r * 0.5, H * 0.9, 12, L.PLAIN, '#c9952f'); m.ring(F, 0, 0, r * 0.8, H * 0.9, 0.2, H, 8, L.PLAIN, '#476b35'); break;
+      default: m.walls(F, -r, r, -r, r, y0, H * 0.86, L.WIN, col); m.hip(F, -r - 0.6, r + 0.6, -r - 0.6, r + 0.6, H * 0.86, H, L.ROOF, 'roof_redbrown');
+    }
+  },
+  pier(B, o) { // concrete (or timber) pier / wharf deck; bollards along the edges
+    const m = B.main, F = m.frame(o, B.sx, B.sz, 0), l = o.L / 2, w = o.W / 2, top = Math.max(o.y + 0.12, o.wood ? o.H * 0.8 : o.H);
+    m.box(F, -l, l, -3.5, top, -w, w, L.PLAIN, o.wood ? 'timber' : 'concrete', L.PAVE, o.wood ? 'wood' : 'concrete');
+    if (o.bollards) { const d = B.detail; for (let u = -l + 8; u <= l - 8; u += 24) for (const s of [-1, 1]) d.box(F, u - 0.35, u + 0.35, top, top + 0.75, s * (w - 1.2) - 0.35, s * (w - 1.2) + 0.35, L.PLAIN, 'darksteel'); }
+    if (o.W > 20 && o.L > 140) { const d = B.detail; for (const u of [-l * 0.4, l * 0.35]) { d.box(F, u - 3.2, u + 3.2, top + 0.9, top + 3.3, -1.2, 1.2, L.PLAIN, 'olive'); d.box(F, u + 1.2, u + 3.2, top + 0.9, top + 3.9, -1.25, 1.25, L.PLAIN, 'olive'); } }
+  },
+  quay(B, o) { // Battleship Row mooring quay: white concrete block on piles, timber fenders, bollards
+    const m = B.main, F = m.frame(o, B.sx, B.sz, 0), l = o.L / 2, w = o.W / 2, top = o.H;
+    m.box(F, -l, l, top - 1.5, top, -w, w, L.PLAIN, 'quay', L.PAVE, 'quay');
+    m.poly(F, [[-l, top - 1.5, -w], [l, top - 1.5, -w], [l, top - 1.5, w], [-l, top - 1.5, w]], L.PLAIN, 'concrete');
+    for (const u of [-l + 1.6, -l / 3, l / 3, l - 1.6]) for (const v of [-w + 1.4, w - 1.4]) m.walls(F, u - 0.7, u + 0.7, v - 0.7, v + 0.7, -3, top - 1.5, L.PLAIN, 'concrete');
+    const d = B.detail;
+    for (let u = -l + 1; u <= l - 1; u += 2.8) for (const s of [-1, 1]) d.box(F, u - 0.2, u + 0.2, 0.2, top - 0.2, s * (w + 0.25) - 0.2, s * (w + 0.25) + 0.2, L.PLAIN, 'timber');
+    for (const u of [-l + 2.2, l - 2.2]) d.box(F, u - 0.4, u + 0.4, top, top + 0.9, -0.4, 0.4, L.PLAIN, 'darksteel');
+  },
+  drydock(B, o) { // graving dock: stepped walls, floor, head wall, caisson; head at -L/2, mouth at +L/2
+    const m = B.main, F = m.frame(o, B.sx, B.sz, 0), l = o.L / 2, w = o.W / 2, c = o.y, f = o.floorY, st = 2.6, ys = -2.5, cw = 7;
+    for (const s of [-1, 1]) {
+      const zc = s * w, zi = s * (w - st), zo = s * (w + cw);
+      const W = (xa, za, xb, zb, y0, y1) => (s < 0 ? m.wall(F, xa, za, xb, zb, y0, y1, L.PLAIN, 'concrete') : m.wall(F, xb, zb, xa, za, y0, y1, L.PLAIN, 'concrete'));
+      W(-l, zc, l, zc, ys, c); W(-l, zi, l, zi, f, ys);
+      m.top(F, -l, l, Math.min(zc, zi), Math.max(zc, zi), ys, L.PAVE, 'concrete'); m.top(F, -l - cw, l, Math.min(zc, zo), Math.max(zc, zo), c, L.PAVE, 'concrete');
+    }
+    m.wall(F, -l, w, -l, -w, f, c, L.PLAIN, 'concrete'); m.top(F, -l - cw, -l, -w, w, c, L.PAVE, 'concrete');
+    m.top(F, -l, l, -w + st, w - st, f, L.PAVE, 'concrete');
+    m.box(F, l - 5, l + 1, f, c + 0.6, -w - 0.5, w + 0.5, L.CORR, 'darksteel', L.PAVE, 'steel');   // caisson gate
+    const d = B.detail; for (let u = -l + 10; u < l; u += 26) for (const s of [-1, 1]) d.box(F, u - 0.35, u + 0.35, c, c + 0.75, s * (w + 1.5) - 0.35, s * (w + 1.5) + 0.35, L.PLAIN, 'darksteel');
+  },
+  gantry(B, o) { // travelling dock crane: portal, machinery house, luffing lattice jib
+    const m = B.main, F = m.frame(o, B.sx, B.sz), H = o.H;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.beam(F, [sx * 5, 0, sz * 5], [sx * 2.6, 9, sz * 2.6], 1.1, L.PLAIN, 'steel');
+    m.box(F, -3.4, 3.4, 9, 9.8, -3.4, 3.4, L.PLAIN, 'steel'); m.box(F, -4.5, 3.5, 9.8, 14.5, -2.6, 2.6, L.CORR, 'steel', L.ROOF, 'roof_dark');
+    m.beam(F, [3, 13.5, 0], [3 + H * 0.82, H, 0], 2.2, L.LATT, 'darksteel', 1.2); m.beam(F, [-2, 14.5, 0], [-0.5, 21, 0], 1.4, L.LATT, 'darksteel');
+    B.detail.beam(F, [-0.5, 21, 0], [3 + H * 0.82, H, 0], 0.18, L.PLAIN, 'black'); B.detail.beam(F, [3 + H * 0.82, H, 0], [3 + H * 0.82, 9, 0], 0.15, L.PLAIN, 'black');
+  },
+  hammerhead(B, o) { // 200-ton fixed hammerhead crane
+    const m = B.main, F = m.frame(o, B.sx, B.sz), H = o.H, jy = H * 0.78;
+    m.beam(F, [0, 0, 0], [0, jy - 2, 0], 13, L.LATT, 'darksteel', 9);
+    m.box(F, -5.5, 5.5, jy - 2, jy, -5.5, 5.5, L.PLAIN, 'darksteel');
+    m.beam(F, [-o.L * 0.36, jy + 3, 0], [o.L * 0.64, jy + 3, 0], 6, L.LATT, 'darksteel');                  // jib + counter-jib
+    m.box(F, -o.L * 0.36, -o.L * 0.36 + 9, jy, jy + 8.5, -4, 4, L.CORR, 'steel', L.ROOF, 'roof_dark');   // machinery house / counterweight
+    m.beam(F, [0, jy + 6, 0], [0, H, 0], 5, L.LATT, 'darksteel', 1.5);                                    // king post
+    const d = B.detail; d.beam(F, [0, H, 0], [o.L * 0.6, jy + 6, 0], 0.25, L.PLAIN, 'black'); d.beam(F, [0, H, 0], [-o.L * 0.33, jy + 8.5, 0], 0.25, L.PLAIN, 'black');
+    d.box(F, o.L * 0.4, o.L * 0.4 + 4, jy - 1.5, jy, -2.5, 2.5, L.PLAIN, 'steel'); d.beam(F, [o.L * 0.42, jy - 1.5, 0], [o.L * 0.42, jy * 0.45, 0], 0.2, L.PLAIN, 'black');
+  },
+  ramp(B, o) { // seaplane ramp sloping into the water (heading = downhill)
+    const m = B.main, F = m.frame(o, B.sx, B.sz, 0), l = o.L / 2, w = o.W / 2, y0 = o.y + 0.1, y1 = -1.8;
+    m.poly(F, [[-l, y0, -w], [-l, y0, w], [l, y1, w], [l, y1, -w]], L.PAVE, 'concrete');
+    m.poly(F, [[-l, y0, w], [-l, -2.5, w], [l, -2.5, w], [l, y1, w]], L.PLAIN, 'concrete'); m.poly(F, [[-l, y0, -w], [l, y1, -w], [l, -2.5, -w], [-l, -2.5, -w]], L.PLAIN, 'concrete');
+  },
+  flag(B, o) { // flagpole with the 48-star flag streaming down the trade wind
+    const d = B.detail, F = d.frame({ ...o, h: 235 }, B.sx, B.sz), H = o.H, fw = 5.4, fh = 2.85;
+    d.beam(F, [0, 0, 0], [0, H, 0], 0.32, L.PLAIN, 'white', 0.16); d.box(F, -0.8, 0.8, 0, 0.5, -0.8, 0.8, L.PLAIN, 'concrete');
+    for (let i = 0; i < 4; i++) { const u0 = i / 4, u1 = (i + 1) / 4, s = (u) => Math.sin(u * 5.2) * 0.32 * u, dr = (u) => -u * u * 0.5;
+      d.poly(F, [[0.2 + u0 * fw, H - 0.4 - fh + dr(u0), s(u0)], [0.2 + u1 * fw, H - 0.4 - fh + dr(u1), s(u1)], [0.2 + u1 * fw, H - 0.4 + dr(u1), s(u1)], [0.2 + u0 * fw, H - 0.4 + dr(u0), s(u0)]], L.FLAG, 'glass', [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]); }
+  },
+  vehicle(B, o) { // period truck / sedan
+    const d = B.detail, F = d.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2;
+    if (o.car) { d.box(F, -l, l, 0.35, 1.0, -w, w, L.PLAIN, 'black'); d.box(F, -l * 0.45, l * 0.3, 1.0, o.H, -w * 0.9, w * 0.9, L.PLAIN, 'black'); }
+    else { d.box(F, -l, l * 0.35, 0.9, o.H, -w, w, L.PLAIN, 'olive'); d.box(F, l * 0.35, l * 0.7, 0.6, o.H * 0.85, -w * 0.92, w * 0.92, L.PLAIN, 'olive'); d.box(F, l * 0.7, l, 0.6, 1.5, -w * 0.7, w * 0.7, L.PLAIN, 'olive'); }
+  },
+};
+
+/** paved surface draped on the terrain: grid sampled from the height field, clipped at the shore */
+function drape(B, o) {
+  const m = B.decal, hf = B.height, [ax, az] = dirOf(o.h), [bx, bz] = rightOf(o.h);
+  const step = Math.abs(o.x) < 8000 && o.z > -5000 && o.z < 11000 ? 16 : 28;
+  const nu = Math.max(1, Math.ceil(o.L / step)), nv = Math.max(1, Math.ceil(o.W / step));
+  const layer = o.surf === 'concrete' ? L.PAVE : o.surf === 'sand' ? L.EARTH : L.ASPH, col = rgb(o.surf === 'concrete' ? 'concrete' : o.surf || 'asphalt');
+  const F = { ox: -B.sx, oy: 0, oz: -B.sz, ax: 1, az: 0, bx: 0, bz: 1 }, lift = o.type === 'apron' ? 0.16 : 0.2;
+  const ids = new Int32Array((nu + 1) * (nv + 1)).fill(-1), wet = new Uint8Array((nu + 1) * (nv + 1));
+  const P = (i, j) => { const u = (i / nu - 0.5) * o.L, v = (j / nv - 0.5) * o.W; return [o.x + ax * u + bx * v, o.z + az * u + bz * v, u, v]; };
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const p = P(i, j); wet[i * (nv + 1) + j] = hf.isWater(p[0], p[1]) || hf.at(p[0], p[1]) < 0.35 ? 1 : 0; }
+  const vert = (i, j) => { const k = i * (nv + 1) + j; if (ids[k] < 0) { const p = P(i, j); ids[k] = m._v(F, [p[0], hf.at(p[0], p[1]) + lift, p[1]], [0, 1, 0], p[2] + o.L / 2, p[3] + o.W / 2, layer, col); } return ids[k]; };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const k = i * (nv + 1) + j; if (wet[k] || wet[k + 1] || wet[k + nv + 1] || wet[k + nv + 2]) continue;
+    const a = vert(i, j), b = vert(i, j + 1), c = vert(i + 1, j + 1), d = vert(i + 1, j);
+    m.idx.push(a, b, c, a, c, d);
+  }
+}
+
+/** Append one layout object to the site builders; returns the vertex range it occupies in the main mesh. */
+export function addObject(B, o) {
+  const v0 = B.main.nv;
+  if (o.type === 'apron' || o.type === 'runway' || o.type === 'field') drape(B, o);
+  else if (PROTO[o.type]) PROTO[o.type](B, o);
+  else return null;
+  return [v0, B.main.nv];
+}
+export const PROTOTYPES = Object.keys(PROTO);

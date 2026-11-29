@@ -331,7 +331,11 @@ export class FollowSeg {
 }
 
 export class TrailSeg {
-  /** @param {object} o t0, t1, delay (s), lateral (m, + right of the leader's track), vertical (m), bob, seed */
+  /**
+   * @param {object} o t0, t1, delay (s), lateral (m, + right of the leader's track), vertical (m), bob, seed.
+   *   delay / lateral / vertical may each be a function of t ("same route, own schedule": a delay that grows over time
+   *   lets an aircraft drop back along its leader's track - attack streams, staggered arrivals)
+   */
   constructor(leader, o) {
     this.kind = 'trail';
     this.leader = leader;
@@ -339,14 +343,15 @@ export class TrailSeg {
     this.delay = o.delay || 0;
     this.lateral = o.lateral || 0;
     this.vertical = o.vertical || 0;
+    this._fd = typeof this.delay === 'function'; this._fl = typeof this.lateral === 'function'; this._fv = typeof this.vertical === 'function';
     this.bob = o.bob != null ? o.bob : 1.0;
     this.seed = o.seed || 1;
     this.blendIn = o.blendIn || 0;
   }
   position(t, out) {
-    const fr = this.leader.frameAt(t - this.delay);
+    const fr = this.leader.frameAt(t - (this._fd ? this.delay(t) : this.delay));
     const b = bob(this.seed, t, this.bob, _bob);
-    const R = this.lateral + b[0], U = this.vertical + b[1];
+    const R = (this._fl ? this.lateral(t) : this.lateral) + b[0], U = (this._fv ? this.vertical(t) : this.vertical) + b[1];
     return out.set(fr.x - fr.fz * R - fr.fx * b[2], fr.y + U, fr.z + fr.fx * R - fr.fz * b[2]);
   }
   velocity(t, out) {
@@ -357,7 +362,7 @@ export class TrailSeg {
     this.position(t - h, out);
     return out.set((x - out.x) / (2 * h), (y - out.y) / (2 * h), (z - out.z) / (2 * h));
   }
-  quaternion(t, out, F, res) { return this.leader.getQuaternion(t - this.delay, out, res); }
+  quaternion(t, out, F, res) { return this.leader.getQuaternion(t - (this._fd ? this.delay(t) : this.delay), out, res); }
 }
 
 // =============================================================================================================

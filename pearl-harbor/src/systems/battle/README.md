@@ -1,0 +1,185 @@
+# Battle system (`id: "battle"`)
+
+Builds the battle plan (ARCHITECTURE section 7) once at init, registers its entities and publishes it as `app.plan`.
+Everything in this directory is renderer-free and runs in node (`tools/plan-check.mjs`, `tools/wave1-check.mjs`, `tools/wave2-check.mjs`).
+
+```
+index.js            system + buildPlan(app, { mode, strict }); runs the builders, merges the ships' hits / fires / AA sites, freezes the plan
+plan.js             BattlePlan: records, validation on add, time queries
+flightkit.js        FlightKit / FlightBuilder core: cursor, connector, routes, orbits, formation flying, deck and runway operations
+flightkit_attack.js torpedoRun, diveBomb, levelBombRun, dropOrdnance, strafePass, racetrack, pursue, jink, crash, ditch
+flightkit_flight.js Flight (pure functions of sim time) and its segments: PathSeg, AttachSeg, FollowSeg, TrailSeg
+flightkit_path.js   KnotPath, Planar (lines + arcs), Dubins connector, speed profiles
+flightkit_check.js  per-flight envelope audit (speed, stall, g, climb, clearance)     validate.js  whole-plan audit
+formations.js       slot generators (vic, chutai, arrowhead, columns, echelon, deck park, flight line)
+ordnance.js         torpedo / bomb / shell / depth-charge models, release solvers        perf.js   aircraft performance table
+fleetops.js         carrier deck operations shared by both waves + the two cruiser scouts          (builder)
+wave1.js, wave1_attacks.js   the first wave (data/wave1.json)                                     (builder)
+wave2*.js           the second wave - see wave2_README.md                                          (builder)
+demo.js             compact demonstration plan (no builders present, or ?battle=demo)
+```
+
+## Builders
+
+`buildPlan` imports, in this order, whichever of `ground.js`, `fleetops.js`, `wave1.js`, `wave2.js`, `usair.js` exist; each exports
+`async function build(app, plan, kit)`. `ground.js` (American side) is expected to fill `plan.parked` first so that the waves can mark
+what they destroy. `?battle=wave1,usair` restricts the build, `?battle=demo` forces the demo, `?battle=none` gives an empty plan.
+A builder that throws is reported in `plan.problems` (`code: 'builder'`) and the others still run. Events: `plan-ready` (the plan).
+Note: a missing builder module shows as a 404 in the browser console (the existence probe); it is harmless.
+
+## The plan (`app.plan`)
+
+`flights[]`, `flightById`, `groups` (Map), `parked[]`, `ordnance[]`, `ordnanceById`, `impacts[]` (sorted), `fires[]`, `strafes[]`, `aa[]`,
+`problems[]`, `sources[]`, `t0`, `t1`, `wind` (one constant Vector3 for the whole plan).
+Add (before `freeze()`): `addGroup({ id, name, side, wave, role, unit, leaderId, info })`, `addFlight(f)` (done by `FlightBuilder.build()`),
+`addParked({ id, type, base, pos, heading, fate, side })`, `addOrdnance(o)`, `addImpact({ id?, t, kind, pos, local?, targetId, surface, size, ordnanceId?, by?, note })`,
+`addFire({ id, kind, attach | pos, local, t0, t1, radius, smoke, plume, intensity: [[t, 0..1]] })`, `addStrafe`, `addAASite`, `nextId(prefix)`.
+Query: `impactsBetween(t0, t1)`, `firesActive(t)`, `fireIntensity(fire, t)`, `aaActivity(site, t)`, `activeFlights(t)`, `ordnanceActive(t)`,
+`strafesActive(t)`, `flightsOfGroup(id)`, `nearestFlights(pos, t, n, side)`.
+A `magazine_explosion` Impact may carry the `ordnanceId` of the bomb that caused it without being co-located with it (validate.js allows that link).
+
+## The flight kit
+
+```js
+const b = kit.flight({ id, type, load, side, role, tail, name, unit, group, wave, leader, info });   // FlightBuilder
+b.onDeck(ship, [x, y, z], { from, heading, warmup }).carrierTakeoff(ship, tRelease, { wod, turn, turnAfter, lineUp, run })
+ .orbit({ center, radius, alt, until, dir, speed, exitHeading })          // joins tangentially; ends on exitHeading at `until`
+ .route([{ lat, lon | x, z, alt, t?, speed?, flyOver? }, ...], { speed, phase })      // fly-by corners, pinned times solved leg by leg
+ .goto(point, { t, alt, heading, speed, endSpeed, bank, turn })            // one Dubins leg; too early -> hold orbits / dog-leg, too late -> 'rush'
+ .followLeader(leaderFlight, [right, up, back] | keyframes, { until, from, lag, bob })      // rigid slot in the leader's levelled heading frame
+ .trail(leaderFlight, delay, { until, from, lateral, vertical })           // the leader's own track `delay` s behind; see below
+ .torpedoRun({ target, aim, bearing, tHit | tRelease, range, releaseAlt, steady, breakaway, breakAngle, overAlt, egressAlt, result, depth, runTo, explode })
+ .levelBombRun({ target, aim | point, alt, speed, runHeading, runLength, tHit | tRelease, release: false, result, surface, after })
+ .dropOrdnance({ t, kind, target + aim | point, result, surface, nudgeMax })   // wingmen releasing on their leader, from wherever they are at t
+ .diveBomb({ target + aim | point, tHit, rollInAlt, diveAngle, diveHeading, rollIn, rollInAngle, releaseAlt, exit, exitAlt, result, surface })
+ .strafePass({ lineStart, lineEnd, tFire, altIn, altFire, speed, exit, turn, bank, targetId, strict })     .racetrack(passes, { turn })
+ .pursue(flight, { until, mode, range })  .jink({ duration, amp })  .gunFire(t0, t1)  .damage({ t, smoke, fire })
+ .crash({ t, style: 'dive' | 'spin' | 'glide' | 'disintegrate', impact | target + aim, targetId, cause, fate, burn })   .ditch({ point, cause })
+ .carrierLanding(ship, tTouchdown | null, { spot, until })   .earliestCarrierLanding(ship)
+ .runwayTakeoff({ start, heading, tRelease })  .runwayLanding({ threshold, heading, tTouchdown })  .taxi(points)  .park(until)
+ .event(type, data, t)  .phase(name, t)  .setLoad(load, t)  .low(t0, t1, clearance)
+ .build({ until })                                                         // -> Flight, added to the plan
+```
+Every manoeuvre is planned backwards from the time history pins (`tHit`, `tRelease`, `tFire`, `tTouchdown`); the connector flies the
+aircraft to the state the manoeuvre needs. `b.t`, `b.cursor()`, `b.last` (result of the last attack: `tRelease`, `tHit`, `ordnance` ...),
+`b.f` (the Flight; it can be followed before `build()` over the times already built - leaders first).
+`Flight`: `id, type, side, unit, group, wave, role, tail, leader, t0, t1, fate, events[], log[], notes[], ordnanceIds[]`,
+`getPosition(t, out)`, `getVelocity`, `getQuaternion(t, out, res?)`, `isActive(t)`, `state(t)`, `frameAt(t)`, `phaseAt(t)`, `segKindAt(t)`.
+Kit helpers: `kit.entity(id)`, `hasEntity`, `pt(spec)`, `ground(x, z)`, `floor`, `isWater`, `deckOf(ship)`, `shell(o)`, `depthCharge(o)`, `wind`,
+and the modules `kit.formations`, `kit.ordnance`, `kit.perf`.
+
+Changes made to the kit for the waves (all backward compatible):
+- `trail()` / `TrailSeg`: `delay`, `lateral`, `vertical` may be **functions of t**. A delay that grows over time makes an aircraft fly its
+  leader's route on its own schedule: formation at first, then dropping back to arrive at its own second. `wave1.js` exports `warp(d0, tDep, tArr, tauArr)`
+  which builds such a delay (rate-limited ramp; `.rate` is the speed ratio it implies).
+- `carrierTakeoff(..., { wod })`: wind over deck at the launch position (the plan wind is the trade over Oahu); the envelope check adds the
+  difference to the airspeed for the first 90 s (`flight.wodBoost`). `flightkit_check` now judges stall margins on airspeed (ground speed - plan wind).
+- `strafePass({ bank, strict })`: tighter turn-in for fighters; a pinned `tFire` that cannot be met is flown as soon as possible and noted (error only with `strict`).
+- `_asap(..., { bank })`; the connector inserts one tighter orbit before falling back to slow flight when it arrives early.
+- Builder order `ground, fleetops, wave1, wave2, usair`.
+
+Known kit limits: a rigid lateral offset on a leader whose track has a curvature step shows as a speed step (keep formation laterals under
+about 250 m where the leader turns sharply, or let the leader roll into its circle tangentially); `validate.js` reports aircraft closer than half a
+span as errors - a handful of momentary cases remain in the first wave (see below).
+
+## Carrier deck operations (`fleetops.js`)
+
+```js
+import * as fleetops from './fleetops.js';       // also published as plan.fleetops (bound to the kit) once the fleetops builder has run
+fleetops.deckInfo(kit, 'akagi')                  // { E, deck: { y, xMin, xMax, zMin, zMax }, spots: [[x, y, z, hdg] ...] }  index 0 = aftmost
+fleetops.spotDeck(kit, 'akagi', specs)           // [{ spec, spot, heading, order }]  specs in TAKE-OFF order (first off stands furthest forward)
+fleetops.launchSequence(kit, 'akagi', [{ b, gap? }, ...], { tStart, interval, from, warmup, wod, turn })   // -> [{ b, tRelease, spot }]
+fleetops.recover(kit, 'akagi', builders, { tFirst, interval = 45, strikeBelow = 240 })                     // -> [{ b, tTouchdown, waited }]
+fleetops.queueOf(plan, 'akagi')                  // last touchdown booked on that deck (the second wave lands behind the first)
+```
+`launchSequence` ranges the deck load aft in take-off order on the model's `anchors.deckSpots` (a table of the same deck dimensions is used
+in node), starts engines 16-20 min before release, and releases the aircraft at `interval` seconds (number, or by load / type:
+`{ a6m, bomb800, torpedo, bomb250, d3a, b5n }`; each gap varies +-8 % by a hash of the id) with a left clearing turn. Afterwards every
+builder is airborne at the end of its climb-out. `recover` books touchdowns in the order given, never closer than `interval` to the previous
+trap on that deck; the kit flies the left-hand pattern, the trap and the taxi forward, and the aircraft is struck below (flight ends) about
+four minutes later. The builder also flies the two E13A scouts (`scout_chikuma`, `scout_tone`, group `scouts`, wave 0): catapult stroke at
+05:30, the dossier's dead-reckoned routes, `radio_report` events at the reported times, alighting beside their ships (`fate.kind: 'landed'`).
+
+## First wave
+
+`wave1.js` + `wave1_attacks.js`, data `data/wave1.json` (generated by `tools/w1-data.mjs` from `research/wave1.json`, `research/kido_butai.json`
+and the ships' hit timeline; edit the tables in the generator or the JSON), check `tools/wave1-check.mjs`, plots `tools/w1-plot.py`.
+
+- **Ids**: flights `w1_<carrier>_<fighter|level|dive|torp>_NN` (NN = position in the unit, 01 = its leader: `w1_akagi_level_01` Fuchida AI-301,
+  `w1_akagi_torp_01` Murata AI-311, `w1_akagi_fighter_01` Itaya AI-155, `w1_akagi_fighter_05` Hirano AI-154, `w1_shokaku_dive_01` Takahashi EI-238,
+  `w1_hiryu_torp_01` Matsumura BII-320, `w1_kaga_torp_05` AII-356); groups `w1_<research group id>` (`w1_torpedo_akagi`, `w1_level_hiryu`, ...).
+  Ordnance `<flight>_torp | _b800 | _b250`, strafes `<flight>_strafeN`, the Arizona magazine Impact `w1_arizona_magazine` (size 40, `ordnanceId` = `w1_hiryu_level_01_b800`).
+- **`plan.wave1`**: `signals [{ t, signal, meaning, by }]` (also `flare` / `radio` events on Fuchida's flight), `launch`, `recovery` (per carrier),
+  `groups [{ id, research, carrier, role, count, leaderId, memberIds }]`, `timeline [{ t, what, look }]`, `report.groups[].guide` (the route actually flown, with the researched times).
+- **How it is built**: every group has a *guide* (a Flight that is never added to the plan) flying the dossier's route: left-hand form-up
+  orbit ending over the 06:20 point, then the timed way-points. Aircraft `trail()` the guide with a formation offset; from the group's
+  `stretchFrom` time each one drops back (or closes up) so that it reaches its break point exactly when its own attack needs it. Attacks are
+  planned backwards from documented events: torpedo and bomb hits are delivered at the second and the frame of the ships dossier
+  (`ships.hits`, copied into `data/wave1.json hits` for use without the ships system), first bombs and first strafing passes at the airfields
+  dossier's times. Afterwards: a corridor clear of the mountains to the rendezvous (20 nm, 340 deg from Kaena Point), one return formation per
+  carrier behind a home guide, an orbit beside the carrier, and `fleetops.recover` (torpedo planes, then bombers, then fighters).
+- **Tunables (`data/wave1.json`)**: `launch` (start, per-carrier offsets, intervals, wind over deck, form-up radius / speed), `groups[].route`
+  (way-points; `research: true` = copied from the dossier, `altResearch` where the terrain forced a higher altitude), `stretchFrom`, `retime`,
+  `torpedo.aircraft[]` (per aircraft: target, hit id, result, bearing, range, release time of misses, loss), `torpedo.approaches`, `level.chutai[]`
+  (runs, hits, near misses), `dive.elements[]` (targets per aircraft, dive heading, first bomb), `fighters.plans[]` (bases, first pass, passes),
+  `losses[]`, `home` (rendezvous, corridors, first trap per carrier, Fuchida's stay).
+- **Ground effects**: bomb Impacts carry surface `ship | water | ground | building`; one Fire per bombed building; parked aircraft on
+  strafed or bombed rows: where `plan.parked` holds aircraft of that base (ground builder) a share of those on the row get a fate (`burned`,
+  `destroyed`, `damaged`) and the burned ones a Fire; where it holds none, Fires are placed on the row's places from `data/installations.json`.
+  `plan.claimParked` is not used (its signature was not available when this was written).
+- **Performance**: plan build about 0.6 s in node / 0.5 s in the browser for fleetops + wave1 (185 flights, 136 ordnance, 390 strafes, about 185 fires); all builders together (352 flights) about 0.9 s;
+  getters about 1.5 microseconds per aircraft per call.
+
+### Check (`node --import ./tools/node-three.mjs tools/wave1-check.mjs [--quick] [--dump f.json] [--flight ID]`)
+
+All assertions pass: 183 aircraft with the researched split; deck order and launch 06:00:00-06:13:05; 111 researched way-points with the
+residual table (worst closest approach 737 m; all 16 groups off Kahuku Point within 15 s of 07:40); 36 torpedoes / 19 hits with the
+per-ship table equal to the dossier and every release inside 10-30 m, 140-175 kn, 400-1,000 m; every documented torpedo hit, bomb hit,
+the magazine explosion and the two aircraft crashes of the ships dossier before 08:20 matched within 30 s and 15 m (in fact 0 s and under 1 m,
+crashes 45 m); 49 + 51 bombs, ten 800 kg hits by ship; first shots 07:48:20 (Kaneohe), first bomb 07:51:00 (Wheeler), first bomb on Ford Island
+07:55:00; nine losses by type and carrier; 174 recovered 10:10-10:42, Fuchida at 13:00; per-second sweep of every aircraft: lowest pass 12 m,
+no speed or load-factor excess, no aircraft below mast height over a ship, none below a tall structure; kit `validatePlan`.
+`python3 tools/w1-plot.py dump.json outdir` draws the route, harbor, Battleship Row and airfield plots over the rasters.
+
+### Known issues
+
+- `validatePlan` reports two errors for fleetops + wave1, both momentary proximity findings (two aircraft within half a span for one 5 s sample while leaving the recovery orbit); about 30 proximity warnings (aircraft within a span of each other for a sample, mostly while joining up after take-off) remain, as do 34 'climb' warnings (join-up climbs steeper than the type's sustained rate for a few seconds).
+- One near-miss bomb of Kaga's third chutai ends inside Maryland's hull outline; twelve wingman bombs are steered 60-200 m onto their points.
+- Strafing windows as built: Kaneohe 07:48:20-08:04, Wheeler 07:52:48-08:05, Ewa 07:55:00-08:14, Hickam 07:57:52-08:16, Ford Island 07:57-08:17, Bellows 08:30 (the dossier has Hickam and Ewa strafed until about 08:20-08:25); the number of passes per base is a tunable.
+- No cloud deck exists yet, so "above the clouds" cannot be checked; the flare is only an event (no renderer draws it).
+- The deck park uses the first n of the model's 42 spots; with 36 aircraft Akagi's foremost fighters start about 90 m from the bow.
+- The scouts alight on the open sea beside a moving ship and simply end there.
+
+### Reconstruction notes (interpolated, `"basis": "interpolated"` in the data)
+
+- **Launch**: intervals (fighters 11.5 s, bombers 20-27 s), per-carrier offsets of 0-16 s, the clearing turn, the form-up orbit radii and the
+  individual numbering of aircraft and tail codes other than the eight documented ones.
+- **Top of climb** way-points (06:31-06:36): the dossier gives only 500 / 1,000 m at 06:20 and the cruise altitude at 07:02.
+- **Torpedo routes**: the dossier's times between Kahuku Point and the harbor need up to 110 m/s from loaded B5Ns; Akagi's and Kaga's guides are
+  re-timed backwards from their first documented hits (07:57:00 and 08:00:28), which puts Akagi's torpedo planes about 10-15 s ahead of the
+  dossier at 07:40-07:56. Way-point altitudes at Lualualei and north of Ewa are raised (500 to 1,000 m, 300 to 560 m; fighters 600 to 950 m,
+  300 to 720 m) because the dossier's would fly through the Waianae ridges of the raster. The head of Southeast Loch is moved to the
+  present-day shoreline, with an extra turn point east of the Navy Yard.
+- **Torpedo allocation**: per aircraft, following the dossier's illustrative allocation by carrier and the ships' hit list; bearings (West
+  Virginia 341-348, Oklahoma 320-326, California 293-298, Nevada 296, Utah / Raleigh 119-128, Helena 104-108) are those the present-day water
+  allows, not the dossier's 310 / 320 / 130. Nagai follows his Utah element by half a minute; Kadono's four wait over the Ewa plain; Mori's
+  second run is staged with a hold over Hickam. Misses pass ahead or astern and ground. Breakaways: over the target at 60 m (then 66 m),
+  Utah attackers left and back over Pearl City, Helena attackers left over the south end of Ford Island (the dossier has them crossing the Akagi stream).
+- **Kaga's losses**: AII-356 falls in the loch about 490 m from the dossier's estimate; the unlocated fifth aircraft is placed where the ships
+  dossier logs a crash (off Avocet's berth, 08:02); the Nevada attacker falls close off her port quarter at the ships dossier's time.
+- **Level bombers**: run heading 050 (axis of the row as laid out) instead of 045; which chutai dropped where is unresolved in the dossier -
+  here Kaga 1 Arizona aft + Vestal (08:05:15), Hiryu 1 the magazine hit (08:06:04, explosion 08:06:07), Soryu 1 West Virginia (08:07:08), Soryu 2
+  Tennessee (08:08:14), Fuchida's chutai Maryland on its second run (08:14:07), Akagi 3 the documented near miss by Arizona (08:04:11), the
+  other four chutai near misses. To deliver these times Soryu's chutai arrive after Hiryu's (they fall back from 07:51:30, displaced 420 m to seaward).
+- **Dive bombers**: targets per aircraft, intervals (2.7 s, 4.5 s between shotai), Hickam's first bomb at 07:56:30 instead of 07:55 (the swing
+  round east of the harbor takes that long), one strafing pass each, the leaders' shotai strafing Ewa on the way out.
+- **Fighters**: rows strafed, stagger, number of passes; the two Kaga fighters lost at unknown places are shown shot down in the channel between
+  Ford Island and the Navy Yard (about 08:13) and ditching off Barbers Point (about 08:20); the Shokaku dive bomber ditches at sea at 09:24;
+  the Bellows fighter is Shokaku's fifth, waiting over Kailua Bay.
+- **Return**: corridors, the 08:03-08:52 wait at the rendezvous, one formation per carrier, first traps 10:10-10:17:30 per carrier, 45 s
+  intervals, Fuchida's orbit over the harbor (5.2 km radius, 3,500 m) and his wait at the rendezvous until 11:38.
+
+## Second wave
+
+Builder `wave2.js` (+ `wave2_level.js`, `wave2_dive.js`, `wave2_fighter.js`), data `data/wave2.json` (baked by `tools/w2-data.mjs`), check `tools/wave2-check.mjs`, plots `tools/w2-plot.py`.
+Full documentation (units and flight ids, `plan.wave2`, the hand-off list for the US air module, tunables, check results, limitations, reconstruction notes): [wave2_README.md](wave2_README.md).

@@ -166,3 +166,303 @@ With shadows on, ships are drawn again into the sun shadow map (hero and mid cas
 - **Utah (AG-16)**: five gunless turret houses, cage foremast, pole mainmast, timber-covered decks and box "dog-house" covers over the AA guns — the 1941 fit is low confidence.
 - **Wreck variant** `arizona_wreck`: forward hull section sagged 3.4 m, turrets I/II dropped ~6–7 m, foremast + bridge toppled forward 41°, forward two thirds burnt. Settling on the bottom is the ships system's `sink`.
 - Anti-fouling red (#6F2A22), boat types and stowage, vents, lockers, bitts positions, crane dimensions, catapult length (20.7 m deck, 18.9 m turret) are estimates.
+
+## Catalogue
+
+Every ship of the reconstruction that is not a US battleship: `classes/ijn.js` (Kido Butai, screen, submarines, midgets, oilers),
+`classes/us_combatants.js` (cruisers, destroyers and their conversions, submarines), `classes/us_auxiliaries.js` (auxiliaries, minecraft,
+tugs, yard craft, boats).  `classes/cat_common.js` holds what they share (extra kit components, gun / turret presets, the parametric
+`merchantSpec`); importing any of the three files registers those components.  Nothing in the kit was edited.
+
+```js
+import { IJN_SHIPS, ijnSpec, SHIPS } from './classes/ijn.js';                       // also: IJN_CLASSES, CV_DATA, IJN_PALETTE, CARDIV5_LETTERS
+import { US_COMBATANTS, usCombatantSpec, SHIPS } from './classes/us_combatants.js';  // also: US_COMBATANT_LIST, US_COMBATANT_PAINT, BOW_NUMBER_H
+import { US_AUXILIARIES, usAuxiliarySpec, SHIPS } from './classes/us_auxiliaries.js';// also: US_AUXILIARY_LIST, HOSPITAL
+// every file also exports the neutral aliases  { ids, spec, classes }  (what fleet_catalogue.js looks for)
+const akagi = buildShip(ijnSpec('akagi'));          // spec(id) takes a ship id or a class id and is cached
+```
+
+`SHIPS[id] = { classId, options }` for every individual ship (ids = `research/kido_butai.json` / `research/us_ships.json` ids, plus
+`i16_tou .. i24_tou_ha19` midgets, the aliases `shiranui`, `i24_tou`, and the generic boats `motor_launch_50`, `motor_whaleboat_26`).
+`options`: `side` ('us' | 'jp' | 'civ'), `type` (CV BB CA CL DD DM DMS AVD SS SSm AO AR AV AD AS AH CM AG AKS AK AE PG WPG AM AVP ASR AT YT
+AMc PT YFD YG YNg dredge hulk boat), `name`, `hull` (US hull designation), `heroLod: 1` (small craft < 40 m and midgets: the finest level
+worth showing is the kit's mid LOD - see Limitations), `standIn` (text: the ship is shown with another class), `wreckVariant` (name of the
+spec variant that belongs to this ship).  Sister ships share one spec (`spec.key`) and all geometry, except US destroyers and
+flush-deckers: they carry their white bow number, so each has its own key (`us_dd_mahan_373`).
+
+Checks: `node --import ./tools/node-three.mjs tools/cat-check.mjs [ijn|us_combatants|us_auxiliaries] [--quiet]` builds every spec at
+every LOD with the kit's Builder (no WebGL) and asserts: exports, budgets, no NaN, geometry inside the hull length, length / beam against
+the research files, hull numbers, every research ship has a class, carrier anchors (island side, funnel side, deck size, >= 40 spots on
+the after two thirds).  Fixture: `dev/scenes/cat_lineup.js` (`class=akagi,kaga | all:ijn|usc|usa`, `layout=sheet|row`, `lod=all`,
+`variants=a,b` parallel to the class list, `spots=1&load=36` dummy deck load).
+
+### Aircraft carriers (`ijn.js`)
+
+Extra anchors (model space, read-only): `flightDeck { y, xMin, xMax, zMin, zMax }` (the flat part, without the round-downs),
+`deckSpots [[x, y, z, headingDeg], ...]` (42 per ship, index 0 = AFTMOST; rows of two alternating with one on the centreline so that the
+wings overlap the tails of the row ahead; a deck load of n aircraft uses `deckSpots[0 .. n-1]` and takes off from index n-1 down to 0, so
+fighters get the highest indices), `takeoffRun { start, end }` (centreline, from 6 m ahead of the foremost spot to the forward edge),
+`island [x, y, z]` (= `bridge`), `funnels [[x, y, z]..]` (the mouths: smoke sources, all to starboard, below deck level).
+`anchors.decks` contains the flight deck as walkable rectangles.  Parts: `island` (with mast), `funnel1` (`funnel2`), `ensign`.
+
+| | L x B, deck (m) | island | funnels | letter | hero tris / calls | mid | far |
+|---|---|---|---|---|---|---|---|
+| Akagi | 260.7 x 31.3, 249 x 30.5 at 20.2 | port, amidships | 1 large, starboard | ア | 17.3 k / 5 | 5.2 k / 3 | 280 / 1 |
+| Kaga | 247.7 x 32.5, 249 x 30.5 at 21.2 | starboard, forward | 1, starboard | カ | 18.0 k / 5 | 5.4 k / 3 | 280 / 1 |
+| Soryu | 227.5 x 21.3, 217 x 26.0 at 12.8 | starboard, forward | 2, starboard | サ | 14.8 k / 5 | 4.4 k / 3 | 346 / 1 |
+| Hiryu | 227.4 x 22.3, 217 x 27.0 at 12.9 | port, amidships | 2, starboard | ヒ | 15.9 k / 5 | 5.1 k / 3 | 346 / 1 |
+| Shokaku / Zuikaku | 257.5 x 26.0, 242 x 29.0 at 14.2 | starboard, forward | 2, starboard | シ / ス | 16.6 k / 5 | 5.5 k / 3 | 346 / 1 |
+
+Flight deck: planking tinted `PAINT.IJN_DECK_WOOD`, white centre / edge lines and wind-indicator fan (`DECK_WHITE` #EDEBE2), red-and-white
+striped round-down aft (`DECK_RED` #A8271E), three lifts, arrester wires, no hinomaru (December 1941).  Open forecastle and quarterdeck
+under the overhangs with pillars; boats under the after overhang; 12.7 cm twin AA on sponsons, 25 mm mounts in deck-edge galleries.
+
+### Other classes (triangles / draw calls, from tools/cat-check.mjs = the numbers `ship.stats()` returns)
+
+| class (ships) | L x B (m) | hero | mid | far |
+|---|---|---|---|---|
+| `kongo_hiei`, `kongo_kirishima` (Hiei: tower mast, Kirishima: open pagoda) | 222 x 31.0 | 21.9 k / 5, 22.5 k / 5 | 6.1 k / 3, 6.5 k / 3 | 432 / 1 |
+| `tone` (Tone, Chikuma) | 201.6 x 19.4 | 16.9 k / 4 | 4.6 k / 2 | 358 / 1 |
+| `nagara` (Abukuma) | 162.2 x 14.2 | 13.2 k / 4 | 3.3 k / 2 | 352 / 1 |
+| `kagero` (8), `asashio` (2 + Ushio, Sazanami as stand-ins) | 118.5 x 10.8 | 11.7 k / 4 | 2.8 k / 2 | 384 / 1 |
+| `sub_b1` (I-19, 21, 23), `sub_c1` (I-16 .. I-24, part `midget`) | 109 x 9.3 | 7.4 k / 3, 7.6 k / 3 | 1.4 k / 2, 1.5 k / 2 | 208 / 1, 264 / 1 |
+| `midget_a` (5 boats) | 23.9 x 1.85 | (6.9 k / 2) | 1.1 k / 1 | 208 / 1 |
+| `ijn_tanker` (7 oilers + Shiriya stand-in) | 160 x 20 | 10.9 k / 4 | 2.3 k / 2 | 410 / 1 |
+| `new_orleans` (New Orleans, San Francisco) | 179.2 x 19.0 | 17.9 k / 5 | 4.9 k / 3 | 442 / 1 |
+| `brooklyn` (Phoenix, Honolulu), `st_louis` (St. Louis, Helena) | 185.4 x 19.0 | 17.7 k / 5, 17.1 k / 5 | 4.8 k / 3 | 458 / 1 |
+| `omaha` (Raleigh, Detroit) | 169.4 x 16.9 | 15.9 k / 5 | 3.9 k / 3 | 452 / 1 |
+| `farragut` (8), `mahan` (8), `porter` (2), `bagley` (8) | 104 x 10.4-10.8 (Porter 116.2 x 11.3) | 12.0 k, 12.3 k, 12.8 k, 11.6 k / 4 | 2.6-3.1 k / 2 | 320-384 / 1 |
+| `flush_dd` (Ward, Schley, Chew), `sampson` (Allen), `flush_dm` (8), `flush_dms` (4), `flush_avd` (2) | 95.8 x 9.4 | 10.7-12.6 k / 4 | 2.1-2.8 k / 2 | 244-348 / 1 |
+| `sub_narwhal`, `sub_dolphin`, `sub_cachalot`, `sub_tambor` | 83-113 | 7.1-7.2 k / 4 | 1.2 k / 2 | 168 / 1 |
+| `vestal`, `medusa`, `dobbin` (+ Whitney), `curtiss`, `neosho`, `ramapo`, `solace`, `oglala`, `tangier`, `pelias`, `castor`, `pyro`, `argonne`, `rigel`, `hog_islander` (Antares, Vega), `sumner`, `taney`, `sacramento` | 69-169 | 9.5-12.2 k / 4 | 1.5-2.8 k / 2 | 214-452 / 1 |
+| `baltimore` (hulk), `yfd_2`, `dredge`, `lighter` (the barge Antares towed) | 41-160 | 6.6-7.2 k / 3 | 1.0-1.3 k / 2 | 138-222 / 1 |
+| `bird_am` (6), `bird_avp` (2), `bird_asr`, `tug_sonoma`, `tug_bagaduce` (2), `tug_navajo` | 48-62 | 9.0-10.3 k / 4 | 1.4-1.9 k / 2 | 200-246 / 1 |
+| small craft: `yard_tug` (3), `yard_tug_small`, `amc` (4), `pt_elco77` (12), `yg`, `yng`, `motor_launch_50`, `motor_whaleboat_26` | 8-36 | (6.4-7.4 k) | 0.9-1.5 k / 2 | 112-240 / 1 |
+
+Budgets (capital hero <= 45 k / 8, destroyer hero <= 15 k / 5, far <= 600 / 1, small craft hero <= 2 k) are met with small craft drawn at
+`heroLod` 1.  The Japanese launch force with its oilers (30 hulls) at far LOD: ~11 k triangles, 30 calls.  Build time in node (same code as the browser):
+specs of all three files 10 ms, far LOD of all 103 distinct geometries 140 ms (0.8-3.5 ms each), one hero 26-46 ms, one mid 6-15 ms.
+
+Part names: cruisers `turret1..5`, `foremast`, `mainmast`, `funnel1..4`, `catapult_stbd|port`, `crane_stbd|port|stern`, `aircraft`, `awnings`,
+`ensign`, `jack`; destroyers `mount1..5`, `tubes1`, `tubes2`, `foremast`, `mainmast`, `funnel1`, `funnel2`; IJN `turret1..4`, `foremast` (pagoda),
+`mainmast`, `mount1..3`, `tubes1..2`, `aircraft`, `aircraft2`, `midget` (C1 boats: hide it once the midget has been launched), `ensign`.
+The IJN ensign is a part too (`ensign`); US ships follow the kit's colours-at-08:00 convention.  The Kongo class has no awnings (at sea).
+
+Variants: `shaw_bow_blown_off`, `cassin_capsized`, `downes_burned` (every Mahan-class spec has all three; the names say whose they are),
+`oglala_capsized`.  The capsize variants rotate the region `whole` (45 deg to starboard for Cassin, 88 deg to port for Oglala):
+do not ALSO apply the same angle through the entity's `list` / `capsized` state.
+
+### Components and presets added by `cat_common.js`
+
+`cv_flightdeck`, `cv_hangar` (walls following the hull side), `cv_pillars`, `cv_funnel` (bent, downward-curved trunk), `cv_gallery`
+(sponson + guns), `pagoda` (`tower: true` = Hiei / Tone style), `ttubes` (torpedo mounts, `shield` for IJN), `hull_number` (white digits on
+both bows, from the atlas cells `d0..d9`), `kingposts`, `derrick`, `catwalk`, `cigar` (horizontal body of revolution), `sub_sail`,
+`hullband` + `hullmark` (hospital-ship band and crosses), `dock_walls`, `davits`.  Guns: `12.7cm_twin_dd`, `14cm_shield`, `5in38twin`, `6in53`,
+`13mm`, `8cm_aa`.  `TURRETS`: `36cm_twin`, `20cm_twin`, `8in55_triple`, `6in47_triple`, `6in53_twin` (spread into a `turret` item).
+`merchantSpec(o)`: parametric auxiliary / merchant / small craft (raised forecastle / poop, stacked houses, funnels, masts with booms,
+kingposts, guns, cranes, boats); `capsizeVariant(name, rollDeg, o)`; `carrierDeckSpots(fd, o)`; `skinRings(b, rings)`, `deckLine(...)`.
+Historically sensitive constants are at the top of each class file (`CV_DATA`, `IJN_PALETTE`, `US_COMBATANT_LIST`, `US_COMBATANT_PAINT`,
+`BOW_NUMBER_H`, `US_AUXILIARY_LIST`, `HOSPITAL`).
+
+### Limitations
+
+- The kit's hero hull is ~7 k triangles whatever the ship's size, so a 30 m tug at hero LOD costs as much as a destroyer hull: small craft
+  carry `options.heroLod = 1` and should not be shown finer than mid (the ships system has to honour it; see the kit request in the report).
+- Medium fidelity: silhouettes, proportions, armament, funnels, masts and paint; no hull-side detail beyond portholes, generic fittings.
+- Floatplanes are the kit's Kingfisher in Japanese colours (stand-in for the E13A1 / E8N2 / E7K2); the SOC Seagulls of the US cruisers likewise.
+- Region variants (Shaw's bow, the capsizes) stretch the triangles that straddle the cut and are meant to be seen through smoke.
+- The midget submarine is a body of revolution around a thin kit hull; it is modelled awash, not diving.
+- Ushio, Sazanami (Fubuki class) use the Asashio model and Shiriya a scaled merchant tanker (`options.standIn`).
+- Not looked at in a browser: every US destroyer individually (they differ only in the bow number), night lighting of portholes.
+
+### Reconstruction notes (assumptions to review)
+
+- **Dimensions** (length, beam, flight-deck size, island side, funnel count) follow the research files; everything else - positions of
+  turrets, funnels, masts, lifts, islands and gun sponsons as fractions of the length, deck heights, superstructure shapes - is from memory
+  of general-arrangement drawings and photographs, not measured ("basis": interpolated).  Flight-deck heights (Akagi 20.2, Kaga 21.2,
+  Soryu 12.8, Hiryu 12.9, Shokaku 14.2 m) and all draughts are estimates.
+- **Deck letters**: ア カ サ ヒ as in the research; シ (Shokaku) and ス (Zuikaku) are medium confidence there - `CARDIV5_LETTERS = false`
+  removes them.  Letter position (port side aft, read from astern) and size (6.5-7.5 m) are estimates.
+- **Deck spots**: 42 spots at 5.3-5.6 m pitch is denser than the real deck loads (24-36 aircraft); with a real load the pack ends about
+  amidships.  On the narrow Soryu / Hiryu decks adjacent B5N wings overlap in plan (the real decks did the same with tails under wings).
+- **Soryu** has two funnels as stated in the research file (the brief did not specify).  **Arsenal greys** per ship (`IJN_PALETTE`) are a
+  plausible assignment, not documented; carrier steel decks are painted grey, cruiser / destroyer decks linoleum brown.
+- **AA fits** of the carriers (number and position of 12.7 cm and 25 mm mounts), Akagi's and Kaga's after casemates, the Kongo class's
+  secondary battery and boats are indicative.  Tone and Chikuma share one model; Kagero and Asashio differ only in beam and bridge.
+- **Type C1 mother boats** carry the midget in cradles aft (part `midget`); **Type B1** boats show the hangar and catapult forward.
+- **Oilers**: one requisitioned-tanker class, 160 m overall (research: about 153 m between perpendiculars), deep laden, grey.
+- **US cruisers**: Brooklyn class with 8 single 5in/25, St. Louis / Helena with four twin 5in/38 houses and the mainmast directly abaft the
+  second funnel; turret III of the Brooklyns trained aft; New Orleans class with the hangar abaft the catapult towers; Omaha class with
+  twin turrets, two tiers of bow casemates, four funnels.  Light AA (1.1in, 3in/50, .50) is indicative.  No radar on any of them.
+- **US destroyers**: Farragut and Mahan with five 5in/38 (two shielded forward), Mahan with the raised centreline tubes and tripod foremast,
+  Porter with four twin houses and two tripods, Bagley type with the single trunked funnel and four quadruple mounts; white bow numbers
+  1.15 m high (`BOW_NUMBER_H`; size and exact position are estimates).  All in Measure 1 5-D (`US_COMBATANT_PAINT` to switch a ship to 5-S).
+- **Flush-deckers**: destroyers with four funnels and four triple tubes; light minelayers (DM) with four funnels, mine tracks and a deck
+  load of mines, no tubes; fast minesweepers (DMS) with three funnels and sweep gear; seaplane tenders (AVD) with two funnels and a long
+  bridge house.  Allen (Sampson class) is the flush-decker model with a raised forecastle.
+- **Auxiliaries**: Vestal (tall thin funnel, two tall masts, kingposts), Neosho (T3 tanker: bridge forward of amidships, funnel aft,
+  catwalks), Curtiss (high forecastle hull, one big funnel, hangar block, stern crane, two side cranes), Oglala (slab-sided passenger
+  steamer house, one thin funnel), YFD-2 (160 x 38 m as in the research file - the brief said about 180 m - U section with 14.5 m wing walls)
+  are individual; the rest are families of `merchantSpec`.  **Solace has ONE funnel here** (the liner Iroquois had two; I believe one was
+  removed in the 1940-41 conversion - low confidence), three red crosses per side and one on each side of the funnel (number unverified).
+- **Paint**: Measure 1 for auxiliaries, black submarines, PT boats and Taney light / Navy grey, yard craft dark grey, dredge Turbine with
+  buff upperworks, ships' boats #6F7376 - per the research file where it says anything, otherwise estimates.
+- **Stand-ins / generic**: Rigel is shown part-stripped (she was converting); Baltimore is a bare hulk with a shed; YG-17, YNg-17 and the
+  dredge are schematic.  50-ft motor launch and 26-ft whaleboat are decked-over hulls with thwarts, not open boats.
+
+## System
+
+The ships system proper: where every ship is, what state she is in and what is drawn of her at sim time `t`.
+Files: `index.js` (rendering system, id `ships`, update order 12), `fleet.js` (renderer-free logic: entities, motion, capsizes, lists
+for the battle plan), `fleet_generic.js` (parametric stand-in specs for classes not in the catalogue), `fleet_catalogue.js` (tolerant
+loader for `classes/*.js`), `data/ships.json` (the runtime ship list, generated), `tools/shp-build.mjs` (generator: research -> data,
+with position verification), `tools/ships-check.mjs` (node checks).
+
+```
+node --import ./tools/node-three.mjs tools/shp-build.mjs            # research/*.json -> data/ships.json (prints the corrections)
+node --import ./tools/node-three.mjs tools/ships-check.mjs [--kit]  # tables + assertions; --kit builds every model spec headless
+node tools/shot.mjs --out a.png --sys sky,terrain,ocean,ships --t 08:30 --look oklahoma,400,150,12
+   URL: shipsgeneric=1 (ignore the catalogues)  dockdry=0|1  shipslod=0|1|2  shipslines=0
+```
+
+### Public API
+
+```js
+const ships = app.getSystem('ships');
+ships.getShip(id) -> entity | null        ships.list('us' | 'jp' | null) -> entity[]
+ships.fires    // Fire[]   (ARCHITECTURE 7; attach = ship id, local = model space; plus 3 unattached oil-on-water fires with pos)
+ships.aaSites  // AASite[] { id, attach, local, caliber, activity: [[t, 0..1]], rate }  (<= 6 per ship, from the model's anchors.aa)
+ships.hits     // [{ id, t, kind: 'torpedo'|'bomb'|'near_miss'|'crash'|'magazine', targetId, side, local, pos (world, resolved at t), size, surface, note, confidence }]
+ships.voyageTrack   // [{ t, lat, lon, x, z, courseDeg, speedKn, event }] Hitokappu Bay -> launch area (for the map; x/z use an unwrapped longitude)
+ships.force         // Kido Butai guide: centre(t, out), velocity(t, out), course(t), speed(t), event(t), knots
+ships.docks         // [{ id: 'drydock1', x, z, axisDeg, length, width, floorY, blocksM, water: [[t, y]] }]   ships.fleet.dockWater(id, t)
+ships.berths / ships.berth('F-7')   // research berth table in world metres { id, x, z, headingDeg, note, confidence }
+ships.places        // launch point, recovery area, Enterprise (estimate), harbor landmarks - also registered as place entities
+ships.sources       // { shipId: 'catalogue' | 'generic' | 'bare' }      ships.stats // { ships, visible, hidden, lods: [hero, mid, far], builds }
+ships.fleet         // the renderer-free fleet (same lists, byId, notInScene, setAnchors, buildLists)
+```
+The battle system reads `fires`, `aaSites`, `hits` at its init (ships is initialised before it). No events are emitted.
+
+**Entity** (registered in `app.registry`, kind `ship`): the ARCHITECTURE section 6 fields plus
+`state(t)` -> `{ heading, speed (m/s), speedKn, list, trim, sink, capsized 0..1, afloat, underway, pitch, roll (incl. seaway), depth, submerged, aa (0..1) }`,
+`localToWorld(t, [x,y,z], out)`, `worldToLocal(t, v, out)`, `isActive(t)` (false for a submerged or not-yet-released submarine),
+`anchors` (the kit's, once the model is built; a dimension-based fallback in node), `rec` (the raw record), `model` (Object3D), `ship` (kit `ShipModel`),
+`track` (`KnotTrack` | null), `moves`, `draught`, `classId`, `info` (hull, class, berth, commander, casualties, fate, confidence ...).
+Renderer-free use: `const fleet = await createFleet(app)` (`app` = `createNodeApp()`); helpers `footprint(e, t, inset)`, `quadsOverlap`, `HULL_SAMPLES`, `KnotTrack`, `keyAt`.
+
+### data/ships.json (generated - edit the research or the tables in tools/shp-build.mjs, then re-run)
+
+`meta`, `classModules` (catalogue modules present at generation time - the browser cannot list a directory: re-run the generator or add the
+name after adding a class file), `docks`, `berths`, `places`, `fires` (unattached), `kidoButai { guide, baseCourseDeg, track }`, `voyageTrack`,
+`corrections [{ id, kind: 'nest'|'berth'|'track'|'ashore'|'unresolved', dist, t, reason }]`, `ships[]`:
+
+```js
+{ id, name, hull, side: 'us'|'jp', type: 'BB'|'CA'|'CL'|'DD'|'DM'|'DMS'|'AVD'|'CV'|'SS'|'AO'|..., typeName, classId, className,
+  options: { template, layout, funnels, flightDeck, islandSide, palette, commissioned, armed, midget ... },   // for the generic stand-in
+  length, beam, draught, berth, x, z, headingDeg,                       // corrected berth pose (world metres, bow direction)
+  research: { lat, lon, x, z, headingDeg },                             // the uncorrected research position
+  mooring: { kind: 'quay'|'pier'|'buoy'|'nest'|'drydock'|'floating_dock'|'anchor'|'underway'|'cargo'|'ashore', with, order, side, abreast, dock, note },
+  track: [{ t, x, z, headingDeg, speedKn, astern?, straight?, depth?, note?, basis? }],   // ships that move
+  formation: { dx, dz, lagS },  seaway: { rollDeg, pitchDeg, heaveM, swellFromDeg },   // Kido Butai (earth-frame offset from Akagi)
+  attach: { to, local, headingOffset },                                 // deck cargo, ships in the floating dock, the towed lighter
+  state: [{ t, listDeg (+ starboard), trimDeg (+ bow down), sinkM, capsized? }],  capsize: { showM, shiftM },  groundedAt,
+  variants: [{ t, name, dur }],  hits: [...],  fires: [{ t0, t1, local, radius, intensity, smoke, plume }],  aa: [[t, 0..1]],
+  active: [t0, t1], inScene: false (listed only), casualties, fate, info, basis, confidence }
+```
+Times are `HH:MM:SS` Hawaii time of 7 December (other days `YYYY-MM-DD HH:MM:SS`).
+
+### How positions were verified (tools/shp-build.mjs)
+
+The terrain the app draws is the present-day shoreline at 8 m per pixel; the research positions are from the 1941/1953 shoreline.
+The generator therefore: (1) rebuilds every nest side by side from the nest order (centre spacing = half beams + 2.6 m between big ships,
+1.6 m otherwise); (2) moves each moored group by the smallest translation that puts every hull in water (2 m margin), clear of the hulls
+already placed and - for ships that had to move anyway - clear of the channels other ships will use; (3) lets track knots near a
+corrected berth follow it, snaps knots whose hull would touch land to the nearest clear water, and adds way-points where the
+interpolated path would cross land or another hull (side chosen once per obstacle); (4) gives a ship leaving a nest or quay a straight
+"slide" knot along her own heading (1.25 ship lengths, ahead or astern, whichever is clear) and casts her off early enough to gather
+way; (5) limits heading changes between knots to 2.2 deg/s (1.1 deg/s for hulls over 150 m); (6) lays tug Hoga alongside Oglala and
+Nevada from their settled tracks. Every change is listed in `corrections` with its reason.
+Typical berth corrections: Battleship Row pairs at F-5 / F-6 moved 36-48 m outboard (the modern Missouri pier and visitor landing
+occupy the 1941 quays in the mask; Arizona, Nevada, California unchanged); Navy Yard repair-basin and Submarine Base ships moved
+10-170 m into the present-day slips (confidence there was already low). Footprint overlays: scratchpad `shp/before_*.png`, `after_*.png`.
+
+### Motion and state model (fleet.js) - all pure functions of t
+
+- **Tracks**: cubic Hermite through the timed knots, C1 in position and heading; zero velocity at knots with `speedKn: 0`; tangents
+  clamped to 1.5 x the shorter neighbouring chord (no overshoot); `straight` knots move along the ship's own heading.
+- **Kido Butai**: guide (Akagi) on the researched legs (course / speed per leg, corners rounded over 150 s); every ship keeps its
+  earth-frame offset from the guide and all ships turn together (research: "rotate headings, not the pattern"), each with a 0-14 s lag.
+  Before 7 December the guide follows the voyage track. Supply group, Midway unit and the scouting submarines are listed, not placed.
+- **Seaway**: roll / pitch / heave as two beating sines; pitch period 0.55 sqrt(L) s, roll period 2.6 sqrt(B) s; amplitude from
+  `seaway` scaled by the angle between the ship's head and the swell (from 050 deg): carriers roll up to 10 deg in the beam swell on
+  course 180 and about 4 deg while launching on 070. Harbor ships do not move.
+- **Capsizing** (Oklahoma, Utah, Oglala): roll about the waterline centre while afloat; between 55 and 115 deg of list the hull settles
+  until only `showM` of it stands above water (upperworks in the mud), sliding `shiftM` toward the low side. `capsized` = smoothstep(40, 100, |list|).
+- **Dry Dock No. 1**: keel on the blocks (`floorY + blocksM`) until the water in the dock (`docks[].water`) would float the ship.
+  The dock is water in the terrain mask and no system drains it yet, so by default (`fleet.options.dockDry = false`) the dock is treated
+  as flooded to sea level and the three ships float at their normal waterline; with a draining system (`ocean.setDryRects(rects)` or
+  `installations.dryDocks`) or `?dockdry=1` the destroyers sit 5.4 m lower on the blocks until the dock is flooded at about 09:20.
+- **Attached**: PT boats on Ramapo's deck, Shaw and Sotoyomo on the blocks of YFD-2 (they sink with it), the lighter towed by Antares.
+- **Submarines**: `track[].depth` submerges the hull; `isActive` is false below 6 m and outside `active`.
+
+### Rendering (index.js)
+
+Models: catalogue spec for the ship id, else for its `classId`, else the generic template of `fleet_generic.js`, else a bare hull
+(logged once at init; a catalogue model more than 8 % off the ship's length is replaced by the generic hull). Far LOD is built at
+init, mid / hero lazily (at most two builds per frame while playing; all at once after a seek). LOD by `pickLod` with 8 % hysteresis;
+ships under 1.6 px are not drawn. Per frame: transform from `state(t)`; hull shudder (damped roll + heave for 4 s after each
+documented hit, bow lift during the magazine explosion); wreck variants blended by `(t - variant.t) / dur` (quantised to 1/24);
+soot from the integrated fire history through `setDamage`; ensign and jack hidden before 08:00 on ships in harbor; mooring lines
+(breast lines between nest neighbours, lines to the quay where the terrain has one within 26 m, bow / stern lines to instanced
+mooring buoys otherwise) drawn within 1.3 km and parted when a ship gets under way, capsizes or sinks.
+
+### Performance (ships only, tier `high`, 1280 x 720, tools/shot.mjs on the shared software-GL box)
+
+| view | draw calls | triangles | budget |
+|---|---|---|---|
+| whole harbor from 3 km (126 ships drawn: 124 far, 2 mid) | 113 | 38 k | 140 / 1.2 M |
+| Battleship Row from 600 m (mid LODs in view) | 63-67 | 77-82 k | 90 |
+| Kido Butai from 2 km (18 ships, 17 far) | 8 | 7 k | 60 |
+
+Init 0.4 s alone (0.9-1.5 s with sky, terrain and ocean loading beside it on the busy machine): far LODs of 152 ships, entities,
+lists, 246 static + 44 partable mooring-line sets (one merged mesh + one small mesh per ship that can leave), 67 instanced buoys.
+Per frame: one pose evaluation per ship (a few hundred microseconds in total); vertex buffers are rewritten only when a variant
+amount, a soot level or a flag changes. Tunables at the top of `index.js`: `CULL_PX`, `LINES_RANGE`, `SHUDDER`; in `fleet.js`:
+seaway periods, capsize thresholds, `AA_RATE`; in `tools/shp-build.mjs`: gaps, margins, `CAPSIZE`, `EXTRA_STATE`, `FIRE`, `AA_OVERRIDE`,
+`EXTRA_KNOTS`, `ASSIST`, the dock record.
+
+### Checks (tools/ships-check.mjs) - last run: 0 failures, 0 warnings
+
+Ship count by side and type (167 records: 124 US, 43 Japanese; 152 in the scene); every static hull in water (13-point hull pattern);
+every moving ship in water at every 10 s sample 05:00-11:00 with max speed, turn rate, least depth and path length per ship; no two
+hulls intersect at any sample (footprints inset 0.6 m; hosts and their deck cargo / docked ships and the midgets excepted);
+Battleship Row order and inboard / outboard pairs with gaps; Pennsylvania astern of Cassin and Downes inside the dock rectangle; Shaw
+on YFD-2; capsize / sinking table (Oklahoma 151 deg by 08:08, Utah 165 deg by 08:12, Oglala 90 deg at 10:00, Arizona on the bottom
+by 08:20); Nevada's sortie table and her two groundings; Monaghan and Ward against their midgets; Kido Butai course 070 / 24 kn in
+both launches, 221 nm north of Kahuku Point at 06:00; torpedo hits = research total (19); list shapes for the battle plan; `--kit`
+builds every model spec headless (stub canvas) and compares model length with the record.
+
+### Known limitations
+
+- No wakes or bow waves (the weapons system does not exist yet); no boats at booms, no gangways.
+- Dry Dock No. 1 is drawn flooded until a system can drain a rectangle of the sea (see the dock notes above).
+- Battleship Row has no mooring quays in the terrain: those ships lie to mooring buoys ahead and astern, 36-48 m off the present-day pier at F-5 / F-6.
+- Seaway motion is the fleet's own deterministic function; it is not tied to the ocean system's surface (`heightAt`), so a hull can sit a little proud of or deep in an individual wave.
+- LOD changes pop (no cross-fade). The hull shudder is drawn only; it is not part of `state(t)`.
+- Harbor tracks are the research's dead-reckoned legs (destroyers at up to about 30 kn in the channels); only their geometry was made consistent with the terrain and with each other.
+- Cassin's roll against Downes is the entity's list (45 deg), not the catalogue's `cassin_capsized` variant; Shaw's severed bow and Downes's burnt state use the catalogue variants when present.
+- `crew` is null everywhere (the research gives casualties, not complements).
+
+### Reconstruction notes (system) - everything below is `basis: interpolated` or a schematic choice
+
+- **Berths**: 57 berth corrections (median 30 m, largest 171 m: Swan, shown afloat at the foot of the marine railway instead of hauled out); see `corrections`.
+- **Dry dock**: floor at -10.4 m, blocks 1.4 m, flooded from 09:20 to -4.6 m by 09:45; head of the dock 5 m ahead of the destroyers.
+- **Capsize geometry**: `showM` (Oklahoma 5.5, Utah 4, Oglala 3.4) and `shiftM` (8, 6, 3); list timelines are the research's.
+- **States the research leaves open**: Shaw (list -6, trim +5, sink 3 after the explosion), YFD-2 (list 5, sink 5), Sotoyomo, Downes (list 3), Nevada's trim by the head (1.0-1.4 deg).
+- **Hits**: records with a count are spread 28 s (torpedoes) or 16 s (bombs) apart and 7 % of the length apart; positions from `alongFrac`, torpedoes 3.4 m below the waterline on the named side, bombs on the deck, near misses 10-24 m off the side. The torpedo that ran under Oglala is recorded once, on Helena.
+- **Fires**: start / end from the research; radius, plume height and blackness from the table `FIRE`; three burning-oil patches on the water off Arizona, West Virginia and Tennessee.
+- **AA**: first rounds between 07:58 and 08:05 (hashed per ship), 0.8 in the first wave, a lull at 0.2-0.25 from 08:35, 0.9-1.0 from 08:55 to 09:40, silent by 10:10; cut off for ships that capsized, sank or were abandoned (`AA_OVERRIDE`).
+- **Tracks**: slide knots, early cast-off times, heading-rate limit, way-points added to pass land and hulls; Ward's 06:12 knot (clear of Antares) and her patrol after 07:55; Solace's way-point west of Vestal; Hoga laid alongside Oglala and on Nevada's port bow; Condor starts at sea.
+- **Midgets**: I-20's boat is laid 75 m off Ward's starboard beam at 06:45 on course 020 at 5 kn (the two dossiers disagree by about 1 km); I-22's boat follows the channel way-points submerged and uses the in-harbor positions suggested in `us_ships.json`; I-16's and I-18's boats exist only at their release; I-24's (Ha-19) to 18:00. Mother submarines lie surfaced at the release points until five minutes after release.
+- **Kido Butai**: swell from 050 deg; seaway amplitudes by type (carriers roll 10 deg, pitch 1.5 deg peak); turn lag 0-14 s per ship; supply groups, the Midway unit and I-19 / I-21 / I-23 are listed but not placed. `enterprise_tf8` (21.35 N 161.82 W) is an estimate from "about 215 nm west of Oahu".
+- **Deck cargo and others**: PT boats on Ramapo's deck at 4.7 m + their draught; PT-26 and PT-28 on dry ground beside her; the lighter towed by Antares rides 180 m astern as a rigid tow; mooring-buoy positions are schematic.

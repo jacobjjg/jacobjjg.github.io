@@ -327,6 +327,8 @@ export function installAttack(FlightBuilder) {
      *   speed      m/s (default: a fast cruise)      lead  m between the aircraft and its fall of shot (default 260)
      *   pullUpTo   m above the ground after the pass (default 140)       exit  'straight' | 'left' | 'right'  (+ exitAngle, default 45)
      *   targetId   entity being strafed (for the Strafe record)          turn  'left' | 'right': force the direction of the turn-in
+     *   bank       deg used for the turn-in (default the type's standard bank; fighters reversing over a field use 50-60)
+     *   strict     true: a pinned tFire that cannot be met is an error (default: the pass is flown as soon as possible and noted)
      */
     strafePass(o) {
       const b = this, kit = b.kit, f = b.f, P = b.P;
@@ -350,11 +352,14 @@ export function installAttack(FlightBuilder) {
       const entry = { x: A.x - dx * (lead + dPre), z: A.z - dz * (lead + dPre), y: gA + altIn, hdg: h, v, vs: -v * tanS };
       const turn = turnSign(o.turn);
       let tP;
-      if (o.tFire != null) tP = T(o.tFire) - dPre / v;
-      else tP = b._asap(() => entry, { speed: v, turn });
+      if (o.tFire != null) {
+        tP = T(o.tFire) - dPre / v;
+        // a pinned time the aircraft cannot make is flown as soon as possible instead (and noted) unless o.strict
+        if (!o.strict && tP < b.c.t + 20) { const tE = b._asap(() => entry, { speed: v, turn, bank: o.bank, margin: 1.0 }); if (tE > tP) { b._note(`strafing pass pinned for ${T(o.tFire).toFixed(0)} flown ${(tE - tP).toFixed(0)} s late: could not get there in time`); tP = tE; } }
+      } else tP = b._asap(() => entry, { speed: v, turn, bank: o.bank });
       entry.t = tP;
       const tFire = tP + dPre / v, tStart = b.c.t;
-      b._connect(entry, { turn, quiet: true, speed: v });
+      b._connect(entry, { turn, quiet: true, speed: v, bank: o.bank });
       const kp = b._open('air');
       kp.push(tFire, A.x - dx * lead, gA + hS, A.z - dz * lead, v * dx, -v * tanS, v * dz);
       for (let i = 1, n = Math.max(3, Math.ceil(Tf / 0.25)); i <= n; i++) {
