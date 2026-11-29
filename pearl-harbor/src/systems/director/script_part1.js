@@ -112,7 +112,7 @@ const road = chapter('road', [
     transitionIn: { dissolve: 1.2 },
     caption: { place: 'Southeast Loch, Pearl Harbor', time: 'Depth about 40 feet' },
     say: [
-      'The harbor is only forty feet deep. Torpedoes are fitted with wooden fins to keep them out of the mud, weeks before the fleet sails.',
+      { text: 'The harbor is only forty feet deep. Torpedoes are fitted with wooden fins to keep them out of the mud, weeks before the fleet sails.', dur: 9.6 },
       { text: 'Battleship shells are machined into armor-piercing bombs.', dur: 3.6 },
     ],
     transitionOut: { fade: 1.5 },
@@ -268,7 +268,7 @@ const launch = chapter('launch', [
   },
   {
     id: 'ln_first', dur: 9.6, sim: ['05:59:56', '06:00:06'],   // the fighter starts its run at 06:00:00 and is rushing at the camera at the end
-    rig: { type: 'mount', entity: 'akagi', pos: [14, 22.6, -112], lookAt: 'w1_akagi_fighter_01', level: 1, fov: [20, 36], handheld: 0.5 },   // on the starboard deck edge near the bow (the old position was 3 m below the flight deck)
+    rig: { type: 'mount', entity: 'akagi', pos: [-13, 22.6, -112], lookAt: 'w1_akagi_fighter_01', level: 1, fov: [20, 36], handheld: 0.5 },   // on the PORT deck edge near the bow (the old position was 3 m below the flight deck; from starboard the funnel smoke hid the fighter)
     caption: { place: 'Akagi', time: 'auto:s' }, tokyoClock: true,
     say: [[3.4, '06:00. The first wave begins to launch, fighters first.']],
   },
@@ -429,7 +429,7 @@ const tora = chapter('tora', [
     id: 'tr_church', dur: 9.9, sim: { from: '07:53:20' },
     rig: vig('church_parties_and_liberty_boats', [230, 180], [196, 214], [9, 7], 30),
     caption: { place: 'Pearl Harbor', time: 'auto' },
-    say: 'In the harbor, boats are carrying church parties ashore. At 07:55 the blue "prep" flag will go up, for morning colors.',
+    say: { text: 'In the harbor, boats are carrying church parties ashore. At 07:55 the blue "prep" flag will go up, for morning colors.', dur: 9 },
   },
   {
     id: 'tr_kaneohe', dur: 10, sim: { from: '07:49:30' },

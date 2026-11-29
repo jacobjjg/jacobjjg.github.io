@@ -459,7 +459,12 @@ Limitations of the film (state of this round):
   framed from upwind or from the channel side. If the wind or the plume model changes, re-check `sw_*` and `am_yard`.
 - The safety push-out knows hulls and terrain, not masts, cranes or buildings; deck-level vignette shots
   (`co_*_band`, `fb_forgy`, `fb_miller*`) rely on the vignette's own camera hint staying clear.
-- `br_bomb_fall` (riding the bomb) and `br_bombsight` are dim and hazy at 3,000 m; `kb_saturday` and `am_wv` shoot into the sun.
+- `br_bomb_fall` (riding the bomb) and `br_bombsight` were dim and hazy at 3,000 m - and the bombardier's line of sight
+  ran through a cumulus; since the third round `br_bombsight` films the release beside the formation and `br_bomb_fall`
+  starts under the cloud base. `kb_saturday` and `am_wv` shoot into the sun.
+- Third round (second half): judged on renders at three instants per shot (640 x 360, tier medium, HUD on, transport
+  bar hidden) and re-rendered after each fix; camera motion checked at 24 fps in node (`tools/fq2-motion.mjs`), narration
+  against the measured clips (`tools/fq2-timing.mjs`). Still not watched in real time with sound.
 
 ### Film QA tools (third round, second half)
 
