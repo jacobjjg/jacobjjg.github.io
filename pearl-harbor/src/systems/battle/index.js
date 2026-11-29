@@ -27,7 +27,7 @@ async function exists(url) {
     return fs.existsSync(fileURLToPath(url));
   }
   // only 404 / 410 mean absent: a host that refuses HEAD (405, 501) still serves the file
-  try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); return r.ok || (r.status !== 404 && r.status !== 410); } catch (e) { return false; }
+  try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); return r.ok || (r.status !== 404 && r.status !== 410); } catch (e) { return true; }   // the import has its own try
 }
 
 /** Fold what the ships system publishes (fires, AA sites, hits) into the plan.  Every field is optional. */

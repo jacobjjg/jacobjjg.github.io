@@ -129,6 +129,7 @@ export class AudioSystem {
         console.warn('[audio] unavailable:', e && e.message ? e.message : e);
         // the narrator keeps working when only the effects failed (voiceReady); the gesture handler still resumes it
         this.disabled = true; this.started = false;
+        if (!this.voiceReady && this._unlock) { try { this._unlock.pause(); } catch (e2) { /* */ } this._unlock = null; }
         return false;
       } finally { this._starting = null; }
     })();
@@ -291,6 +292,14 @@ export class AudioSystem {
       else if (!this.disabled) this._prefetch(app, app.time);           // before the click: fetch the first lines
       return;
     }
+    // the narrator first and on its own: nothing that goes wrong in the effects below may silence it
+    this._voiceOnly(app);
+    try { this._effects(app); } catch (e) {
+      if (!this._effectsErr) { this._effectsErr = true; console.warn('[audio] effects update failed (narration continues):', e); }
+    }
+  }
+
+  _effects(app) {
     const t0 = performance.now();
     this._sync();
     const time = app.time, eng = this.engine, sim = time.sim, st = this.state;
@@ -398,8 +407,7 @@ export class AudioSystem {
     m.update(L.CUES, L.cueBar);
     st.cue = cue;
 
-    // ---- narration + ducking ----
-    this._narrate(app, ds, time);
+    // (narration + ducking: run first, in update())
 
     st.oneShots = eng.oneShots.length; st.voices = eng.voiceCount; st.maxVoices = Math.max(st.maxVoices, st.voices); st.dropped = eng.dropped;
     const ms = performance.now() - t0; st.jsMs += (ms - st.jsMs) * 0.05; if (ms > st.jsMsMax && this._frame > 3) st.jsMsMax = ms;

@@ -55,6 +55,7 @@ export class Narration {
     this.decoded = new Map();  // id -> AudioBuffer | null (null = failed); absent = not decoded yet
     this.decoding = new Map(); // id -> Promise
     this.failedAt = new Map(); // id -> time (s) a recording failed to load; retried after RETRY_S
+    this.everFailed = new Set(); // lines whose file failed at least once: while a retry is in flight they are spoken, not awaited
     this._seekPending = false; // set by the app's 'seek' event (AudioSystem.onSeek), read by the next update()
     this.src = null; this.gain = null; this.utter = null;
     this._startCtx = 0; this._startAt = 0; this._rate = 1;
@@ -129,7 +130,7 @@ export class Narration {
       .then((buf) => {
         this.decoding.delete(id); this.bytes.delete(id);          // the bytes were consumed (decodeAudioData detaches them)
         this.decoded.set(id, buf);
-        if (buf) this.failedAt.delete(id); else this.failedAt.set(id, now());
+        if (buf) this.failedAt.delete(id); else { this.failedAt.set(id, now()); this.everFailed.add(id); }
         if (this.decoded.size > KEEP) for (const k of this.decoded.keys()) { if (k !== id && k !== this.id) { this.decoded.delete(k); break; } }
         // the line is waiting for exactly this file, the film is playing and has not just jumped: start now rather than on
         // the next frame (after a seek the start waits for update(), which knows the new line)
@@ -211,14 +212,22 @@ export class Narration {
     const entry = this._entry(id);
     if (entry) {
       if (!ctx) { this.mode = 'wait'; return; }                     // the context comes with the viewer's first tap
+      // a context still suspended (resume() is asynchronous; a pause, a held-back autoplay): start on the first running
+      // frame, at the picture's offset then, not on a frozen clock that would leave the voice behind
+      if (!(this.sys.engine && this.sys.engine.offline) && ctx.state !== 'running') { this.mode = 'wait'; return; }
       this._expireFailure(id);
-      if (!this.decoded.has(id)) { this._decode(id); this.mode = 'wait'; return; }   // on its way: start when it lands
-      const buffer = this.decoded.get(id);
-      if (buffer) {
-        this.tried = true;
-        if (at > buffer.duration - 0.25) { this.mode = null; return; }   // too late for this line: wait for the next
-        this._play(buffer, entry, at, rate);
-        return;
+      if (!this.decoded.has(id)) {
+        this._decode(id);
+        // a file that already failed once and is being retried: speak this line now rather than risk losing it
+        if (!(this.everFailed.has(id) && this.decoding.has(id))) { this.mode = 'wait'; return; }
+      } else {
+        const buffer = this.decoded.get(id);
+        if (buffer) {
+          this.tried = true;
+          if (at > buffer.duration - 0.25) { this.mode = null; return; }   // too late for this line: wait for the next
+          this._play(buffer, entry, at, rate);
+          return;
+        }
       }
       // the file failed to load or decode: fall through to the browser's voice
     }

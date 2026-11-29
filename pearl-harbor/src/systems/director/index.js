@@ -172,8 +172,10 @@ class Director {
       : [here('./script.js'), here('./script_demo.js')];
     for (const url of candidates) {
       try {
-        const head = await fetch(url, { method: 'HEAD', cache: 'no-cache' });
-        if (!head.ok && (head.status === 404 || head.status === 410)) continue;   // a host that refuses HEAD still serves the module
+        // only 404 / 410 mean absent: a host that refuses HEAD (405, 501, or a probe the network turns down) still serves it
+        let head = null;
+        try { head = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); } catch (e) { head = null; }
+        if (head && !head.ok && (head.status === 404 || head.status === 410)) continue;
         const mod = await import(url);
         if (!mod.default || typeof mod.default !== 'object') throw new Error('script module must default-export the script object');
         this.loadScript(mod.default, { name: url.slice(url.lastIndexOf('/') + 1) });
