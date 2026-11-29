@@ -597,7 +597,10 @@ void main() {
   vec3 refl = phOcSky(Rv);
   // under a cloud deck (round 4, env.overcast): the clear sky in the mirror gives way to the grey CIE overcast sky the sky system
   // lights the scene with (Lz (1 + 2 sin el) / 3); the cloud mirror below still draws the cloud field's own pattern on top
-  if (uOcOvercast.a > 0.0) refl = mix(refl, uOcOvercast.rgb * ((1.0 + 2.0 * Rv.y) / 3.0), uOcOvercast.a);
+  // toward the horizon the deck's base melts into the haze (the sky system's fog colour), as the visible sky does
+#ifdef OC_USE_SKY
+  if (uOcOvercast.a > 0.0) refl = mix(refl, mix(phSkyFog(Rv), uOcOvercast.rgb * ((1.0 + 2.0 * Rv.y) / 3.0), smoothstep(0.0, 0.3, Rv.y)), uOcOvercast.a);
+#endif
 #ifdef PH_CLOUD_SHADOW
   if (F > 0.03) {
     // the morning's cumulus in the mirror: grey bases overhead, sunlit sides toward the horizon (skipped where the sea is seen

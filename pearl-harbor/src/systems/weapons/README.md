@@ -19,7 +19,7 @@ Checks: `node --import ./tools/node-three.mjs tools/acw-check.mjs [--battle demo
 | draw call | content | how |
 |---|---|---|
 | `weapons-ordnance` | Type 91 Mod 2 torpedo (5.47 m x 0.45 m, dark body, wooden tail box and roll flippers until `tw`), 800 / 250 / 60 kg bombs (one unit bomb scaled to the lengths and diameters of `battle/ordnance.js`), depth charges (0.45 x 0.70 m drum) | one `InstancedMesh` of a merged geometry; a per-instance bit mask collapses the shapes that are not wanted. Position / orientation from `ordnance.getPosition(t)` / `getQuaternion(t)` every frame. 476 triangles per instance. |
-| `weapons-tracers` | tracer rounds of light AA (`1.1in`, `.50`, `.30`), aircraft guns (strafes and air-to-air), shells (`kind: 'shell'`), muzzle flashes of every gun incl. the heavy ones and rifles | instanced streaks animated on the GPU from (muzzle, velocity, fire time, burn time, drag): `s(t) = ln(1 + k v0 t) / k`, gravity drop, streak length = speed x `shutter` (0.03 s), never thinner than `STREAK_TUNING.minPx` pixels. Additive HDR light tuned WITH the post system's bloom: a bright head with a white-hot core (only where the streak is resolved), an exposure trail fading to nothing behind it, brightness x `dayGain` (0.5) in daylight and x `nightGain` at night (`uDayFactor`). Flashes are additive. |
+| `weapons-tracers` | tracer rounds of light AA (`1.1in`, `.50`, `.30`), aircraft guns (strafes and air-to-air), shells (`kind: 'shell'`), muzzle flashes of every gun incl. the heavy ones and rifles | instanced streaks animated on the GPU from (muzzle, velocity, fire time, burn time, drag): `s(t) = ln(1 + k v0 t) / k`, gravity drop, streak length = speed x `shutter` (0.03 s), never thinner than `STREAK_TUNING.minPx` pixels. Additive HDR light tuned WITH the post system's bloom: a bright head with a white-hot core (only where the streak is resolved), an exposure trail fading to nothing behind it, brightness x `dayGain` (0.7; fs3, was 0.5) in daylight and x `nightGain` at night (`uDayFactor`). Flashes are additive. |
 | `weapons-puffs` | flak bursts (flash, hot core for 0.25 s, black puff swelling to `size` (5-inch 20 m, 3-inch 13 m across) in about 3 s, drifting with `env.wind`, sheared and thinning to a grey smudge by 55 s), dust spurts and small splashes along strafe lines, torpedo entry splashes | instanced billboards. A flak burst is a 3D CLUSTER of `FLAK_TUNING.lobes` (4) billboards - a core and lobes thrown out in hashed directions that shear apart as it ages - each shaded as a lumpy sphere (sun side, sky side, darker creases) through `GLSL_LIGHTING`, fogged; age computed on the GPU from the birth time; sorted back to front when the buffer is rebuilt |
 | `weapons-wakes` | ship wakes (turbulent foam core behind the stern, pale "scar", Kelvin V arms from bow and stern), torpedo bubble tracks, the dark body of a running torpedo | one dynamic ribbon mesh rebuilt every frame; see "Wakes" |
 
@@ -141,6 +141,13 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   worst weapons frame of a cut was 0.6-2.9 s in a 20-cut sequence before the change and 0.16-0.85 s after it (08:10, with 431
   sites firing, is the worst: the six tracer chunks of the cut, one sky scan each, plus the flak windows).  Steady frames
   0.4-0.8 ms.  Tracer chunks depend on the camera and are not looked ahead.
+- Look-ahead (fs3): `_lookAhead` reads the core's `app.prefetch` (`{ active, shot, seq, t, scale, camPos, inSeconds }`) and falls back
+  to the director's shot list.  Never on a cut frame (`time.jumped`).  After the flak windows it generates the TRACER CHUNKS the next
+  shot's first frame draws (`floor(t / CHUNK) - tracerChunksBack .. + 1`) for the next camera, `sites / prewarmFrames` AA sites per
+  frame, into `_pfTr`; on the cut frame, when the camera lands in the prepared 1 km cell within 25 m of the prepared camera, those
+  chunks are taken over instead of being generated at once (`stats.adopted`, `stats.lookAheadChunks`).  Same records as the
+  synchronous path (the chunk content depends on the camera only through the `tracerRange` cull).  Skipped when the next shot runs
+  faster than `maxTimeScale`.  Without `app.prefetch` (no camera) only the flak windows are prepared, as before.
 - Documentary look-ahead (fw2, `_lookAhead`): in the last `tuning.lookAhead` (8) s of a shot the flak windows the NEXT shot
   shows on its first frame (71 s of bursts) are generated, `lookAheadSites` (24) heavy sites per frame, window by window (the
   plan's sky scan is shared per second).  Pure memoisation.  `stats.lookAhead` counts them; `stats.peakMs` (worst frame since a
@@ -190,7 +197,7 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   `FLAK_TUNING.rateScale` = 0.08, a value chosen so that the full plan gives the "well over a hundred puffs at once" of
   the dossier (about 300 at the peak) - it is NOT derived from an ammunition count. The 150 m engagement floor, the
   180-300 m burst floor and the shared fuze error per 4 s window are invented.
-- Tracers by day are drawn at half their night brightness (`STREAK_TUNING.dayGain`); that ratio is a visual choice.
+- Tracers by day are drawn at 0.7 / 1.6 of their night brightness (`STREAK_TUNING.dayGain`, was 0.5) and never thinner than 1.2 px (`minPx`, was 0.75): ship .50 streams were invisible at 110-300 m in daylight renders (battle3). Visual choices.
 - Under-lead (`AA_AIM`, fw2): that the gunners trailed their targets, worst in the first half hour, is the usual account of crews
   firing in local control with hand-cut fuzes; the lags, the low offsets and the 08:30-09:00 blend are invented to match the
   dossier's "near misses" and Fuchida's "sky clouded with near misses", not measured.

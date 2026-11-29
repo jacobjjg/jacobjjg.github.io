@@ -41,6 +41,7 @@ const SIGNAL_FLARE = {
   muzzle: [18, 62, 0],             // m/s in the aircraft's frame: right, up, forward (added to the aircraft's velocity)
   drag: 0.85, burn: 6.5,           // 1/s; s of smoke-making flight
   smokeLife: 50,                   // s the trail hangs in the air
+  head: 0.3, trailEmis: [1.2, 0.3, 0.03],   // fs3: head radius 0.55 -> 0.3 m, trail glow [2.2, 0.5, 0.05] -> this (two big orange blobs near the lens in tr_flare)
 };
 
 /**
@@ -336,11 +337,11 @@ const fx = {
         const g = new FxGroup(`plan:flare:${fl.id}:${k++}`, 'emitter');
         g.pos.set(p.x, p.y + 1.2, p.z);
         this.field.addEmitter(g, {
-          mode: MODE.STREAMER, t0: ev.t, count: 16 * 4, segs: 4, life: F.smokeLife, trailT: F.burn, delay: 0, headSize: 0.55,
+          mode: MODE.STREAMER, t0: ev.t, count: 16 * 4, segs: 4, life: F.smokeLife, trailT: F.burn, delay: 0, headSize: F.head,
           radius: 0.05, srcHeight: 0, dir: [m.x / sp, m.y / sp, m.z / sp], cone: 0, coneMin: 0, speed: [sp, sp], gravity: 9.8, drag: F.drag,
           rise: 4, riseTau: 12, wind: 1, windTau: 2.5, betaH: 0.5, betaX: 0.06, turb: 0.4,
           size: 0.7, sizeGrow: 5.5, sizeTau: 9, sizeVar: 0.3, colA: COLOR.oilYoung, colB: COLOR.avgasOld, colTau: 30, alpha: 0.92,
-          emis: [2.2, 0.5, 0.05], emisTau: 0.12, fadeIn: 0.03, fadeOut: 0.55, erode: 0.7,
+          emis: F.trailEmis, emisTau: 0.08, fadeIn: 0.03, fadeOut: 0.55, erode: 0.7,
           tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 1.0, shadow: 0.6, lod: 0,
         });
         // the head burns for only half of F.burn in the shortest case (see the streamer shader: 50-100 %); one streamer = one flare

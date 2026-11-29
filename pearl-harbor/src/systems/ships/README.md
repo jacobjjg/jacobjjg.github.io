@@ -210,6 +210,29 @@ With shadows on, ships are drawn again into the sun shadow map (hero and mid cas
   cell `clock`: forward face of the foremast, after face of the mainmast).
 - Carriers: anchor `windSteam [x, y, z]` (apex of the wind-indicator fan) for the steam jet the ships system hands to fx.
 
+### Round 4 (fs3): effects presets, plan-driven reactions, prefetch
+
+- **Steam and funnel smoke** are the fx presets made for the ships (fx README, `addEmitter`): the carriers' wind-indicator jets are
+  `deck_steam` (`WIND_STEAM`: radius 0.32 m, strength 0.6); the Kido Butai's funnels `funnel_haze` (`FUNNEL_HAZE` strength by type:
+  CV 0.5, BB 0.8, CA / CL 0.5 - colours and opacity live in the preset); US ships under way `funnel_smoke_underway` (`FUNNEL_US.strength`:
+  BB 0.5, CA / CL 0.35, destroyers 0.2 from the middle of the funnel row, radius growing with the number of funnels, rise 30 m). Emitter
+  ids unchanged (`ships_steam_<id>_launch|recovery`, `ships_funnel_<id>`).
+- **Hull shudder on the plan's time**: when the battle plan holds an Impact with a record's id (`hit_<ship>_<n>`, `plan.impactById`),
+  the shudder uses its time (seven records were re-timed by the battle reconciliation, e.g. `hit_tangier_1` 08:00:19 -> 09:12:04);
+  a record the plan gives to another target (`hit_curtiss_1`: Curtiss's own shell hitting the midget) shakes nothing.
+  `ships.retimed` lists what moved. The list / sink keys of `data/ships.json` still follow the record times (data, not code).
+- **Depth charges lift the stern** of the ship that dropped them when they burst within `length / 2 + 40 m` (plan Impact
+  `depth_charge` whose Ordnance is `by` that ship: Monaghan 08:43:29.65 and 08:43:33.65): stern up ~1.3 deg, damped in ~3 s.
+- **Midget submarines react to the plan** (`_bindPlanReactions`, transients on top of the track's position / heading / depth,
+  pure functions of t): a `shell_splash` within 4 m of the boat shakes it (Curtiss's conning-tower hit 08:40:18); a `ramming`
+  Impact within 15 m (Monaghan, `hit_monaghan_1`, 08:43:05) heels it ~50 deg away from the stem within a second (the side
+  follows the rammer's heading), puts it 9 deg down by the head and shoves it 0.5 m under while the track takes it down
+  (depth 0.3 -> 1.8 m by 08:43:15). The conning tower shows whenever the track's depth is under ~1.3 m (`isActive` while < 6 m).
+- **Prefetch**: `_nextViews` reads the core's `app.prefetch` (`{ active, t, camPos, quat, fov }`; also the older
+  `{ sim, position, quaternion }` and arrays) as the first view, then the director's `evaluate()` at the end of this shot and
+  the middle / end of the next; the hero / mid levels those views need are built in `PREFETCH_MS` slices on live frames
+  that built nothing and are not cuts. Tool-stepped frames still build everything at once.
+
 ## Catalogue
 
 Every ship of the reconstruction that is not a US battleship: `classes/ijn.js` (Kido Butai, screen, submarines, midgets, oilers),

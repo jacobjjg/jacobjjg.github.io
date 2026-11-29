@@ -57,11 +57,14 @@ export const toSRGB = (c) => (c < 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 
  * @param {number} x         scene-linear radiance (what the HDR target holds)
  * @param {number} exposure  app.env.exposure
  * @param {number} [S]       shadow lift strength (app.env.shadowLift)
- * @param {object} [grade]   { lift, shoulder, contrast } of post.tuning (defaults = the film's)
+ * @param {object} [grade]   { lift, shoulder, contrast, toe, toeKnee } of post.tuning (defaults = the film's day grade; the
+ *                           toe is scaled by 1 - 0.6 x nightGrade in the shader, not here)
  */
-export function displayValue(x, exposure = 1, S = TONE.defaultLift, grade = { lift: 0.014, shoulder: 0.05, contrast: 1.035 }) {
+export function displayValue(x, exposure = 1, S = TONE.defaultLift, grade = { lift: 0.014, shoulder: 0.05, contrast: 1.035, toe: 0.3, toeKnee: 0.3 }) {
   let c = toSRGB(acesNeutral(shadowLift(x * exposure, S == null ? TONE.defaultLift : S)));
-  c = Math.max(0, (c - 0.45) * grade.contrast + 0.45);
+  c = (c - 0.45) * grade.contrast + 0.45;
+  if (grade.toe > 0) { const k = Math.min(1, Math.max(0, c / (grade.toeKnee || 0.3))); c *= 1 + grade.toe * (1 - k) * (1 - k); }
+  c = Math.max(0, c);
   c -= grade.shoulder * 0.5 * c * c * c;
   return c * (1 - grade.lift) + grade.lift;
 }

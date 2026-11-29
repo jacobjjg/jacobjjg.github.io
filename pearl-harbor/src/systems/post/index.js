@@ -38,6 +38,11 @@ export const TUNING = {
   // (1 = off, the default: tried at 0.65 in round 2 - it also greyed the deep blue of the open sea, which sits at the same
   // display luminance as a dark grey hull in shade)
   shadowSaturation: 1.0,
+  // toe (round 4): a gentle lift of the deepest display tones, for dim and uncalibrated displays - the shadow side of the ships'
+  // 5-D Dark Gray at 07:55 printed at about 24 / 255.  Display luminance l is multiplied by 1 + toe (1 - l / toeKnee)^2 below
+  // the knee (black stays at `lift`, mid grey and everything above the knee do not move; monotonic for toe < 3); at night it
+  // is scaled by 1 - 0.6 x app.env.nightGrade (the night print is already flat).  0 = off (round 3).
+  toe: 0.3, toeKnee: 0.3,
   vignette: 0.2,          // corner darkening (0..1), applied to scene light before tone mapping
   grain: 0.02,            // film grain amplitude at mid grey (sRGB units); 0 = off
   dither: 1.0,            // triangular dither in 8-bit LSBs
@@ -117,7 +122,7 @@ uniform vec2 uSceneTexel;    // 1 / HDR target size
 uniform float uExposure, uBloom, uFade, uFlash, uLetterbox, uNews, uSeed, uFilm, uGrainScale;
 uniform vec4 uGradeA;        // lift, shoulder, contrast, saturation
 uniform vec4 uGradeB;        // split, vignette, grain, dither
-uniform vec4 uGradeC;        // x: cool share of the split (shadows), y: saturation of the deepest tones
+uniform vec4 uGradeC;        // x: cool share of the split (shadows), y: saturation of the deepest tones, z: toe lift, w: toe knee
 uniform vec4 uNewsA;         // grain, flicker, weave, contrast
 uniform vec4 uNewsB;         // dust, scratch, vignette, -
 varying vec2 vUv;
@@ -167,6 +172,10 @@ void main() {
   float l = dot(col, vec3(0.2627, 0.6780, 0.0593));
   col = mix(vec3(l), col, uGradeA.w * mix(uGradeC.y, 1.0, smoothstep(0.02, 0.3, l)));   // saturation (less in the deep shadows)
   col = (col - 0.45) * uGradeA.z + 0.45;                                // contrast around mid grey
+  if (uGradeC.z > 0.0) {                                                // toe: lift the deepest tones (dim displays), hue kept
+    float lt = clamp(dot(col, vec3(0.2627, 0.6780, 0.0593)) / uGradeC.w, 0.0, 1.0);
+    col *= 1.0 + uGradeC.z * (1.0 - lt) * (1.0 - lt);
+  }
   vec3 warm = vec3(1.0, 0.25, -0.9), cool = vec3(-0.85, 0.0, 1.0);
   // highlights lean warm, shadows lean cool; the shadow tint fades out again toward pure black so blacks stay neutral
   col += uGradeB.x * (warm * smoothstep(0.45, 1.0, l) + cool * uGradeC.x * (1.0 - smoothstep(0.05, 0.45, l)) * smoothstep(0.0, 0.07, l)) * (1.0 - news);
@@ -454,7 +463,7 @@ export default {
     u.uSeed.value = seed % 4093; u.uFilm.value = film % 8191;
     const night = Math.min(1, Math.max(0, (app.env && app.env.nightGrade) || 0));
     u.uGradeA.value.set(T.lift, T.shoulder, T.contrast, T.saturation * (1 + (T.nightSaturation - 1) * night));
-    u.uGradeC.value.x = T.splitShadow; u.uGradeC.value.y = T.shadowSaturation;
+    u.uGradeC.value.set(T.splitShadow, T.shadowSaturation, Math.max(0, T.toe || 0) * (1 - 0.6 * night), Math.max(0.05, T.toeKnee || 0.3));
     st.nightGrade = night;
     u.uGradeB.value.set(T.split, T.vignette, T.grain, T.dither);
     u.uNewsA.value.set(T.newsGrain, T.newsFlicker, T.newsWeave, T.newsContrast);

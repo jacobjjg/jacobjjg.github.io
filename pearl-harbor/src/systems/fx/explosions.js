@@ -60,10 +60,12 @@ export function launchSpeed(H, k, g) {
 const sizeK = (imp) => Math.pow(Math.max(0.05, imp.size != null ? imp.size : 1), EXPLOSION_TUNING.sizeExp);
 
 // ---- building blocks ---------------------------------------------------------------------------------
-function flash(T, r, power = 1, dt = 0) {
+function flash(T, r, power = 1, dt = 0, o = {}) {
+  // o.ragged (fs3): lumpy billow tiles instead of the smooth glow, smaller and scattered - a huge flash read as a smooth white dome
+  const rg = !!o.ragged;
   return {
-    mode: MODE.BURST, t0: T + dt, count: 16, life: 0.22, radius: 0.25 * r, srcHeight: 0.2 * r, dir: UP, cone: Math.PI, speed: [0, 0.6 * r], drag: 4,
-    size: 0.55 * r, sizeGrow: 0.9 * r, sizeTau: 0.07, sizeVar: 0.3, tile0: TILE.GLOW, tiles: 1, roll: 0,
+    mode: MODE.BURST, t0: T + dt, count: rg ? 32 : 16, life: rg ? 0.3 : 0.22, radius: (rg ? 0.45 : 0.25) * r, srcHeight: 0.2 * r, dir: UP, cone: Math.PI, speed: [0, (rg ? 0.9 : 0.6) * r], drag: 4,
+    size: (rg ? 0.3 : 0.55) * r, sizeGrow: (rg ? 0.5 : 0.9) * r, sizeTau: 0.07, sizeVar: rg ? 0.5 : 0.3, tile0: rg ? TILE.PUFF : TILE.GLOW, tiles: rg ? TILE.PUFFS : 1, roll: rg ? 3 : 0,
     colA: [0, 0, 0], colB: [0, 0, 0], emis: mul3([14, 9.5, 4.5], power), emisTau: 0.075, alpha: 1, fadeIn: 0.008, fadeOut: 0.7, additive: 1, shadow: 0, sortBias: 2 * r, lod: 0,
   };
 }
@@ -95,6 +97,8 @@ function smokeBall(T, r, o = {}) {
   };
 }
 const lin5 = (a, b, t) => mix3(a, b, t);
+/** deterministic 0..1 variate number i of an impact (c.seed): per-event variety without Math.random */
+const vary = (seed, i) => { const x = Math.sin((seed + 1.618 * i) * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
 /** Fast debris with smoke trails and burning heads.  n = number of streamers. */
 function streamers(T, n, v0, v1, o = {}) {
   const segs = o.segs || 2;       // 16-particle blocks per streamer: the arc is drawn by 16 * segs - 1 trail puffs
@@ -216,16 +220,18 @@ const RECIPES = {
   },
 
   bomb_water(imp, c) {
-    const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.waterColumnH * k;
-    const wy = c.waterY || 0;
-    return { emitters: waterColumn(T, H, 2.3 * k, { dirty: 0.18, floorY: wy, count: 64 }).map((d) => (wy ? { ...d, offset: [0, wy - imp.pos[1], 0] } : d)),
+    // fs3: no two columns alike (a stick of near misses rose as identical white columns side by side, a 'picket fence'): height
+    // x0.7-1.25 (fuse delay, depth of the burst), width x0.8-1.2, the rise 0-0.35 s late, the jet leaning up to ~8 deg
+    const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.waterColumnH * k * (0.7 + 0.55 * vary(c.seed, 1));
+    const wy = c.waterY || 0, la = 0.14 * vary(c.seed, 4), az = 6.2832 * vary(c.seed, 5);
+    return { emitters: waterColumn(T, H, 2.3 * k * (0.8 + 0.4 * vary(c.seed, 2)), { dirty: 0.12 + 0.14 * vary(c.seed, 6), floorY: wy, count: 64, dt: 0.35 * vary(c.seed, 3), dir: [Math.sin(la) * Math.cos(az), Math.cos(la), Math.sin(la) * Math.sin(az)] }).map((d) => (wy ? { ...d, offset: [0, wy - imp.pos[1], 0] } : d)),
       decals: [foamRing(T, imp.pos, 17 * k, 40, c.seed, { y: wy })], light: null };
   },
 
   shell_splash(imp, c) {
-    const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.shellSplashH * k;
+    const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.shellSplashH * k * (0.75 + 0.5 * vary(c.seed, 1));
     const wy = c.waterY || 0;
-    return { emitters: waterColumn(T, H, 2.0 * k, { dirty: 0.1, floorY: wy, count: 32 }).map((d) => (wy ? { ...d, offset: [0, wy - imp.pos[1], 0] } : d)),
+    return { emitters: waterColumn(T, H, 2.0 * k * (0.85 + 0.3 * vary(c.seed, 2)), { dirty: 0.1, floorY: wy, count: 32 }).map((d) => (wy ? { ...d, offset: [0, wy - imp.pos[1], 0] } : d)),
       decals: [foamRing(T, imp.pos, 14 * k, 26, c.seed, { y: wy })], light: null };
   },
 
@@ -395,7 +401,7 @@ function magazineArizona(imp, c) {
   e.push(sparks(T, 96, 25 * s, 130 * s, { life: 13, drag: 0.6, size: 0.36 * s, streak: 0.018, emis: [3.4, 0.8, 0.07], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
   e.push(sparks(T, 96, 60 * s, 200 * s, { life: 1.6, drag: 0.9, size: 0.42 * s, streak: 0.026, emis: [9, 3.6, 0.7], radius: 10 * s, floorY: 0, cone: 1.4 }));
   // 7. flash
-  e.push(flash(T, 70 * s, 1.2));
+  e.push(flash(T, 55 * s, 1.1, 0, { ragged: true }));
   // 8. transitional oil smoke until the plan's own Fire entries carry the column (kept modest: the plan is the source of truth)
   const tr = buildFire({ kind: 'ship', t0: T + 5, t1: T + 300, radius: 26 * s, smoke: 1, plume: 620,
     intensity: [[T + 5, 0], [T + 22, 1], [T + 150, 0.7], [T + 300, 0]] }, { floorY: 0 }).emitters[0];
