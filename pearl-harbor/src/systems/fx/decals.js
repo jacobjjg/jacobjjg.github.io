@@ -74,14 +74,16 @@ void main() {
     a *= 0.75 + 0.25 * phNoise2(wxz * 1.7);
   } else if (type < 1.5) {                           // foam: spreading ring + churned patch that breaks up
     float R = 1.0 - exp(-age / max(vPar.x, 1e-3));
-    float rr = r / max(R, 1e-3);
     float n = phFbm2(wxz * 0.33 + seed);
     float n2 = phFbm2(wxz * 1.3 + seed * 2.0);
-    float ring = smoothstep(0.5, 0.86, rr) * (1.0 - smoothstep(0.9, 1.0, rr));
-    float blot = 1.0 - smoothstep(0.0, 0.95, rr);
+    float n3 = phFbm2(vec2(atan(vUv.y, vUv.x) * 2.5 + seed, seed * 0.7));
+    // a ragged, broken edge of churned water - never a drawn circle (the old ring read as a white outline from the air)
+    float rr = r / max(R, 1e-3) + (n3 - 0.5) * 0.45 + (n - 0.5) * 0.25;
+    float ring = smoothstep(0.45, 0.8, rr) * (1.0 - smoothstep(0.84, 1.0, rr));
+    float blot = 1.0 - smoothstep(0.0, 0.92, rr);
     float fade = 1.0 - smoothstep(0.15, 1.0, age / max(life, 1e-3));
-    float thr = mix(0.25, 0.72, 1.0 - fade);
-    a = (ring * 0.9 + blot * vPar.y) * smoothstep(thr, thr + 0.22, n * 0.65 + n2 * 0.35 + ring * 0.22) * fade;
+    float thr = mix(0.34, 0.76, 1.0 - fade);
+    a = (ring * 0.55 + blot * vPar.y) * smoothstep(thr, thr + 0.2, n * 0.55 + n2 * 0.45 + ring * 0.1) * fade * (0.6 + 0.4 * n2);
   } else if (type < 2.5) {                           // pressure wave: bright ruffled front + fading cat's-paw behind it
     float rm = r * vWorld.z, rf = vPar.x * age;
     float w = vPar.y * (1.0 + rf / 400.0);

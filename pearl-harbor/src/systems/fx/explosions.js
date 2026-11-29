@@ -288,7 +288,7 @@ const RECIPES = {
       colA: COLOR.waterWhite, colB: mix3(COLOR.waterWhite, COLOR.waterGrey, 0.4), colTau: 2, shadow: 0.45, lod: 0.5 };
     return { emitters: [
       // the bow wave burst: white water thrown out to both sides, low and fast
-      { ...base, count: 96, life: 3.2, delay: 0.5, radius: 3.5 * k, srcHeight: 0.6, dir: UP, cone: 1.35, coneMin: 0.75, speed: [3 * k, 11 * k], drag: 0.7,
+      { ...base, count: 128, life: 3.4, delay: 0.6, radius: 3.5 * k, srcHeight: 0.6, dir: UP, cone: 1.3, coneMin: 0.55, speed: [4 * k, 14 * k], drag: 0.7,
         size: 0.6 * k, sizeGrow: 2.2 * k, sizeTau: 0.9, sizeVar: 0.4, stretch: 1.8, alpha: 0.85, fadeIn: 0.04, fadeOut: 0.55, densRef: 3 * k, erode: 0.5, tile0: TILE.SPRAY, tiles: 1, roll: 0.4 },
       // a thicker sheet straight up the stem as she rides over the hull
       { ...base, count: 48, life: 2.6, delay: 0.35, radius: 1.5 * k, srcHeight: 0.4, dir: UP, cone: 0.45, speed: [4 * k, 9 * k], drag: 0.9,
@@ -298,7 +298,7 @@ const RECIPES = {
         rise: 2, riseTau: 5, wind: 1, windTau: 3, size: 2.5 * k, sizeGrow: 4 * k, sizeTau: 4, sizeVar: 0.3, alpha: 0.3, fadeIn: 0.8, fadeOut: 0.6, densRef: 6 * k, erode: 0.6,
         tile0: TILE.WISP, tiles: TILE.WISPS, shadow: 0.25 },
     ],
-    decals: [foamRing(T, imp.pos, 16 * k, 45, c.seed, { y: wy, tau: 1.6, patch: 0.9, alpha: 0.8 })],
+    decals: [foamRing(T, imp.pos, 15 * k, 45, c.seed, { y: wy, tau: 2.2, patch: 0.55, alpha: 0.55 })],
     light: null };
   },
 
