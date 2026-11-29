@@ -16,8 +16,8 @@
 //   smokeShadowUniforms()   -> { phSmokeTex, phSmokeA, phSmokeB }   add to a ShaderMaterial's uniforms (app.makeUniforms({...}))
 //   GLSL_SMOKE_SHADOW       chunk: float phSmokeShadowAt(vec3 renderPos), float phSmokeShadowAbove(vec3 renderPos, float own),
 //                           and (with fog varyings) float phSmokeShadow(vec3 vFogViewPos)
-// When src/core/atmosphere.js exports `smokeShadow` (the requested core hook), its objects are used, so built-in materials
-// receive the shadow through the lighting chunk exactly like the cloud shadow.
+// The core (src/core/atmosphere.js) owns the hook: `smokeShadow` (the shared uniform objects) and GLSL_SMOKE_SHADOW, wired into
+// phCloudShadow() so built-in and custom materials receive the smoke shadow through the lighting chunk exactly like the cloud shadow.
 import * as THREE from 'three';
 import * as ATM from '../../core/atmosphere.js';
 // no import of particles.js (it imports this module for its shader): the two helpers it needs are mirrored here
@@ -66,43 +66,9 @@ export const smokeShadowUniforms = () => ({ phSmokeTex: SMOKE_SHADOW.tex, phSmok
  * GLSL.  phSmokeShadowAt(p): fraction of the direct light reaching render-space point p (1 = no smoke).
  * phSmokeShadowAbove(p, gap): same, counting only the smoke more than `gap` metres above p (smoke particles: a puff must not
  * be darkened by its own slice of the column, which the map cannot tell apart from smoke between it and the light).
- * Guarded: the core hook defines the same.
+ * Defined once, in the core; guarded by PH_SMOKE_SHADOW so a shader that includes the fog chunk and this text compiles it once.
  */
-export const GLSL_SMOKE_SHADOW = /* glsl */`
-#ifndef PH_SMOKE_SHADOW
-#define PH_SMOKE_SHADOW
-uniform sampler2D phSmokeTex;
-uniform vec4 phSmokeA;
-uniform vec4 phSmokeB;
-vec4 phSmokeLook( vec3 p, out float edge ) {
-  vec2 uv = ( p.xz + phSmokeB.xy * ( p.y + phSmokeB.w ) - phSmokeA.xy ) * phSmokeA.z;
-  vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.14 ), uv ) * smoothstep( vec2( 1.0 ), vec2( 0.86 ), uv );
-  edge = e.x * e.y;
-  return texture2D( phSmokeTex, clamp( uv, 0.0, 1.0 ) );
-}
-float phSmokeShadowAt( vec3 p ) {
-  if ( phSmokeA.w <= 0.0 ) return 1.0;
-  float edge;
-  vec4 T = phSmokeLook( p, edge );
-  float y = p.y + phSmokeB.w;
-  vec4 w = clamp( ( vec4( 150.0, 450.0, 1100.0, 1.0e5 ) - y ) / vec4( 150.0, 300.0, 650.0, 1.0e5 ), 0.0, 1.0 );   // share of each band above y
-  vec4 Tw = pow( max( T, vec4( 0.004 ) ), w );
-  return mix( 1.0, Tw.x * Tw.y * Tw.z * Tw.w, phSmokeA.w * edge );
-}
-float phSmokeShadowAbove( vec3 p, float gap ) {
-  if ( phSmokeA.w <= 0.0 ) return 1.0;
-  float edge;
-  vec4 T = phSmokeLook( p, edge );
-  float y = p.y + phSmokeB.w + gap;
-  vec4 w = clamp( ( vec4( 150.0, 450.0, 1100.0, 1.0e5 ) - y ) / vec4( 150.0, 300.0, 650.0, 1.0e5 ), 0.0, 1.0 );
-  vec4 Tw = pow( max( T, vec4( 0.004 ) ), w );
-  return mix( 1.0, Tw.x * Tw.y * Tw.z * Tw.w, phSmokeA.w * edge );
-}
-#ifdef USE_FOG
-float phSmokeShadow( vec3 vp ) { return phSmokeShadowAt( cameraPosition + vp * mat3( viewMatrix ) ); }
-#endif
-#endif
-`;
+export const GLSL_SMOKE_SHADOW = ATM.GLSL_SMOKE_SHADOW;     // the core's copy (src/core/atmosphere.js), guarded by PH_SMOKE_SHADOW
 
 const _a = [0, 0, 0], _c = [0, 0, 0, 0];
 

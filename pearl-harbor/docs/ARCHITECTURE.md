@@ -157,7 +157,11 @@ Whole-frame budget at `high`: ≤ 450 draw calls, ≤ 3 M triangles, ≤ 80 k pa
 - **Clouds** (`src/systems/sky/clouds.js`, system id `clouds`) are a ray-marched volume composited into the scene with their own
   depth. Their shadow on the world is exposed to custom shaders as the GLSL function `phCloudShadow(vFogViewPos)` (needs
   `app.makeUniforms()`, `FRAG_PARS` and `fog: true`); built-in materials receive it through the lighting chunk. See the sky README
-  for `clouds.weatherAt(x, z, t)` and the layer queries cameras use to stay out of cloud.
+  for `clouds.weatherAt(x, z, t)` and the layer queries cameras use to stay out of cloud (`insideAt`, `baseAt`, `topAt`, `layer`).
+- **Smoke shadow**: `phCloudShadow()` is cloud x smoke. The core's `smokeShadow` uniforms carry the fx system's top-down map of
+  what the oil-smoke pall takes out of the sun (`src/systems/fx/smokeshadow.js`, rebuilt once per sim second and on every cut);
+  `phCloudShadowOnly()` is the cloud alone, `phSmokeShadowAt(p)` / `phSmokeShadowAbove(p, gap)` the smoke alone. Without fx the
+  strength is 0 and the lookups return 1.
 - **Dry docks**: `ocean.setDryRects([...])` shuts the sea out of a rectangle and `ocean.dryLevelAt(x, z, t)` returns the water level
   inside one (null outside) - effects and weapons must ask before drawing a splash (Dry Dock 1 is dry until about 09:20).
 

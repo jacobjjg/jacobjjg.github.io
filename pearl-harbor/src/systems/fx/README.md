@@ -182,15 +182,16 @@ fragment: `${FRAG_PARS} ${GLSL_SMOKE_SHADOW} ... sun *= phSmokeShadow(vFogViewPo
 Without the fx system (or before the first frame) strength is 0 and every lookup returns 1.  The particles take
 `mix(1, phCloudShadow, 0.8) * phSmokeShadowAbove(p, 220)^0.75`.
 
-**Core hook (requested, tested by `dev/scenes/fw2_smokeshadow.js`)**: the fixture applies at run time exactly the patch the
-core should adopt in `src/core/atmosphere.js`: export `smokeShadow = { tex: { value }, a: Float32Array(4), b: Float32Array(4) }`
-(fx fills `tex.value` at module load), add `phSmokeTex / phSmokeA / phSmokeB` in `add(u)`, and in `fog_pars_fragment` rename
-`phCloudShadow` to `phCloudShadowOnly`, append `GLSL_SMOKE_SHADOW`, `#define PH_CLOUD_SHADOW_HAS_SMOKE` and
-`float phCloudShadow(vec3 vp) { return phCloudShadowOnly(vp) * phSmokeShadow(vp); }`.  Then every material that already takes
-the cloud shadow - built-in materials through the lighting chunk (terrain, ships, installations, aircraft), and the custom
-shaders that call `phCloudShadow` (ocean, vegetation, people crowds, aircraft blobs) - takes the smoke shadow with no change of
-their own.  Built-in materials hold CLONES of the texture uniform; they share the one GL texture (same source and parameters),
-which fx uploads with `renderer.initTexture` right after each rebuild.  Test: `--scene dev/scenes/fw2_smokeshadow.js`.
+**Core hook (adopted)**: `src/core/atmosphere.js` owns the hook. It exports `smokeShadow = { tex: { value }, a: Float32Array(4),
+b: Float32Array(4) }` (fx fills `tex.value` at module load) and `GLSL_SMOKE_SHADOW` (this module re-exports the core's text),
+adds `phSmokeTex / phSmokeA / phSmokeB` to every fog uniform set, and in `fog_pars_fragment` defines `phCloudShadowOnly()` (the
+cloud alone), the smoke GLSL, `#define PH_CLOUD_SHADOW_HAS_SMOKE` and `phCloudShadow(vp) = phCloudShadowOnly(vp) * phSmokeShadow(vp)`.
+So every material that takes the cloud shadow - built-in materials through the lighting chunk (terrain, ships, installations,
+aircraft), and the custom shaders that call `phCloudShadow` (ocean, vegetation, people crowds, aircraft blobs) - takes the smoke
+shadow with no change of its own.  Built-in materials hold CLONES of the texture uniform; they share the one GL texture (same
+source and parameters), which fx uploads with `renderer.initTexture` right after each rebuild.  A/B: set
+`SMOKE_SHADOW_TUNING.on = false` and seek (the map is rebuilt on every cut).  `dev/scenes/fw2_smokeshadow.js` is now a no-op patch
+kept for A/B renders.
 
 Tunables: `SMOKE_SHADOW_TUNING` (`size`, `spanMin/Max/PerAlt`, `lead`, `quantum`, `gain` (1 = what the particles draw),
 `profile`, `maxTau`, `minLife` (shorter-lived emitters cast nothing), `samples`, `maxSub`, `minElev/fullElev`, `bands`).

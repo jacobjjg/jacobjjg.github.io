@@ -32,6 +32,56 @@ export const cloudShadow = {
                                            // w: distance (m) beyond which no shadow is drawn (0 = 190 km, how far the clouds are marched)
 };
 
+/**
+ * Smoke-shadow hook (the fx system's map of what the oil-smoke pall takes out of the sun / moon light; see
+ * src/systems/fx/smokeshadow.js).  Same pattern as the cloud shadow: until fx fills it in, strength a.w is 0 and every
+ * lookup returns 1.  fx sets tex.value to its map at module evaluation, before any material compiles, and re-uploads it
+ * after each rebuild.  Every material that takes the cloud shadow takes the smoke shadow too, because phCloudShadow()
+ * returns cloud x smoke; phCloudShadowOnly() is the cloud alone (smoke particles use it with phSmokeShadowAbove()).
+ */
+const whiteTex = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
+export const smokeShadow = {
+  tex: { value: whiteTex() },
+  a: new Float32Array([0, 0, 0, 0]),       // xy: map origin in render space (m), z: 1 / map span, w: strength (0 = off)
+  b: new Float32Array([0, 0, 0, 0]),       // xy: horizontal run of the light ray per metre of height, w: map origin y
+};
+/** GLSL of the smoke shadow: phSmokeShadowAt(renderPos), phSmokeShadowAbove(renderPos, gap), and with fog phSmokeShadow(vFogViewPos). Guarded. */
+export const GLSL_SMOKE_SHADOW = /* glsl */`
+#ifndef PH_SMOKE_SHADOW
+#define PH_SMOKE_SHADOW
+uniform sampler2D phSmokeTex;
+uniform vec4 phSmokeA;
+uniform vec4 phSmokeB;
+vec4 phSmokeLook( vec3 p, out float edge ) {
+  vec2 uv = ( p.xz + phSmokeB.xy * ( p.y + phSmokeB.w ) - phSmokeA.xy ) * phSmokeA.z;
+  vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.14 ), uv ) * smoothstep( vec2( 1.0 ), vec2( 0.86 ), uv );
+  edge = e.x * e.y;
+  return texture2D( phSmokeTex, clamp( uv, 0.0, 1.0 ) );
+}
+float phSmokeShadowAt( vec3 p ) {
+  if ( phSmokeA.w <= 0.0 ) return 1.0;
+  float edge;
+  vec4 T = phSmokeLook( p, edge );
+  float y = p.y + phSmokeB.w;
+  vec4 w = clamp( ( vec4( 150.0, 450.0, 1100.0, 1.0e5 ) - y ) / vec4( 150.0, 300.0, 650.0, 1.0e5 ), 0.0, 1.0 );   // share of each band above y
+  vec4 Tw = pow( max( T, vec4( 0.004 ) ), w );
+  return mix( 1.0, Tw.x * Tw.y * Tw.z * Tw.w, phSmokeA.w * edge );
+}
+float phSmokeShadowAbove( vec3 p, float gap ) {
+  if ( phSmokeA.w <= 0.0 ) return 1.0;
+  float edge;
+  vec4 T = phSmokeLook( p, edge );
+  float y = p.y + phSmokeB.w + gap;
+  vec4 w = clamp( ( vec4( 150.0, 450.0, 1100.0, 1.0e5 ) - y ) / vec4( 150.0, 300.0, 650.0, 1.0e5 ), 0.0, 1.0 );
+  vec4 Tw = pow( max( T, vec4( 0.004 ) ), w );
+  return mix( 1.0, Tw.x * Tw.y * Tw.z * Tw.w, phSmokeA.w * edge );
+}
+#ifdef USE_FOG
+float phSmokeShadow( vec3 vp ) { return phSmokeShadowAt( cameraPosition + vp * mat3( viewMatrix ) ); }
+#endif
+#endif
+`;
+
 let installed = false;
 
 export function installAtmosphere() {
@@ -48,6 +98,9 @@ export function installAtmosphere() {
     u.phCloudB = { value: cloudShadow.b };
     u.phCloudC = { value: cloudShadow.c };
     u.phCloudD = { value: cloudShadow.d };
+    u.phSmokeTex = smokeShadow.tex;
+    u.phSmokeA = { value: smokeShadow.a };
+    u.phSmokeB = { value: smokeShadow.b };
   };
   add(THREE.UniformsLib.fog);
   for (const k in THREE.ShaderLib) {
@@ -103,7 +156,7 @@ export function installAtmosphere() {
   uniform vec4 phCloudB;
   uniform vec4 phCloudC;
   uniform vec4 phCloudD;
-  float phCloudShadow( vec3 vp ) {
+  float phCloudShadowOnly( vec3 vp ) {
     if ( phCloudA.w <= 0.0 ) return 1.0;
     // no shadow of a cloud that is not drawn: the clouds are marched to 190 km, so far views (the island from 100-300 km, the
     // sea under the tactical plates) showed the repeating shadow mask without any cloud above it
@@ -121,6 +174,10 @@ export function installAtmosphere() {
     float tau = x < 0.0 ? t.r * ( x + 1.0 ) : ( x < 1.0 ? mix( t.r, t.g, x ) : ( x < 2.0 ? mix( t.g, t.b, x - 1.0 ) : mix( t.b, t.a, min( x - 2.0, 1.0 ) ) ) );
     return mix( 1.0, exp( - tau * phCloudC.w ), phCloudA.w * smoothstep( 0.0, phCloudD.y, rise ) * phFade );
   }
+  // the smoke shadow (see smokeShadow above) and the light that reaches a fragment through cloud AND smoke
+${GLSL_SMOKE_SHADOW}
+  #define PH_CLOUD_SHADOW_HAS_SMOKE
+  float phCloudShadow( vec3 vp ) { return phCloudShadowOnly( vp ) * phSmokeShadow( vp ); }
 #endif`;
 
   // the hook itself: the directional (sun / moon) light of built-in materials.  If this three.js build words the

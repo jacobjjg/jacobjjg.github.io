@@ -1,6 +1,6 @@
-// fw2: TEST FIXTURE of the requested core hook (src/core/atmosphere.js) for the fx smoke shadow - it applies at run time the
-// exact patch the fx README / the fw2 hand-over give as a core request, so the film can be judged with smoke shadows before
-// the core adopts it.  Nothing here is needed in production.
+// fw2: TEST FIXTURE of the core smoke-shadow hook.  The core (src/core/atmosphere.js) has adopted the hook, so patchChunks()
+// finds PH_CLOUD_SHADOW_HAS_SMOKE and changes nothing; the fixture is kept for A/B renders (it still recompiles every material).
+// Nothing here is needed in production.
 //   node tools/shot.mjs --scene dev/scenes/fw2_smokeshadow.js --t 09:05 --look battleship_row,5000,160,22
 // What it does (= the core patch):
 //   1. the shared uniforms phSmokeTex / phSmokeA / phSmokeB on THREE.UniformsLib.fog and every ShaderLib entry with fog
