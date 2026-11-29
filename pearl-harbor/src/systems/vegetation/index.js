@@ -74,7 +74,8 @@ vec3 vegShade(vec3 albedo, vec3 n, float leaf, float sh, vec3 viewDir) {
   float mdl = max((dot(n, uMoonDir) + w) / (1.0 + w), 0.0);
   vec3 trans = albedo * vec3(1.2, 1.25, 0.55);
   // skylight also filters down through the leaves: foliage in open shade stays green, not black
-  return albedo * (uSunColor * front * sh + uMoonColor * mdl + phAmbient(n) + leaf * 0.3 * uAmbientSky) + trans * uSunColor * back * sh * 0.32;
+  vec3 na = normalize(vec3(n.x, n.y * 0.6 + 0.4 * leaf, n.z));               // leaves: undersides still see scattered sky
+  return albedo * (uSunColor * front * sh + uMoonColor * mdl + phAmbient(na) + leaf * 0.4 * uAmbientSky) + trans * uSunColor * back * sh * 0.32;
 }
 `;
 
@@ -190,7 +191,8 @@ void main() {
   vec3 wpos = basePos + p; vWp = wpos;
   float dist = distance(uCamPos, basePos + vec3(0.0, H * 0.5, 0.0));
   float near = iLod.x * uLodScale.x, far = iLod.y * uLodScale.y;
-  float nearFade = near > 0.5 ? smoothstep(near * 0.8, near, dist) : 1.0;
+  // plants without a full model step out of the lens when the camera is on top of them (crossed planes at arm's length)
+  float nearFade = near > 0.5 ? smoothstep(near * 0.8, near, dist) : smoothstep(1.6, 4.5, dist);
   float vis = 1.0 - smoothstep(far * 0.86, far, dist);
   float sinE = (uCamPos.y - (basePos.y + cy)) / max(dist, 1.0);
   vis *= aCard > 1.5 ? smoothstep(0.12, 0.34, sinE) : 1.0 - smoothstep(0.52, 0.74, sinE);
@@ -358,7 +360,7 @@ const sys = {
   id: 'vegetation',
   order: 36,
   TUNE,
-  stats: { initMs: 0, kitMs: 0, cards: 0, models: 0, modelsByGroup: [], cells: 0, cached: 0, generated: 0, rebuilds: 0, rebuildMs: 0, genMs: 0, triangles: 0, drawCalls: 0 },
+  stats: { initMs: 0, kitMs: 0, cards: 0, models: 0, modelsByGroup: [], cells: 0, cached: 0, generated: 0, rebuilds: 0, rebuildMs: 0, genMs: 0, triangles: 0, drawCalls: 0, maxSurveyMs: 0, maxGenMs: 0, maxRebuildMs: 0 },
 
   async init(app) {
     const t0 = performance.now();
@@ -462,15 +464,17 @@ const sys = {
 
   /** generate missing cells: everything at once after a cut, otherwise one per tier per frame */
   _generate(sync) {
-    let b0 = sync ? 1e9 : 1, b1 = sync ? 1e9 : 1, pending = 0, made = 0;
+    let budget = sync ? 1e9 : 1, pending = 0, made = 0;
     const t0 = performance.now(), wantDetail = this._rh1 > 0;
-    for (const c of this.need) {
-      if (!c.t0) { if (b0 > 0) { c.t0 = this.field.generate(c.cx, c.cz, 0); b0--; made++; } else pending++; }
-      if (wantDetail && !c.t1 && c.d < this._rh1 + TUNE.prefetch) { if (b1 > 0) { c.t1 = this.field.generate(c.cx, c.cz, 1); b1--; made++; } else pending++; }
-      if (!sync && b0 <= 0 && b1 <= 0 && pending) break;
+    for (const c of this.need) {          // near to far: the cells around the camera come first
+      if (!c.t0) { if (budget > 0) { c.t0 = this.field.generate(c.cx, c.cz, 0); budget--; made++; } else pending++; }
+      if (wantDetail && !c.t1 && c.d < this._rh1 + TUNE.prefetch) { if (budget > 0) { c.t1 = this.field.generate(c.cx, c.cz, 1); budget--; made++; } else pending++; }
+      if (!sync && budget <= 0 && pending) break;
     }
-    if (made) { this._dirty = true; this.stats.generated += made; this.stats.genMs = performance.now() - t0; }
+    const s = this.stats;
+    if (made) { this._dirty = true; s.generated += made; s.genMs = performance.now() - t0; if (!sync && s.genMs > s.maxGenMs) s.maxGenMs = s.genMs; }
     this._pending = pending;
+    return made;
   },
 
   /** fill the instance buffers from the cached cells */
@@ -544,12 +548,17 @@ const sys = {
     // screenshot / capture mode (manual frames): exact for every camera position; live: re-survey every `step` metres
     const stepped = moved > (this._manual ? 0.01 : TUNE.step * TUNE.step) || first;
     const sync = app.time.jumped || first || this._manual || moved > 160 * 160;
-    if (stepped || (app.time.jumped && moved > 0)) { this._survey(cam); this._last.copy(cam); this._dirty = true; }
+    if (stepped || (app.time.jumped && moved > 0)) {
+      const t0 = performance.now();
+      this._survey(cam); this._last.copy(cam); this._dirty = true;
+      const dt = performance.now() - t0; if (!sync && dt > this.stats.maxSurveyMs) this.stats.maxSurveyMs = dt;
+    }
     this.root.visible = this.need.length > 0;
-    if (!this.root.visible) { const st = this.stats; st.cards = 0; st.models = 0; st.triangles = 0; st.drawCalls = 0; st.modelsByGroup = [0, 0, 0, 0, 0]; return; }
-    if (stepped || this._pending) this._generate(sync);
+    if (!this.root.visible) { const st = this.stats; if (st.cards || st.models || st.triangles) { st.cards = 0; st.models = 0; st.triangles = 0; st.drawCalls = 0; st.modelsByGroup = [0, 0, 0, 0, 0]; } return; }
+    const made = (stepped || this._pending) ? this._generate(sync) : 0;
     this._sinceBuild++;
-    if (this._dirty && (sync || !this._pending || this._sinceBuild > 8)) this._rebuild(cam);
+    // live: never generate and re-fill in the same frame (each stays well under the hitch budget on its own)
+    if (this._dirty && (sync || (!made && (!this._pending || this._sinceBuild > 8)))) { this._rebuild(cam); if (!sync && this.stats.rebuildMs > this.stats.maxRebuildMs) this.stats.maxRebuildMs = this.stats.rebuildMs; }
 
     // fake ground shadows: strength of the direct light on level ground, and where the real shadow map takes over
     const env = app.env, sky = app.getSystem('sky');

@@ -12,9 +12,11 @@ near, evaluated from scratch every frame. No per-frame state, no `Math.random`.
 | `vignettes.js` | the population: ambient groups per ship / base / carrier / town and the staged vignettes of `data/vignettes.json`. Renderer-free. |
 | `crowd.js` | the renderer: three figure LODs, ground decals (sun-shadow blobs, water ripples), boats; one custom shader each. |
 | `index.js` | the system: picks groups by time window and camera distance, builds lazily, evaluates, fills the instance buffers. |
-| `data/vignettes.json` | all 88 research vignettes; 36 of them staged. **Generated** by `tools/ppl-build.mjs` (research facts + the staging table in that tool). |
+| `data/vignettes.json` | all 88 research vignettes; 41 of them staged. **Generated** by `tools/ppl-build.mjs` (research facts + the staging table in that tool). |
 | `tools/people-check.mjs` | node checks (continuity, positions, counts, cost). `tools/ppl-plot.py` draws the 2D QA plot. |
 | `dev/scenes/ppl_dev.js` | fixture: `case=sheet | formation | deck | apron | carrier | swim | far`. |
+| `dev/scenes/ppq_look.js` | close-up fixture: `case=lineup` (every dress at 10 m, action clips with props, a wall throwing its shadow over half of them), `case=list` (contact shadows on a deck listing 24 deg). |
+| `tools/ppq-who.mjs` | node helper: who is where in a vignette at a sim time (`<vignette id> <HH:MM:SS> [--all] [--decks]`). In node the ships carry one fallback deck rectangle; the real deck rectangles exist only in the browser (dump `entity.anchors.decks` with `shot.mjs --eval`). |
 
 ```
 node --import ./tools/node-three.mjs tools/ppl-build.mjs            # after editing the staging table -> data/vignettes.json
@@ -31,6 +33,9 @@ node tools/shot.mjs --out b.png --sys sky,terrain,ocean,installations,ships,peop
 | `listVignettes()` | `[{ id, entityId, title, t0, t1 (sim s), staged, present, confidence, camera, people }]` - all 88; `present` = staged and its ship / place exists in this session; `people` = figure count once built. |
 | `getVignette(id)` | the full record of `data/vignettes.json` plus `{ group, entityId, present, standIn, skipped }`. |
 | `lookAtVignette(id)` | dev helper: seeks to the vignette's `camera.t` and orbits its entity with the camera hint. |
+| `listPeople()` | `[{ id, name, vignettes }]` - the named people (Miller, Fuqua, Finn, Kimmel, Bennion, Young ...); each is a registry entity of kind `person`. |
+| `personPosition(idOrName, t, out?)` | global chest position of a named person at sim time `t`, `null` while he is not on stage. Pure function of `t`. |
+| `lookAtPerson(idOrName, { t, dist, az, el, fov })` | dev helper: frame a named person. |
 | `addGroup(spec)` | add a group at run time. Scripted: `{ id, anchor: shipEntityId | [x, y, z], local?, radius, t0, t1, build(C, G) }` (`build` uses the generators below; `C` = build context). Posted (what the radar system uses for the Opana operators): `{ id, anchor, dress, members: [{ id, pos, headingDeg, pose }], isActive(t), posts(t) -> [{ pos, headingDeg, pose: 'sit_scope' | 'sit_plot' | 'phone' | 'stand' | 'away' }] }`. Re-adding an id replaces the group. |
 | `getGroup(id)` | a `Group` (`people`, `boats`, `events`, `t0`, `t1`, `radius`, `getCenter(t)`), ids `vig_<vignette>`, `amb_<ship>`, `amb_<base>`, `amb_town_<id>`. |
 | `gen` | the `behaviours.js` module (generators, `Tl`, `deckOf`, `DRESS`, `HAT`, `PROP`); `clips` = clip table. |
@@ -38,8 +43,14 @@ node tools/shot.mjs --out b.png --sys sky,terrain,ocean,installations,ships,peop
 | `lod` | `{ hero: 46, mid: 190, far: 1500 }` metres at a 35 deg lens (scaled by focal length); tunable. |
 
 Entities: one per vignette, `kind: 'group'`, id `vig_<id>` (e.g. `vig_nevada_band_national_anthem`), `getPosition(t)` = the group's
-anchor (riding the ship when it is on one), `isActive(t)` = the staged window, `info: { vignette, staged, confidence, posConfidence,
-count, text, camera }`. Unstaged vignettes are registered too, at their research position. No events are emitted.
+anchor (riding the ship when it is on one) **or its subject** when the camera hint names one (`camera.focus: { person: name } | { boat: i }`:
+the entity then follows Miller, Finn, the rescue launch ...), `isActive(t)` = the staged window, `info: { vignette, staged, confidence,
+posConfidence, count, text, camera }`. Unstaged vignettes are registered too, at their research position.
+Named people: `kind: 'person'`, id `person_<name>` (`person_doris_miller`, `person_samuel_g_fuqua`, `person_john_w_finn`,
+`person_husband_e_kimmel`, `person_mervyn_s_bennion`, `person_cassin_young`, `person_leslie_v_short`, `person_kermit_a_tyler` ...;
+`listPeople()` gives them all), `getPosition(t)` = the man himself (falls back to his vignette's anchor while he is off stage),
+`isActive(t)`, `info.vignettes`. Camera hints are sun-side (`az` 60-200 in the morning): the first hints looked into the glitter and
+lost the figures. No events are emitted.
 
 ## Timelines and frames (`behaviours.js`)
 
@@ -53,8 +64,10 @@ evalPerson(person, t, group, out) -> bool     // out: x y z, quaternion, clipA/p
   paved runways to clear the installation decals), frame 1 = model space of the group's ship, resolved every frame with
   `entity.localToWorld(t, ...)`, frames 2.. = the group's boats. A segment whose ends are in different frames (a jump from the rail
   into the water, stepping into a boat) blends the two world positions; `fall` makes the drop quadratic.
-- Clip phase: loops run on sim time, travel clips on distance covered (one cycle per stride: feet do not skate), one-shots on
-  segment progress. Consecutive segments cross-fade for 0.35 s (both poses are sent to the shader).
+- Clip phase: loops (idling, working, playing, cheering) run on `app.time.visual`, so a time-lapse does not make men fidget at
+  60 x speed (`group.prepare(t, tv)`; without `tv`, as in the node checks, on sim time); travel clips run on distance covered (one
+  cycle per stride: feet do not skate), one-shots on segment progress. Which clip plays, and where the man is, is always a pure
+  function of sim time. Consecutive segments cross-fade for 0.35 s (both poses are sent to the shader).
 - On a listing deck upright clips stay gravity-vertical (yaw only), lying / sitting clips take the deck's attitude. A man whose deck
   point goes more than 0.3 m under water floats off and treads water.
 - **Reactions**: when a group is built, plan impacts and strafing runs near it become events `{ t, x, z, r, dur }`; anyone within
@@ -66,17 +79,24 @@ route round turrets and deckhouses), `band` / `colourGuard`, `manStations` (crew
 or `'capsize'` driven by the ship's list history: early jumpers from the high side, sliders off the low side, men over the high
 rail who walk the side plating round onto the bottom), `swimAshore` / `findShore`, `swimmers`, `boatCrew` (hull + coxswain + rowers
 or passengers on a timed track), `deckCrewCheer` (carrier), `listProfile`, `collectEvents`, `validateGroup`; in `vignettes.js`
-`GEN.baseRush` (flight-line guards and mechanics, then the rush from barracks; uses the installations' parking rows and aprons).
+`GEN.baseRush` (flight-line guards and mechanics, then the rush from barracks; uses the installations' parking rows and aprons),
+`GEN.stretcher` (litter parties: loaded trips with a casualty between the bearers, who is left lying at the dressing station; empty
+trips back), `GEN.carry` (one documented casualty carried by named men), `GEN.overboard` (men blown over the side who swim back and
+climb aboard), `GEN.pushCrews` (crews of 4-5 heaving at parked aircraft that the battle plan leaves undestroyed).
 `deckOf(entity)` wraps `anchors.decks` (weather-deck rectangles within 3.1 m of the lowest large one, or the flight deck); without
 anchors a plane at 6 m.
 
 Clips (`crowd_clips.js`): idle, stand_ease, attention, salute, look_up, point_sky, walk, run, sprint_crouch, climb, crouch, prone,
 jump, dive, fall, swim, tread, cling, float_dead, gunner, loader, carry_box, stretcher_front / _rear, push, wave_cap, cheer, row_r /
 row_l, sit, sit_ground, operate, lie_wounded, lie_dead, collapse_fwd / _back, play, slide, kneel, fire_rifle, hose, haul,
-hand_over_hand. Dress: navy_whites, skivvies, dungarees, navy_khaki, army_khaki, marine_khaki, band, civilian_m, civilian_f,
+hand_over_hand, phone, sit_phone, direct (an officer pointing men where to go). Dress: navy_whites, skivvies, dungarees, navy_khaki, army_khaki, marine_khaki, band, civilian_m, civilian_f,
 jp_deck, jp_aircrew, nurse, dark_uniform, officer_whites, coveralls, pyjamas, evening, army_helmet (colours: `DRESS_COLORS` in
-crowd.js, from `research/people.json` crowdFacts.dress). Hats: none, sailor, helmet (M1917 dish), cap, flying, brim, nurse. Props:
-cap, rifle, box, instrument, oar, plank, shell, stretcher, hose. Oil-blackened swimmers are any dress with `oilAt`.
+crowd.js, from `research/people.json` crowdFacts.dress: undress whites and white hats, chambray and denim dungarees, light-tan cotton
+khaki, skivvies, nurses' whites with skirts, brown Japanese flight suits, white deck-crew fatigues with hashed cap colours). Hats: none,
+sailor, helmet (M1917 dish: olive drab on soldiers and Marines, grey on sailors), cap, flying, brim (campaign / field hat, olive
+drab felt; straw on civilians), nurse. Props (`PROP_PARTS` in crowd.js, up to three boxes each): cap, rifle, box, instrument, oar,
+plank, shell, stretcher, hose, mg (a water-cooled .50 on a pedestal: the improvised gunners' mount; it pivots with the `gunner`
+clip), handset, desk (table + seat for a seated figure). Oil-blackened swimmers are any dress with `oilAt`.
 
 ## data/vignettes.json
 
@@ -84,32 +104,47 @@ cap, rifle, box, instrument, oar, plank, shell, stretcher, hose. Oil-blackened s
 `research { t, tEnd, shipId, baseId, detail, count, countNote, actions, dress, who, outcome, confidence, posConfidence, source }`
 (copied from the dossier), `frame` (`{ entity, spot }` or `{ world: anchor }`), `anchor { lat, lon, x, z }`, `fallback` (research
 berth pose used as a stand-in deck when the ship entity is absent), `radius`, `cast`, `directives`, `camera { dist, az, el, fov, t }`,
-`staged`, `basis`, `notes`. Directives (`gen`): `men` (n, at, r, dress, steps), `band`, `gun`, `abandon`, `swimmers`, `boat`, `cheer`,
-`stretcher`, `line`, `baseRush`, `operators`. Steps: `{ hold, until, jitter, face }`, `{ go: anchor | { away: m } | { row: base }, r, clip }`,
-`{ lookUp }`, `{ wander, until }`, `{ pace, until }`, `{ abandon }`, `{ end }`. Anchors: `{ spot: 'fantail' | 'quarterdeck' | 'forecastle' |
+`staged`, `basis`, `notes`. `camera.focus` (`{ person }` / `{ boat }`) names the subject the vignette's entity follows. Directives
+(`gen`): `men` (n, at, r, dress, steps, name, skin), `band`, `gun` (a crew at an improvised machine gun: the gunner gets the `mg` prop),
+`abandon`, `swimmers`, `boat`, `cheer`, `stretcher`, `carry`, `overboard`, `pushCrews`, `line`, `baseRush`, `operators`. Steps: `{ hold, until, jitter, face }`, `{ go: anchor | { away: m } | { row: base }, r, clip }`,
+`{ lookUp }`, `{ wander, until, rest, pause }`, `{ pace, until }`, `{ abandon }`, `{ end }`. Anchors: `{ spot: 'fantail' | 'quarterdeck' | 'forecastle' |
 'bow' | 'midships' | 'bridge', dx, dz }`, `{ local }`, `{ hull }` (dry spot on a capsized bottom), `{ obj }` / `{ place }` / `{ apron, u, v }` /
-`{ row }` (installations), `{ ship, local, t }`, `{ anchor: true, dx, dz }`. `ambient`: figures per metre of ship by type, carrier
+`{ row }` (installations), `{ ship, local, t }`, `{ anchor: true, dx, dz }`. Ship-frame anchors are snapped onto the deck rectangle or
+platform of their level (`onDeck`), so nobody stands in the air beside a bridge wing or inside a bulkhead. `ambient`: figures per metre of ship by type, carrier
 crews and launch windows, per-base counts and alarm times, town clusters.
 
-Staged (36): Kido Butai deck crews (Akagi; the other five carriers ambient), Ward's gun crews, Opana operators, Kaneohe ramp and
-John Finn, church and liberty boats, Ford Island seaplane ramp, morning colours (ambient on every ship), Nevada's band, Arizona's
-band, Leslie Short, Oklahoma's hull, Utah capsizing and the Vaessen rescue party, Fuqua on Arizona's quarterdeck, Shapley's
-Marines, Bennion, Doris Miller, Tennessee's hose parties, California's ammunition line, Nevada's line handlers, Solace's launches,
-boats in the oil fires, New Orleans / Forgy, Marine Barracks parade ground, Hospital Point nurses, Kimmel at Makalapa, Hickam
-flight line / parade ground / Hunt's guns, Wheeler tent city, Welch and Taylor at Haleiwa, Schofield, Ewa, Bellows, church-goers.
+Staged (41): Kido Butai deck crews and aircrews manning their aircraft (Akagi; the other five carriers ambient), Ward's gun crews,
+Opana operators, Tyler and McDonald (cutaway), Kaneohe ramp and John Finn, church and liberty boats, Ford Island seaplane ramp,
+morning colours (ambient on every ship), Nevada's band, Arizona's band, Leslie Short, Oklahoma's hull, Utah capsizing and the Vaessen
+rescue party, Fuqua on Arizona's quarterdeck, Shapley's Marines, Vestal's men blown overboard and Cassin Young swimming back, Bennion
+carried by Miller and White, Doris Miller at the machine gun, Tennessee's hose parties, California's ammunition line, Nevada's line
+handlers, Solace's launches, boats in the oil fires, New Orleans / Forgy, Marine Barracks parade ground, Hospital Point nurses, Kimmel at
+Makalapa, Hickam flight line / mess hall / parade ground / Hunt's guns / station hospital (Annie Fox), Wheeler tent city and the crews
+rolling aircraft clear, Welch and Taylor at Haleiwa, Schofield, Ewa, Bellows, Tripler, church-goers.
 
 ## Rendering (`crowd.js`)
 
-- Figures: hero 346 triangles (separate pelvis, torso, head, hair, hat, upper / lower arms, hands, upper / lower legs, feet, prop),
-  mid 186, far 36; nothing beyond 1.5 km (at a 35 deg lens). Per vertex: bone, part, hat ring. Per instance (5 vec4): position +
-  scale, quaternion, clip A / phase A / clip B / phase B, blend + dress + hat + prop, oil + skin + variation + in-water flag.
-- The vertex shader fetches the bone's quaternion + translation from the pose texture (32 x 1419 RGBA32F, 33 samples per clip,
-  `texelFetch`, nlerp with hemisphere fix), poses the vertex for both clips and mixes. Hats are one mesh reshaped per type; props
-  are one box scaled per type; dress colours come from a uniform table; civilians get hashed shirt hues.
-- `ShaderMaterial` with the atmosphere chunks (log depth, fog) and `GLSL_LIGHTING` (wrap-lit). Swimmers are clipped at the water
-  line. The far LOD thickens figures by up to x2.1 beyond 220 m so a distant crowd does not sparkle away.
-- Draw calls: hero, mid, far, decals (sun-shadow blobs under figures within 130 m, ripple rings round swimmers within 320 m),
-  boats = **5**. Instance cap `4000 x app.quality.crowd` (low 1,200, high 4,000); nearest groups first, vignettes before ambient.
+- Figures: hero 370 triangles (hip block, torso, neck, jaw and skull, hair, hat, upper / lower arms, hands, upper / lower legs,
+  feet, three prop boxes), mid 210, far 36; nothing beyond 1.5 km (at a 35 deg lens). Per vertex: bone, part, hat ring / prop box. Per
+  instance (5 vec4): position + scale, quaternion, clip A / phase A / clip B / phase B, blend + dress + hat + prop, oil + skin +
+  variation + in-water flag. Clothing volume is added in the shader from the dress flags: sleeves, bell-bottomed trouser legs, skirts
+  (nurses, women); hair is flattened under headgear and the back of the skull is hair-coloured.
+- The vertex shader fetches the bone's quaternion + translation from the pose texture (32 x 1518 RGBA32F, 33 samples per clip,
+  `texelFetch`, nlerp with hemisphere fix), poses the vertex for both clips and mixes. Hats are one mesh reshaped per type; props are
+  three boxes shaped per type (riding the prop bone, upright at its pivot, or fixed in the figure's model space).
+- **Light and shadow.** `ShaderMaterial` with the atmosphere chunks (log depth, fog), `lights: true` and three.js' shadow-map chunks:
+  every figure fragment samples the key light's shadow map (the lookup point is pushed 0.5 m toward the light, so shadow edges do
+  not shift) and the cloud-shadow hook (`phCloudShadow`). A man under an awning, behind a turret or in the lee of a hangar is lit by
+  the sky only. Figures do not cast into the shadow map (a man is 1.5-3 texels wide in it); instead each one within 130 m gets an
+  analytic **contact shadow** decal in the plane he stands on: the silhouette of a standing man (legs, trunk, shoulders, head)
+  projected along the sun direction, or a low blob for sitting / kneeling / lying figures. The plane is the ground, the deck (the
+  decal carries the deck's normal: shadows stay on a listing deck and stretch or shrink as it heels), the side plating or the bottom
+  of a capsized hull. Its darkness is the direct share of the light on that surface (from `env.sunColor` / `env.ambientSky`), and it
+  fades where the shadow map or a cloud already shades the spot. Swimmers are clipped at the water line and get ripple rings.
+- The far LOD thickens figures by up to x2.1 beyond 220 m so a distant crowd does not sparkle away.
+- Draw calls: hero, mid, far, decals (contact shadows within 130 m, ripple rings round swimmers within 320 m), boats = **5**; no
+  shadow-pass draws. Instance cap `4000 x app.quality.crowd` (low 1,200, high 4,000); nearest groups first, vignettes before ambient.
+- On tiers without shadows (`low`) the shadow lookups compile away and figures are lit as before.
 
 ## Performance (measured)
 
@@ -126,17 +161,23 @@ groups in that frame (a few ms each).
 
 ## Limitations
 
-- No real shadows: figures neither cast into nor receive the sun shadow map (they stay lit under awnings and in the shade of
-  superstructure); the blob decal is flat and is dropped on decks listing more than 5 deg.
+- Contact shadows are analytic decals, not shadow-map casts: they do not fall on other figures, on bulkheads or over a deck edge,
+  overlapping shadows darken twice, and they follow the stance (standing / low), not the limbs. On terrain the plane is horizontal.
+- Figures do not receive shadows on the `low` tier (no shadow map there).
 - Rigid segments: elbows and knees show small gaps at hero distance closer than ~15 m. No faces, no fingers, no cloth.
 - Routing is a rail route on decks and straight lines on land (rejecting buildings and water at the end points, and for the
   airfield rush along the way). Men do not avoid each other, aircraft or vehicles. Boats avoid land (way-point detours) but not ships
   that move, and are simple open hulls drawn by this system (not the ships system's launches).
-- Improvised guns (Finn, Hickam, Hunt) have no mount model: the gunner holds the generic long prop.
+- Improvised guns (Finn, Miller, Short, Hickam, Hunt, the Marine barracks) are one generic water-cooled .50 on a pedestal; no tracer or
+  muzzle flash is drawn here (the weapons system owns AA fire). Ship AA mounts are the ship kit's own models.
+- Aircraft do not move when the push crews heave at them (the aircraft system owns parked aircraft): the men rock them 0.4 m.
 - Cap-waving on the carriers is not synchronised with individual take-offs. Reactions need `app.plan` at build time.
 - Deck figures follow `anchors.decks`; where a kit model has clutter the rectangles do not know about (awnings, boats on chocks)
   men may stand under or against it. Hull walkers assume a box section amidships (they are kept within +-27 % of the length).
 - Quay tops are not walkable (Hill's party on the F-8 quays is shown as line handlers on Nevada's own deck).
+- No ladders: men change deck level (and Vestal's swimmers climb her side) along straight lines. No vehicles: Welch and Taylor arrive
+  on foot, Kimmel's car and the Opana breakfast truck are not drawn.
+- Interiors are not modelled. The Information Center (Tyler) is a cutaway in the open; other indoor scenes are not staged.
 
 ## Reconstruction notes (assumptions to review)
 

@@ -42,11 +42,11 @@ const STAGING = {
   west_virginia_doris_miller: {
     frame: { entity: 'west_virginia', spot: 'bridge' }, radius: 30, window: ['08:09:00', '08:40:00'],
     stage: [
-      { gen: 'gun', at: { spot: 'bridge', dx: -3.2, dz: 7 }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], skin: [0.93, 0.2], dress: 'navy_whites', arriveFrom: { spot: 'bridge', dz: 2 }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { spot: 'bridge', dz: 1 }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
-      { gen: 'gun', at: { spot: 'bridge', dx: 3.2, dz: 7 }, face: 90, crew: 1, name: ['Frederic White'], dress: 'navy_khaki', arriveFrom: { spot: 'bridge', dz: 2 }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { spot: 'bridge', dz: 1 }, clip: 'run' }, { end: true }] },
+      { gen: 'gun', at: { local: [-3.2, 10.1, -21.5] }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], skin: [0.93, 0.2], dress: 'navy_whites', arriveFrom: { local: [-1.5, 10.1, -17] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [-1.5, 10.1, -17] }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
+      { gen: 'gun', at: { local: [2.6, 10.1, -21.5] }, face: 90, crew: 1, name: ['Frederic H. White'], skin: [0.25], dress: 'navy_khaki', arriveFrom: { local: [1, 10.1, -17] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [1, 10.1, -17] }, clip: 'run' }, { end: true }] },
     ],
-    camera: { dist: 22, az: 250, el: 16, fov: 28, t: '08:15:00' },
-    notes: ['Gun positions "just aft of the conning tower" placed 7 m abaft the bridge anchor, one each side; firing 08:12-08:27 (about 15 minutes, start time interpolated).'],
+    camera: { dist: 17, az: 150, el: 22, fov: 28, t: '08:15:00', focus: { person: 'Doris Miller' } },
+    notes: ['Gun positions "just aft of the conning tower" placed on the superstructure deck abaft the foremast, one each side (the model carries no .50-calibre mounts of its own; the pedestal guns are drawn by the people system); firing 08:12-08:27 (about 15 minutes, start time interpolated).'],
   },
   arizona_fuqua_on_the_quarterdeck: {
     frame: { entity: 'arizona', spot: 'quarterdeck' }, radius: 60, window: ['07:56:00', '09:15:00'],
@@ -64,7 +64,7 @@ const STAGING = {
   oklahoma_capsizes_men_walk_the_hull: {
     frame: { entity: 'oklahoma', spot: 'midships' }, radius: 130, window: ['07:56:30', '10:00:00'],
     stage: [{ gen: 'abandon', n: 150, mode: 'capsize', from: '07:57:00', to: '08:04:30', oil: 0.8, toward: { place: 'ford_island_nas' } }],
-    camera: { dist: 150, az: 320, el: 14, fov: 32, t: '08:06:00' },
+    camera: { dist: 170, az: 215, el: 10, fov: 32, t: '08:06:00' },
     notes: ['150 figures stand for "hundreds". A third jump from the high side early, a sixth slide off the low side, half go over the starboard rail and round the hull with the roll (timed from the ship\'s list curve).'],
   },
   utah_capsizes_tomich_stays_below: {
@@ -73,7 +73,7 @@ const STAGING = {
       { gen: 'men', n: 10, at: { spot: 'fantail', dz: -4 }, r: 5, dress: 'navy_whites', steps: [{ hold: [['attention', 1], ['stand_ease', 2]], until: '07:58:30' }, { lookUp: '08:01:10' }, { abandon: { mode: 'capsize', oil: 0.4 } }] },
       { gen: 'abandon', n: 70, mode: 'capsize', from: '08:01:30', to: '08:08:00', oil: 0.4, toward: { place: 'ford_island_nas' } },
     ],
-    camera: { dist: 130, az: 200, el: 12, fov: 32, t: '08:11:00' },
+    camera: { dist: 90, az: 200, el: 9, fov: 32, t: '08:11:00' },
   },
   utah_vaessen_cut_from_hull: {
     frame: { entity: 'utah', spot: 'midships' }, radius: 60, window: ['08:40:00', '12:00:00'],
@@ -84,18 +84,18 @@ const STAGING = {
   kaneohe_john_finn_machine_gun: {
     frame: { world: { apron: 'kaneohe_apron', u: 0.42, v: 0.62 } }, radius: 40, window: ['08:00:00', '10:15:00'],
     stage: [{ gen: 'gun', at: { anchor: true }, face: 20, crew: 3, name: ['John W. Finn'], dress: 'dungarees', hat: 'none', arriveFrom: { anchor: true, dx: -40, dz: 30 }, from: '08:00:30', fire: '08:02:00', until: '10:15:00', steady: true }],
-    camera: { dist: 30, az: 200, el: 10, fov: 28, t: '08:20:00' },
+    camera: { dist: 14, az: 80, el: 8, fov: 28, t: '08:20:00', focus: { person: 'John W. Finn' } },
     notes: ['Position on the ramp is schematic (posConfidence low); two ordnancemen feed the gun.'],
   },
   kaneohe_first_strafing: {
     frame: { world: { apron: 'kaneohe_apron', u: 0.5, v: 0.5 } }, radius: 220, window: ['07:46:00', '08:30:00'],
     stage: [{ gen: 'baseRush', n: 70, base: 'kaneohe_nas', apron: 'kaneohe_apron', alarm: '07:48:20', dress: NAS, rifles: 0.25 }],
-    camera: { dist: 160, az: 150, el: 14, fov: 32, t: '07:52:00' },
+    camera: { dist: 110, az: 150, el: 12, fov: 32, t: '07:52:00' },
   },
   ewa_alarm_and_strafing: {
     frame: { world: { apron: 'ewa_apron', u: 0.5, v: 0.5 } }, radius: 220, window: ['07:53:00', '08:30:00'],
     stage: [{ gen: 'baseRush', n: 80, base: 'ewa_mcas', apron: 'ewa_apron', alarm: '07:55:30', dress: MAR, rifles: 0.55, hat: 'none' }],
-    camera: { dist: 150, az: 120, el: 12, fov: 32, t: '08:02:00' },
+    camera: { dist: 90, az: 120, el: 11, fov: 32, t: '08:02:00' },
   },
   hickam_parade_ground_guns: {
     frame: { world: { obj: 'hickam_flagpole' } }, radius: 130, window: ['07:58:00', '09:30:00'],
@@ -105,18 +105,18 @@ const STAGING = {
       { gen: 'gun', at: { obj: 'hickam_flagpole', dx: -30, dz: 25 }, face: 240, crew: 3, dress: 'army_khaki', arriveFrom: { obj: 'hickam_flagpole', dx: 30, dz: -30 }, from: '08:03:00', fire: '08:04:30', until: '08:07:30', steps: [{ hold: 'collapse_back', until: '+1.2' }, { hold: 'lie_dead', until: '09:30:00' }] },
       { gen: 'gun', at: { obj: 'hickam_flagpole', dx: -31, dz: 26.5 }, face: 240, crew: 2, dress: 'army_khaki', arriveFrom: { obj: 'hickam_flagpole', dx: 10, dz: -20 }, from: '08:07:45', fire: '08:08:20', until: '08:09:10', steps: [{ hold: 'collapse_fwd', until: '+1.1' }, { hold: 'lie_dead', until: '09:30:00' }] },
     ],
-    camera: { dist: 120, az: 250, el: 14, fov: 32, t: '08:06:00' },
+    camera: { dist: 80, az: 140, el: 12, fov: 32, t: '08:06:00' },
     notes: ['The two machine-gun crews who were killed in turn are shown falling and lying still (times 08:07:30 and 08:09:10 interpolated); no wounds are drawn.'],
   },
   hickam_first_bombs_on_the_flight_line: {
     frame: { world: { apron: 'hickam_apron', u: 0.5, v: 0.5 } }, radius: 320, window: ['07:53:00', '08:30:00'],
     stage: [{ gen: 'baseRush', n: 80, base: 'hickam_field', apron: 'hickam_apron', alarm: '07:55:20', dress: ARMY, rifles: 0.12 }],
-    camera: { dist: 220, az: 30, el: 14, fov: 32, t: '07:58:00' },
+    camera: { dist: 140, az: 120, el: 12, fov: 32, t: '07:58:00' },
   },
   hickam_hunt_guns_in_bomb_craters: {
     frame: { world: { obj: 'hickam_flagpole', dx: 140, dz: 60 } }, radius: 120, window: ['08:20:00', '09:45:00'],
     stage: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => ({ gen: 'gun', at: { anchor: true, dx: Math.round(Math.cos(k * 2.4) * (18 + k * 7)), dz: Math.round(Math.sin(k * 2.4) * (18 + k * 7)) }, face: (k * 97) % 360, crew: 3, gunnerClip: 'gunner', dress: 'army_helmet', arriveFrom: { anchor: true, dx: 60, dz: -40 }, from: '08:22:00', fire: `08:${26 + k}:00`, until: '09:45:00' })),
-    camera: { dist: 110, az: 300, el: 14, fov: 32, t: '09:00:00' },
+    camera: { dist: 70, az: 130, el: 12, fov: 32, t: '09:00:00' },
     notes: ['Ten gun positions of three men each (research: about a dozen guns, about 30 men); crater positions are a schematic spiral.'],
   },
   wheeler_dive_bombing_and_tent_city: {
@@ -125,7 +125,7 @@ const STAGING = {
       { gen: 'men', n: 60, at: { obj: 'wheeler_tent_8' }, r: 45, dress: [['skivvies', 5], ['pyjamas', 1], ['army_khaki', 3]], from: '07:51:15', spread: 70, steps: [{ go: { away: 70 }, r: 30, clip: 'run' }, { hold: [['prone', 3], ['crouch', 3], ['look_up', 1]], until: '08:01:00', jitter: 240 }, { go: { row: 'wheeler_field' }, r: 12, clip: 'run' }, { hold: [['push', 0], ['idle', 2], ['kneel', 1], ['look_up', 1]], until: '08:25:00' }] },
       { gen: 'pushCrews', base: 'wheeler_field', crews: 6, per: 5, from: '07:59:00', spread: 200, until: '08:25:00', dress: [['army_khaki', 3], ['skivvies', 3], ['coveralls', 2]] },
     ],
-    camera: { dist: 140, az: 200, el: 14, fov: 32, t: '07:52:30' },
+    camera: { dist: 90, az: 140, el: 12, fov: 32, t: '08:04:00' },
   },
   welch_and_taylor_drive_to_haleiwa: {
     frame: { world: { row: 'haleiwa_field' } }, radius: 90, window: ['08:10:00', '08:32:00'],
@@ -133,7 +133,7 @@ const STAGING = {
       { gen: 'men', n: 2, name: ['George S. Welch', 'Kenneth M. Taylor'], at: { row: 'haleiwa_field', dx: 70, dz: 45 }, r: 2, dress: 'evening', from: '08:22:00', steps: [{ go: { row: 'haleiwa_field', dx: 3 }, r: 7, clip: 'run' }, { hold: 'climb', until: '+5' }, { end: true }] },
       { gen: 'men', n: 8, at: { row: 'haleiwa_field' }, r: 14, dress: [['coveralls', 3], ['army_khaki', 2]], steps: [{ hold: [['kneel', 2], ['idle', 2], ['carry_box', 0]], until: '08:27:00' }, { go: { away: 14 }, clip: 'walk' }, { hold: [['wave_cap', 1], ['idle', 2], ['look_up', 1]], until: '08:32:00' }] },
     ],
-    camera: { dist: 60, az: 140, el: 10, fov: 30, t: '08:23:00' },
+    camera: { dist: 28, az: 140, el: 9, fov: 30, t: '08:22:12', focus: { person: 'George S. Welch' } },
     notes: ['Arrival by car at 08:22 and climbing in at about 08:24 are interpolated from "take off about 08:30"; the car is not drawn.'],
   },
   kimmel_on_the_lawn_at_makalapa: {
@@ -142,7 +142,7 @@ const STAGING = {
       { gen: 'men', n: 1, name: ['Husband E. Kimmel'], at: { obj: 'makalapa_house_1', dx: -9 }, dress: 'officer_whites', steady: true, steps: [{ go: { anchor: true }, clip: 'run' }, { hold: 'idle', until: '08:02:00', face: 262 }, { go: { anchor: true, dx: 14, dz: 22 }, clip: 'walk', speed: 2 }, { end: true }] },
       { gen: 'men', n: 1, name: ['Mrs John B. Earle'], at: { anchor: true, dx: 2.5, dz: 1.5 }, dress: 'civilian_f', steady: true, steps: [{ hold: 'look_up', until: '08:03:00', face: 258 }] },
     ],
-    camera: { dist: 22, az: 80, el: 8, fov: 30, t: '07:58:00' },
+    camera: { dist: 16, az: 80, el: 8, fov: 30, t: '07:58:00', focus: { person: 'Husband E. Kimmel' } },
     notes: ['Which Makalapa house was Kimmel\'s is not in the dossier: the lawn is placed 22 m west of the first modelled Makalapa quarters, facing Battleship Row (bearing about 262).'],
   },
   naval_hospital_nurses: {
@@ -153,7 +153,7 @@ const STAGING = {
       { gen: 'men', n: 10, at: { obj: 'naval_hospital_flagpole' }, r: 30, dress: 'navy_whites', from: '07:58:00', steps: [{ lookUp: '08:10:00' }, { wander: 25, until: '11:00:00' }] },
       { gen: 'stretcher', parties: 4, a: { obj: 'naval_hospital_flagpole', dx: -70, dz: 15 }, b: { obj: 'naval_hospital_flagpole', dx: -12, dz: -14 }, from: '08:24:00', until: '10:30:00' },
     ],
-    camera: { dist: 80, az: 210, el: 12, fov: 30, t: '08:40:00' },
+    camera: { dist: 55, az: 150, el: 12, fov: 30, t: '08:40:00' },
     notes: ['The nurses\' quarters are taken 95 m east of the hospital flagpole and the dressing station on the lawn beside it (interpolated); 14 nurses stand for "about 30".'],
   },
   opana_radar_detection: {
@@ -169,19 +169,19 @@ const STAGING = {
       { gen: 'men', n: 3, name: ['Mitsuo Fuchida', 'Mitsuo Matsuzaki', 'Norinobu Mizuki'], at: { spot: 'midships', dx: -6, dz: -8 }, r: 1.5, dress: 'jp_aircrew', from: '05:49:00', steps: [{ hold: 'idle', until: '05:52:30' }, { go: { spot: 'midships', dx: 1, dz: 34 }, r: 2, clip: 'walk' }, { hold: 'climb', until: '+4' }, { end: true }] },
       { gen: 'men', n: 26, at: { spot: 'midships', dx: -5, dz: -12 }, r: 5, dress: 'jp_aircrew', from: '05:46:00', spread: 300, steps: [{ go: { spot: 'midships', dz: 42 }, r: 24, clip: 'run' }, { hold: 'climb', until: '+4' }, { end: true }] },
     ],
-    camera: { dist: 120, az: 30, el: 10, fov: 30, t: '06:05:00' },
+    camera: { dist: 110, az: 150, el: 8, fov: 30, t: '06:05:00' },
     notes: ['Aircrews (29 figures, Fuchida\'s three among them) cross the deck to the aircraft pack aft between 05:46 and 05:56 and climb in (times and paths interpolated; the hachimaki presentation is not drawn). The other five carriers get the cheering crews from the ambient generator (110 figures each). Cap-waving comes in hashed bursts of 5-14 s; it is not synchronised with individual take-offs.'],
   },
   ford_island_seaplane_ramp: {
     frame: { world: { apron: 'ford_seaplane_apron', u: 0.5, v: 0.5 } }, radius: 300, window: ['07:53:00', '08:45:00'],
     stage: [{ gen: 'baseRush', n: 80, base: 'ford_island_nas', apron: 'ford_seaplane_apron', alarm: '07:55:15', dress: NAS, rifles: 0.2 }],
-    camera: { dist: 200, az: 330, el: 14, fov: 32, t: '07:57:30' },
+    camera: { dist: 120, az: 150, el: 12, fov: 32, t: '07:57:30' },
   },
   solace_boats_and_stretcher_parties: {
     frame: { entity: 'solace', spot: 'midships' }, radius: 60, window: ['08:00:00', '10:30:00'],
     stage: [0, 1].map((k) => ({ gen: 'boat', kind: 'launch', crew: 3, passengers: 6, dress: 'navy_whites', passengerDress: [['navy_whites', 1]], shuttle: 3,
       path: [[{ local: [-14 - 4 * k, 0, 10 - 26 * k] }, `08:0${2 + k}:00`], [{ ship: 'nevada', local: [-80 - 10 * k, 0, -40], t: '08:00:00' }, `08:1${0 + k}:00`], [{ ship: 'arizona', local: [-20 - 6 * k, 0, 99 + 5 * k] }, `08:1${3 + k}:00`], [{ ship: 'arizona', local: [-20 - 6 * k, 0, 99 + 5 * k] }, `08:1${8 + k}:00`], [{ ship: 'nevada', local: [-80 - 10 * k, 0, -40], t: '08:00:00' }, `08:2${1 + k}:00`], [{ local: [-14 - 4 * k, 0, 10 - 26 * k] }, `08:2${8 + k}:00`], [{ local: [-14 - 4 * k, 0, 10 - 26 * k] }, `08:3${3 + k}:00`]] })),
-    camera: { dist: 90, az: 240, el: 10, fov: 30, t: '08:08:00' },
+    camera: { dist: 45, az: 150, el: 9, fov: 30, t: '08:08:00', focus: { boat: 0 } },
     notes: ['Two launches run Solace - Arizona\'s port quarter and back three times (11-minute crossings, interpolated), keeping 80 m off Nevada\'s outboard side; they do not avoid other moving vessels.'],
   },
   small_boats_in_the_oil_fires: {
@@ -191,26 +191,26 @@ const STAGING = {
       ...[0, 1, 2].map((k) => ({ gen: 'boat', kind: k === 1 ? 'whaleboat' : 'launch', rowers: k === 1, crew: k === 1 ? 6 : 3, passengers: 5, passengerOil: 0.85, shuttle: 5,
         path: [[{ obj: 'quay_f4_head', dx: 125 + 8 * k, dz: -16 }, `08:1${k * 2}:00`], [{ obj: 'quay_f4_head', dx: 105 + 12 * k, dz: 150 + 10 * k }, `08:1${k * 2 + 1}:30`], [{ ship: ['west_virginia', 'arizona', 'oklahoma'][k], local: [-62 - 6 * k, 0, 20 - 30 * k], t: '07:55:00' }, `08:2${k * 2}:00`], [{ ship: ['west_virginia', 'arizona', 'oklahoma'][k], local: [-58 - 6 * k, 0, 40 - 30 * k], t: '07:55:00' }, `08:2${5 + k}:00`], [{ obj: 'quay_f4_head', dx: 105 + 12 * k, dz: 150 + 10 * k }, `08:3${3 + k}:30`], [{ obj: 'quay_f4_head', dx: 125 + 8 * k, dz: -16 }, `08:3${5 + k}:00`], [{ obj: 'quay_f4_head', dx: 125 + 8 * k, dz: -16 }, `08:3${8 + k}:00`]] })),
     ],
-    camera: { dist: 150, az: 140, el: 9, fov: 30, t: '08:30:00' },
+    camera: { dist: 45, az: 140, el: 9, fov: 30, t: '08:24:00', focus: { boat: 0 } },
     notes: ['70 swimmers and three boats stand for "hundreds" and "dozens". Boats run from the Ford Island shore just north-east of the gasoline wharf (F-4, where Neosho lay) out into the channel and up the outboard side of the row, 60-75 m off the hulls.'],
   },
   arizona_marines_shapley_swims: {
     frame: { entity: 'arizona', spot: 'quarterdeck' }, radius: 80, window: ['08:06:30', '08:40:00'],
     stage: [{ gen: 'abandon', n: 10, from: '08:06:40', to: '08:08:30', z0: 8, z1: 40, side: 1, oil: 0.85, dress: [['marine_khaki', 1]], toward: { place: 'ford_island_nas' } }],
-    camera: { dist: 90, az: 300, el: 10, fov: 30, t: '08:12:00' },
+    camera: { dist: 60, az: 100, el: 10, fov: 30, t: '08:12:00' },
     notes: ['The descent from the mainmast is not drawn: the ten Marines appear on deck by the mainmast after the explosion and go over the starboard (Ford Island) side.'],
   },
   west_virginia_captain_bennion: {
     frame: { entity: 'west_virginia', spot: 'bridge' }, radius: 25, window: ['08:00:00', '08:35:00'],
     stage: [
-      { gen: 'carry', a: { spot: 'bridge', dx: 3.5, dz: -1 }, b: { spot: 'bridge', dx: 2.2, dz: 5.5 }, lift: '08:10:20', from: '08:09:35', arriveFrom: { spot: 'bridge', dx: -2, dz: 6 },
+      { gen: 'carry', a: { spot: 'bridge', dx: 2.4, dz: 1.5 }, b: { spot: 'bridge', dx: -2.6, dz: -4.2 }, lift: '08:10:20', from: '08:09:35', arriveFrom: { spot: 'bridge', dx: -4.5, dz: -5.5 },
         casualty: { name: 'Mervyn S. Bennion', dress: 'officer_whites', steps: [{ hold: 'idle', until: '08:08:00' }, { hold: 'collapse_back', until: '+1.2' }, { hold: 'lie_wounded', until: '08:10:20' }], after: [{ hold: 'lie_wounded', until: '08:30:00' }, { hold: 'lie_dead', until: '08:35:00' }] },
-        names: ['Doris Miller', 'Frederic H. White'], dress: ['navy_whites', 'navy_khaki'], skin: [0.93, 0.25], steps: [{ hold: 'kneel', until: '08:10:55' }, { go: { spot: 'bridge', dz: 2 }, clip: 'run' }, { end: true }] },
-      { gen: 'men', n: 4, at: { spot: 'bridge', dx: 2.5, dz: 0.5 }, r: 2.2, dress: [['officer_whites', 2], ['navy_whites', 2], ['navy_khaki', 1]], from: '08:08:30', spread: 50, steady: true,
-        steps: [{ hold: 'kneel', until: '08:10:16' }, { go: { spot: 'bridge', dx: 2.6, dz: 6.5 }, r: 2, clip: 'walk' }, { hold: [['kneel', 3], ['idle', 2]], until: '08:35:00' }] },
+        names: ['Doris Miller', 'Frederic H. White'], dress: ['navy_whites', 'navy_khaki'], skin: [0.93, 0.25], steps: [{ hold: 'kneel', until: '08:10:56' }, { go: { spot: 'bridge', dx: -4.5, dz: -5.5 }, clip: 'run' }, { end: true }] },
+      { gen: 'men', n: 4, at: { spot: 'bridge', dx: 1.2, dz: 0.4 }, r: 2.0, dress: [['officer_whites', 2], ['navy_whites', 2], ['navy_khaki', 1]], from: '08:08:30', spread: 50, steady: true,
+        steps: [{ hold: 'kneel', until: '08:10:16' }, { go: { spot: 'bridge', dx: -1.6, dz: -3.2 }, r: 1.6, clip: 'walk' }, { hold: [['kneel', 3], ['idle', 2]], until: '08:35:00' }] },
     ],
-    camera: { dist: 24, az: 100, el: 18, fov: 28, t: '08:10:22' },
-    notes: ['Bennion falls at 08:08 (research); at 08:10:20 (interpolated) Miller and Lt Cdr White carry him on a litter about 6 m aft to a sheltered spot abaft the conning tower, then go to the machine guns (their own vignette picks them up at 08:11). The later move up to the navigation bridge is not drawn. No wound is shown.'],
+    camera: { dist: 17, az: 215, el: 28, fov: 28, t: '08:10:22', focus: { person: 'Mervyn S. Bennion' } },
+    notes: ['Bennion falls at 08:08 (research); at 08:10:20 (interpolated) Miller and Lt Cdr White carry him on a litter about 8 m across the open bridge platform to its sheltered port forward corner, then go to the machine guns (their own vignette picks them up at 08:11). The later move up to the navigation bridge is not drawn. No wound is shown.'],
   },
   california_ammunition_by_hand: {
     frame: { entity: 'california', spot: 'midships' }, radius: 110, window: ['08:05:00', '10:15:00'],
@@ -218,7 +218,7 @@ const STAGING = {
       { gen: 'line', n: 22, a: { spot: 'midships', dx: -3, dz: 14 }, b: { spot: 'midships', dx: -9, dz: -22 }, dress: WH, from: '08:06:00', until: '10:02:00', steps: [{ abandon: { side: 1, oil: 0.5 } }] },
       { gen: 'abandon', n: 40, from: '10:02:00', to: '10:10:00', side: 1, oil: 0.5, toward: { place: 'ford_island_nas' } },
     ],
-    camera: { dist: 80, az: 300, el: 16, fov: 30, t: '08:30:00' },
+    camera: { dist: 70, az: 120, el: 16, fov: 30, t: '08:30:00' },
     notes: ['The line is shown on the weather deck beside the AA battery (the real lines ran up ladders from the third deck). The 10:15 return on board is not modelled.'],
   },
   new_orleans_forgy_pass_the_ammunition: {
@@ -235,7 +235,7 @@ const STAGING = {
     stage: [0, 1, 2, 3].map((k) => ({ gen: 'boat', kind: k === 3 ? 'whaleboat' : 'launch', rowers: k === 3, crew: k === 3 ? 6 : 3, passengers: k === 3 ? 0 : 10, dress: 'navy_whites',
       path: k % 2 ? [[{ ship: ['', 'maryland', '', 'nevada'][k], local: [-40, 0, 30], t: '07:30:00' }, `07:${28 + 4 * k}:00`], [{ place: 'battleship_row', dx: 500 + 60 * k, dz: 620 }, `07:${40 + 4 * k}:00`], [{ place: 'navy_yard', dx: 380 + 40 * k, dz: -330 }, `07:${46 + 4 * k}:00`]]
         : [[{ place: 'navy_yard', dx: 330 + 50 * k, dz: -360 }, `07:${30 + 5 * k}:00`], [{ place: 'battleship_row', dx: 420 + 50 * k, dz: 520 }, `07:${38 + 5 * k}:00`], [{ ship: ['tennessee', '', 'california'][k], local: [-60, 0, -10], t: '07:30:00' }, `07:${48 + 5 * k}:00`]] })),
-    camera: { dist: 200, az: 200, el: 10, fov: 30, t: '07:44:00' },
+    camera: { dist: 45, az: 150, el: 9, fov: 30, t: '07:44:00', focus: { boat: 0 } },
     notes: ['Four boats (three motor launches, one pulling whaleboat) stand for "dozens"; landings and tracks are schematic (posConfidence low) and are snapped to open water.'],
   },
   marine_barracks_parade_ground: {
@@ -245,7 +245,7 @@ const STAGING = {
       { gen: 'men', n: 60, at: { obj: 'marine_barracks_flagpole', dx: 70, dz: 10 }, r: 22, dress: 'marine_khaki', prop: 'rifle', from: '07:57:30', spread: 400, steps: [{ go: { obj: 'marine_barracks_flagpole', dz: 20 }, r: 45, clip: 'run' }, { hold: 'fire_rifle', until: '10:00:00' }] },
       { gen: 'gun', at: { obj: 'marine_barracks_flagpole', dx: -25, dz: 30 }, face: 300, crew: 3, dress: 'marine_khaki', arriveFrom: { obj: 'marine_barracks_flagpole', dx: 60 }, from: '08:13:00', fire: '08:15:00', until: '10:00:00' },
     ],
-    camera: { dist: 100, az: 160, el: 12, fov: 32, t: '08:05:00' },
+    camera: { dist: 70, az: 160, el: 12, fov: 32, t: '08:05:00' },
     notes: ['60 riflemen stand for "several hundred"; the barracks side is taken 70 m east of the flagpole (interpolated).'],
   },
   nevada_hill_casts_off: {
@@ -254,14 +254,14 @@ const STAGING = {
       { gen: 'men', n: 3, at: { spot: 'bow', dz: 4 }, r: 3, dress: 'dungarees', steps: [{ hold: 'haul', until: '08:40:00' }, { end: true }] },
       { gen: 'men', n: 3, at: { spot: 'fantail' }, r: 3, dress: 'dungarees', steps: [{ hold: 'haul', until: '08:40:00' }, { end: true }] },
     ],
-    camera: { dist: 70, az: 250, el: 12, fov: 30, t: '08:35:00' },
+    camera: { dist: 60, az: 140, el: 12, fov: 30, t: '08:35:00' },
     notes: ['Shown as line handlers on the ship\'s own forecastle and fantail; Hill\'s party on the mooring quay and his swim back are not drawn (the quay tops are not walkable surfaces in the terrain).'],
   },
   maryland_leslie_short_machine_gun: {
     frame: { entity: 'maryland', spot: 'bridge' }, radius: 25, window: ['07:50:00', '08:05:00'],
-    stage: [{ gen: 'gun', at: { spot: 'bridge', dx: -4, dz: 5 }, face: 250, crew: 1, name: ['Leslie V. Short'], dress: 'navy_whites', sitUntil: '07:55:45', fire: '07:56:05', until: '08:05:00', steady: true }],
-    camera: { dist: 28, az: 220, el: 16, fov: 28, t: '07:57:00' },
-    notes: ['"A topside machine-gun station" is placed on the port side abaft the bridge (toward the Southeast Loch torpedo track).'],
+    stage: [{ gen: 'gun', at: { local: [-5.6, 14.9, -28.5] }, face: 265, crew: 1, name: ['Leslie V. Short'], dress: 'navy_whites', sitUntil: '07:55:45', fire: '07:56:05', until: '08:05:00', steady: true }],
+    camera: { dist: 18, az: 140, el: 22, fov: 28, t: '07:57:00', focus: { person: 'Leslie V. Short' } },
+    notes: ['"A topside machine-gun station" is placed on the port platform beside the foremast, below the bridge (toward the Southeast Loch torpedo track).'],
   },
   ward_first_shot: {
     frame: { entity: 'ward', spot: 'forecastle' }, radius: 60, window: ['06:30:00', '06:56:00'],
@@ -271,7 +271,7 @@ const STAGING = {
       { gen: 'men', n: 4, at: { spot: 'fantail' }, r: 2.5, dress: 'dungarees', hat: 'helmet', from: '06:42:00', steps: [{ hold: [['kneel', 1], ['idle', 1]], until: '06:56:00' }] },
       { gen: 'men', n: 2, name: ['William W. Outerbridge'], at: { spot: 'bridge' }, r: 1.5, dress: [['pyjamas', 1]], from: '06:40:30', steps: [{ hold: 'idle', until: '06:56:00' }] },
     ],
-    camera: { dist: 45, az: 40, el: 12, fov: 30, t: '06:45:00' },
+    camera: { dist: 38, az: 100, el: 10, fov: 30, t: '06:45:00' },
     notes: ['Gun crews of seven at No. 1 (forecastle) and No. 3 (starboard, amidships) guns; crew sizes and exact gun positions on the model are interpolated.'],
   },
   sunday_church_goers: {
@@ -304,7 +304,7 @@ const STAGING = {
   vestal_cassin_young_swims_back: {
     frame: { entity: 'vestal', spot: 'midships' }, radius: 90, window: ['08:01:00', '08:40:00'],
     stage: [{ gen: 'overboard', t: '08:06:07', n: 24, side: 1, back: 0.75, board: 4, names: ['Cassin Young'], nameDress: 'officer_whites', orderUntil: '08:14:00', waverers: 8, oil: 0.85 }],
-    camera: { dist: 60, az: 140, el: 10, fov: 30, t: '08:08:40' },
+    camera: { dist: 75, az: 150, el: 22, fov: 30, t: '08:06:55' },
     notes: ['24 figures stand for "about 100 men blown overboard"; they go over the starboard (channel) side, away from Arizona. Three in four swim back and climb aboard amidships (no ladder is modelled: they climb the plating); Young is first back and orders the men at the rail to their stations until 08:14 (interpolated). His earlier turn at the 3-inch gun and the axes on the mooring lines are not drawn.'],
   },
   hickam_mess_hall_bombed: {
@@ -314,7 +314,7 @@ const STAGING = {
       { gen: 'men', n: 10, at: { anchor: true }, r: 30, dress: ARMY, from: '08:02:30', spread: 240, steps: [{ hold: [['lie_wounded', 3], ['sit_ground', 2]], until: '08:45:00' }] },
       { gen: 'stretcher', parties: 4, a: { anchor: true }, b: { obj: 'hickam_station_hospital', dx: 45, dz: 40 }, rb: 16, from: '08:04:00', spread: 300, until: '08:45:00', dress: 'army_khaki', hat: 'none', casualtyDress: ARMY },
     ],
-    camera: { dist: 90, az: 300, el: 13, fov: 32, t: '08:04:30' },
+    camera: { dist: 90, az: 150, el: 13, fov: 32, t: '08:04:30' },
     notes: ['The bomb is taken at 08:01 inside the recorded 08:00-08:05 span; 46 runners stand for "several hundred"; the "doors and mattresses" are drawn as litters carried to the station hospital lawn (straight line, about 220 m).'],
   },
   hickam_hospital_annie_fox: {
@@ -326,7 +326,7 @@ const STAGING = {
       { gen: 'men', n: 4, at: { anchor: true, dx: 8, dz: 8 }, r: 5, dress: 'civilian_f', from: '08:40:00', spread: 600, steps: [{ hold: [['kneel', 2], ['idle', 1]], until: '10:30:00' }] },
       { gen: 'stretcher', parties: 3, a: { anchor: true, dx: 70, dz: 80 }, b: { anchor: true }, rb: 14, from: '08:03:00', spread: 240, until: '10:20:00', dress: 'army_khaki', hat: 'none', casualtyDress: ARMY },
     ],
-    camera: { dist: 60, az: 60, el: 12, fov: 30, t: '08:30:00' },
+    camera: { dist: 50, az: 130, el: 12, fov: 30, t: '08:30:00' },
     notes: ['The lawn is taken on the side of the station hospital that faces the barracks (interpolated; the building position itself is an estimate). 7 nurses, 10 medics, 22 wounded arriving over an hour and four volunteer wives follow the dossier\'s counts at reduced scale.'],
   },
   tripler_hospital_surgeons_called: {
@@ -338,7 +338,7 @@ const STAGING = {
       { gen: 'men', n: 4, name: ['John J. Moorhead'], at: { anchor: true, dx: -50, dz: 34 }, r: 3, dress: 'civilian_m', from: '09:20:00', spread: 40, steps: [{ go: { anchor: true, dx: 14, dz: -8 }, clip: 'walk', speed: 2 }, { end: true }] },
       { gen: 'men', n: 12, at: { anchor: true, dx: 26, dz: 22 }, r: 9, dress: [['civilian_m', 3], ['civilian_f', 3]], from: '09:40:00', spread: 2400, steps: [{ hold: [['idle', 3], ['stand_ease', 1]], until: '11:30:00' }] },
     ],
-    camera: { dist: 60, az: 200, el: 12, fov: 30, t: '10:00:00' },
+    camera: { dist: 55, az: 140, el: 12, fov: 30, t: '10:00:00' },
     notes: ['Lawn beside the first modelled ward of the 1941 hospital (position estimate, +-600 m). Ten nurses, 18 wounded arriving over 80 minutes, three litter parties from the unloading point (trucks are not drawn), Moorhead and three surgeons arriving on foot at 09:20 and a dozen blood donors from 09:40: all counts and minute timings interpolated.'],
   },
   information_center_tyler: {
@@ -347,7 +347,7 @@ const STAGING = {
       { gen: 'men', n: 1, name: ['Kermit A. Tyler'], at: { anchor: true }, dress: 'army_khaki', hat: 'none', prop: 'desk', face: 200, steady: true, steps: [{ hold: 'sit', until: '07:20:00', face: 200 }, { hold: 'sit_phone', until: '07:22:30', face: 200 }, { hold: 'sit', until: '07:45:00', face: 200 }] },
       { gen: 'men', n: 1, name: ['Joseph P. McDonald'], at: { anchor: true, dx: 5.5, dz: 2.5 }, dress: 'army_khaki', hat: 'none', face: 250, steady: true, steps: [{ hold: 'phone', until: '07:19:20', face: 250 }, { go: { anchor: true, dx: 1.7, dz: 0.9 }, clip: 'walk' }, { hold: 'idle', until: '07:25:00' }, { go: { anchor: true, dx: 5.5, dz: 2.5 }, clip: 'walk' }, { hold: 'idle', until: '07:45:00' }] },
     ],
-    camera: { dist: 9, az: 230, el: 9, fov: 30, t: '07:21:00' },
+    camera: { dist: 9, az: 165, el: 9, fov: 30, t: '07:21:00', focus: { person: 'Kermit A. Tyler' } },
     notes: ['CUTAWAY, not a reconstruction of the room: the Information Center was indoors in a building that is not modelled. Tyler at a table and McDonald at the switchboard are set in the open at the radar system\'s Information Center position so that the 07:20 telephone call can be shown; the plotting table and balcony are not drawn.'],
   },
   prep_flag_morning_colors: { ambient: 'ships', notes: ['Drawn by the ambient ship generator: a colour detail at the stern flagstaff and a jack party at the bow of every US ship larger than a yard craft, bands and Marine guards on the battleships, 07:50 to the alarm.'] },

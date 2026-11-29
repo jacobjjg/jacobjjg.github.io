@@ -139,20 +139,24 @@ What the HUD reads from other systems, all optional: `director` (`state`, `chapt
 ## Performance
 
 Budget: HUD update <= 0.8 ms per frame at 60 fps. Measured in headless Chromium (software GL on a shared 4-core
-machine under load; JS cost is what counts here), full application, 736 registered entities (152 ships, 413 aircraft,
-127 groups, 44 places), 1280 x 720, `stats.system.hud`:
+machine at load 13 - 16; JS cost is what counts here), full application, 736 registered entities (152 ships, 413
+aircraft, 127 groups, 44 places), `stats.system.hud`. "Instant" is the screenshot tool (`manual=1`); "real time" is
+600 - 1200 consecutive updates at 1/60 s with the clock running and the camera gliding.
 
 | | before this round | now |
 |---|---|---|
-| screenshot tool (instant mode: full scan every frame), 07:58 over Battleship Row | 7.7 ms in the frame, 2.4 ms mean of 20 updates | 0.3 - 0.4 ms (2.7 ms on the very first frame of a session: chart and label caches are built) |
-| same, 09:05 | not measured | 0.2 - 0.3 ms |
-| real-time mode, 600 updates at 1/60 s with clock running and camera moving, 07:58 | not measured | mean 0.43, median 0.1, p95 0.6, p99 4.0 ms |
-| same, 09:05 | not measured | mean 0.25, median 0.1, p95 0.7, p99 3.8 ms |
+| instant, 1280 x 720 low, 07:58 over Battleship Row | 7.7 ms in the frame, 2.4 ms mean of 20 updates | 0.2 - 0.6 ms (2.7 ms on the very first frame of a session: chart and label caches are built) |
+| instant, 09:05 | not measured | 0.1 - 0.3 ms |
+| real time, 1280 x 720 low, 07:58 | not measured | mean 0.43 - 0.44, median 0.1 - 0.2, p95 0.6 - 0.9, p99 4.0 - 5.7 ms |
+| real time, 1280 x 720 low, 09:05 | not measured | mean 0.25 (0.71 in a run with one 274 ms stall; 0.09 without the top 1 %), median 0.1, p95 0.3 - 0.7, p99 1.1 - 3.8 ms |
+| real time, 1280 x 720 high, 07:58 / 09:05 | not measured | mean 0.79 (one 106 ms stall included) / 0.28, median 0.2 / 0.1, p95 1.9 / 0.5 ms |
+| real time, 1920 x 1080 medium, 07:45 | not measured | mean 0.62, median 0.2, p95 3.1 ms - measured before the radar range ring was culled and the chart went to 5 Hz |
 | `ui=0` | interface not hidden | 0.1 ms |
 | draw calls / triangles added by the interface | 0 / 0 | 0 / 0 |
 
-The p95 is the 10 Hz chart redraw. The p99 and isolated maxima (10 - 94 ms were seen) were not isolated: the machine
-ran other renders at load 15 during the measurement, and the browser's garbage collector is a candidate.
+The p95 is the chart redraw (5 - 10 Hz). The p99 values and the isolated stalls (10 - 274 ms) could not be attributed:
+the machine was rendering for other tasks during every measurement, and the browser's garbage collector is a candidate.
+The quality tier does not change what the interface does; differences between tiers above are measurement noise.
 
 How it stays cheap:
 - **Labels**: the registry is scanned in slices of 96 entities per frame (a full pass in 8 frames); nothing is scanned
@@ -160,8 +164,9 @@ How it stays cheap:
   labels are projected. DOM nodes are pooled and written with `transform` / `opacity` only, and only when the value changed;
   text widths come from a 2D canvas (`measureText`), never from layout.
 - **Minimap**: static chart cached per scale and size; moored ships cached in a layer rebuilt every 30 sim-seconds;
-  live layer (ships that can move, 39 air units instead of 413 aircraft, radar, camera wedge) redrawn at <= 10 Hz and
-  not at all while nothing moved.
+  live layer (ships that can move, 39 air units instead of 413 aircraft, radar, camera wedge) redrawn at 5 Hz (10 Hz
+  while the camera turns or time runs faster than 5x) and not at all while nothing moved. The radar range ring is
+  drawn only where it crosses the chart.
 - **Ticker** 5 Hz, binary search. **Info panel** live block 4 Hz; key moments computed once per selection
   (a 30 s scan of a ship's morning: about 900 `state()` calls, 1 - 2 ms once).
 - Bars: one `transform` per frame for the scrubber; the impact histogram is drawn once per plan / width.
@@ -178,6 +183,7 @@ node tools/shot.mjs ... --t 08:07 --eval "app.getSystem('hud').select('arizona')
 node tools/shot.mjs ... --eval "app.getSystem('hud').map.setBig(true)"                    # expanded chart
 node tools/shot.mjs --sys hud,controls --scene dev/scenes/ui_demo.js --t 07:58 --look arizona,900,160,12   # fixture, 2 s
 node --import ./tools/node-three.mjs tools/uiq-check.mjs                                   # names, titles, key moments, ticker (node, no browser)
+node tools/uiq-boot.mjs --out DIR                                                          # production boot path: loader -> title -> explore -> H -> film -> end card
 ```
 `tools/uiq-check.mjs` asserts: every vignette has a hand-written title and no displayed name looks like an id or
 carries a reporting name; every bookmark target exists; the label model's static description covers every entity kind;

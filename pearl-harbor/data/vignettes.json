@@ -457,9 +457,9 @@
     }
    ],
    "camera": {
-    "dist": 120,
-    "az": 30,
-    "el": 10,
+    "dist": 110,
+    "az": 150,
+    "el": 8,
     "fov": 30,
     "t": "06:05:00"
    },
@@ -625,9 +625,9 @@
     }
    ],
    "camera": {
-    "dist": 45,
-    "az": 40,
-    "el": 12,
+    "dist": 38,
+    "az": 100,
+    "el": 10,
     "fov": 30,
     "t": "06:45:00"
    },
@@ -874,10 +874,13 @@
    ],
    "camera": {
     "dist": 9,
-    "az": 230,
+    "az": 165,
     "el": 9,
     "fov": 30,
-    "t": "07:21:00"
+    "t": "07:21:00",
+    "focus": {
+     "person": "Kermit A. Tyler"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -1152,9 +1155,9 @@
     }
    ],
    "camera": {
-    "dist": 160,
+    "dist": 110,
     "az": 150,
-    "el": 14,
+    "el": 12,
     "fov": 32,
     "t": "07:52:00"
    },
@@ -1547,11 +1550,14 @@
     }
    ],
    "camera": {
-    "dist": 200,
-    "az": 200,
-    "el": 10,
+    "dist": 45,
+    "az": 150,
+    "el": 9,
     "fov": 30,
-    "t": "07:44:00"
+    "t": "07:44:00",
+    "focus": {
+     "boat": 0
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -1723,9 +1729,9 @@
     }
    ],
    "camera": {
-    "dist": 200,
-    "az": 330,
-    "el": 14,
+    "dist": 120,
+    "az": 150,
+    "el": 12,
     "fov": 32,
     "t": "07:57:30"
    },
@@ -2256,11 +2262,13 @@
     {
      "gen": "gun",
      "at": {
-      "spot": "bridge",
-      "dx": -4,
-      "dz": 5
+      "local": [
+       -5.6,
+       14.9,
+       -28.5
+      ]
      },
-     "face": 250,
+     "face": 265,
      "crew": 1,
      "name": [
       "Leslie V. Short"
@@ -2273,16 +2281,19 @@
     }
    ],
    "camera": {
-    "dist": 28,
-    "az": 220,
-    "el": 16,
+    "dist": 18,
+    "az": 140,
+    "el": 22,
     "fov": 28,
-    "t": "07:57:00"
+    "t": "07:57:00",
+    "focus": {
+     "person": "Leslie V. Short"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "\"A topside machine-gun station\" is placed on the port side abaft the bridge (toward the Southeast Loch torpedo track)."
+    "\"A topside machine-gun station\" is placed on the port platform beside the foremast, below the bridge (toward the Southeast Loch torpedo track)."
    ],
    "fallback": {
     "x": 684.5,
@@ -2370,9 +2381,9 @@
     }
    ],
    "camera": {
-    "dist": 150,
-    "az": 320,
-    "el": 14,
+    "dist": 170,
+    "az": 215,
+    "el": 10,
     "fov": 32,
     "t": "08:06:00"
    },
@@ -2643,9 +2654,9 @@
     }
    ],
    "camera": {
-    "dist": 130,
+    "dist": 90,
     "az": 200,
-    "el": 12,
+    "el": 9,
     "fov": 32,
     "t": "08:11:00"
    },
@@ -3443,8 +3454,8 @@
     }
    ],
    "camera": {
-    "dist": 90,
-    "az": 300,
+    "dist": 60,
+    "az": 100,
     "el": 10,
     "fov": 30,
     "t": "08:12:00"
@@ -3535,11 +3546,11 @@
     }
    ],
    "camera": {
-    "dist": 60,
-    "az": 140,
-    "el": 10,
+    "dist": 75,
+    "az": 150,
+    "el": 22,
     "fov": 30,
-    "t": "08:08:40"
+    "t": "08:06:55"
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -3653,20 +3664,20 @@
      "gen": "carry",
      "a": {
       "spot": "bridge",
-      "dx": 3.5,
-      "dz": -1
+      "dx": 2.4,
+      "dz": 1.5
      },
      "b": {
       "spot": "bridge",
-      "dx": 2.2,
-      "dz": 5.5
+      "dx": -2.6,
+      "dz": -4.2
      },
      "lift": "08:10:20",
      "from": "08:09:35",
      "arriveFrom": {
       "spot": "bridge",
-      "dx": -2,
-      "dz": 6
+      "dx": -4.5,
+      "dz": -5.5
      },
      "casualty": {
       "name": "Mervyn S. Bennion",
@@ -3711,12 +3722,13 @@
      "steps": [
       {
        "hold": "kneel",
-       "until": "08:10:55"
+       "until": "08:10:56"
       },
       {
        "go": {
         "spot": "bridge",
-        "dz": 2
+        "dx": -4.5,
+        "dz": -5.5
        },
        "clip": "run"
       },
@@ -3730,10 +3742,10 @@
      "n": 4,
      "at": {
       "spot": "bridge",
-      "dx": 2.5,
-      "dz": 0.5
+      "dx": 1.2,
+      "dz": 0.4
      },
-     "r": 2.2,
+     "r": 2,
      "dress": [
       [
        "officer_whites",
@@ -3759,10 +3771,10 @@
       {
        "go": {
         "spot": "bridge",
-        "dx": 2.6,
-        "dz": 6.5
+        "dx": -1.6,
+        "dz": -3.2
        },
-       "r": 2,
+       "r": 1.6,
        "clip": "walk"
       },
       {
@@ -3782,16 +3794,19 @@
     }
    ],
    "camera": {
-    "dist": 24,
-    "az": 100,
-    "el": 18,
+    "dist": 17,
+    "az": 215,
+    "el": 28,
     "fov": 28,
-    "t": "08:10:22"
+    "t": "08:10:22",
+    "focus": {
+     "person": "Mervyn S. Bennion"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "Bennion falls at 08:08 (research); at 08:10:20 (interpolated) Miller and Lt Cdr White carry him on a litter about 6 m aft to a sheltered spot abaft the conning tower, then go to the machine guns (their own vignette picks them up at 08:11). The later move up to the navigation bridge is not drawn. No wound is shown."
+    "Bennion falls at 08:08 (research); at 08:10:20 (interpolated) Miller and Lt Cdr White carry him on a litter about 8 m across the open bridge platform to its sheltered port forward corner, then go to the machine guns (their own vignette picks them up at 08:11). The later move up to the navigation bridge is not drawn. No wound is shown."
    ],
    "fallback": {
     "x": 871.2,
@@ -3879,9 +3894,11 @@
     {
      "gen": "gun",
      "at": {
-      "spot": "bridge",
-      "dx": -3.2,
-      "dz": 7
+      "local": [
+       -3.2,
+       10.1,
+       -21.5
+      ]
      },
      "face": 270,
      "crew": 2,
@@ -3895,8 +3912,11 @@
      ],
      "dress": "navy_whites",
      "arriveFrom": {
-      "spot": "bridge",
-      "dz": 2
+      "local": [
+       -1.5,
+       10.1,
+       -17
+      ]
      },
      "from": "08:11:00",
      "fire": "08:12:00",
@@ -3904,8 +3924,11 @@
      "steps": [
       {
        "go": {
-        "spot": "bridge",
-        "dz": 1
+        "local": [
+         -1.5,
+         10.1,
+         -17
+        ]
        },
        "clip": "run"
       },
@@ -3921,19 +3944,27 @@
     {
      "gen": "gun",
      "at": {
-      "spot": "bridge",
-      "dx": 3.2,
-      "dz": 7
+      "local": [
+       2.6,
+       10.1,
+       -21.5
+      ]
      },
      "face": 90,
      "crew": 1,
      "name": [
-      "Frederic White"
+      "Frederic H. White"
+     ],
+     "skin": [
+      0.25
      ],
      "dress": "navy_khaki",
      "arriveFrom": {
-      "spot": "bridge",
-      "dz": 2
+      "local": [
+       1,
+       10.1,
+       -17
+      ]
      },
      "from": "08:11:00",
      "fire": "08:12:00",
@@ -3941,8 +3972,11 @@
      "steps": [
       {
        "go": {
-        "spot": "bridge",
-        "dz": 1
+        "local": [
+         1,
+         10.1,
+         -17
+        ]
        },
        "clip": "run"
       },
@@ -3953,16 +3987,19 @@
     }
    ],
    "camera": {
-    "dist": 22,
-    "az": 250,
-    "el": 16,
+    "dist": 17,
+    "az": 150,
+    "el": 22,
     "fov": 28,
-    "t": "08:15:00"
+    "t": "08:15:00",
+    "focus": {
+     "person": "Doris Miller"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
    "notes": [
-    "Gun positions \"just aft of the conning tower\" placed 7 m abaft the bridge anchor, one each side; firing 08:12-08:27 (about 15 minutes, start time interpolated)."
+    "Gun positions \"just aft of the conning tower\" placed on the superstructure deck abaft the foremast, one each side (the model carries no .50-calibre mounts of its own; the pedestal guns are drawn by the people system); firing 08:12-08:27 (about 15 minutes, start time interpolated)."
    ],
    "fallback": {
     "x": 871.2,
@@ -4235,8 +4272,8 @@
     }
    ],
    "camera": {
-    "dist": 80,
-    "az": 300,
+    "dist": 70,
+    "az": 120,
     "el": 16,
     "fov": 30,
     "t": "08:30:00"
@@ -4481,8 +4518,8 @@
     }
    ],
    "camera": {
-    "dist": 70,
-    "az": 250,
+    "dist": 60,
+    "az": 140,
     "el": 12,
     "fov": 30,
     "t": "08:35:00"
@@ -4937,11 +4974,14 @@
     }
    ],
    "camera": {
-    "dist": 90,
-    "az": 240,
-    "el": 10,
+    "dist": 45,
+    "az": 150,
+    "el": 9,
     "fov": 30,
-    "t": "08:08:00"
+    "t": "08:08:00",
+    "focus": {
+     "boat": 0
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -5275,11 +5315,14 @@
     }
    ],
    "camera": {
-    "dist": 150,
+    "dist": 45,
     "az": 140,
     "el": 9,
     "fov": 30,
-    "t": "08:30:00"
+    "t": "08:24:00",
+    "focus": {
+     "boat": 0
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -6012,7 +6055,7 @@
     }
    ],
    "camera": {
-    "dist": 100,
+    "dist": 70,
     "az": 160,
     "el": 12,
     "fov": 32,
@@ -6207,8 +6250,8 @@
     }
    ],
    "camera": {
-    "dist": 80,
-    "az": 210,
+    "dist": 55,
+    "az": 150,
     "el": 12,
     "fov": 30,
     "t": "08:40:00"
@@ -6357,11 +6400,14 @@
     }
    ],
    "camera": {
-    "dist": 22,
+    "dist": 16,
     "az": 80,
     "el": 8,
     "fov": 30,
-    "t": "07:58:00"
+    "t": "07:58:00",
+    "focus": {
+     "person": "Husband E. Kimmel"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -6678,9 +6724,9 @@
     }
    ],
    "camera": {
-    "dist": 220,
-    "az": 30,
-    "el": 14,
+    "dist": 140,
+    "az": 120,
+    "el": 12,
     "fov": 32,
     "t": "07:58:00"
    },
@@ -6889,7 +6935,7 @@
    ],
    "camera": {
     "dist": 90,
-    "az": 300,
+    "az": 150,
     "el": 13,
     "fov": 32,
     "t": "08:04:30"
@@ -7099,9 +7145,9 @@
     }
    ],
    "camera": {
-    "dist": 120,
-    "az": 250,
-    "el": 14,
+    "dist": 80,
+    "az": 140,
+    "el": 12,
     "fov": 32,
     "t": "08:06:00"
    },
@@ -7400,9 +7446,9 @@
     }
    ],
    "camera": {
-    "dist": 110,
-    "az": 300,
-    "el": 14,
+    "dist": 70,
+    "az": 130,
+    "el": 12,
     "fov": 32,
     "t": "09:00:00"
    },
@@ -7873,8 +7919,8 @@
     }
    ],
    "camera": {
-    "dist": 60,
-    "az": 60,
+    "dist": 50,
+    "az": 130,
     "el": 12,
     "fov": 30,
     "t": "08:30:00"
@@ -8065,11 +8111,11 @@
     }
    ],
    "camera": {
-    "dist": 140,
-    "az": 200,
-    "el": 14,
+    "dist": 90,
+    "az": 140,
+    "el": 12,
     "fov": 32,
-    "t": "07:52:30"
+    "t": "08:04:00"
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -8236,11 +8282,14 @@
     }
    ],
    "camera": {
-    "dist": 60,
+    "dist": 28,
     "az": 140,
-    "el": 10,
+    "el": 9,
     "fov": 30,
-    "t": "08:23:00"
+    "t": "08:22:12",
+    "focus": {
+     "person": "George S. Welch"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -8579,11 +8628,14 @@
     }
    ],
    "camera": {
-    "dist": 30,
-    "az": 200,
-    "el": 10,
+    "dist": 14,
+    "az": 80,
+    "el": 8,
     "fov": 28,
-    "t": "08:20:00"
+    "t": "08:20:00",
+    "focus": {
+     "person": "John W. Finn"
+    }
    },
    "staged": true,
    "basis": "research (who, where, what) + interpolated staging window, counts and positions",
@@ -8766,9 +8818,9 @@
     }
    ],
    "camera": {
-    "dist": 150,
+    "dist": 90,
     "az": 120,
-    "el": 12,
+    "el": 11,
     "fov": 32,
     "t": "08:02:00"
    },
@@ -10139,8 +10191,8 @@
     }
    ],
    "camera": {
-    "dist": 60,
-    "az": 200,
+    "dist": 55,
+    "az": 140,
     "el": 12,
     "fov": 30,
     "t": "10:00:00"

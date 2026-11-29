@@ -89,6 +89,28 @@ ground and the roads off (A / B).
   `SMIN` / `SMAX` and widths (`inferStreets`), `ROAD_WIDTH`, the Douglas-Peucker tolerance and minimum piece length of roads.
 - `groundshader.js`: ladder base tile (2.5 m) and ratio (6), material colours, slab size (7.62 m), town block / lot sizes.
 
+## Performance (measured, headless software GL on the shared 4-core machine)
+
+| | before | after |
+| --- | --- | --- |
+| own texture lookups per fragment | 6 (colour, baked normal, class, built-up, zones, mountain shadow) | 7 always (colour, baked normal, built-up, zones, mountain shadow, detail x 2) + 1 road-grid probe on land within 16 km + 1 inside a base patch; + up to 7 more in a grid cell that holds roads (typically 2-4), + 1 on steep slopes |
+| hash-noise evaluations per fragment | about 16 everywhere | 0 on natural ground, 1-3 where the 1941 repaint applies |
+| draw calls / triangles, whole application, medium (Navy Yard eye level; Hickam 150 m; Ford Island 150 m; island from 30 km) | 345 / 1,008 k; 197 / 645 k; 252 / 873 k; 302 / 516 k | 343 / 982 k; 193 / 636 k; 249 / 865 k; 299 / 508 k (the terrain's tiles are unchanged; the installations decals are no longer drawn) |
+| `update()` CPU | 0-0.2 ms | 0-0.2 ms |
+| GPU textures | - | + mask atlas 3248 x 1840 RGBA8 with mips 31.9 MB, + road grid 320 x 2048 RGBA32F 10.0 MB, + detail 0.35 MB; - the two class-id textures (9.4 MB, now CPU only): net + 32.8 MB |
+| init | 1.2 s in a full session | main-thread work about 0.5 s under load (normals 160-190, shadow 75-110, tiles 40-50, built masks 20-65, 1941 ground about 190 = layout 46 + rasterising 24 + grid and detail 117 ms); measured totals 0.57 s (4-system session, quieter machine), 1.09 s (final full-application session: normals 138, shadow 60, tiles 23, built masks 20, 1941 ground 92, waiting for loads 851 ms) and 1.2-2.6 s (sessions run while three other headless sessions were rendering, load average 13-14 on 4 cores) |
+
+The spread in the init totals is not the terrain's own work: timed in isolation, the first `fetch` of a class PNG from the
+test tool's local server took 1.5 s on the loaded machine and 11 ms when repeated (inflate 33 ms, `createImageBitmap` 36 ms,
+`getImageData` 40 ms). The 1.5 s budget is therefore met by the system's own work, but could not be demonstrated end to end
+under those conditions.
+
+`init()` starts every image / JSON load first and bakes normals, the mountain shadow and the tile geometry while they arrive;
+the class PNGs are decoded without a canvas (`decodeGrayPNG`: native inflate + scan-line filters, canvas fallback)
+(`stats.initMs`: `normals, shadow, tiles, waited, builtAndMaterials, classDecode, classRead, classCopy, total`; `stats.ground`:
+`jsonMs, layoutMs, rasterMs, texMs, atlas, patches, shapes, streets, roads, roadSegments, gpuMB`).
+Not measured: frame time on a real GPU (the shader was only run on SwiftShader).
+
 ## Checks
 
 ```

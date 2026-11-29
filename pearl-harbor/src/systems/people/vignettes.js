@@ -83,8 +83,8 @@ export async function createPopulation(app, o = {}) {
     const E = C.E, D = C.deck, dx = (spec && spec.dx) || 0, dz = (spec && spec.dz) || 0;
     const world = (x, z) => ({ f: 0, p: C.isWater(x, z) ? [x, 0, z] : [x, C.ground(x, z), z] });
     if (typeof spec === 'string') spec = E ? { spot: spec } : { obj: spec };
-    if (spec.spot && E) return { f: 1, p: D.spot(spec.spot, dx, dz) };
-    if (spec.local && E && !spec.ship) return spec.world ? world(...(() => { const v = E.localToWorld(tRef, spec.local, V3()); return [v.x, v.z]; })()) : { f: 1, p: spec.local.slice() };
+    if (spec.spot && E) return { f: 1, p: onDeck(C, D.spot(spec.spot, dx, dz)) };
+    if (spec.local && E && !spec.ship) return spec.world ? world(...(() => { const v = E.localToWorld(tRef, spec.local, V3()); return [v.x, v.z]; })()) : { f: 1, p: spec.snap === false ? spec.local.slice() : onDeck(C, spec.local) };
     if (spec.hull != null && E) { // a dry spot on the upturned bottom
       const P = listProfile(E, Vg.t0 - 3600, Vg.t0), high = -(P.side || 1), hb = E.beam / 2, dr = E.draught || 8, z = spec.hull * E.length;
       let x = high * hb * 0.9; for (let k = 0; k < 12; k++) { const c = high * hb * (0.9 - 0.05 * k); if (E.localToWorld(Vg.t0, [c, -dr, z], V3()).y > 0.4) { x = c; if (k > 2) break; } }
@@ -98,9 +98,25 @@ export async function createPopulation(app, o = {}) {
     if (spec.world) return world(spec.world[0] + dx, spec.world[1] + dz);
     return world(Vg.anchor[0] + dx, Vg.anchor[1] + dz);     // { anchor: true } / { ll: true }
   }
+  /** the deck rectangle a ship-frame point belongs to (same choice as deck.yAt with the point's own height as the hint) */
+  function levelRect(C, p) {
+    let best = null, bd = 1e9;
+    for (const r of C.deck.all) { const ex = Math.max(r.xMin - p[0], 0, p[0] - r.xMax), ez = Math.max(r.zMin - p[2], 0, p[2] - r.zMax), d = Math.hypot(ex, ez) * 3 + Math.abs(r.y - p[1]); if (d < bd) { bd = d; best = r; } }
+    return best;
+  }
+  /** snap a ship-frame point onto the deck or platform it is meant for (bridge wings, gun platforms): nobody stands in the air or in a bulkhead */
+  function onDeck(C, p) {
+    if (!C.deck || !C.deck.all.length || p[1] < C.deck.mainY - 4) return p.slice();
+    const r = levelRect(C, p), mx = Math.min(0.35, (r.xMax - r.xMin) / 2), mz = Math.min(0.35, (r.zMax - r.zMin) / 2);
+    return [Math.max(r.xMin + mx, Math.min(r.xMax - mx, p[0])), r.y, Math.max(r.zMin + mz, Math.min(r.zMax - mz, p[2]))];
+  }
   /** a point within r of an anchor (on deck / dry land, outside buildings) */
   function near(C, a, r) {
     if (!r) return a.p.slice();
+    if (a.f === 1 && C.deck && a.p[1] >= C.deck.mainY - 4) {
+      const R = levelRect(C, a.p);
+      if (R && !C.deck.rects.includes(R)) { const an = C.rnd() * 6.283, d = Math.sqrt(C.rnd()) * r; return onDeck(C, [Math.max(R.xMin, Math.min(R.xMax, a.p[0] + Math.cos(an) * d)), R.y, Math.max(R.zMin, Math.min(R.zMax, a.p[2] + Math.sin(an) * d))]); }   // a platform above the weather deck: stay on it
+    }
     if (a.f === 1) {
       for (let k = 0; k < 12; k++) { const an = C.rnd() * 6.283, d = Math.sqrt(C.rnd()) * r, x = a.p[0] + Math.cos(an) * d, z = a.p[2] + Math.sin(an) * d; if (C.deck.contains(x, z, -0.3)) return [x, C.deck.yAt(x, z, a.p[1]), z]; }
       return a.p[1] < C.deck.mainY - 3 ? [a.p[0] + (C.rnd() - 0.5), a.p[1], a.p[2] + (C.rnd() - 0.5)] : C.deck.clamp(a.p[0] + (C.rnd() - 0.5), a.p[2] + (C.rnd() - 0.5));
@@ -180,7 +196,7 @@ export async function createPopulation(app, o = {}) {
       const fx = Math.sin(face * DEG), fz = -Math.cos(face * DEG), n = d.crew || 1;
       for (let k = 0; k < n; k++) {
         const ang = (k - (n - 1) / 2) * 0.9, off = k === 0 ? [0, 0] : [-fx * (1.1 + 0.35 * (k % 2)) + fz * (k % 2 ? 1 : -1) * (0.8 + 0.4 * Math.floor(k / 2)), -fz * (1.1 + 0.35 * (k % 2)) - fx * (k % 2 ? 1 : -1) * (0.8 + 0.4 * Math.floor(k / 2))];
-        let post = [a.p[0] + off[0], a.p[1], a.p[2] + off[1]]; if (a.f === 0) post[1] = C.ground(post[0], post[2]); else if (C.deck && a.f === 1) post[1] = C.deck.yAt(post[0], post[2], a.p[1]);
+        let post = [a.p[0] + off[0], a.p[1], a.p[2] + off[1]]; if (a.f === 0) post[1] = C.ground(post[0], post[2]); else if (C.deck && a.f === 1) post = onDeck(C, post);
         const from = d.arriveFrom ? resolve(d.arriveFrom, C, Vg, t0) : null, start = from && from.f === a.f ? near(C, from, 2) : post;
         const tl = C.man({ t: t0 + (from ? C.rnd() * 6 : 0), pos: start, frame: a.f, dress: dressOfD(C, d.dress), hat: d.hat, face, steady: d.steady !== false, name: d.name ? d.name[k] : null, ...(d.skin ? { skin: d.skin[k], scale: 1 } : {}) });
         if (d.sitUntil) tl.hold('sit_ground', tOf(d.sitUntil), face + 180);
@@ -286,7 +302,7 @@ export async function createPopulation(app, o = {}) {
         if (!C.isWater(w.x, w.z)) { tl.wait('collapse_back', 1.15); tl.wait('lie_dead', 30 + C.rnd() * 40); tl.wait('kneel', 3); tl.hold('idle', Vg.t1); continue; }
         tl.go('fall', [w.x, 0, w.z], { frame: 0, dur: 1.5 + C.rnd() * 0.5, arc: 2.2 + C.rnd() * 1.5, len: 6 });
         tl.oilAt(tl.t, d.oil || 0.8);
-        tl.wait('tread', named ? 8 : 10 + C.rnd() * 50);
+        tl.wait('tread', named ? 22 : 20 + C.rnd() * 80);
         if (!named && C.rnd() > (d.back != null ? d.back : 0.75)) { swimAshore(C, tl, { until: Vg.t1, toward: Vg.toward }); continue; }
         const zb = (d.board || 0) + (named ? 0 : (C.rnd() - 0.5) * (d.boardSpread || 12)), s0 = E.localToWorld(tB + 60, [side * (hb + 0.35), 0, zb], V3()), ex = side * (D.edgeX(zb, side) - 0.4), ey = D.yAt(ex, zb);
         tl.go('swim', [s0.x, 0, s0.z], { speed: named ? 1.0 : 0.7 + 0.3 * C.rnd() });

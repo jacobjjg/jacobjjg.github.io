@@ -8,7 +8,7 @@ import { DEG } from '../../core/geo.js';
 import { T } from '../../core/timeutil.js';
 import { createCrowd } from './crowd.js';
 import { createPopulation } from './vignettes.js';
-import { evalPerson, makeOut, deckOf, DRESS, HAT, PROP, dressOf } from './behaviours.js';
+import { evalPerson, makeOut, deckOf, frameFromBoat, makeFrame, DRESS, HAT, PROP, dressOf } from './behaviours.js';
 import * as behaviours from './behaviours.js';
 import { CLIPS, clipId } from './crowd_clips.js';
 
@@ -35,7 +35,7 @@ export default {
       const G = v.group, t0 = T(v.t0), t1 = v.t1 ? T(v.t1) : t0 + 1800, a = v.anchor;
       const h0 = a ? app.height.at(a.x, a.z) : 0, fixed = a ? new THREE.Vector3(a.x, (Number.isFinite(h0) ? Math.max(0, h0) : 0) + 1.2, a.z) : new THREE.Vector3();
       app.registry.add({ id: v.entityId, kind: 'group', side: v.research && /akagi|kido|fuchida|iida|sakamaki|niihau/.test(v.id) ? 'jp' : 'us', name: v.title, radius: G ? Math.min(G.radius, 80) : 30,
-        getPosition: (t, out = new THREE.Vector3()) => (G ? G.getCenter(Math.max(t0, Math.min(t1, t)), out) : out.copy(fixed)), isActive: (t) => t >= t0 && t <= t1,
+        getPosition: (t, out = new THREE.Vector3()) => { const tt = Math.max(t0, Math.min(t1, t)); return (G && v.camera && v.camera.focus && this._focus(v, G, tt, out)) || (G ? G.getCenter(tt, out) : out.copy(fixed)); }, isActive: (t) => t >= t0 && t <= t1,
         info: { vignette: v.id, staged: !!G, confidence: v.research.confidence, posConfidence: v.research.posConfidence, count: v.research.count, text: (v.research.actions || [])[0] || '', camera: v.camera || null } });
     }
     // one entity per NAMED person of the staged vignettes (kind 'person', id person_<name>), so that the director can frame and
@@ -73,6 +73,13 @@ export default {
     return G;
   },
   getGroup(id) { return this.pop.byId.get(id) || null; },
+  /** the subject of a vignette (camera.focus: { person: name } | { boat: index }) at sim time t, or null: what its entity reports as its position */
+  _focus(v, G, t, out) {
+    const f = v.camera.focus;
+    if (f.person) return this.personPosition(f.person, t, out);
+    if (f.boat != null) { if (!G.built) this.pop.ensureBuilt(G); const b = G.boats[f.boat]; if (!b) return null; const F = frameFromBoat(this._bf || (this._bf = makeFrame()), b, t); return out.set(F.ox, 1.0, F.oz); }
+    return null;
+  },
   /** [{ id: 'person_doris_miller', name, vignettes: [ids] }] - the named people (each is also a registry entity of kind 'person') */
   listPeople() { return [...this.persons.values()].map((P) => ({ id: P.id, name: P.name, vignettes: P.vignettes.slice() })); },
   /** global position of a named person (entity id or name) at sim time t: chest height; null while he is not on stage. Pure function of t. */

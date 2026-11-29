@@ -5,8 +5,9 @@
 // app.height.at(), so the mesh agrees with what every other system uses for placement.  The sea floor is
 // drawn too: reefs and shallows show through the ocean system's transparent shallow water.
 // Shading: MeshStandardMaterial (sun shadow map, environment, log depth, global fog for free) with a baked
-// world-space normal map, satellite albedo plus procedural close-range detail, and a CPU-baked mountain
-// shadow map for the low morning sun (re-baked when the sun has moved).
+// world-space normal map, satellite albedo, the near-field ground and 1941 surfaces of groundshader.js, and a
+// CPU-baked mountain shadow map for the low morning sun (re-baked when the sun has moved).
+// The terrain paints aprons / runways itself and hides the installations system's draped decals (see README).
 //
 // API: getClassAt(x, z) -> land class 0..7 (see assets/geo/terrain_meta.json), getColorTexture(name),
 //      sunShadowAt(x, z) -> 0..1, surfaceAt(x, z), roads, ground (the 1941 ground plan + its textures), stats.
@@ -33,6 +34,44 @@ async function loadImageData(url, prof = {}) {
   bmp.close?.();
   prof.classDecode = (prof.classDecode || 0) + t1 - t0; prof.classRead = (prof.classRead || 0) + performance.now() - t1;
   return d;
+}
+
+/**
+ * 8-bit greyscale PNG -> { data: Uint8Array, w, h } without a canvas: inflate the IDAT stream natively and undo the
+ * scan-line filters here.  (createImageBitmap + getImageData takes about a second per class raster on a busy machine.)
+ */
+async function decodeGrayPNG(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const buf = new Uint8Array(await res.arrayBuffer()), dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let p = 8, w = 0, h = 0, depth = 0, ctype = -1, interlace = 0;
+  const idat = [];
+  while (p + 12 <= buf.length) {
+    const len = dv.getUint32(p), type = String.fromCharCode(buf[p + 4], buf[p + 5], buf[p + 6], buf[p + 7]);
+    if (type === 'IHDR') { w = dv.getUint32(p + 8); h = dv.getUint32(p + 12); depth = buf[p + 16]; ctype = buf[p + 17]; interlace = buf[p + 20]; }
+    else if (type === 'IDAT') idat.push(buf.subarray(p + 8, p + 8 + len));
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  if (depth !== 8 || ctype !== 0 || interlace !== 0 || typeof DecompressionStream === 'undefined') throw new Error('not a plain 8-bit greyscale PNG');
+  const raw = new Uint8Array(await new Response(new Blob(idat).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  if (raw.length !== (w + 1) * h) throw new Error('unexpected PNG data length');
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (w + 1)], ro = y * (w + 1) + 1, o = y * w, po = o - w;
+    if (f === 0 || (f === 2 && y === 0)) out.set(raw.subarray(ro, ro + w), o);
+    else if (f === 1) { let a = 0; for (let x = 0; x < w; x++) { a = (raw[ro + x] + a) & 255; out[o + x] = a; } }
+    else if (f === 2) { for (let x = 0; x < w; x++) out[o + x] = (raw[ro + x] + out[po + x]) & 255; }
+    else if (f === 3) { let a = 0; for (let x = 0; x < w; x++) { const b = y ? out[po + x] : 0; a = (raw[ro + x] + ((a + b) >> 1)) & 255; out[o + x] = a; } }
+    else if (f === 4) {
+      let a = 0, c = 0;
+      for (let x = 0; x < w; x++) {
+        const b = y ? out[po + x] : 0, pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
+        a = (raw[ro + x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255; out[o + x] = a; c = b;
+      }
+    } else throw new Error('bad PNG filter');
+  }
+  return { data: out, w, h };
 }
 
 function loadColor(app, file, fallbackRGB) {
@@ -138,6 +177,7 @@ const terrain = {
     // land-class rasters: kept on the CPU (getClassAt, regions.*.cls) and reduced to a filtered built-up mask for the shader
     const classTex = async (file) => {
       let data, cw = 2, ch = 2;
+      try { const tp = performance.now(); const r = await decodeGrayPNG(app.asset('assets/geo/' + file)); prof.classDecode += performance.now() - tp; return r; } catch (e) { /* fall back to the canvas path */ }
       try { const d = await loadImageData(app.asset('assets/geo/' + file), prof); const tc = performance.now(); cw = d.width; ch = d.height; data = new Uint8Array(cw * ch); for (let i = 0; i < cw * ch; i++) data[i] = d.data[i * 4]; prof.classCopy += performance.now() - tc; }
       catch (e) { cw = 2; ch = 2; data = new Uint8Array([4, 4, 4, 4]); }
       return { data, w: cw, h: ch };

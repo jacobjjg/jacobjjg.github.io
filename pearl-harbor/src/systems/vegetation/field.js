@@ -632,7 +632,7 @@ export function createField(env) {
           // woods inside a base or a town: close-set trees (their crowns close the canopy), thinner where the base was new
           if (P.mode !== 'town') { if (cls === 3 && u < 0.2 * P.age * P.age) put(x, z, pick(P.tbl, hash(gi, gj, 16)), u, { far: 240 + r1 * 180, tint: true, rho: 9000, nearK: 10, age: P.age }); continue; }
           if (cls === 3) { if (u < 0.2) put(x, z, pick(s ? P.tbl : T.townWet, hash(gi, gj, 16)), u, { far: 240 + r1 * 180, tint: true, rho: 9000, nearK: 10 }); }
-          else if (cls === 6 && u < 0.022) put(x, z, r1 < 0.16 ? K.BANANA : K.SHRUB, u, { far: 150 + r1 * 170, pad: 1.2 });
+          else if (cls === 6 && u < 0.016) put(x, z, r1 < 0.12 && !s ? K.BANANA : K.SHRUB, u, { far: 150 + r1 * 170, pad: 1.2 });   // bananas in the suburbs and country towns, not downtown
           else if (cls === 4 && u < 0.008) put(x, z, K.SCRUB, u, { far: 150 + r1 * 150 });
           continue;
         }

@@ -255,7 +255,7 @@ export function buildGround41({ ins, geoData, height, toWorld }) {
     if (cx + p.pw + GUT > ATLAS_MAX_W && cx > GUT) { cx = GUT; cy += rowH + GUT; rowH = 0; }
     p.px = cx; p.py = cy; cx += p.pw + GUT; rowH = Math.max(rowH, p.ph); atlasW = Math.max(atlasW, cx);
   }
-  const atlas = { w: Math.min(ATLAS_MAX_W, Math.ceil(atlasW / 4) * 4), h: Math.ceil((cy + rowH + GUT) / 4) * 4, mpp: MASK_MPP, gutter: GUT };
+  const atlas = { w: Math.max(4, Math.min(ATLAS_MAX_W, Math.ceil(atlasW / 4) * 4)), h: Math.max(4, Math.ceil((cy + rowH + GUT) / 4) * 4), mpp: MASK_MPP, gutter: GUT };   // 4 x 4 when there is no layout
 
   // base footprints (zone mask) and slab-joint headings
   const hulls = [], joints = [];
