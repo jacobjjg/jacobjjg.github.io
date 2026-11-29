@@ -14,7 +14,8 @@ line from here when `manifest.json` lists it and falls back to the browser's spe
 
 ## Voice
 
-- **Christian - Warm Documentary Narrator**, voice id `KMLpM4tgKxYUlv81Ue0p` (ElevenLabs voice library; American, low baritone,
+- **Chuck Miller - Deep, Raspy, American**, voice id `HIGUfNOdjuWQwwapnTRW` - chosen by the user from the second audition round (clip A, as recorded, no pitch shift).
+- First audition, not used: **Christian - Warm Documentary Narrator**, voice id `KMLpM4tgKxYUlv81Ue0p` (ElevenLabs voice library; American, low baritone,
   measured, warm without theatre). Runner-up, should it not please: Michael - Deep Documentary Narrator, `ZuYe1w4DF55rHtH80pN1`.
 - Model **`eleven_v4`**, one take per line (`generations_count: 1` - the tool's own default is 2 and would double the cost),
   no voice settings (the model's defaults; `stability` 0.7 or more is the lever if lines differ too much from one another).

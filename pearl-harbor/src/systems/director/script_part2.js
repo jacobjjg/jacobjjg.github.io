@@ -149,13 +149,13 @@ const row = chapter('row', [
   },
   {
     id: 'br_az_high', dur: 12.5, sim: ['08:06:30', '08:07:40'], music: 'elegy',
-    rig: orbit({ entity: 'arizona', offset: [0, 60, 0] }, [1900, 2600], [140, 150], [17, 19], 34),
+    rig: orbit({ entity: 'arizona', offset: [0, 90, 0] }, [1250, 1700], [140, 150], [19, 21], 34),
     caption: { place: 'USS Arizona', time: 'auto' },
     say: [[1.5, 'One thousand, one hundred and seventy-seven of her crew are killed: nearly half of all the Americans who die today.']],
   },
   {
     id: 'br_okla_over', dur: 12, sim: ['08:07:50', '08:08:20'],
-    rig: vig('oklahoma_capsizes_men_walk_the_hull', [190, 150], [312, 326], [16, 13], 32),
+    rig: orbit({ entity: 'maryland', offset: [-40, 6, 0] }, [340, 280], [252, 272], [11, 8], 30, { relative: true }),   // from the channel side: the upturned hull with Maryland behind
     caption: { place: 'USS Oklahoma', time: 'auto' }, labels: ['oklahoma'],
     say: 'By 08:08 Oklahoma has capsized, her masts in the mud. 429 of her crew are lost. Many are trapped alive inside the hull.',
   },

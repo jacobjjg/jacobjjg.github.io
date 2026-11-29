@@ -9,8 +9,8 @@
  },
  "voice": {
   "provider": "elevenlabs",
-  "voiceId": "KMLpM4tgKxYUlv81Ue0p",
-  "voiceName": "Christian - Warm Documentary Narrator",
+  "voiceId": "HIGUfNOdjuWQwwapnTRW",
+  "voiceName": "Chuck Miller - Deep, Raspy, American",
   "model": "eleven_v4",
   "pronounce": "ipa",
   "clock": "military"
@@ -42,7 +42,7 @@
    "spoken": "Oahu, Territory of Hawaii. Sunday, the seventh of December, 1941.",
    "spokenChars": 65,
    "textHash": "91b4fd7c0225",
-   "take": "2ea83f7911fb"
+   "take": "ebe5e671567b"
   },
   {
    "id": "n_002",
@@ -59,7 +59,7 @@
    "spoken": "About a hundred ships of the United States Pacific Fleet lie in Pearl Harbor.",
    "spokenChars": 77,
    "textHash": "17fb7898e7a1",
-   "take": "65c73accf8d1"
+   "take": "095fae65f2c9"
   },
   {
    "id": "n_003",
@@ -76,7 +76,7 @@
    "spoken": "Seven battleships are moored in a line along Ford Island. An eighth is in dry dock across the channel.",
    "spokenChars": 102,
    "textHash": "2922a5300588",
-   "take": "4b5f2e41ad40"
+   "take": "04bba21842db"
   },
   {
    "id": "n_004",
@@ -93,7 +93,7 @@
    "spoken": "On their fantails, bands and colour guards are forming up. The flag is raised at eight.",
    "spokenChars": 87,
    "textHash": "a9802789f0b5",
-   "take": "3288e3138180"
+   "take": "6446493134ba"
   },
   {
    "id": "n_005",
@@ -110,7 +110,7 @@
    "spoken": "It is a quiet Sunday morning, in a fleet at peace.",
    "spokenChars": 50,
    "textHash": "13ae567d4a74",
-   "take": "35325e90d3f7"
+   "take": "f325b9d24bdc"
   },
   {
    "id": "n_006",
@@ -127,7 +127,7 @@
    "spoken": "It is five minutes to eight.",
    "spokenChars": 28,
    "textHash": "7d6b5c0bb61f",
-   "take": "0cd76770b731"
+   "take": "79ab7b5109a6"
   },
   {
    "id": "n_007",
@@ -144,7 +144,7 @@
    "spoken": "The road to this morning begins in China.",
    "spokenChars": 41,
    "textHash": "c0c03e2721c2",
-   "take": "33a4219c0713"
+   "take": "30c6f3b97f72"
   },
   {
    "id": "n_008",
@@ -161,7 +161,7 @@
    "spoken": "Japan seized Manchuria in 1931. Since 1937 it has been at war with China itself, a war it cannot end.",
    "spokenChars": 101,
    "textHash": "55dea8b4b4da",
-   "take": "1a88b05710c2"
+   "take": "fe9610a69448"
   },
   {
    "id": "n_009",
@@ -178,7 +178,7 @@
    "spoken": "In 1940 its troops move into northern Indochina, and Tokyo signs a pact with Germany and Italy.",
    "spokenChars": 95,
    "textHash": "94194903271f",
-   "take": "695e0ce6090c"
+   "take": "49d842b467d5"
   },
   {
    "id": "n_010",
@@ -195,7 +195,7 @@
    "spoken": "In July 1941 they take the south, within bombing range of Malaya and the Philippines.",
    "spokenChars": 85,
    "textHash": "efe794805da1",
-   "take": "260df19ff13a"
+   "take": "1293ff76edab"
   },
   {
    "id": "n_011",
@@ -212,7 +212,7 @@
    "spoken": "President Roosevelt freezes Japanese assets. By August, no American oil is reaching Japan.",
    "spokenChars": 90,
    "textHash": "2952a3d2d946",
-   "take": "7b095263398c"
+   "take": "d7031a618ee6"
   },
   {
    "id": "n_012",
@@ -229,7 +229,7 @@
    "spoken": "Japan imports about nine-tenths of its oil. Its reserves will last two years at most.",
    "spokenChars": 85,
    "textHash": "fad076626288",
-   "take": "c29184c842f8"
+   "take": "5964e629c038"
   },
   {
    "id": "n_013",
@@ -246,7 +246,7 @@
    "spoken": "Its leaders see two choices: give up China, or seize the oilfields of the Netherlands East Indies, and fight whoever stands in the way.",
    "spokenChars": 135,
    "textHash": "c2770b7b4a75",
-   "take": "8ba110571b11"
+   "take": "2dbcf32f92e2"
   },
   {
    "id": "n_014",
@@ -263,7 +263,7 @@
    "spoken": "On the flank of that advance stands the United States Pacific Fleet, based since May 1940 at Pearl Harbor, as a deterrent.",
    "spokenChars": 122,
    "textHash": "7438379451ab",
-   "take": "08895d9c963b"
+   "take": "ad4d429ac7b9"
   },
   {
    "id": "n_015",
@@ -280,7 +280,7 @@
    "spoken": "Admiral /ˌiːsoʊˈroʊkuː/ Yamamoto, who commands Japan's Combined Fleet, opposes war with the United States.",
    "spokenChars": 106,
    "textHash": "17d17616a73b",
-   "take": "5e8d4d25f080",
+   "take": "f890d5c49b7d",
    "overrides": [
     "Isoroku"
    ]
@@ -300,7 +300,7 @@
    "spoken": "If it must come, he argues, the American fleet must be crippled on the first day.",
    "spokenChars": 81,
    "textHash": "7a5f11ac28af",
-   "take": "2dade0d2c58f"
+   "take": "0c02d822b82e"
   },
   {
    "id": "n_017",
@@ -317,7 +317,7 @@
    "spoken": "His plan: six aircraft carriers, a secret crossing of the North Pacific, and an attack from the air at dawn.",
    "spokenChars": 108,
    "textHash": "0293baacb60a",
-   "take": "9aedecce0802"
+   "take": "263aabac927e"
   },
   {
    "id": "n_018",
@@ -334,7 +334,7 @@
    "spoken": "The harbor is only twelve metres deep. Torpedoes are fitted with wooden fins to keep them out of the mud, weeks before the fleet sails.",
    "spokenChars": 135,
    "textHash": "328d1b930c20",
-   "take": "34ba8c602411"
+   "take": "0c11ccbe96d3"
   },
   {
    "id": "n_019",
@@ -351,7 +351,7 @@
    "spoken": "Battleship shells are machined into armour-piercing bombs.",
    "spokenChars": 58,
    "textHash": "d7f5d82f6ef0",
-   "take": "f9200197ba95"
+   "take": "e294f07e6523"
   },
   {
    "id": "n_020",
@@ -368,7 +368,7 @@
    "spoken": "The twenty-sixth of November, Tokyo time. The strike force, the /ˈkiːdoʊ/ /ˈbuːtaɪ/, leaves /ˌhiːtoʊˈkɑːpuː/ Bay in the Kuril Islands.",
    "spokenChars": 134,
    "textHash": "d7ddc2d3a9dd",
-   "take": "7cf83cbfd1d7",
+   "take": "9c66f65d9dcd",
    "overrides": [
     "Kido Butai",
     "Hitokappu"
@@ -389,7 +389,7 @@
    "spoken": "Six carriers, two battleships, three cruisers and nine destroyers, with tankers to fuel them.",
    "spokenChars": 93,
    "textHash": "5a7b7f907ee6",
-   "take": "5a30ebb5ab91"
+   "take": "c27396361332"
   },
   {
    "id": "n_022",
@@ -406,7 +406,7 @@
    "spoken": "It keeps radio silence, and crosses three and a half thousand miles of empty ocean.",
    "spokenChars": 83,
    "textHash": "58eb2142aa3e",
-   "take": "d25979ce956c"
+   "take": "431fd77291e0"
   },
   {
    "id": "n_023",
@@ -423,7 +423,7 @@
    "spoken": "In Washington the talks go on. The fleet can still be recalled.",
    "spokenChars": 63,
    "textHash": "035373720e01",
-   "take": "08aa52328a18"
+   "take": "6721c79cc687"
   },
   {
    "id": "n_024",
@@ -440,7 +440,7 @@
    "spoken": "On the second of December, Tokyo time, a signal from the flagship of the Combined Fleet: \"Climb Mount /niːˈtɑːkə/, twelve oh eight.\" The attack is on.",
    "spokenChars": 150,
    "textHash": "745ce8d62dea",
-   "take": "8ec250643a7c",
+   "take": "bf15107e0248",
    "overrides": [
     "1208",
     "Niitaka"
@@ -461,7 +461,7 @@
    "spoken": "On the sixth the tankers are sent away. The force turns south and works up to twenty-four knots for the final run.",
    "spokenChars": 114,
    "textHash": "cb7e26849817",
-   "take": "704196984497"
+   "take": "46c112693d31"
   },
   {
    "id": "n_026",
@@ -478,7 +478,7 @@
    "spoken": "At Pearl Harbor, no aircraft carrier is in port. Enterprise and Lexington are at sea, ferrying aircraft to Wake and Midway.",
    "spokenChars": 123,
    "textHash": "584e20767513",
-   "take": "9d42b4506f9d"
+   "take": "b8d226731510"
   },
   {
    "id": "n_027",
@@ -495,7 +495,7 @@
    "spoken": "Saratoga is on the West Coast.",
    "spokenChars": 30,
    "textHash": "79f6200c893e",
-   "take": "1c3f9b93856d"
+   "take": "ad9f6f4090be"
   },
   {
    "id": "n_028",
@@ -512,7 +512,7 @@
    "spoken": "Saturday evening. Washington expects war within days, and expects it in South-East Asia.",
    "spokenChars": 88,
    "textHash": "fa4477bfe494",
-   "take": "53155c896005"
+   "take": "a8feee201048"
   },
   {
    "id": "n_029",
@@ -529,7 +529,7 @@
    "spoken": "A war warning has gone to the Pacific commands. It does not name Hawaii.",
    "spokenChars": 72,
    "textHash": "faae873d0d44",
-   "take": "7477f9cecb3b"
+   "take": "9205c8e8851b"
   },
   {
    "id": "n_030",
@@ -546,7 +546,7 @@
    "spoken": "Oh-three forty-two. In the dark off the harbor entrance, the minesweeper Condor sights a periscope.",
    "spokenChars": 99,
    "textHash": "36c83b5bd68e",
-   "take": "9b734b79aac0",
+   "take": "7a8653214dd6",
    "overrides": [
     "clock"
    ]
@@ -566,7 +566,7 @@
    "spoken": "She signals the patrol destroyer Ward. Ward searches for an hour, finds nothing, and makes no report.",
    "spokenChars": 101,
    "textHash": "68a091019867",
-   "take": "6fd9d83ecdb4"
+   "take": "a7149c244f0a"
   },
   {
    "id": "n_032",
@@ -583,7 +583,7 @@
    "spoken": "The anti-torpedo net across the entrance channel is opened for the returning minesweepers. It will stay open for nearly four hours.",
    "spokenChars": 131,
    "textHash": "d00db8221bd0",
-   "take": "83747bb3cdb2"
+   "take": "31c1f5b5e0a0"
   },
   {
    "id": "n_033",
@@ -600,7 +600,7 @@
    "spoken": "At oh-six thirty the stores ship Antares, towing a barge toward the entrance, reports a small conning tower in her wake.",
    "spokenChars": 120,
    "textHash": "0beedd99bef2",
-   "take": "f6d86776c772",
+   "take": "e58ee8654b35",
    "overrides": [
     "clock"
    ]
@@ -620,7 +620,7 @@
    "spoken": "It is a two-man midget submarine, one of five launched in the night from larger submarines offshore.",
    "spokenChars": 100,
    "textHash": "461b53ae191e",
-   "take": "1ab9187d9434"
+   "take": "e253b2ab7bcc"
   },
   {
    "id": "n_035",
@@ -637,7 +637,7 @@
    "spoken": "Ward goes to general quarters and closes to point-blank range.",
    "spokenChars": 62,
    "textHash": "c73f0d835dba",
-   "take": "d9fe5b054407"
+   "take": "323cd3604f2e"
   },
   {
    "id": "n_036",
@@ -654,7 +654,7 @@
    "spoken": "Oh-six forty-five. Her first shot passes over.",
    "spokenChars": 46,
    "textHash": "56fc4d070a6a",
-   "take": "01a6fb73eba4",
+   "take": "89f873cc6c19",
    "overrides": [
     "clock"
    ]
@@ -674,7 +674,7 @@
    "spoken": "Her second holes the conning tower.",
    "spokenChars": 35,
    "textHash": "d0402da9e7b0",
-   "take": "de33b7b4d670"
+   "take": "b0a3c96d04cc"
   },
   {
    "id": "n_038",
@@ -691,7 +691,7 @@
    "spoken": "Depth charges follow. The submarine sinks in four hundred metres of water.",
    "spokenChars": 74,
    "textHash": "9ab7ba544eb7",
-   "take": "654b5fd3242a"
+   "take": "d4a39eb586bc"
   },
   {
    "id": "n_039",
@@ -708,7 +708,7 @@
    "spoken": "These are the first American shots of the Pacific war. The first bomb on Pearl Harbor is still an hour and ten minutes away.",
    "spokenChars": 124,
    "textHash": "aaba14699ded",
-   "take": "e0fb66651245"
+   "take": "fd19a81c3c4b"
   },
   {
    "id": "n_040",
@@ -725,7 +725,7 @@
    "spoken": "Ward reports by radio: \"We have attacked, fired upon, and dropped depth charges upon submarine operating in defensive sea area.\"",
    "spokenChars": 128,
    "textHash": "6971afaad835",
-   "take": "2e4827eeba0a"
+   "take": "8f2091fdac97"
   },
   {
    "id": "n_041",
@@ -742,7 +742,7 @@
    "spoken": "The message is delayed in decoding. After months of false submarine alarms, the duty officers wait for confirmation.",
    "spokenChars": 116,
    "textHash": "9c0f43b98e90",
-   "take": "b49be622ee13"
+   "take": "5c8eac6b404b"
   },
   {
    "id": "n_042",
@@ -759,7 +759,7 @@
    "spoken": "It reaches the fleet's commander, Admiral Husband Kimmel, at about oh-seven forty.",
    "spokenChars": 82,
    "textHash": "d49d6bb289af",
-   "take": "d8739d99890e",
+   "take": "6f98e27998bd",
    "overrides": [
     "clock"
    ]
@@ -779,7 +779,7 @@
    "spoken": "Before dawn, about 230 nautical miles north of Oahu, the six carriers turn east into the wind.",
    "spokenChars": 94,
    "textHash": "3e4d8787218d",
-   "take": "22505cd3db26"
+   "take": "8e7fc3937e38"
   },
   {
    "id": "n_044",
@@ -796,7 +796,7 @@
    "spoken": "The sea is rough. The decks are pitching in a heavy swell.",
    "spokenChars": 58,
    "textHash": "4b03c85f37c1",
-   "take": "f1677894143c"
+   "take": "0bc5a74bef9b"
   },
   {
    "id": "n_045",
@@ -813,7 +813,7 @@
    "spoken": "Vice Admiral /ˈtʃuːiːtʃi/ Nagumo commands. His six carriers hold about four hundred aircraft.",
    "spokenChars": 93,
    "textHash": "b2c24272f0bb",
-   "take": "b1546a906359",
+   "take": "1fdcedcb1a46",
    "overrides": [
     "Chuichi"
    ]
@@ -833,7 +833,7 @@
    "spoken": "Oh-six hundred. The first wave begins to launch, fighters first.",
    "spokenChars": 64,
    "textHash": "39b43773a09d",
-   "take": "a5671ad2ecb6",
+   "take": "f0fd4d8fb23b",
    "overrides": [
     "clock"
    ]
@@ -853,7 +853,7 @@
    "spoken": "In fifteen minutes 183 aircraft are in the air: 49 level bombers, 40 torpedo bombers, 51 dive bombers and 43 fighters.",
    "spokenChars": 118,
    "textHash": "683b9b1e8ca3",
-   "take": "f89af076d1aa"
+   "take": "fde4a84894c6"
   },
   {
    "id": "n_048",
@@ -870,7 +870,7 @@
    "spoken": "Commander Mitsuo Fuchida leads them. At oh-six twenty, formed up behind him, they turn south for Oahu.",
    "spokenChars": 102,
    "textHash": "9edf0a55f9e7",
-   "take": "d94181ff9201",
+   "take": "fbda2fb03fe6",
    "overrides": [
     "clock"
    ]
@@ -890,7 +890,7 @@
    "spoken": "Sunrise finds them climbing above a layer of cloud.",
    "spokenChars": 51,
    "textHash": "47406f9a95d9",
-   "take": "e6f200793cd3"
+   "take": "ed5fadaf47d3"
   },
   {
    "id": "n_050",
@@ -907,7 +907,7 @@
    "spoken": "At seven, by his own account, Fuchida tunes his direction finder to a Honolulu radio station, and corrects his course by five degrees.",
    "spokenChars": 134,
    "textHash": "0855bf689d69",
-   "take": "c028bd32b04e"
+   "take": "21c1bb5971ec"
   },
   {
    "id": "n_051",
@@ -924,7 +924,7 @@
    "spoken": "Behind them, the carriers are already ranging a second wave on deck.",
    "spokenChars": 68,
    "textHash": "1eaa358ea793",
-   "take": "d3b92d2d902b"
+   "take": "6dfa5a644464"
   },
   {
    "id": "n_052",
@@ -941,7 +941,7 @@
    "spoken": "Near the northern tip of Oahu the Army has a mobile radar set, on a hill called /oʊˈpɑːnə/.",
    "spokenChars": 91,
    "textHash": "dd42804818d0",
-   "take": "93e3fc5efeaf",
+   "take": "a7153382cb1f",
    "overrides": [
     "Opana"
    ]
@@ -961,7 +961,7 @@
    "spoken": "Its watch ends at seven. Privates Joseph Lockard and George Elliott keep the set running, for practice.",
    "spokenChars": 103,
    "textHash": "3edda6878e35",
-   "take": "e3ddddd77274"
+   "take": "e7f477d7bf54"
   },
   {
    "id": "n_054",
@@ -978,7 +978,7 @@
    "spoken": "Oh-seven oh-two. An echo larger than either man has ever seen: 132 miles out, three degrees east of north.",
    "spokenChars": 106,
    "textHash": "1293f0799f93",
-   "take": "83ac328489ac",
+   "take": "ec376eb7c377",
    "overrides": [
     "clock"
    ]
@@ -998,7 +998,7 @@
    "spoken": "Elliott telephones the Information Center at Fort Shafter. The plotters have just gone off duty.",
    "spokenChars": 96,
    "textHash": "7cb3a5b7fad1",
-   "take": "a3be619446d3"
+   "take": "d4f3e09ee098"
   },
   {
    "id": "n_056",
@@ -1015,7 +1015,7 @@
    "spoken": "The echo is near the limit of the set's range.",
    "spokenChars": 46,
    "textHash": "973178d30929",
-   "take": "8d10c15c050b"
+   "take": "0ae545ce2ae8"
   },
   {
    "id": "n_057",
@@ -1032,7 +1032,7 @@
    "spoken": "The one officer there is Lieutenant Kermit Tyler, a fighter pilot, untrained for the post and on only his second tour in the Center.",
    "spokenChars": 132,
    "textHash": "dd4ac2ec7b38",
-   "take": "3dca9bf0c953"
+   "take": "ea467c9e1729"
   },
   {
    "id": "n_058",
@@ -1049,7 +1049,7 @@
    "spoken": "He knows that a flight of B-17 bombers is due from California, on almost the same bearing.",
    "spokenChars": 90,
    "textHash": "272543d5ba47",
-   "take": "45621e4e6f4b"
+   "take": "d090dd63add1"
   },
   {
    "id": "n_059",
@@ -1066,7 +1066,7 @@
    "spoken": "At about oh-seven twenty he tells /oʊˈpɑːnə/: \"Well, don't worry about it.\"",
    "spokenChars": 75,
    "textHash": "512dbb3d8a79",
-   "take": "4b549581b6dc",
+   "take": "ef76212ccbb3",
    "overrides": [
     "clock",
     "Opana"
@@ -1087,7 +1087,7 @@
    "spoken": "He has no way to tell friend from foe, and no one to pass a report to.",
    "spokenChars": 70,
    "textHash": "3a791e928ed2",
-   "take": "753b345fc6a9"
+   "take": "560e511a1e0c"
   },
   {
    "id": "n_061",
@@ -1104,7 +1104,7 @@
    "spoken": "The operators go on plotting. Ninety-two miles. Sixty-two. Forty-seven.",
    "spokenChars": 71,
    "textHash": "c914649ff2ba",
-   "take": "00b051819958"
+   "take": "30ed1da1c385"
   },
   {
    "id": "n_062",
@@ -1121,7 +1121,7 @@
    "spoken": "At oh-seven thirty-nine, about twenty miles out, the echo is lost in the clutter of the island's own mountains.",
    "spokenChars": 111,
    "textHash": "d99dd18e88c2",
-   "take": "89161e5988ab",
+   "take": "64bc0c1bb402",
    "overrides": [
     "clock"
    ]
@@ -1141,7 +1141,7 @@
    "spoken": "Far to the north, at oh-seven fifteen, the second wave has begun to launch: 167 aircraft, under Lieutenant Commander /ˌʃiːɡeɪˈkɑːzuː/ Shimazaki.",
    "spokenChars": 144,
    "textHash": "070de116784a",
-   "take": "cb6274e89a8c",
+   "take": "1b1c69de6b8b",
    "overrides": [
     "clock",
     "Shigekazu"
@@ -1162,7 +1162,7 @@
    "spoken": "Oh-seven forty. The first wave makes its landfall off /kəˈhuːkuː/ Point, the northern tip of Oahu.",
    "spokenChars": 98,
    "textHash": "5687caead3ab",
-   "take": "0ceaebfc30bb",
+   "take": "1b766a62a07e",
    "overrides": [
     "clock",
     "Kahuku"
@@ -1183,7 +1183,7 @@
    "spoken": "Fuchida fires one flare: surprise achieved, torpedo planes first. The fighters do not respond. He fires again.",
    "spokenChars": 110,
    "textHash": "2bcc02f6abfa",
-   "take": "fca944e4433c"
+   "take": "beed253f3cf0"
   },
   {
    "id": "n_066",
@@ -1200,7 +1200,7 @@
    "spoken": "The dive-bomber leader reads two flares as the other signal, surprise lost, and takes his aircraft in ahead of the torpedo planes.",
    "spokenChars": 130,
    "textHash": "e8a8b0e621f5",
-   "take": "97028a141fae"
+   "take": "170ee136363c"
   },
   {
    "id": "n_067",
@@ -1217,7 +1217,7 @@
    "spoken": "The formation divides. Dive bombers and fighters cross the central plain toward Wheeler Field and the harbor.",
    "spokenChars": 109,
    "textHash": "7dbf771734a1",
-   "take": "bb82b4e49dbb"
+   "take": "9104f1d9945d"
   },
   {
    "id": "n_068",
@@ -1234,7 +1234,7 @@
    "spoken": "Torpedo planes and level bombers run down the west coast, to come in from the south and west.",
    "spokenChars": 93,
    "textHash": "e242851044e0",
-   "take": "a63b7b049b44"
+   "take": "cffec58091ba"
   },
   {
    "id": "n_069",
@@ -1251,7 +1251,7 @@
    "spoken": "None of them, whatever the legend says, flies through /ˌkoʊleɪˈkoʊleɪ/ Pass.",
    "spokenChars": 76,
    "textHash": "a12835115888",
-   "take": "3e6152704d2c",
+   "take": "cc4576a93904",
    "overrides": [
     "Kolekole"
    ]
@@ -1271,7 +1271,7 @@
    "spoken": "Oh-seven forty-nine. Fuchida's radioman taps out \"Toh, toh, toh\": the order to attack.",
    "spokenChars": 86,
    "textHash": "f3d9b9da5767",
-   "take": "a029f98ca509",
+   "take": "fbfce0152d98",
    "overrides": [
     "clock",
     "To, to, to"
@@ -1292,7 +1292,7 @@
    "spoken": "Oh-seven fifty-three. The harbor is in sight, and nothing is stirring. Fuchida sends the code for surprise achieved: \"Tora, tora, tora.\"",
    "spokenChars": 136,
    "textHash": "de72844c3b57",
-   "take": "5df25f91dd3b",
+   "take": "bd8cb1647c7e",
    "overrides": [
     "clock"
    ]
@@ -1312,7 +1312,7 @@
    "spoken": "In the harbor, boats are carrying church parties ashore. The blue \"prep\" flag goes up: five minutes to colours.",
    "spokenChars": 111,
    "textHash": "ef65dc3539e5",
-   "take": "1173f44f2974"
+   "take": "21addb308c88"
   },
   {
    "id": "n_073",
@@ -1329,7 +1329,7 @@
    "spoken": "On the far side of the island, at /ˌkɑːneɪˈoʊheɪ/, the attack has already begun. Fighters are strafing the Navy's flying boats.",
    "spokenChars": 127,
    "textHash": "88910bae73cc",
-   "take": "7c3261a540e3",
+   "take": "ac82a80524d1",
    "overrides": [
     "Kaneohe"
    ]
@@ -1349,7 +1349,7 @@
    "spoken": "At about oh-seven fifty-one, dive bombers fall on Wheeler Field, in the middle of the island.",
    "spokenChars": 93,
    "textHash": "816539957664",
-   "take": "e84de66be400",
+   "take": "dbce7a624889",
    "overrides": [
     "clock"
    ]
@@ -1369,7 +1369,7 @@
    "spoken": "Oh-seven fifty-five. A dive bomber puts the first bomb on the seaplane ramp at the southern end of Ford Island.",
    "spokenChars": 111,
    "textHash": "6144a920137a",
-   "take": "230174c27758",
+   "take": "ad19ede284a5",
    "overrides": [
     "clock"
    ]
@@ -1389,7 +1389,7 @@
    "spoken": "Eight more follow it.",
    "spokenChars": 21,
    "textHash": "66ada24a0455",
-   "take": "7902dbd836e8"
+   "take": "6ec264381fc3"
   },
   {
    "id": "n_077",
@@ -1406,7 +1406,7 @@
    "spoken": "From the west, torpedo planes sweep in over the berths where the aircraft carriers usually lie.",
    "spokenChars": 95,
    "textHash": "33bd62cf1a0b",
-   "take": "51dc7ba16cbd"
+   "take": "1412c931312b"
   },
   {
    "id": "n_078",
@@ -1423,7 +1423,7 @@
    "spoken": "They find the old target ship Utah and the cruiser Raleigh, and torpedo both.",
    "spokenChars": 77,
    "textHash": "b8cc6ab0ab71",
-   "take": "9bf8bd9b32fb"
+   "take": "83de56026c1c"
   },
   {
    "id": "n_079",
@@ -1440,7 +1440,7 @@
    "spoken": "From the south-east, the torpedo planes of Akagi and Kaga come down Southeast Loch, twenty metres above the water.",
    "spokenChars": 114,
    "textHash": "6927953a281c",
-   "take": "4024a66fcf41"
+   "take": "40d572a67c90"
   },
   {
    "id": "n_080",
@@ -1457,7 +1457,7 @@
    "spoken": "Oh-seven fifty-seven. The first torpedoes strike West Virginia and Oklahoma.",
    "spokenChars": 76,
    "textHash": "970cdeccefc1",
-   "take": "e82b05240b1e",
+   "take": "d63e39356932",
    "overrides": [
     "clock"
    ]
@@ -1477,7 +1477,7 @@
    "spoken": "From Ford Island a message goes out in plain language: \"Air raid, Pearl Harbor. This is not drill.\"",
    "spokenChars": 99,
    "textHash": "0411aa4cdc82",
-   "take": "e96191e5eece"
+   "take": "50dc89026c12"
   },
   {
    "id": "n_082",
@@ -1494,7 +1494,7 @@
    "spoken": "On Nevada's fantail the band plays the national anthem through to the end.",
    "spokenChars": 74,
    "textHash": "2f6b40046596",
-   "take": "b86e036fe4de"
+   "take": "b49fc32ce4e7"
   },
   {
    "id": "n_083",
@@ -1511,7 +1511,7 @@
    "spoken": "Oklahoma takes at least five torpedoes in the first minutes. She begins to roll.",
    "spokenChars": 80,
    "textHash": "0b7def64e8f3",
-   "take": "ba14978192e8"
+   "take": "7fbb99ee4eda"
   },
   {
    "id": "n_084",
@@ -1528,7 +1528,7 @@
    "spoken": "West Virginia takes seven. Counter-flooding stops her capsizing, and she settles upright on the bottom.",
    "spokenChars": 103,
    "textHash": "bdbf2a03db4e",
-   "take": "3be13bdd7667"
+   "take": "f0ae2be2ff9f"
   },
   {
    "id": "n_085",
@@ -1545,7 +1545,7 @@
    "spoken": "The gunners are awake now. Of Kaga's twelve torpedo planes, last in line, five are shot down.",
    "spokenChars": 93,
    "textHash": "7e9e3242bbb7",
-   "take": "276afda1c284"
+   "take": "f1810706f24d"
   },
   {
    "id": "n_086",
@@ -1562,7 +1562,7 @@
    "spoken": "They are five of the nine aircraft Japan loses in the first wave.",
    "spokenChars": 65,
    "textHash": "2cebe67dbb20",
-   "take": "d27b0e2ee7a5"
+   "take": "6d2e033e55cd"
   },
   {
    "id": "n_087",
@@ -1579,7 +1579,7 @@
    "spoken": "Oh-eight oh-three. Nevada's gunners bring down a torpedo plane.",
    "spokenChars": 63,
    "textHash": "bece84fb021e",
-   "take": "fc5d5a789001",
+   "take": "f3e517489cd2",
    "overrides": [
     "clock"
    ]
@@ -1599,7 +1599,7 @@
    "spoken": "A torpedo tears open her port bow.",
    "spokenChars": 34,
    "textHash": "83379acde958",
-   "take": "a22415af00f6"
+   "take": "3342f2903e8e"
   },
   {
    "id": "n_089",
@@ -1616,7 +1616,7 @@
    "spoken": "Oh-eight oh-five. Two torpedoes strike California, moored alone at the head of the row.",
    "spokenChars": 87,
    "textHash": "257e83d3385a",
-   "take": "4f750a9c548c",
+   "take": "0238aeab19c4",
    "overrides": [
     "clock"
    ]
@@ -1636,7 +1636,7 @@
    "spoken": "Oklahoma is going over. Men climb across her side as she turns, and walk the bottom of the hull.",
    "spokenChars": 96,
    "textHash": "1441c679548d",
-   "take": "7efb8d204b2a"
+   "take": "8f6b6bea1d89"
   },
   {
    "id": "n_091",
@@ -1653,7 +1653,7 @@
    "spoken": "Now the level bombers: forty-nine aircraft at three thousand metres, each with one 800-kilogram armour-piercing bomb.",
    "spokenChars": 117,
    "textHash": "7287543d0dd4",
-   "take": "fe8818b10317"
+   "take": "3c982687ac86"
   },
   {
    "id": "n_092",
@@ -1670,7 +1670,7 @@
    "spoken": "Oh-eight oh-five. Bombs strike Arizona aft, and the repair ship Vestal moored beside her.",
    "spokenChars": 89,
    "textHash": "346cf13d6af9",
-   "take": "360777393059",
+   "take": "13f65c19f6b1",
    "overrides": [
     "clock"
    ]
@@ -1690,7 +1690,7 @@
    "spoken": "One more formation, five aircraft from the carrier /ˈhɪrjuː/, releases together over the row.",
    "spokenChars": 93,
    "textHash": "ce4784df7d49",
-   "take": "7ebbdbe40507",
+   "take": "6a8a2e2aeaec",
    "overrides": [
     "Hiryu"
    ]
@@ -1710,7 +1710,7 @@
    "spoken": "Arizona's forward magazines have exploded.",
    "spokenChars": 42,
    "textHash": "67f82723ff41",
-   "take": "b8fc4257bdb2"
+   "take": "b14ab58a518e"
   },
   {
    "id": "n_095",
@@ -1727,7 +1727,7 @@
    "spoken": "One thousand, one hundred and seventy-seven of her crew are killed: nearly half of all the Americans who die today.",
    "spokenChars": 115,
    "textHash": "d83e386468db",
-   "take": "f15f1c8b1519"
+   "take": "54493bbae2b8"
   },
   {
    "id": "n_096",
@@ -1744,7 +1744,7 @@
    "spoken": "By oh-eight oh-eight Oklahoma has capsized, her masts in the mud. 429 of her crew are lost. Many are trapped alive inside the hull.",
    "spokenChars": 131,
    "textHash": "964fb277d164",
-   "take": "3202ecd31b5e",
+   "take": "e14f841b4dd4",
    "overrides": [
     "clock"
    ]
@@ -1764,7 +1764,7 @@
    "spoken": "Bombs hit Tennessee and West Virginia. On West Virginia's bridge, Captain Mervyn Bennion is mortally wounded.",
    "spokenChars": 109,
    "textHash": "1b62996d3f28",
-   "take": "187929facd5d"
+   "take": "8dae7a303714"
   },
   {
    "id": "n_098",
@@ -1781,7 +1781,7 @@
    "spoken": "Burning oil spreads along the row. Men swim through it. Small boats go in after them.",
    "spokenChars": 85,
    "textHash": "11361d51d8a2",
-   "take": "47b93b653464"
+   "take": "a0f7f6e1d3b1"
   },
   {
    "id": "n_099",
@@ -1798,7 +1798,7 @@
    "spoken": "North-west of Ford Island, Utah rolls over at oh-eight twelve. Fifty-eight of her crew die.",
    "spokenChars": 91,
    "textHash": "565366b77639",
-   "take": "f574cca27665",
+   "take": "ed7977169199",
    "overrides": [
     "clock"
    ]
@@ -1818,7 +1818,7 @@
    "spoken": "By oh-eight twenty-five the first wave is drawing off to the north. In half an hour, four battleships have been sunk or are sinking.",
    "spokenChars": 132,
    "textHash": "0a3afeae87ea",
-   "take": "49b471babe70",
+   "take": "931083d82250",
    "overrides": [
     "clock"
    ]
@@ -1838,7 +1838,7 @@
    "spoken": "The ships are half the plan. The other half is to destroy American air power on the ground, before it can rise.",
    "spokenChars": 111,
    "textHash": "15aef3c46749",
-   "take": "3bc1a1581fc2"
+   "take": "8b8f75c99c8a"
   },
   {
    "id": "n_102",
@@ -1855,7 +1855,7 @@
    "spoken": "At Wheeler Field the Army's fighters stand in rows on the apron, wingtip to wingtip.",
    "spokenChars": 84,
    "textHash": "b617d55d8c00",
-   "take": "2ac2551c0374"
+   "take": "63933c5607b4"
   },
   {
    "id": "n_103",
@@ -1872,7 +1872,7 @@
    "spoken": "It is deliberate. The alert in force is against sabotage, and aircraft parked together are easier to guard.",
    "spokenChars": 107,
    "textHash": "8219d4286e36",
-   "take": "4aab377453fa"
+   "take": "820b0be3b14c"
   },
   {
    "id": "n_104",
@@ -1889,7 +1889,7 @@
    "spoken": "Twenty-five dive bombers from the carrier /ˌzuːiˈkɑːkuː/ fall on them. Then the fighters come down to strafe.",
    "spokenChars": 109,
    "textHash": "153adee1ba98",
-   "take": "6b7cd5981a92",
+   "take": "50c9c5834456",
    "overrides": [
     "Zuikaku"
    ]
@@ -1909,7 +1909,7 @@
    "spoken": "At Hickam Field, beside the harbor entrance, the Army's bombers are lined up the same way. Dive bombers hit the hangars. Fighters strafe the line.",
    "spokenChars": 146,
    "textHash": "431b995c7473",
-   "take": "8d717eda4a3c"
+   "take": "d041bdc953be"
   },
   {
    "id": "n_106",
@@ -1926,7 +1926,7 @@
    "spoken": "At /ˈɛvə/, the Marine air station, thirty-three of forty-eight aircraft are destroyed.",
    "spokenChars": 86,
    "textHash": "155ea93189f4",
-   "take": "6a590ac6afe5",
+   "take": "94e421fd47c6",
    "overrides": [
     "Ewa"
    ]
@@ -1946,7 +1946,7 @@
    "spoken": "At /ˌkɑːneɪˈoʊheɪ/, twenty-seven of thirty-six flying boats will be destroyed. Only the three out on patrol escape.",
    "spokenChars": 115,
    "textHash": "77432dea6779",
-   "take": "cae176a1ec54",
+   "take": "e61615a85488",
    "overrides": [
     "Kaneohe"
    ]
@@ -1966,7 +1966,7 @@
    "spoken": "Into this fly twelve B-17 bombers from California, unarmed and low on fuel.",
    "spokenChars": 75,
    "textHash": "50d9d70e65d2",
-   "take": "bcfc1cc3aad7"
+   "take": "a95d18dac4b7"
   },
   {
    "id": "n_109",
@@ -1983,7 +1983,7 @@
    "spoken": "They land where they can: at Hickam, at /ˌhɑːleɪˈiːvə/, at Bellows, on a golf course.",
    "spokenChars": 85,
    "textHash": "0c2220d634ff",
-   "take": "a5ad6b0e3bf6",
+   "take": "18ab3a8f038c",
    "overrides": [
     "Haleiwa"
    ]
@@ -2003,7 +2003,7 @@
    "spoken": "From the west come eighteen scout bombers of the carrier Enterprise, flying ahead of her to land at Ford Island.",
    "spokenChars": 112,
    "textHash": "b478b39ab0a0",
-   "take": "04c97ffa2cda"
+   "take": "d0164d1277e9"
   },
   {
    "id": "n_111",
@@ -2020,7 +2020,7 @@
    "spoken": "About six are lost, and eight of their airmen are killed.",
    "spokenChars": 57,
    "textHash": "14fa2cb9e95c",
-   "take": "871b55057fc4"
+   "take": "319b8a006f6e"
   },
   {
    "id": "n_112",
@@ -2037,7 +2037,7 @@
    "spoken": "By the end of the morning 188 American aircraft are destroyed, and 159 damaged.",
    "spokenChars": 79,
    "textHash": "517e4fb24b8c",
-   "take": "3532cb69e826"
+   "take": "a1f80693c83f"
   },
   {
    "id": "n_113",
@@ -2054,7 +2054,7 @@
    "spoken": "The surprise is complete, but within minutes guns are answering.",
    "spokenChars": 64,
    "textHash": "60b0edebab50",
-   "take": "041b9f96e70e"
+   "take": "a09015ea7bc3"
   },
   {
    "id": "n_114",
@@ -2071,7 +2071,7 @@
    "spoken": "Aboard the cruiser New Orleans, Chaplain Howell Forgy urges on the men passing shells by hand.",
    "spokenChars": 94,
    "textHash": "96d5723cf277",
-   "take": "102210f57139"
+   "take": "42dd90327310"
   },
   {
    "id": "n_115",
@@ -2088,7 +2088,7 @@
    "spoken": "On West Virginia, Mess Attendant Doris Miller helps move his dying captain. Then he takes over a machine gun he has never been trained to fire.",
    "spokenChars": 143,
    "textHash": "ee1a6c9cd2c2",
-   "take": "714457a3a4c8"
+   "take": "864d726ce0b1"
   },
   {
    "id": "n_116",
@@ -2105,7 +2105,7 @@
    "spoken": "He fires until he is ordered to leave the bridge. He is the first Black American to be awarded the Navy Cross.",
    "spokenChars": 110,
    "textHash": "42d3506272ec",
-   "take": "78b542587687"
+   "take": "dfbfd1d40a69"
   },
   {
    "id": "n_117",
@@ -2122,7 +2122,7 @@
    "spoken": "Two Army pilots, George Welch and Kenneth Taylor, drive ten miles from Wheeler to the airstrip at /ˌhɑːleɪˈiːvə/.",
    "spokenChars": 113,
    "textHash": "c26d6f77086d",
-   "take": "0a335263320e",
+   "take": "604827f8f69d",
    "overrides": [
     "Haleiwa"
    ]
@@ -2142,7 +2142,7 @@
    "spoken": "At about oh-eight thirty they take off in two P-40 fighters, and climb toward the fight.",
    "spokenChars": 88,
    "textHash": "69900a6eb834",
-   "take": "5f5701b85de4",
+   "take": "bc1bd5f93dcf",
    "overrides": [
     "clock"
    ]
@@ -2162,7 +2162,7 @@
    "spoken": "Over /ˈɛvə/ they attack a formation of dive bombers. They land, rearm, and go up again.",
    "spokenChars": 87,
    "textHash": "05d9b6f0de01",
-   "take": "93848608226b",
+   "take": "31378a6f42d7",
    "overrides": [
     "Ewa"
    ]
@@ -2182,7 +2182,7 @@
    "spoken": "They are credited with six aircraft between them. About fourteen Army pilots get into the air this morning.",
    "spokenChars": 107,
    "textHash": "df4cdf031c2f",
-   "take": "4202ee87d098"
+   "take": "31756b72803b"
   },
   {
    "id": "n_121",
@@ -2199,7 +2199,7 @@
    "spoken": "North of Ford Island the destroyer /ˈmɑːnəhæn/ is heading for the sea when a midget submarine is sighted inside the harbor.",
    "spokenChars": 123,
    "textHash": "9eaed21fedbb",
-   "take": "301489a67618",
+   "take": "3a353ff240bd",
    "overrides": [
     "Monaghan"
    ]
@@ -2219,7 +2219,7 @@
    "spoken": "The seaplane tender Curtiss opens fire on its conning tower. The submarine fires a torpedo, and misses.",
    "spokenChars": 103,
    "textHash": "be84f10a14db",
-   "take": "fbd361a769cc"
+   "take": "285bbcf5ac80"
   },
   {
    "id": "n_123",
@@ -2236,7 +2236,7 @@
    "spoken": "Oh-eight forty-three. /ˈmɑːnəhæn/ rams it, and drops two depth charges as she passes over.",
    "spokenChars": 90,
    "textHash": "a667290aac6b",
-   "take": "ab38ea01b958",
+   "take": "ec71f46181cf",
    "overrides": [
     "clock",
     "Monaghan"
@@ -2257,7 +2257,7 @@
    "spoken": "Oh-eight forty. Nevada, torpedoed, gets under way with a junior officer at the conn. No other battleship moves today.",
    "spokenChars": 117,
    "textHash": "6e7353f9864f",
-   "take": "7014769efce3",
+   "take": "fc7b40fa7447",
    "overrides": [
     "clock"
    ]
@@ -2277,7 +2277,7 @@
    "spoken": "She stands down the channel past the burning Arizona, her flag flying.",
    "spokenChars": 70,
    "textHash": "a5cb8350925c",
-   "take": "8604723b8435"
+   "take": "693ee9e3fe41"
   },
   {
    "id": "n_126",
@@ -2294,7 +2294,7 @@
    "spoken": "Oh-eight fifty-four. Shimazaki orders the second wave to attack: 167 aircraft, and this time no torpedo planes.",
    "spokenChars": 111,
    "textHash": "231bfe38791d",
-   "take": "b072033599dc",
+   "take": "0492c78b335a",
    "overrides": [
     "clock"
    ]
@@ -2314,7 +2314,7 @@
    "spoken": "Level bombers go for the airfields. Seventy-eight dive bombers come over the mountains from the east, for the ships.",
    "spokenChars": 116,
    "textHash": "ebdc9c02dcbc",
-   "take": "386c719a86cc"
+   "take": "f3333afd4eb0"
   },
   {
    "id": "n_128",
@@ -2331,7 +2331,7 @@
    "spoken": "They find Nevada in the channel, moving, and alone.",
    "spokenChars": 51,
    "textHash": "c95adbc748bc",
-   "take": "df280e632fe4"
+   "take": "1ea7a2b069cf"
   },
   {
    "id": "n_129",
@@ -2348,7 +2348,7 @@
    "spoken": "If she sinks here, she may block the harbor.",
    "spokenChars": 44,
    "textHash": "e861af01c001",
-   "take": "233f0b576eee"
+   "take": "adc639a5caca"
   },
   {
    "id": "n_130",
@@ -2365,7 +2365,7 @@
    "spoken": "At least five bombs hit her. Her forecastle is wrecked, and burning.",
    "spokenChars": 68,
    "textHash": "6a2151c37b25",
-   "take": "b0b792224559"
+   "take": "bbcd71326851"
   },
   {
    "id": "n_131",
@@ -2382,7 +2382,7 @@
    "spoken": "At oh-nine ten she is run aground at Hospital Point, to keep the channel clear.",
    "spokenChars": 79,
    "textHash": "8badcd8e2260",
-   "take": "842e48118390",
+   "take": "d813adba89b0",
    "overrides": [
     "clock"
    ]
@@ -2402,7 +2402,7 @@
    "spoken": "In Dry Dock Number One a bomb hits the fleet flagship, Pennsylvania. Ahead of her the destroyers Cassin and Downes are set ablaze.",
    "spokenChars": 130,
    "textHash": "93f09e6e7eae",
-   "take": "fd9efa314d3f"
+   "take": "494ff60b5064"
   },
   {
    "id": "n_133",
@@ -2419,7 +2419,7 @@
    "spoken": "At Hickam, level bombers pattern-bomb the hangars, the mess hall and the great barracks. At /ˌkɑːneɪˈoʊheɪ/, a hangar is destroyed.",
    "spokenChars": 131,
    "textHash": "869018a88af3",
-   "take": "30f17ecb225c",
+   "take": "4a7050745e6b",
    "overrides": [
     "Kaneohe"
    ]
@@ -2439,7 +2439,7 @@
    "spoken": "In the floating dry dock, three bombs have set the destroyer Shaw on fire. The fires cannot be fought.",
    "spokenChars": 102,
    "textHash": "2368e6686ca9",
-   "take": "e92e9d91a1cb"
+   "take": "7997fdc72593"
   },
   {
    "id": "n_135",
@@ -2456,7 +2456,7 @@
    "spoken": "Oh-nine thirty.",
    "spokenChars": 15,
    "textHash": "ecc0548e953f",
-   "take": "249a505165c5",
+   "take": "0fd66a7993fb",
    "overrides": [
     "clock"
    ]
@@ -2476,7 +2476,7 @@
    "spoken": "Her forward magazines explode.",
    "spokenChars": 30,
    "textHash": "69fe0c0483da",
-   "take": "e0814d65575a"
+   "take": "8b5223be7002"
   },
   {
    "id": "n_137",
@@ -2493,7 +2493,7 @@
    "spoken": "By about oh-nine forty-five the last attackers have gone. The raid has lasted one hour and fifty minutes.",
    "spokenChars": 105,
    "textHash": "602e801dcaf4",
-   "take": "8889c15da913",
+   "take": "90ab927921fd",
    "overrides": [
     "clock"
    ]
@@ -2513,7 +2513,7 @@
    "spoken": "North of Oahu the aircraft land back aboard in a rising sea. Twenty-nine have not returned.",
    "spokenChars": 91,
    "textHash": "52972104ecdd",
-   "take": "2f81c88651b5"
+   "take": "a7dde0651004"
   },
   {
    "id": "n_139",
@@ -2530,7 +2530,7 @@
    "spoken": "At about thirteen thirty, Vice Admiral /ˈtʃuːiːtʃi/ Nagumo turns the force for home. He judges the mission accomplished, and the American carriers have not been found.",
    "spokenChars": 167,
    "textHash": "75c16e067f1b",
-   "take": "fa02c5b50b21",
+   "take": "5fcb612181c4",
    "overrides": [
     "clock",
     "Chuichi"
@@ -2551,7 +2551,7 @@
    "spoken": "No third strike is flown. Recent scholarship finds that none was planned.",
    "spokenChars": 73,
    "textHash": "22f371d66e28",
-   "take": "e064f736e41a"
+   "take": "5de4c3a88374"
   },
   {
    "id": "n_141",
@@ -2568,7 +2568,7 @@
    "spoken": "What was not hit: four and a half million barrels of fuel oil, in steel tanks above the ground beside the harbor.",
    "spokenChars": 113,
    "textHash": "4367815bb06b",
-   "take": "3b4a5e5bfdcc"
+   "take": "1318ab1e1936"
   },
   {
    "id": "n_142",
@@ -2585,7 +2585,7 @@
    "spoken": "The Navy Yard, with its repair shops and dry docks. The submarine base.",
    "spokenChars": 71,
    "textHash": "43170c61bc7d",
-   "take": "91c4b6e3073c"
+   "take": "50ec9d163f4a"
   },
   {
    "id": "n_143",
@@ -2602,7 +2602,7 @@
    "spoken": "And the aircraft carriers. None was in port.",
    "spokenChars": 44,
    "textHash": "ea029ac643c6",
-   "take": "cd6ee73d1d0a"
+   "take": "facb65e70060"
   },
   {
    "id": "n_144",
@@ -2619,7 +2619,7 @@
    "spoken": "Two thousand, four hundred and three Americans are dead: 2,335 servicemen and 68 civilians.",
    "spokenChars": 91,
    "textHash": "d9b79736e8bd",
-   "take": "bf797bcc3870"
+   "take": "0bcf7994f487"
   },
   {
    "id": "n_145",
@@ -2636,7 +2636,7 @@
    "spoken": "One thousand, one hundred and seventy-eight are wounded.",
    "spokenChars": 56,
    "textHash": "ec416965d1e6",
-   "take": "07698faba03e"
+   "take": "dce8cfaecc33"
   },
   {
    "id": "n_146",
@@ -2653,7 +2653,7 @@
    "spoken": "Twenty-one ships are sunk or damaged, among them all eight battleships.",
    "spokenChars": 71,
    "textHash": "202878389ce7",
-   "take": "9da47b04f815"
+   "take": "79979bf9542d"
   },
   {
    "id": "n_147",
@@ -2670,7 +2670,7 @@
    "spoken": "Most of the civilians die in Honolulu, where American anti-aircraft shells fall back on the city.",
    "spokenChars": 97,
    "textHash": "71d74bb5aef0",
-   "take": "2a928b1e4fd0"
+   "take": "f10f882a19ac"
   },
   {
    "id": "n_148",
@@ -2687,7 +2687,7 @@
    "spoken": "Japan has lost twenty-nine aircraft, all five midget submarines, and at least sixty-four men. One submariner is taken prisoner.",
    "spokenChars": 127,
    "textHash": "291ab5e668da",
-   "take": "6a8afaf62ddc"
+   "take": "9c88090071bc"
   },
   {
    "id": "n_149",
@@ -2704,7 +2704,7 @@
    "spoken": "But the harbor is shallow. The ships have sunk at their berths, and most of their crews have survived.",
    "spokenChars": 102,
    "textHash": "2fb82c14d049",
-   "take": "6b217c10ff90"
+   "take": "65eca276b549"
   },
   {
    "id": "n_150",
@@ -2721,7 +2721,7 @@
    "spoken": "All but three will be raised. Arizona, Oklahoma and Utah never return to service.",
    "spokenChars": 81,
    "textHash": "9f1dea4cca10",
-   "take": "e622aaad89f0"
+   "take": "c47c89e36add"
   },
   {
    "id": "n_151",
@@ -2738,7 +2738,7 @@
    "spoken": "Six of the eight battleships fight again. West Virginia is in Tokyo Bay on the day Japan surrenders.",
    "spokenChars": 100,
    "textHash": "f54209b91251",
-   "take": "d4d7888bee40"
+   "take": "6a58de7cb9bd"
   },
   {
    "id": "n_152",
@@ -2755,7 +2755,7 @@
    "spoken": "Pearl Harbor is one blow among many. Within sixteen hours Japan strikes Malaya, Thailand, Hong Kong, Guam, the Philippines, Wake and Midway.",
    "spokenChars": 140,
    "textHash": "0557111b89d8",
-   "take": "eee2fc906497"
+   "take": "9f43b3fd9a01"
   },
   {
    "id": "n_153",
@@ -2772,7 +2772,7 @@
    "spoken": "The landing in Malaya began before the first bomb fell on Oahu.",
    "spokenChars": 63,
    "textHash": "705dcbdf3bf8",
-   "take": "24b1df943737"
+   "take": "a4beeb8d4a96"
   },
   {
    "id": "n_154",
@@ -2789,7 +2789,7 @@
    "spoken": "Monday, the eighth of December. President Roosevelt asks Congress to declare war on Japan. Within the hour it does, with one dissenting vote.",
    "spokenChars": 141,
    "textHash": "36b8ccdb2a5d",
-   "take": "fba1a593c04a"
+   "take": "116c12a35790"
   },
   {
    "id": "n_155",
@@ -2806,7 +2806,7 @@
    "spoken": "Arizona still lies where she sank, with most of her dead aboard.",
    "spokenChars": 64,
    "textHash": "8b1caf4a12bb",
-   "take": "2926f4fdf887"
+   "take": "d6a00559700e"
   },
   {
    "id": "n_156",
@@ -2823,7 +2823,7 @@
    "spoken": "Today a white memorial spans her hull. Oil still rises from it, a few drops at a time.",
    "spokenChars": 86,
    "textHash": "16b84f339a44",
-   "take": "f91d371d7c40"
+   "take": "d9854c8a5c09"
   },
   {
    "id": "n_157",
@@ -2840,7 +2840,7 @@
    "spoken": "This film is a reconstruction. Ship positions, the times of hits and the routes of units follow the record.",
    "spokenChars": 107,
    "textHash": "cb074ef296b5",
-   "take": "c8e03b24ab87"
+   "take": "7d0cd8d2cdb3"
   },
   {
    "id": "n_158",
@@ -2857,7 +2857,7 @@
    "spoken": "The exact path of each aircraft, and the movements of individual people, are interpolated between documented events.",
    "spokenChars": 116,
    "textHash": "3155418ecda0",
-   "take": "e287de48260f"
+   "take": "9c64ba395c53"
   }
  ]
 }

@@ -1,7 +1,7 @@
 {
  "provider": "elevenlabs",
- "voiceId": "KMLpM4tgKxYUlv81Ue0p",
- "voiceName": "Christian - Warm Documentary Narrator",
+ "voiceId": "HIGUfNOdjuWQwwapnTRW",
+ "voiceName": "Chuck Miller - Deep, Raspy, American",
  "model": "eleven_v4",
  "flowId": "bwDvLnh1SyWb1OfoAduN",
  "takes": 1,
@@ -23,10 +23,11 @@
   }
  },
  "pace": {
-  "wordsPerSecond": 2.69,
-  "sentencePause": 0.45,
+  "wordsPerSecond": 2.76,
+  "sentencePause": 0.56,
   "commaPause": 0.14,
-  "allIn": 2.32,
-  "note": "Measured on the audition (one 17 s sample, generation iQTb6T2TOHqfI0dr5gio): 39 words as the script counts them in 16.79 s = 2.32 words/s all in; 2.69 words/s between the pauses; pauses of 0.34-0.52 s after a sentence and 0.12-0.17 s at a comma. Used only by narrate-lines.mjs --forecast; replace with the figures narrate-check.mjs prints once real lines are recorded."
- }
+  "allIn": 2.24,
+  "note": "Measured on the Chuck Miller audition (one 17.7 s sample, generation rBbdRPlcvemltSztcDZ4): 39 words as the script counts them in 17.49 s = 2.24 words/s all in; 2.76 words/s between the pauses; pauses of 0.46-0.66 s after a sentence. Used only by narrate-lines.mjs --forecast; replace with the figures narrate-check.mjs prints once real lines are recorded."
+ },
+ "chosenBy": "the user, from audition A (unprocessed recording, no pitch shift)"
 }
