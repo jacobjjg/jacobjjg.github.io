@@ -12,7 +12,8 @@
 //   --cam x,y,z,tx,ty,tz[,fov]                               --look id[,dist,az,el[,fov]]
 //   --sys a,b  --nosys a,b  --q low|medium|high|ultra  --scene dev/scenes/x.js  --query "extra=1&more=2"
 //   --frames N (default 2)  --dt SEC advance per frame (default 0)  --w 1280 --h 720  --pr 1
-//   --eval "js"        async function body run in the page before rendering; args (app, ph, THREE); a returned value is printed as evalResult
+//   --eval "js"        async function body run in the page before the camera is set and before rendering; args (app, ph, THREE); a returned value is printed as evalResult
+//   --after "js"       same, but run after the shot's frames were rendered with its camera (use it to read per-view stats); printed as afterResult
 //   --timeout SEC (default 300)   --quiet
 // Exit code 1 if the page reported errors.  Software rendering is slow: expect seconds per frame.
 import http from 'node:http';
@@ -55,7 +56,7 @@ const W = +(o.w || 1280), H = +(o.h || 720);
 const timeout = +(o.timeout || 300) * 1000;
 let shots;
 if (o.shots) shots = JSON.parse(fs.readFileSync(o.shots, 'utf8'));
-else shots = [{ out: o.out || 'shot.png', t: o.t, doc: o.doc, cam: o.cam, look: o.look, frames: o.frames, dt: o.dt, eval: o.eval }];
+else shots = [{ out: o.out || 'shot.png', t: o.t, doc: o.doc, cam: o.cam, look: o.look, frames: o.frames, dt: o.dt, eval: o.eval, after: o.after }];
 
 const q = new URLSearchParams(o.query || '');
 q.set('manual', '1'); q.set('dev', '1');
@@ -98,12 +99,13 @@ try {
       const n = Math.max(1, +(s.frames || 2));
       const r = ph.frames(n, +(s.dt || 0));
       r.evalResult = evalResult;
+      if (s.after) r.afterResult = await (0, eval)(`(async (app, ph, THREE) => { ${s.after} })`)(app, ph, ph.THREE);
       return r;
     }, { s, cam, look });
     const out = path.resolve(s.out || 'shot.png');
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await page.screenshot({ path: out, timeout });
-    report.shots.push({ out, time: info.time, camera: info.camera, stats: info.stats, ...(info.evalResult !== undefined ? { evalResult: info.evalResult } : {}) });
+    report.shots.push({ out, time: info.time, camera: info.camera, stats: info.stats, ...(info.evalResult !== undefined ? { evalResult: info.evalResult } : {}), ...(info.afterResult !== undefined ? { afterResult: info.afterResult } : {}) });
     report.errors = info.errors;
   }
 } catch (e) {

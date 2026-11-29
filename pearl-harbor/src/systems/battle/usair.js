@@ -62,7 +62,7 @@ function makeContext(app, plan, kit, D, U) {
       return {
         id, type: o.type || S.type, side: civ ? 'civ' : 'us', name: o.name || `${F.aircraft.split(' (')[0]} - ${F.crew.split(';')[0].split(' and ')[0]}`, unit: F.unit, group: o.group || null, wave: null,
         role: o.role || F.kind, tail: o.tail != null ? o.tail : S.tail != null ? S.tail : 10 + (hashString(id) % 80), leader: o.leader || null,
-        info: { crew: F.crew, model: F.aircraft, research: F.id, outcome: F.outcome, confidence: F.confidence, unitCode: o.unitCode || S.unitCode || null, variant: S.variant || null },
+        info: { crew: F.crew, model: F.aircraft, research: F.id, outcome: F.outcome, confidence: F.confidence, unitCode: o.unitCode || S.unitCode || null, variant: S.variant || null, ...(S.variant === 'b17e' ? { scheme: 'army_od' } : {}) },
       };
     },
     /** land on a runway, clear it and stop the engine */

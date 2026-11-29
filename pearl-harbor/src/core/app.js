@@ -52,7 +52,7 @@ export class App {
     this.renderer.info.autoReset = false;
     this.quality = detectQuality(this.renderer, this.params.str('q'));
     this.renderer.shadowMap.enabled = this.quality.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // r187: the soft variant was removed (PCF is now the filtered one)
 
     // ---- scene graph ------------------------------------------------------------------
     // Everything lives in `world`, positioned in GLOBAL metres.  `world` itself is shifted by
