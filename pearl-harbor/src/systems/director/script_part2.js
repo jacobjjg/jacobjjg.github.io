@@ -226,7 +226,7 @@ const airfields = chapter('airfields', [
   },
   {
     id: 'af_kaneohe', dur: 9, sim: ['08:14:00', '08:14:30'],
-    rig: orbit('kaneohe_nas', [800, 680], [140, 156], [16, 13], 32),
+    rig: orbit('kaneohe_nas', [620, 520], [52, 70], [15, 12], 32),   // from upwind (north-east), clear of the smoke
     caption: { place: 'Naval Air Station Kaneohe Bay', time: 'auto' }, labels: ['kaneohe_nas'],
     say: 'At Kaneohe, twenty-seven of thirty-six flying boats will be destroyed. Only the three out on patrol escape.',
   },
@@ -285,7 +285,7 @@ const back = chapter('back', [
   {
     id: 'fb_drive', dur: 9, sim: { from: '08:23:00' },
     rig: vig('welch_and_taylor_drive_to_haleiwa', [80, 60], [132, 150], [11, 9], 30),
-    caption: { place: 'Road to Haleiwa', time: 'auto' },
+    caption: { place: 'Haleiwa Field', time: 'auto' },
     say: 'Two Army pilots, George Welch and Kenneth Taylor, drive ten miles from Wheeler to the airstrip at Haleiwa.',
   },
   {

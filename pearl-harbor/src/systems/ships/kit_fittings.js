@@ -103,6 +103,14 @@ function kingfisher(b, lod, pal) {
   b.decal('star', [3.9, -0.2 + 3.4 * dih - 0.12, -0.2], [0, -1, 0], 1.3, 1.3, { lift: 0.04, color: 0xffffff });
 }
 
+/** an all-round lamp: two crossed 'lamp' decals whose glass glows at night (aux = 1; the detail material scales it by
+ *  1 - uDayFactor and the ship-lights switch).  Darkened ships (pal.lights = 0) get the fitting without the glow. */
+export function lampAt(b, p, size, pal, o = {}) {
+  const aux = (o.aux ?? 1) * (pal.lights ?? 1);
+  b.decal('lamp', p, [1, 0, 0], size, size, { aux, lift: 0, color: 0xffffff });
+  b.decal('lamp', p, [0, 0, 1], size, size, { aux, lift: 0, color: 0xffffff });
+}
+
 export const FITTINGS = {
   /** boat in its cradle.  { type (BOATS key), at: [x, y, z] (keel of the boat amidships), yaw, cover: true (canvas), cradle: true } */
   boat(ctx, o) {
@@ -223,6 +231,7 @@ export const FITTINGS = {
     b.mat('steel'); b.color(o.color ?? pal.hull);
     b.tube(p, top, 0.06, 0.035, 5);
     if (lod === 0) b.sphere(top, 0.07, { seg: 5, rings: 3 });
+    if (o.light) lampAt(b, [top[0], top[1] + 0.22, top[2]], lod === 0 ? 0.34 : 0.7, pal);   // anchor light (all-round white)
     if (!o.flag) return;
     const [fw, fh] = o.size || [2.9, 1.52], uv = CLOTH.flags[o.flag], f = V.norm(o.fly || [0.25, 0, 1]);
     const draw = () => {
@@ -317,9 +326,12 @@ export const FITTINGS = {
     b.color(pal.hull);
     for (const dx of [-0.45, 0.45]) { b.tube([X(xo + dx), yd - 0.12, z0], [X(xo + dx), yl - 0.12, z0 + run], 0.06, 0.06, 4); b.fence([[X(xo + dx), yd, z0], [X(xo + dx), yl, z0 + run]], { height: 0.95, snap: false }); }
     b.color(pal.rigging); b.line([X(xo), yl, z0 + run + 0.7], [X(x0 - 0.3), yd + 2.6, z0 + run * 0.55]); b.line([X(x0 - 0.3), yd, z0 + run * 0.55], [X(x0 - 0.3), yd + 2.6, z0 + run * 0.55]);
+    // gangway lamp on a stanchion at the head of the ladder (lit at night in port)
+    b.mat('steel'); b.color(pal.hull); b.tube([X(x0 - 0.25), yd, z0 - 1.1], [X(x0 - 0.25), yd + 2.3, z0 - 1.1], 0.035, 0.035, 4);
+    lampAt(b, [X(x0 - 0.25), yd + 2.42, z0 - 1.1], 0.3, pal);
   },
 
-  /** boat boom rigged out from the ship's side.  { side, z, len (12), y (height above the waterline at the heel) } */
+  /** boat boom rigged out from the ship's side.  { side, z, len (12), y (height above the waterline at the heel), boats: true | [BOATS keys] (boats afloat at the boom, part 'boomboats') } */
   boom(ctx, o) {
     const { b, lod, pal, hull } = ctx;
     if (lod !== 0) return;
@@ -331,6 +343,17 @@ export const FITTINGS = {
     b.line([s * (x0 + L), y + 0.4, z], [s * hull.deckEdge(z - 14), hull.deckY(z - 14), z - 14]); b.line([s * (x0 + L), y + 0.4, z], [s * hull.deckEdge(z + 14), hull.deckY(z + 14), z + 14]);
     b.color(pal.manila || 0xa58e62);
     for (const f of [0.55, 0.9]) b.line([s * (x0 + L * f), y + 0.4 * f, z], [s * (x0 + L * f), 0.2, z]);
+    // ship's boats lying at the boom on their painters (in-port routine): part 'boomboats', hidden by the ships system
+    // once the ship lists, settles or gets under way (they are drawn at the model waterline)
+    const boats = o.boats === true ? ['launch40', 'whaleboat26'] : (o.boats || []);
+    if (boats.length) b.part(o.boatsPart || 'boomboats', () => {
+      boats.forEach((type, i) => {
+        const t = BOATS[type], f = boats.length === 1 ? 0.9 : 0.55 + 0.35 * (i / (boats.length - 1)), bx = s * (x0 + L * f + (i ? 0 : 0.4)), bz = z + t.L / 2 + 0.8 + i * 0.9;
+        const frag = ctx.frag(`boat:${type}:afloat`, () => { boatHull(b, t, lod, pal, false); if (lod === 0) { b.mat('steel'); b.color(pal.wood); for (const zz of [-t.L * 0.2, t.L * 0.05, t.L * 0.28]) b.box(-t.B * 0.42, t.B * 0.42, t.D * 0.72, t.D * 0.78, zz - 0.14, zz + 0.14, { skip: '' }); } });
+        b.at(bx, -t.D * 0.42, bz, () => b.stamp(frag), s * 4);
+        b.color(pal.manila || 0xa58e62); b.line([s * (x0 + L * f), 0.2, z], [bx, t.D * 0.62, bz - t.L / 2]);
+      });
+    }, [s * (x0 + L), 0, z]);
   },
 };
 

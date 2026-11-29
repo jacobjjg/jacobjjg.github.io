@@ -49,7 +49,7 @@ function getClass(spec) {
   if (cls) return cls;
   const pal = resolvePalette(spec.palette || 'us_ms1', spec.paint);
   if (pal.upperFrom == null) pal.upperFrom = spec.paintBreak ?? funnelTop(spec);
-  for (const k in pal) if (typeof pal[k] === 'number' && k !== 'upperFrom') pal[k] = lin(pal[k]);
+  for (const k in pal) if (typeof pal[k] === 'number' && k !== 'upperFrom' && k !== 'lights') pal[k] = lin(pal[k]);
   // far LOD has no textures: the plank tint must become the actual deck colour (research: teak #BBAA88)
   const teak = lin(0xbbaa88), palFar = { ...pal, deckWood: [pal.deckWood[0] * teak[0], pal.deckWood[1] * teak[1], pal.deckWood[2] * teak[2]] };
   cls = { key, spec, pal, palFar, hull: makeHull(spec.hull), lods: [null, null, null], anchors: null, dims: null, partPivot: {}, partNames: null };
@@ -183,7 +183,7 @@ export class ShipModel {
     this.parts = {};
     const names = new Set([...cls.partNames.filter(Boolean), ...Object.keys(cls.spec.regions || {})]);
     // parts that only exist in the finer LODs (flags, aircraft, ...) get their handles now, so callers can hide them before any LOD is built
-    for (const it of cls.spec.parts) { for (const k of ['part', 'flagPart', 'planePart']) if (it[k]) names.add(it[k]); if (it.kind === 'catapult' && it.plane) names.add(it.planePart || 'aircraft'); }
+    for (const it of cls.spec.parts) { for (const k of ['part', 'flagPart', 'planePart']) if (it[k]) names.add(it[k]); if (it.kind === 'catapult' && it.plane) names.add(it.planePart || 'aircraft'); if (it.kind === 'boom' && it.boats) names.add(it.boatsPart || 'boomboats'); }
     for (const n of names) this.parts[n] = new PartHandle(this, n, (cls.spec.regions && cls.spec.regions[n] && cls.spec.regions[n].pivot) || cls.partPivot[n]);
     this.setLod(options.lod ?? 2);
     if (options.prebuild) this.prebuild(options.prebuild === true ? [0, 1, 2] : options.prebuild);
@@ -336,5 +336,5 @@ export { Builder, plan, lin, mixc, shade, interp, spline, DEG, FT, IN, V, STEEL_
 export { makeHull } from './kit_hull.js';
 export { PAINT, PALETTES, resolvePalette } from './palette.js';
 export { COMPONENTS, GUNS, makeHawsers } from './kit_parts.js';
-export { getShipMaterials } from './kit_materials.js';
+export { getShipMaterials, setShipLights } from './kit_materials.js';
 export { ATLAS, CLOTH } from './kit_textures.js';

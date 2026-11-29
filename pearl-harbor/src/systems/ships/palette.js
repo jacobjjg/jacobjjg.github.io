@@ -74,6 +74,7 @@ export const PALETTES = {
     turretTop: PAINT.IJN_KURE, canvas: PAINT.CANVAS, bloomer: PAINT.CANVAS, rigging: PAINT.RIGGING, bronze: PAINT.BRONZE,
     boat: PAINT.IJN_KURE, boatInside: 0x8a7a5c, wood: PAINT.MAHOGANY, funnelCap: PAINT.BLACK_BOOT, glass: 0x10161d,
     acUpper: 0x2f4a3a, acLower: 0x9aa39a,
+    lights: 0,                   // darkened ship: no lit portholes or windows at night (the whole force steamed blacked out)
   },
   ijn_sasebo: { base: 'ijn_kure', hull: PAINT.IJN_SASEBO, upper: PAINT.IJN_SASEBO, turretTop: PAINT.IJN_SASEBO, boat: PAINT.IJN_SASEBO },
   ijn_yokosuka: { base: 'ijn_kure', hull: PAINT.IJN_YOKOSUKA, upper: PAINT.IJN_YOKOSUKA, turretTop: PAINT.IJN_YOKOSUKA, boat: PAINT.IJN_YOKOSUKA },

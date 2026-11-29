@@ -26,7 +26,7 @@ const BANDS_PX = {
 };
 const CELL = 128, CELL_Y0 = 1600, CELL_COLS = 16;
 const CELL_NAMES = ['porthole', 'window', 'door', 'hatch', 'star', 'hinomaru', 'grille', 'dark', 'hole', 'redcross', 'ring', 'plate', 'usflag', 'jpflag', 'lamp', 'vent',
-  'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9'];
+  'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'clock'];
 
 /** cage-mast lattice parameters shared by the texture and by mastCage() geometry. */
 export const CAGE = { rods: 24, twist: 110, rings: 13 };
@@ -157,6 +157,17 @@ function drawAtlasLevel(S) {
   cell('jpflag', () => { g.fillStyle = '#e8e8e4'; g.fillRect(2, 24, 124, 80); g.fillStyle = '#b3202a'; g.beginPath(); g.arc(52, 64, 24, 0, 7); g.fill(); });
   cell('lamp', () => { g.fillStyle = GLASS; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.strokeStyle = LIGHT; g.lineWidth = lw(8); g.beginPath(); g.arc(64, 64, 56, 0, 7); g.stroke(); });
   cell('vent', () => { g.fillStyle = MID; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.fillStyle = '#0b0c0e'; g.beginPath(); g.arc(64, 64, 44, 0, 7); g.fill(); });
+  cell('clock', () => { // range clock (concentration dial): white face, black rim, hour marks and two hands
+    g.fillStyle = '#16171a'; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
+    g.fillStyle = '#e6e4da'; g.beginPath(); g.arc(64, 64, Math.max(40, 52 - 1 / s), 0, 7); g.fill();
+    if (S >= 512) {
+      g.strokeStyle = '#16171a'; g.lineWidth = lw(5);
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * 2 * Math.PI; g.beginPath(); g.moveTo(64 + Math.sin(a) * 38, 64 - Math.cos(a) * 38); g.lineTo(64 + Math.sin(a) * 50, 64 - Math.cos(a) * 50); g.stroke(); }
+      g.lineWidth = lw(7); g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + 30, 64 - 28); g.stroke();
+      g.lineWidth = lw(5); g.beginPath(); g.moveTo(64, 64); g.lineTo(64 - 12, 64 - 24); g.stroke();
+      g.fillStyle = '#16171a'; g.beginPath(); g.arc(64, 64, 6, 0, 7); g.fill();
+    }
+  });
   g.font = 'bold 118px "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let d = 0; d < 10; d++) cell('d' + d, () => { g.fillStyle = '#1c1c1c'; g.fillText(String(d), 69, 73); g.fillStyle = '#ecece8'; g.fillText(String(d), 64, 68); });
   return c;

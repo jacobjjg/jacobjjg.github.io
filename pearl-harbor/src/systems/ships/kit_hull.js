@@ -146,7 +146,10 @@ export function makeHull(spec) {
   // ---- geometry ---------------------------------------------------------------------------------
   hull.build = (b, pal) => {
     const lod = b.lod;
-    const NC = lod === 0 ? 112 : lod === 1 ? 30 : 9, NU = lod === 0 ? 8 : lod === 1 ? 4 : 1, NT = lod === 0 ? 5 : lod === 1 ? 2 : 1;
+    // grid density follows the ship's length (a 30 m tug does not need a battleship's 112 columns); full density from 180 m up
+    const ks = Math.min(1, L / 180), small = L < 45;
+    const NC = lod === 0 ? Math.max(20, Math.round(112 * ks)) : lod === 1 ? Math.max(10, Math.round(30 * ks)) : small ? 7 : 9;
+    const NU = lod === 0 ? (small ? 5 : 8) : lod === 1 ? (small ? 3 : 4) : 1, NT = lod === 0 ? (small ? 3 : 5) : lod === 1 ? 2 : 1;
     const R = rows(NU, NT, lod < 2), T = columns(NC, lod < 2), nr = R.length, nc = T.length;
     const P = R.map((row) => T.map((t) => row.f(t)));
     // girth-based v, z-based u
@@ -248,25 +251,28 @@ export function makeHull(spec) {
     }
     const ns = h.shafts || 0;
     if (ns) {
-      const pr = (h.propDia || 3.6) / 2, zp = zOf(1, -d) - (st.cutaway ? 0 : 6) + 3.5, seg = lod === 0 ? 8 : 5;
+      // appendages are sized for a capital ship and scaled down with the hull (sl = 1 from 180 m up): no shaft may be
+      // longer than the run of a small hull, no propeller deeper than the draught allows
+      const sl = Math.min(1, L / 180), pr = Math.min((h.propDia || 3.6) / 2, d * 0.44), zp = zOf(1, -d) - (st.cutaway ? 0 : 6 * sl) + 3.5 * sl, seg = lod === 0 ? 8 : 5;
+      const rs = Math.min(0.3, pr * 0.18);
       const xs = ns === 4 ? [0.2 * B, 0.52 * B] : ns === 2 ? [0.3 * B] : ns === 3 ? [0, 0.42 * B] : [0];
       b.color(pal.antifoul);
       b.mirror((sgn) => {
         xs.forEach((x, k) => {
           if (x === 0 && sgn < 0) return;
-          const zProp = zp - k * 5.5, y = -d + pr + 0.5 + k * 0.4;
-          b.tube([x, y + 1.3, zProp - 16 - k * 6], [x, y, zProp], 0.3, 0.3, seg);
-          b.tube([x, y, zProp - 2.2], [x * 0.9, y + pr + 2.2, zProp - 2.8], 0.16, 0.22, 4);
-          b.tube([x, y, zProp - 2.2], [x + 1.6, y + pr + 1.8, zProp - 2.8], 0.16, 0.22, 4);
+          const zProp = zp - k * 5.5 * sl, y = -d + pr + 0.5 * sl + k * 0.4 * sl;
+          b.tube([x, y + 1.3 * sl, zProp - (16 + k * 6) * sl], [x, y, zProp], rs, rs, seg);
+          b.tube([x, y, zProp - 2.2 * sl], [x * 0.9, y + pr + 2.2 * sl, zProp - 2.8 * sl], rs * 0.55, rs * 0.75, 4);
+          b.tube([x, y, zProp - 2.2 * sl], [x + 1.6 * sl, y + pr + 1.8 * sl, zProp - 2.8 * sl], rs * 0.55, rs * 0.75, 4);
           const pc = b.color(pal.bronze || 0x8a6a35);
-          b.tube([x, y, zProp - 0.3], [x, y, zProp + 1.3], 0.45, 0.12, seg, true);
+          b.tube([x, y, zProp - rs], [x, y, zProp + rs * 4.3], rs * 1.5, rs * 0.4, seg, true);
           const nb = h.blades || 3;
           for (let i = 0; i < nb; i++) {
             const a = (i / nb) * 2 * Math.PI, c = Math.cos(a), sn = Math.sin(a);
-            const root = [x + c * 0.4, y + sn * 0.4, zProp + 0.3], tip = [x + c * pr, y + sn * pr, zProp + 0.45];
+            const q = pr / 1.85, root = [x + c * 0.4 * q, y + sn * 0.4 * q, zProp + 0.3 * q], tip = [x + c * pr, y + sn * pr, zProp + 0.45 * q];
             const w = pr * 0.42, tx = -sn, ty = c;
-            const p0 = [root[0] - tx * 0.25, root[1] - ty * 0.25, root[2] - 0.25], p1 = [root[0] + tx * 0.25, root[1] + ty * 0.25, root[2] + 0.25];
-            const m0 = [(root[0] + tip[0]) / 2 - tx * w, (root[1] + tip[1]) / 2 - ty * w, zProp - 0.1], m1 = [(root[0] + tip[0]) / 2 + tx * w, (root[1] + tip[1]) / 2 + ty * w, zProp + 0.7];
+            const p0 = [root[0] - tx * 0.25 * q, root[1] - ty * 0.25 * q, root[2] - 0.25 * q], p1 = [root[0] + tx * 0.25 * q, root[1] + ty * 0.25 * q, root[2] + 0.25 * q];
+            const m0 = [(root[0] + tip[0]) / 2 - tx * w, (root[1] + tip[1]) / 2 - ty * w, zProp - 0.1 * q], m1 = [(root[0] + tip[0]) / 2 + tx * w, (root[1] + tip[1]) / 2 + ty * w, zProp + 0.7 * q];
             b.quad(p0, p1, m1, m0); b.quad(p1, p0, m0, m1);
             b.triangle(m0, m1, tip); b.triangle(m1, m0, tip);
           }
@@ -274,18 +280,20 @@ export function makeHull(spec) {
         });
       });
       // rudder
-      const nrud = h.rudders || 1, rz = zp + 4.5, rh = d * 0.62, rc = h.rudderChord || 6.5;
+      const nrud = h.rudders || 1, rz = zp + 4.5 * sl, rh = d * 0.62, rc = (h.rudderChord || 6.5) * sl, rt = 0.3 * Math.max(0.25, sl);
       for (let i = 0; i < nrud; i++) {
         const rx = nrud === 1 ? 0 : (i ? 1 : -1) * 0.3 * B;
-        b.loft([[[rx, -d + 0.2, rz], [rx + 0.3, -d + 0.2, rz + rc * 0.3], [rx, -d + 0.2, rz + rc], [rx - 0.3, -d + 0.2, rz + rc * 0.3]],
-          [[rx, -d + 0.2 + rh, rz], [rx + 0.3, -d + 0.2 + rh, rz + rc * 0.3], [rx, -d + 0.2 + rh, rz + rc * 0.85], [rx - 0.3, -d + 0.2 + rh, rz + rc * 0.3]]], { closed: true, flip: true, capStart: true });
+        const y0 = -d + 0.2 * sl;
+        b.loft([[[rx, y0, rz], [rx + rt, y0, rz + rc * 0.3], [rx, y0, rz + rc], [rx - rt, y0, rz + rc * 0.3]],
+          [[rx, y0 + rh, rz], [rx + rt, y0 + rh, rz + rc * 0.3], [rx, y0 + rh, rz + rc * 0.85], [rx - rt, y0 + rh, rz + rc * 0.3]]], { closed: true, flip: true, capStart: true });
       }
     }
   };
 
   /** portholes along the hull side.  rows: [{ y | below (m below the deck edge), z0, z1, spacing, skip: [[z0, z1], ...], lit: 0..1 }] */
   hull.portholes = (b, pal, rowsSpec, seed = 1) => {
-    if (b.lod !== 0) return;
+    if (b.lod > 1) return;
+    const mid = b.lod === 1;           // mid LOD: only the lit ports, drawn larger, so an anchored ship still shows lights from a mile off
     let k = seed * 7919;
     b.mirror((sgn) => {
       for (const r of rowsSpec) {
@@ -296,7 +304,8 @@ export function makeHull(spec) {
           if (hull.halfBreadth(z, y) < 1.5) continue;
           const sd = hull.side(z, y);
           k = (Math.imul(k ^ (k >>> 13), 1274126177) + 12345) | 0;
-          const lit = ((k >>> 8) & 255) / 255 < (r.lit ?? 0.3) ? 1 : 0;
+          const lit = ((k >>> 8) & 255) / 255 < (r.lit ?? 0.3) ? (pal.lights ?? 1) : 0;
+          if (mid) { if (lit > 0) b.decal('porthole', sd.p, sd.n, 0.8, 0.8, { color: pal.hull, aux: lit, lift: 0.05 }); continue; }
           b.decal('porthole', sd.p, sd.n, 0.52, 0.52, { color: pal.hull, aux: lit, lift: 0.035 });
         }
       }

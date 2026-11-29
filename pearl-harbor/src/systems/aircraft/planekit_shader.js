@@ -458,7 +458,7 @@ const FRAG_ENV_FALLBACK = /* glsl */`
   // hemisphere light does not give (without it the pale underside of an aircraft overhead renders almost black).
   vec3 phNw = inverseTransformDirection( geometryNormal, viewMatrix );
   vec3 phSkyA = uAmbientSky * 3.14159;
-  irradiance += mix( phSkyA, vec3( dot( phSkyA, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.6 ) * 0.34 * saturate( - phNw.y * 1.4 );
+  irradiance += mix( phSkyA, vec3( dot( phSkyA, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 1.04, 1.0, 0.9 ), 0.85 ) * 0.34 * saturate( - phNw.y * 1.4 );
 }
 #ifndef USE_ENVMAP
 {

@@ -58,7 +58,7 @@ function patch(mat, kind, burn, shared) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uBurn = burn;
     if (kind === 'cloth') shader.uniforms.uTime = shared.uTime;
-    if (kind === 'detail') shader.uniforms.uDayFactor = shared.uDayFactor;
+    if (kind === 'detail') { shader.uniforms.uDayFactor = shared.uDayFactor; shader.uniforms.uShipLights = shared.uShipLights; }
     const defs = (kind === 'steel' ? '#define PHS_WEATHER 1.3\n#define PHS_WATERLINE\n' : kind === 'deck' ? '#define PHS_WEATHER 1.04\n' : kind === 'far' ? '#define PHS_WEATHER 1.0\n#define PHS_WATERLINE\n' : kind === 'cloth' ? '#define PHS_WEATHER 1.0\n' : '');
     let vs = shader.vertexShader, fs = shader.fragmentShader;
     vs = vs.replace('#include <common>', `#include <common>\nvarying vec3 vShipPos;\n${kind === 'cloth' ? 'attribute float aAux;\nuniform float uTime;' : ''}${kind === 'detail' ? 'attribute float aAux;\nvarying float vAux;' : ''}`);
@@ -69,12 +69,12 @@ function patch(mat, kind, burn, shared) {
         transformed += normal * (sin(ph) * amp + sin(ph * 0.43 + 1.7) * amp * 0.6);
         transformed.y -= 0.06 * aAux * (0.6 + 0.4 * sin(uTime * 0.9 + position.x));
       }` : ''}${kind === 'detail' ? 'vAux = aAux;' : ''}`);
-    fs = fs.replace('#include <common>', `#include <common>\n${defs}${FRAG_COMMON}${kind === 'detail' ? 'varying float vAux;\nuniform float uDayFactor;\n' : ''}`);
+    fs = fs.replace('#include <common>', `#include <common>\n${defs}${FRAG_COMMON}${kind === 'detail' ? 'varying float vAux;\nuniform float uDayFactor;\nuniform float uShipLights;\n' : ''}`);
     fs = fs.replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_WEATHER}`);
     fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, phsSoot);');
     if (kind === 'detail') {
       fs = fs.replace('#include <map_fragment>', '#include <map_fragment>\nfloat phsGlass = 0.0;\n#ifdef USE_MAP\n phsGlass = 1.0 - smoothstep(0.012, 0.05, sampledDiffuseColor.g);\n#endif');
-      fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vAux * phsGlass * (1.0 - uDayFactor) * (1.0 - phsSoot) * vec3(2.2, 1.5, 0.75);');
+      fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vAux * phsGlass * (1.0 - uDayFactor) * uShipLights * (1.0 - phsSoot) * vec3(1.5, 1.0, 0.5);');
     }
     shader.vertexShader = vs; shader.fragmentShader = fs;
   };
@@ -108,6 +108,7 @@ export function getShipMaterials(app = null) {
   _shared = {
     uTime: app ? app.uniforms.uTime : { value: 0 },
     uDayFactor: app ? app.uniforms.uDayFactor : { value: 1 },
+    uShipLights: { value: 1 },      // 1 = peacetime lighting (lit portholes / windows glow at night), 0 = darkened ship / blackout
     lines: null,
   };
   if (app) {
@@ -130,6 +131,10 @@ export function getShipMaterials(app = null) {
   _set = makeSet(_tex, _shared, app);
   return _set;
 }
+
+/** Master switch for the night lighting of every ship (lit portholes, bridge windows, deck lamps): 1 peacetime, 0 blackout.
+ *  Ships whose palette has `lights: 0` (the darkened Japanese force) never show a light, whatever this is. */
+export function setShipLights(v) { if (_shared) _shared.uShipLights.value = v; }
 
 /** A private material set for one damaged ship: same programs and textures, its own burn uniforms. */
 export function cloneShipMaterials() {

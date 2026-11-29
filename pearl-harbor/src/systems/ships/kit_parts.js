@@ -21,7 +21,7 @@ function wallFeatures(ctx, o, poly, y0, y1, col) {
       if (!wants(w.faces || 'front,sides', n) || len < 1.6) return;
       const m = Math.min(0.5, len * 0.15), ux = (c[0] - a[0]) / len, uz = (c[1] - a[1]) / len, L = 0.035;
       const A0 = [a[0] + ux * m + n[0] * L, yy, a[1] + uz * m + n[1] * L], A1 = [c[0] - ux * m + n[0] * L, yy, c[1] - uz * m + n[1] * L];
-      b.aux(w.lit ?? 0.5);
+      b.aux((w.lit ?? 0.5) * (ctx.pal.lights ?? 1));
       b.ribbon([A0, A1], [[A0[0], yy + h, A0[2]], [A1[0], yy + h, A1[2]]], 'windows', { uPerM: band.period / (h * 1.05) });
       b.aux(0);
     });
@@ -34,7 +34,7 @@ function wallFeatures(ctx, o, poly, y0, y1, col) {
       const k = Math.floor(len / sp), off = (len - (k - 1) * sp) / 2;
       for (let i = 0; i < k; i++) {
         const f = (off + i * sp) / len; seed = (Math.imul(seed ^ (seed >>> 13), 1274126177) + 977) | 0;
-        b.decal('porthole', [a[0] + (c[0] - a[0]) * f, yy, a[1] + (c[1] - a[1]) * f], [n[0], 0, n[1]], 0.48, 0.48, { aux: ((seed >>> 9) & 255) / 255 < (r.lit ?? 0.3) ? 1 : 0 });
+        b.decal('porthole', [a[0] + (c[0] - a[0]) * f, yy, a[1] + (c[1] - a[1]) * f], [n[0], 0, n[1]], 0.48, 0.48, { aux: ((seed >>> 9) & 255) / 255 < (r.lit ?? 0.3) ? (ctx.pal.lights ?? 1) : 0 });
       }
     });
   }

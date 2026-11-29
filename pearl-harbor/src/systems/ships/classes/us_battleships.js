@@ -37,6 +37,12 @@ export const BB_PAINT = {
   maryland: { palette: 'us_ms1', turretTop: PAINT.TOP_DARK },
   utah: { palette: 'us_ms1', turretTop: PAINT.DECK_GRAY_20 },
 };
+// sides on which boat booms (with boats lying at them) and accommodation ladders are rigged: +1 starboard, -1 port.
+// Battleship Row lay bows south-west, starboard side to Ford Island: the inboard ships (Maryland, Tennessee, Arizona) had a
+// quay to starboard and a ship to port, the outboard ships and the single ships a clear port side; Pennsylvania was in dock.
+export const BB_SIDES = { nevada: [-1], oklahoma: [-1], arizona: [], pennsylvania: [], tennessee: [], california: [-1], maryland: [], west_virginia: [-1], utah: [-1] };
+// forecastle awnings (research/us_ships.md: "awnings were rigged on quarterdecks and forecastles"): fractions of the length
+export const BB_AWNING_FWD = [0.04, 0.128];
 // light AA carried in December 1941 (3in/50 stop-gaps or 1.1in quads; Arizona had neither)
 export const BB_LIGHT_AA = { arizona: null, pennsylvania: '3in50', nevada: '3in50', oklahoma: '3in50', tennessee: '3in50', california: '3in50', west_virginia: '3in50', maryland: '1.1in' };
 // CXAM-type air-search radar aboard on 7 December
@@ -59,11 +65,12 @@ function deckOutfit(Z, L, o) {
     { kind: 'rail', deckEdge: [Z(o.breakAt) + 0.6, Z(0.992)] },
     { kind: 'groundTackle', z: Z(0.035), sides: o.anchors || [1, -1], capstanZ: Z(0.105), lockerZ: Z(0.125) },
     { kind: 'bitts', zs: [Z(0.06), Z(0.16), Z(0.3), Z(0.5), Z(0.72), Z(0.86), Z(0.95)] },
-    { kind: 'flagstaff', at: [0, null, Z(0.004) + 0.8], height: 4.6, flag: 'jack48', size: [1.9, 1.35], flagPart: 'jack' },
-    { kind: 'flagstaff', at: [0, null, Z(0.994)], height: 6.4, rake: 12, flag: 'us48', size: [3.4, 1.8], flagPart: 'ensign' },
-    { kind: 'accomLadder', side: 1, z: Z(o.ladderAt ?? 0.7), len: 8.5 },
-    { kind: 'accomLadder', side: -1, z: Z(o.ladderAt ?? 0.7), len: 8.5 },
-    { kind: 'boom', side: 1, z: Z(0.34), len: 12 }, { kind: 'boom', side: -1, z: Z(0.34), len: 12 },
+    { kind: 'flagstaff', at: [0, null, Z(0.004) + 0.8], height: 4.6, flag: 'jack48', size: [1.9, 1.35], flagPart: 'jack', light: true },
+    { kind: 'flagstaff', at: [0, null, Z(0.994)], height: 6.4, rake: 12, flag: 'us48', size: [3.4, 1.8], flagPart: 'ensign', light: true },
+    // accommodation ladders and boat booms only on the sides that were clear on 7 December (BB_SIDES): nothing is rigged
+    // into a ship moored alongside, onto a mooring quay or over the floor of the dry dock
+    ...(o.sides || [1, -1]).map((sd) => ({ kind: 'accomLadder', side: sd, z: Z(o.ladderAt ?? 0.7), len: 8.5 })),
+    ...(o.sides || [1, -1]).map((sd) => ({ kind: 'boom', side: sd, z: Z(0.34), len: 12, boats: true })),
     { kind: 'vents', type: 'mushroom', at: [[3.2, null, Z(0.07), 0.9, 0.3], [5.5, null, Z(0.15), 1.0, 0.32], [4.5, null, Z(0.9), 0.9, 0.3], [7.5, null, Z(0.82), 1.0, 0.32]] },
     // breakwater on the forecastle
     { kind: 'custom', build: ({ b, lod, pal, hull }) => { if (lod === 2) return; const z = Z(0.145), e = hull.deckEdge(z) - 1.2, y = hull.deckY(z); b.mat('steel'); b.color(pal.hull); for (const s of [-1, 1]) { const a = [0, y, z - 3.2], c = [s * e, y, z + 1.5]; const at = [a[0], y + 1.0, a[2]], ct = [c[0], y + 0.7, c[2]]; if (s > 0) { b.quad(a, c, ct, at); b.quad(c, a, at, ct); } else { b.quad(c, a, at, ct); b.quad(a, c, ct, at); } } } },
@@ -71,7 +78,7 @@ function deckOutfit(Z, L, o) {
   out.push({ kind: 'deckItems', hatches: [[0, Z(0.075), 1.6], [4.2, Z(0.18), 1.4], [5.5, Z(0.255), 1.4], [6.5, Z(0.3), 1.4], [5.2, Z(0.84), 1.4], [0, Z(0.895), 1.6], [6.0, Z(0.775), 1.4]],
     lockers: [[7.6, Z(0.235), 1.8, 0.9, 0.8], [8.4, Z(0.31), 1.8, 0.9, 0.8], [7.8, Z(0.74), 1.8, 0.9, 0.8], [3.5, Z(0.955), 1.6, 0.8, 0.8]] });
   if (o.awning) out.push({ kind: 'awning', part: 'awnings', z0: Z(o.awning[0]), z1: Z(o.awning[1]), height: 2.05, ridge: 0.3 });
-  if (o.awningFwd) out.push({ kind: 'awning', part: 'awnings', z0: Z(o.awningFwd[0]), z1: Z(o.awningFwd[1]), height: 2.3 });
+  if (o.awningFwd) out.push({ kind: 'awning', part: 'awnings', z0: Z(o.awningFwd[0]), z1: Z(o.awningFwd[1]), height: 2.3, ridge: 0.3, inset: 0.9 });
   return out;
 }
 
@@ -197,7 +204,7 @@ function pennsylvaniaClass(id) {
   parts.push({ kind: 'vents', type: 'cowl', at: [[5.2, y01, Z(0.46), 2.4, 0.5, 0], [5.2, y01, Z(0.498), 2.4, 0.5, 180], [3.0, y01, Z(0.535), 2.0, 0.42, 180]] });
   // ---- quarterdeck
   parts.push(...aviation(Z, {}));
-  parts.push(...deckOutfit(Z, L, { breakAt: BRK, awning: [0.802, 0.868], ladderAt: 0.705 }));
+  parts.push(...deckOutfit(Z, L, { breakAt: BRK, awning: [0.802, 0.868], awningFwd: BB_AWNING_FWD, ladderAt: 0.705, sides: BB_SIDES[id] }));
   spec.variants = {
     // after the forward magazines detonated (08:06): forward decks collapsed, turrets I and II dropped, foremast and bridge toppled forward
     arizona_wreck: {
@@ -287,7 +294,7 @@ function nevadaClass(id) {
   parts.push({ kind: 'boat', type: 'motorboat35', at: [hb * 0.3, y01, Z(0.432)], cover: false }, { kind: 'boat', type: 'launch36', at: [-hb * 0.3, y01, Z(0.432)] });
   parts.push({ kind: 'vents', type: 'cowl', at: [[5.2, y01, Z(0.468), 2.4, 0.5, 0], [5.2, y01, Z(0.508), 2.4, 0.5, 180]] });
   parts.push(...aviation(Z, {}));
-  parts.push(...deckOutfit(Z, L, { breakAt: BRK, awning: [0.815, 0.87], ladderAt: 0.715 }));
+  parts.push(...deckOutfit(Z, L, { breakAt: BRK, awning: [0.815, 0.87], awningFwd: BB_AWNING_FWD, ladderAt: 0.715, sides: BB_SIDES[id] }));
   return finish(id, d, spec, parts);
 }
 
@@ -369,7 +376,7 @@ function bigFive(id) {
   parts.push({ kind: 'platform', shape: { z0: Z(0.602), z1: Z(0.64), w: 5.6 }, y: y02, rail: true, braces: [[5.2, Z(0.636), 5.2, Z(0.636)], [-5.2, Z(0.636), -5.2, Z(0.636)]], drop: y02 - yQ });
   parts.push({ kind: 'vents', type: 'cowl', at: [[5.6, y01, Z(0.415), 2.4, 0.5, 0], [5.6, y01, Z(0.508), 2.4, 0.5, 180]] });
   parts.push(...aviation(Z, {}));
-  parts.push(...deckOutfit(Z, L, { breakAt: BRK, awning: [0.786, 0.868], ladderAt: 0.69 }));
+  parts.push(...deckOutfit(Z, L, { breakAt: BRK, awning: [0.786, 0.868], awningFwd: BB_AWNING_FWD, ladderAt: 0.69, sides: BB_SIDES[id] }));
   return finish(id, d, spec, parts);
 }
 
@@ -419,7 +426,7 @@ function utah(id) {
   parts.push({ kind: 'box', at: [0, yD, Z(0.655)], size: [5, 2.6, 6], obstacle: true });
   parts.push({ kind: 'boat', type: 'launch40', at: [3.0, y01, Z(0.515)] }, { kind: 'boat', type: 'launch40', at: [-3.0, y01, Z(0.515)] }, { kind: 'boat', type: 'whaleboat26', at: [hb * 0.5, y01, Z(0.44)] }, { kind: 'boat', type: 'whaleboat26', at: [-hb * 0.5, y01, Z(0.44)] });
   for (const s of [1, -1]) parts.push({ kind: 'crane', type: 'boat', part: 'crane_' + (s > 0 ? 'stbd' : 'port'), at: [s * hb * 0.5, y01, Z(0.548)], post: 11, postR: 0.45, jib: 12.5, jibAngle: 55, jibFrom: 1.3, train: s * 170, depth: 1.1 });
-  parts.push(...deckOutfit(Z, L, { breakAt: 0.5, ladderAt: 0.62 }).filter((p) => !(p.kind === 'rail' && p.deckEdge)));
+  parts.push(...deckOutfit(Z, L, { breakAt: 0.5, ladderAt: 0.62, sides: BB_SIDES[id] }).filter((p) => !(p.kind === 'rail' && p.deckEdge)));
   parts.push({ kind: 'rail', deckEdge: [Z(0.012), Z(0.992)] });
   return finish(id, d, spec, parts);
 }

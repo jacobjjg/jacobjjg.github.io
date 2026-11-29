@@ -15,12 +15,14 @@
 import * as THREE from 'three';
 import { T } from '../../core/timeutil.js';
 import { DEG } from '../../core/geo.js';
-import { initShipKit, buildShip, pickLod, makeHawsers } from './kit.js';
+import { initShipKit, buildShip, pickLod, makeHawsers, setShipLights } from './kit.js';
 import { createFleet, keyAt } from './fleet.js';
 import { loadCatalogue, resolveSpec } from './fleet_catalogue.js';
 import { genericSpec, bareSpec } from './fleet_generic.js';
 
 const COLOURS = T('08:00');           // morning colours: ensign and jack hoisted
+const BLACKOUT = T('07:58');          // peacetime lighting (lit portholes, anchor and gangway lights) until the attack; darkened after
+const BUILD_BUDGET = 2;               // LOD builds per frame while playing: a hero build costs 2, a mid build 1 (hitch <= one hero build)
 const CULL_PX = 1.6;                  // ships smaller than this on screen are not drawn
 const LINES_RANGE = 1300;             // mooring lines are drawn within this distance (m)
 const SHUDDER = { torpedo: 0.55, bomb: 0.22, magazine: 1.6, crash: 0.12, near_miss: 0.18 }; // peak roll (deg) of the hull shudder
@@ -60,12 +62,14 @@ const system = {
       if (r.source === 'catalogue' && Math.abs(ship.dims.length - e.length) > e.length * 0.08 + 2) { failed.push(`${e.id}: catalogue model is ${ship.dims.length.toFixed(0)} m, ship is ${e.length} m - generic hull used`); ship.dispose(); r = { spec: genericSpec(rec), source: 'generic' }; ship = buildShip(r.spec, { name: e.id, lod: 2 }); }
       this.sources[e.id] = r.source; if (r.source !== 'catalogue') generic.push(e.id);
       const meta = cat && cat.meta(e.id), minLod = meta && meta.options && meta.options.minLod != null ? meta.options.minLod : (rec.options.midget ? 1 : 2);
+      // finest LOD worth showing (catalogue: SHIPS[id].options.heroLod = 1 for small craft and midgets; generic boats likewise)
+      const heroLod = r.source === 'catalogue' && meta && meta.options && meta.options.heroLod != null ? meta.options.heroLod : (e.length < 40 ? 1 : 0);
       ship.object.visible = false; group.add(ship.object);
       e.model = ship.object; e.ship = ship; fleet.setAnchors(e.id, ship.anchors);
       const variants = (rec.variants || []).filter((v) => ship.spec.variants && ship.spec.variants[v.name]).map((v) => ({ t: T(v.t), dur: v.dur || 10, name: v.name }));
       const fires = (rec.fires || []).map((f) => ({ z: f.local[2], half: Math.max(8, f.radius * 1.7), keys: f.intensity.map((k) => [T(k[0]), k[1]]) }));
       const hits = (rec.hits || []).map((h) => ({ t: T(h.t), amp: (SHUDDER[h.kind] || 0.15) * Math.min(1.6, Math.sqrt(h.size || 1)) * Math.min(1.5, 180 / e.length), side: h.local[0] < 0 ? -1 : 1, mag: h.kind === 'magazine' && h.size >= 30 })).sort((a, b) => a.t - b.t);
-      this.items.push({ e, rec, ship, minLod, variants, fires, hits, us: e.side === 'us', flags: null, vKey: '', dKey: '', lines: null, partT: Infinity });
+      this.items.push({ e, rec, ship, minLod, heroLod: Math.min(heroLod, minLod), variants, fires, hits, us: e.side === 'us', flags: null, boats: null, vKey: '', dKey: '', lines: null, partT: Infinity });
     }
     fleet.buildLists();
     this.fires = fleet.fires; this.aaSites = fleet.aaSites; this.hits = fleet.hits; this.voyageTrack = fleet.voyageTrack; this.docks = fleet.docks; this.berths = fleet.berths; this.places = fleet.places; this.force = fleet.force;
@@ -159,7 +163,8 @@ const system = {
     // a seek or a camera cut: choose LODs afresh (no hysteresis from the previous view) so a frame depends only on t and the camera
     const cut = app.time.jumped || !this._prevCam || this._prevCam.distanceToSquared(_cam) > 2500;
     (this._prevCam || (this._prevCam = new THREE.Vector3())).copy(_cam);
-    const free = cut || app.time.frame < 4 || this._manual; let builds = free ? 1e9 : 2;
+    const free = cut || app.time.frame < 4 || this._manual; let builds = free ? 1e9 : BUILD_BUDGET;
+    setShipLights(t < BLACKOUT ? 1 : 0);
     st.visible = 0; st.hidden = 0; st.lods[0] = st.lods[1] = st.lods[2] = 0; st.builds = 0; st.ships = this.items.length;
     const colours = t >= COLOURS;
     let nearLines = false;
@@ -183,14 +188,19 @@ const system = {
       if (this._forceLod != null) lod = this._forceLod;
       else if (lod < 0 || cut) lod = pickLod(dist, { fov, length: e.length });
       else { const finer = pickLod(dist * 1.08, { fov, length: e.length }), coarser = pickLod(dist * 0.92, { fov, length: e.length }); if (finer < lod) lod = finer; else if (coarser > lod) lod = coarser; }
-      lod = Math.min(lod, it.minLod);
-      if (lod !== ship.lod) { if (ship._built[lod]) ship.setLod(lod); else if (builds > 0) { builds--; st.builds++; ship.setLod(lod); } else if (ship.lod < 0) ship.setLod(2); }
+      lod = Math.max(Math.min(lod, it.minLod), it.heroLod);
+      if (lod !== ship.lod) {
+        const cost = lod === 0 ? 2 : 1;
+        if (ship._built[lod]) ship.setLod(lod);
+        else if (builds >= cost) { builds -= cost; st.builds++; ship.setLod(lod); }
+        else if (ship.lod < 0) ship.setLod(ship._built[1] && lod < 2 ? 1 : 2);   // not built yet: show the coarser level this frame
+      }
       st.lods[ship.lod]++;
       // wreck variants (amount is a function of t; quantised so vertex buffers are rewritten rarely)
       if (it.variants.length) {
         let name = null, amount = 0; for (const v of it.variants) if (t >= v.t) { name = v.name; amount = Math.round(sat((t - v.t) / v.dur) * 24) / 24; }
         const key = name ? `${name}:${amount}` : '';
-        if (key !== it.vKey) { it.vKey = key; ship.setVariant(name, amount || (name ? 1 / 24 : 1)); it.dKey = ''; it.flags = null; } // setVariant resets part visibility: re-apply soot and flags
+        if (key !== it.vKey) { it.vKey = key; ship.setVariant(name, amount || (name ? 1 / 24 : 1)); it.dKey = ''; it.flags = null; it.boats = null; } // setVariant resets part visibility: re-apply soot, flags and boats
       }
       // soot from the fire history
       if (it.fires.length && !(it.vKey && ship._variantDamage)) {
@@ -200,6 +210,8 @@ const system = {
       }
       // colours: the ensign and the jack go up at 08:00 on ships in harbour (ships under way fly the ensign)
       if (it.us && ship.lod < 2) { const want = colours || it.rec.mooring.kind === 'underway'; if (it.flags !== want) { it.flags = want; if (ship.parts.ensign) ship.parts.ensign.setVisible(want); if (ship.parts.jack) ship.parts.jack.setVisible(colours && it.rec.mooring.kind !== 'underway'); } }
+      // boats lying at the boat booms: only while the ship lies quietly at her berth (they are drawn at the model waterline)
+      if (ship.parts.boomboats && ship.lod === 0) { const calm = Math.abs(p.list) < 2.5 && p.sink < 0.6 && p.vx * p.vx + p.vz * p.vz < 0.01 && t < it.partT; if (it.boats !== calm) { it.boats = calm; ship.parts.boomboats.setVisible(calm); } }
       if (it.lines) { const on = t < it.linesT && dist < LINES_RANGE; if (it.lines.visible !== on) it.lines.visible = on; }
       if (it.us && dist < LINES_RANGE * 1.6 && it.partT !== -Infinity) nearLines = true;
     }
