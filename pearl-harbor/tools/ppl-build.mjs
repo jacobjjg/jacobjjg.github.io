@@ -42,8 +42,8 @@ const STAGING = {
   west_virginia_doris_miller: {
     frame: { entity: 'west_virginia', spot: 'bridge' }, radius: 30, window: ['08:09:00', '08:40:00'],
     stage: [
-      { gen: 'gun', at: { local: [-3.2, 10.1, -21.5] }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], skin: [0.93, 0.2], dress: 'navy_whites', arriveFrom: { local: [-1.5, 10.1, -17] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [-1.5, 10.1, -17] }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
-      { gen: 'gun', at: { local: [2.6, 10.1, -21.5] }, face: 90, crew: 1, name: ['Frederic H. White'], skin: [0.25], dress: 'navy_khaki', arriveFrom: { local: [1, 10.1, -17] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [1, 10.1, -17] }, clip: 'run' }, { end: true }] },
+      { gen: 'gun', at: { local: [-3.6, 10.1, -16.4] }, face: 270, crew: 2, name: ['Doris Miller', 'Victor Delano'], skin: [0.93, 0.2], dress: 'navy_whites', arriveFrom: { local: [-1.5, 10.1, -21] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [-1.5, 10.1, -21] }, clip: 'run' }, { hold: 'kneel', until: '08:35:00' }, { end: true }] },
+      { gen: 'gun', at: { local: [2.6, 10.1, -16.4] }, face: 90, crew: 1, name: ['Frederic H. White'], skin: [0.25], dress: 'navy_khaki', arriveFrom: { local: [1, 10.1, -21] }, from: '08:11:00', fire: '08:12:00', until: '08:27:00', steps: [{ go: { local: [1, 10.1, -21] }, clip: 'run' }, { end: true }] },
     ],
     camera: { dist: 17, az: 150, el: 22, fov: 28, t: '08:15:00', focus: { person: 'Doris Miller' } },
     notes: ['Gun positions "just aft of the conning tower" placed on the superstructure deck abaft the foremast, one each side (the model carries no .50-calibre mounts of its own; the pedestal guns are drawn by the people system); firing 08:12-08:27 (about 15 minutes, start time interpolated).'],

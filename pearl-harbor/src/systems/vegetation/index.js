@@ -103,7 +103,7 @@ void main() {
   vec3 wpos = basePos + p;
   float dist = distance(uCamPos, basePos + vec3(0.0, iPos.w * 0.5, 0.0));
   float near = iLod.x * uLodScale.x;
-  vFade = smoothstep(near * 0.8, near, dist);
+  vFade = smoothstep(near * 0.88, near, dist);
   vec4 mvPosition = viewMatrix * vec4(wpos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   if (vFade > 0.999) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -192,7 +192,7 @@ void main() {
   float dist = distance(uCamPos, basePos + vec3(0.0, H * 0.5, 0.0));
   float near = iLod.x * uLodScale.x, far = iLod.y * uLodScale.y;
   // plants without a full model step out of the lens when the camera is on top of them (crossed planes at arm's length)
-  float nearFade = near > 0.5 ? smoothstep(near * 0.8, near, dist) : smoothstep(1.6, 4.5, dist);
+  float nearFade = near > 0.5 ? smoothstep(near * 0.88, near, dist) : smoothstep(1.6, 4.5, dist);
   float vis = 1.0 - smoothstep(far * 0.86, far, dist);
   float sinE = (uCamPos.y - (basePos.y + cy)) / max(dist, 1.0);
   vis *= aCard > 1.5 ? smoothstep(0.12, 0.34, sinE) : 1.0 - smoothstep(0.52, 0.74, sinE);
@@ -250,8 +250,12 @@ void main() {
 const SHADOW_VERT = /* glsl */`
 ${VERT_PARS}
 ${VERT_COMMON}
-uniform vec3 uSunDir; uniform vec4 uShadowCov; uniform vec2 uShadowK;
+uniform vec3 uSunDir; uniform vec4 uShadowCov; uniform vec2 uShadowK; uniform sampler2D uHeightI; uniform sampler2D uHeightH;
 varying vec4 vS; varying vec4 vP; varying vec3 vQ; varying vec2 vG;
+float vegHeight(vec2 g) {
+  return (g.x > uHarborRect.x && g.x < uHarborRect.z && g.y > uHarborRect.y && g.y < uHarborRect.w)
+    ? textureLod(uHeightH, (g - uHarborRect.xy) / (uHarborRect.zw - uHarborRect.xy), 0.0).r : textureLod(uHeightI, (g - uIslandRect.xy) * uIslandRect.zw, 0.0).r;
+}
 void main() {
   float kind = floor(iPar.z + 0.01); int ki = int(kind);
   vec4 KA = uKA[ki]; vec4 KB = uKB[ki];
@@ -261,12 +265,15 @@ void main() {
   float a = mix(-R * 1.1, L + R * 1.1, position.y), c = position.x * R * 1.15;
   vec2 off = sd * a + vec2(-sd.y, sd.x) * c + sd * (KA.w * H * iPar.w) * 0.0;
   vec3 basePos = (modelMatrix * vec4(iPos.xyz, 1.0)).xyz;
-  vec3 wpos = basePos + vec3(off.x, clamp(iLod.z * off.x + iLod.w * off.y, -0.6 * abs(a) - 2.0, 0.6 * abs(a) + 2.0) + 0.14, off.y);
   float dist = distance(uCamPos, basePos + vec3(0.0, H * 0.5, 0.0));
+  // lifted a little more with distance: the coarser terrain LODs deviate from the height field the plants stand on
+  // (each corner of the quad is put on the height field where it lies - a long morning shadow follows the ground)
+  vec2 gq = basePos.xz + off + uOrigin.xz;
+  vec3 wpos = vec3(basePos.x + off.x, max(vegHeight(gq), 0.0) + 0.14 + 0.003 * dist, basePos.z + off.y);
   float near = iLod.x * uLodScale.x, far = iLod.y * uLodScale.y;
   float vis = 1.0 - smoothstep(far * 0.86, far, dist);
   // where the real shadow map covers a full model the sun part of the fake is not drawn
-  float isModel = near > 0.5 ? 1.0 - smoothstep(near * 0.8, near, dist) : 0.0;
+  float isModel = near > 0.5 ? 1.0 - smoothstep(near * 0.88, near, dist) : 0.0;
   float inMap = uShadowCov.w * (1.0 - smoothstep(uShadowCov.z * 0.78, uShadowCov.z * 0.94, distance(basePos.xz, uShadowCov.xy)));
   vS = vec4(a, c, vis, 1.0 - isModel * inMap);
   vP = vec4(R, L, KB.x, KB.y);
@@ -302,7 +309,7 @@ void main() {
     alpha *= 1.0 - phFog(vFogViewPos).a;
   #endif
   #if defined( USE_LOGARITHMIC_DEPTH_BUFFER )
-    gl_FragDepth = vIsPerspective == 0.0 ? gl_FragCoord.z : log2(vFragDepth * 0.9982) * logDepthBufFC * 0.5;
+    gl_FragDepth = vIsPerspective == 0.0 ? gl_FragCoord.z : log2(vFragDepth * 0.9965) * logDepthBufFC * 0.5;
   #endif
   gl_FragColor = vec4(0.0, 0.0, 0.0, alpha);
 }`;
@@ -548,17 +555,18 @@ const sys = {
     // screenshot / capture mode (manual frames): exact for every camera position; live: re-survey every `step` metres
     const stepped = moved > (this._manual ? 0.01 : TUNE.step * TUNE.step) || first;
     const sync = app.time.jumped || first || this._manual || moved > 160 * 160;
+    // live, a frame does at most ONE of: survey, generate a cell, re-fill the buffers (after a cut: all three at once)
+    let busy = false;
     if (stepped || (app.time.jumped && moved > 0)) {
       const t0 = performance.now();
-      this._survey(cam); this._last.copy(cam); this._dirty = true;
+      this._survey(cam); this._last.copy(cam); this._dirty = true; this._pending = 1; busy = !sync;
       const dt = performance.now() - t0; if (!sync && dt > this.stats.maxSurveyMs) this.stats.maxSurveyMs = dt;
     }
     this.root.visible = this.need.length > 0;
     if (!this.root.visible) { const st = this.stats; if (st.cards || st.models || st.triangles) { st.cards = 0; st.models = 0; st.triangles = 0; st.drawCalls = 0; st.modelsByGroup = [0, 0, 0, 0, 0]; } return; }
-    const made = (stepped || this._pending) ? this._generate(sync) : 0;
+    if (this._pending && !busy) busy = this._generate(sync) > 0 && !sync;
     this._sinceBuild++;
-    // live: never generate and re-fill in the same frame (each stays well under the hitch budget on its own)
-    if (this._dirty && (sync || (!made && (!this._pending || this._sinceBuild > 8)))) { this._rebuild(cam); if (!sync && this.stats.rebuildMs > this.stats.maxRebuildMs) this.stats.maxRebuildMs = this.stats.rebuildMs; }
+    if (this._dirty && (sync || (!busy && (!this._pending || this._sinceBuild > 8)))) { this._rebuild(cam); if (!sync && this.stats.rebuildMs > this.stats.maxRebuildMs) this.stats.maxRebuildMs = this.stats.rebuildMs; }
 
     // fake ground shadows: strength of the direct light on level ground, and where the real shadow map takes over
     const env = app.env, sky = app.getSystem('sky');

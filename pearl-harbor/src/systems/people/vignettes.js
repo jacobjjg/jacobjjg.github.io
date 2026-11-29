@@ -98,18 +98,9 @@ export async function createPopulation(app, o = {}) {
     if (spec.world) return world(spec.world[0] + dx, spec.world[1] + dz);
     return world(Vg.anchor[0] + dx, Vg.anchor[1] + dz);     // { anchor: true } / { ll: true }
   }
-  /** the deck rectangle a ship-frame point belongs to (same choice as deck.yAt with the point's own height as the hint) */
-  function levelRect(C, p) {
-    let best = null, bd = 1e9;
-    for (const r of C.deck.all) { const ex = Math.max(r.xMin - p[0], 0, p[0] - r.xMax), ez = Math.max(r.zMin - p[2], 0, p[2] - r.zMax), d = Math.hypot(ex, ez) * 3 + Math.abs(r.y - p[1]); if (d < bd) { bd = d; best = r; } }
-    return best;
-  }
-  /** snap a ship-frame point onto the deck or platform it is meant for (bridge wings, gun platforms): nobody stands in the air or in a bulkhead */
-  function onDeck(C, p) {
-    if (!C.deck || !C.deck.all.length || p[1] < C.deck.mainY - 4) return p.slice();
-    const r = levelRect(C, p), mx = Math.min(0.35, (r.xMax - r.xMin) / 2), mz = Math.min(0.35, (r.zMax - r.zMin) / 2);
-    return [Math.max(r.xMin + mx, Math.min(r.xMax - mx, p[0])), r.y, Math.max(r.zMin + mz, Math.min(r.zMax - mz, p[2]))];
-  }
+  /** snap a ship-frame point onto the deck or platform it is meant for (bridge wings, gun platforms) */
+  const onDeck = (C, p) => (C.deck ? C.deck.snap(p, 0.35) : p.slice());
+  const levelRect = (C, p) => C.deck.rectOf(p);
   /** a point within r of an anchor (on deck / dry land, outside buildings) */
   function near(C, a, r) {
     if (!r) return a.p.slice();
@@ -483,11 +474,11 @@ export async function createPopulation(app, o = {}) {
       if (r < 0.45) walkAbout(C, tl, tA, () => near(C, c0, 14), { pause: 60 }); else tl.hold(C.pick([['idle', 4], ['stand_ease', 3], ['sit_ground', 2], ['sit', 0]]), tA);
       if (C.rnd() < 0.55) tl.wait(C.rnd() < 0.6 ? 'look_up' : 'point_sky', 3 + C.rnd() * 7);
       const stay = C.rnd();
-      if (stay < 0.5 && !capsize && tMag == null) { runOnDeck(C, tl, [pos[0] * 0.3, pos[1], pos[2] + (C.rnd() - 0.5) * 16]); continue; }   // to a hatch and below
+      if (stay < 0.5 && !capsize && tMag == null) { runOnDeck(C, tl, D.clamp(pos[0] * 0.3, pos[2] + (C.rnd() - 0.5) * 16, 0.5)); continue; }   // to a hatch or a door in the superstructure, and below
       if (capsize || tMag != null) { runOnDeck(C, tl, D.sample(C.rnd, {})); if (leave(tl, tl.t + 20 + C.rnd() * 200)) continue; }
       // topside parties: ammunition to the guns, hoses
       const post = gunPosts.length ? gunPosts[Math.floor(C.rnd() * gunPosts.length)] : D.sample(C.rnd, {});
-      runOnDeck(C, tl, [post[0] * 0.8 + (C.rnd() - 0.5) * 2, post[1], post[2] + (C.rnd() - 0.5) * 5]);
+      runOnDeck(C, tl, D.snap([post[0] * 0.85 + (C.rnd() - 0.5) * 2, post[1], post[2] + (C.rnd() - 0.5) * 5]));
       const tEnd = sinkT != null && P.sinkMax > 4 ? sinkT + 200 + C.rnd() * 1500 : t1;
       if (C.rnd() < 0.6) shuttle(C, tl, 'carry_box', tEnd); else tl.hold(C.pick([['hose', 2], ['kneel', 1], ['look_up', 1], ['idle', 1]]), tEnd);
       if (tEnd < t1 - 30) abandonShip(C, { tls: [tl], t0: tl.t, t1: tl.t + 300, until: t1, side: 0, oil: 0.6, toward, profile: P });

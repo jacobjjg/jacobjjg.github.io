@@ -204,5 +204,27 @@ groups in that frame (a few ms each).
   `notes`; all positions marked `posConfidence: low` in the dossier are schematic. Kimmel's lawn, the nurses' quarters, the Marine
   barracks side, Hunt's crater positions, Finn's place on the ramp and the Haleiwa car arrival are interpolated.
 - Honolulu is sparse by design: two clusters of 16-18 civilians, the church-goers vignette (26) and 24 men on Ford Island's shore.
-- Not staged (52 of 88): indoor scenes, airborne scenes (Fuchida, the Enterprise SBDs), Niihau, events after noon, and vignettes
-  that would need props this system does not have (Hoga, Monaghan, the Curtiss crane, fire engines, cars).
+- Not staged (47 of 88): indoor scenes, airborne scenes (Fuchida over the harbor, the Enterprise SBDs), Niihau, events after noon,
+  and vignettes that would need props this system does not have (Hoga, Monaghan, the Curtiss crane, fire engines, cars, trucks).
+- **Added in the polish round (all interpolated in detail):**
+  - *Bennion and Miller*: Bennion falls at 08:08 on the open bridge platform; at 08:10:20 Miller and Lt Cdr White carry him on a
+    litter about 8 m to the platform's port forward corner ("a sheltered spot"), then go to two machine guns on the superstructure
+    deck abaft the foremast (08:12-08:27). The ship model has no .50-calibre mounts; the people system draws two pedestal guns.
+    Miller's and White's figures are handed over between the two vignettes at 08:11 (a few metres' jump, hidden by the change of deck).
+  - *Vestal*: at 08:06:07 24 men (for "about 100") are thrown over the starboard (channel) side; three in four swim back and climb
+    the plating amidships within two to three minutes, Cassin Young first, who then orders the men at the rail back to their stations
+    until 08:14. The ambient generator no longer treats the blast as Vestal's own magazine explosion.
+  - *Hickam mess hall*: bomb taken at 08:01; 46 men run out of the barracks, 10 wounded lie outside, four litter parties carry
+    casualties about 220 m to the station hospital lawn. *Station hospital (Annie Fox)* and *Tripler*: nurses moving between wounded
+    who arrive over an hour, litter parties, medics, volunteer wives / blood donors; lawn positions and all counts are schematic.
+  - *Information Center*: a CUTAWAY. Tyler sits at a table with the handset 07:20-07:22:30, McDonald walks over from the
+    switchboard; both stand in the open at the radar system's Information Center position because the building is not modelled.
+  - *Kido Butai*: 29 aircrew in brown flight suits cross Akagi's deck to the aircraft pack 05:46-05:56 and climb in. Deck crews wear
+    white fatigues; about 45 % of their caps are khaki, red, yellow or blue (hashed) - the brief asked for coloured caps, the dossier
+    only says "soft caps" (confidence low).
+  - *Colours*: on every ship the two-man ensign detail runs the flag up for 9-14 s at the alarm before leaving the fantail (the
+    record gives 08:00 for colours and has several ensigns flying through the attack; the hasty hoist is an inference).
+  - *Looking up*: 55 % of the men on deck stop and look or point at the sky for 3-10 s before running to their stations (was 25 %).
+  - *Wheeler and the other fields*: crews of 4-5 heave at parked aircraft that the battle plan leaves undestroyed (Wheeler six
+    crews from 07:59, ambient fields 1-3 crews from 2.5 minutes after their alarm); lone men pushing nothing were removed.
+  - *Litters*: every loaded trip of a stretcher party carries a casualty (no wound drawn) who stays lying where he is set down.

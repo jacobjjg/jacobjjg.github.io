@@ -272,6 +272,18 @@ export function deckOf(e) {
       for (const r of rects) { const cx = Math.max(r.xMin + mg, Math.min(r.xMax - mg, x)), cz = Math.max(r.zMin + mg, Math.min(r.zMax - mg, z)), d = Math.hypot(cx - x, cz - z); if (d < bd) { bd = d; best = [cx, r.y, cz]; } }
       return best;
     },
+    /** the deck rectangle (any level) a point belongs to: nearest in plan, then in height */
+    rectOf(p) {
+      let best = null, bd = 1e9;
+      for (const r of D.all) { const ex = Math.max(r.xMin - p[0], 0, p[0] - r.xMax), ez = Math.max(r.zMin - p[2], 0, p[2] - r.zMax), d = Math.hypot(ex, ez) * 3 + Math.abs(r.y - p[1]); if (d < bd) { bd = d; best = r; } }
+      return best;
+    },
+    /** snap a point onto the deck or platform of its level, mg metres inside the edge: nobody stands in the air beside a platform or in a bulkhead */
+    snap(p, mg = 0.4) {
+      if (p[1] < D.mainY - 4) return p.slice();
+      const r = D.rectOf(p), mx = Math.min(mg, (r.xMax - r.xMin) / 2), mz = Math.min(mg, (r.zMax - r.zMin) / 2);
+      return [Math.max(r.xMin + mx, Math.min(r.xMax - mx, p[0])), r.y, Math.max(r.zMin + mz, Math.min(r.zMax - mz, p[2]))];
+    },
     contains(x, z, tol = 0.6) { for (const r of rects) if (x >= r.xMin - tol && x <= r.xMax + tol && z >= r.zMin - tol && z <= r.zMax + tol) return true; return false; },
     /** random point on deck: o { z0, z1 (limits), side (+1 / -1 half), margin } */
     sample(rnd, o = {}) {
@@ -444,7 +456,7 @@ export function manStations(C, o) {
     const n = per[g.caliber] != null ? per[g.caliber] : 2, side = Math.abs(g.pos[0]) > 0.8 ? Math.sign(g.pos[0]) : (C.rnd() < 0.5 ? -1 : 1), face = side > 0 ? 90 : 270;
     const y = D.yAt(g.pos[0], g.pos[2], g.pos[1] - 1.25);
     for (let k = 0; k < n; k++) {
-      const a = (k / Math.max(1, n - 1) - 0.5) * 2.4, post = k === 0 ? [g.pos[0] - side * 0.6, y, g.pos[2]] : [g.pos[0] - side * (1.5 + 0.5 * (k % 2)), y, g.pos[2] + a * 1.3];
+      const a = (k / Math.max(1, n - 1) - 0.5) * 2.4, post = D.snap(k === 0 ? [g.pos[0] - side * 0.6, y, g.pos[2]] : [g.pos[0] - side * (1.5 + 0.5 * (k % 2)), y, g.pos[2] + a * 1.3], 0.3);
       const start = o.from ? o.from(out.length, post) : null;
       const tl = C.man({ t: start ? o.t0 : o.t, pos: start || post, frame: 1, dress: o.dress ? (typeof o.dress === 'string' ? o.dress : C.pick(o.dress)) : 'dungarees', face });
       if (start) { tl.hold(C.pick(o.before || [['idle', 1]]), o.t + C.rnd() * (o.spread != null ? o.spread : 25)); runOnDeck(C, tl, post); }

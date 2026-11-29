@@ -526,7 +526,7 @@ export function buildKit(app) {
   const ids = ['palm', 'broad', 'kiawe', 'ironwood', 'forest'];
   const groups = builders.map((b, i) => ({ id: ids[i], geometry: b.build(), triangles: b.i.length / 3, vertices: b.nv, kinds: [] }));
   const KA = new Float32Array(KINDS.length * 4), KB = new Float32Array(KINDS.length * 4);
-  const SHADOW = { 0: [0.72, 0.42, 0.0], 1: [0.78, 0.4, 0.0], 2: [0.5, 0.78, 0.3], 3: [0.3, 0.85, 0.36], 4: [0.4, 0.55, 0.2], 5: [0.25, 0.6, 0.1], 6: [0.4, 0.75, 0.25], 7: [0.0, 0.7, 0.3], 8: [0.2, 0.6, 0.2], 9: [0.0, 0.6, 0.2], 10: [0.0, 0.7, 0.3], 11: [0.5, 0.6, 0.12] };
+  const SHADOW = { 0: [0.8, 0.6, 0.0], 1: [0.84, 0.58, 0.0], 2: [0.5, 0.78, 0.3], 3: [0.3, 0.85, 0.36], 4: [0.4, 0.55, 0.2], 5: [0.25, 0.6, 0.1], 6: [0.4, 0.75, 0.25], 7: [0.0, 0.7, 0.3], 8: [0.2, 0.6, 0.2], 9: [0.0, 0.6, 0.2], 10: [0.0, 0.7, 0.3], 11: [0.5, 0.6, 0.12] };
   const painted = paintedKinds();
   for (let k = 0; k < KINDS.length; k++) {
     const KI = KINDS[k]; let H0, S, T, crownY, lean = 0;
