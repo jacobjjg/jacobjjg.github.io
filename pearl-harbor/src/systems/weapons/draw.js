@@ -42,6 +42,8 @@ function ordnanceGeometry() {
   return mergeGeometries(parts.map((g) => (g.index ? g : g)), false);
 }
 
+/** r5: day-time thinning of the far tracer field and the near-camera exclusion (Streaks.fill). */
+export const STREAK_THIN = { near: 300, far: 1600, keepFar: 0.15, clearM: 35 };
 export class OrdnanceMesh {
   constructor(app, capacity = 256) {
     this.cap = capacity;
@@ -203,11 +205,27 @@ export class Streaks {
     const KD = this._ck, KR = this._cr, KI = this._ci;
     let j = 0;
     const cx = cam ? cam.x : anchor.x, cy = cam ? cam.y : anchor.y, cz = cam ? cam.z : anchor.z;
+    // r5: by day the far field is thinned (a uniform rain of identical dashes over the whole harbour read as synthetic): a round
+    // from a gun beyond STREAK_THIN.near is kept with a probability falling to keepFar at STREAK_THIN.far (hashed on the round, so
+    // the same rounds are kept on every frame and after a seek); and a round from a distant gun whose path passes within
+    // clearM of the camera is dropped (it crossed the space between a close camera and its subject as a huge streak)
+    const TH = STREAK_THIN, day = Math.min(1, Math.max(0, this.day != null ? this.day : 1)), cam2 = TH.clearM * TH.clearM;
     for (let k = 0; k < m; k++) {
       const ch = chunks[k];
       for (let i = 0; i + 11 < ch.length; i += 12) {
         if (ch[i + 3] + ch[i + 7] < base || ch[i + 3] >= base + 1.0001) continue;
         const dx = ch[i] - cx, dy = ch[i + 1] - cy, dz = ch[i + 2] - cz;
+        if (cam && day > 0) {
+          const d0 = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (d0 > TH.near) {
+            const u = Math.min(1, (d0 - TH.near) / (TH.far - TH.near)), keep = 1 - day * (1 - TH.keepFar) * u;
+            const hsh = Math.sin(ch[i + 3] * 1731.13 + ch[i] * 0.371 + ch[i + 2] * 0.913) * 43758.5453;
+            if (hsh - Math.floor(hsh) > keep) continue;
+            // closest approach of the round's flight to the camera (straight line over its life)
+            const vx = ch[i + 4], vy = ch[i + 5], vz = ch[i + 6], vv = vx * vx + vy * vy + vz * vz;
+            if (vv > 1) { const tc = Math.min(ch[i + 7], Math.max(0, -(dx * vx + dy * vy + dz * vz) / vv)); const qx = dx + vx * tc, qy = dy + vy * tc, qz = dz + vz * tc; if (qx * qx + qy * qy + qz * qz < cam2) continue; }
+          }
+        }
         KD[j] = dx * dx + dy * dy + dz * dz; KR[j] = k; KI[j] = i; j++;
       }
     }

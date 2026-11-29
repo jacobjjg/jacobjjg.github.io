@@ -25,6 +25,10 @@ const script = {
 
   defaults: { letterbox: 1, shake: 1, clock: true },
 
+  // roles with a fallback: the radar system registers the operations van and its two men in the browser (bt5); the node
+  // tools build the registry without the site, so there the role falls back to the radar station itself
+  cast: { opana_men: ['opana_operators', 'opana_radar'] },
+
   chapters: [
     { id: 'cold_open', title: 'Sunday Morning', kicker: 'OAHU · 7 DECEMBER 1941', sub: '07:46' },
     { id: 'road', title: 'The Road to War', kicker: 'PART ONE', sub: '1931 – 1941' },

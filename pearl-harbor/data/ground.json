@@ -211,6 +211,7 @@
       "ship": "monaghan", "boat": "i22_tou", "tRam": "08:43:05",
       "trackNote": "bt3: one source of truth. The boat is the ships system's entity i22_tou (data/ships.json, baked by tools/shp-build.mjs midgetTrack against Monaghan's and Curtiss's tracks: the ram falls on Monaghan's stem at 08:43:05). Every round, both torpedoes (fired along the boat's heading), the ram check and the depth charges are aimed at that entity.",
       "curtiss": { "ship": "curtiss", "rounds": 6, "times": ["08:37:22", "08:37:34", "08:37:46", "08:38:34", "08:39:36", "08:40:18"], "gun": [6, 12, 30], "hitRound": 6, "caliber": "5in",
+        "extraTimes": ["08:39:56.6", "08:39:59.1"], "extraNote": "r5: two more near misses (arrival times) under fb_curtiss 'Curtiss opens fire on its conning tower'; ids curtiss_sub_shot_x1/x2, impacts imp_curtiss_x1/x2 (additive: the six rounds above keep their ids and times); seconds interpolated",
         "note": "times are when the rounds arrive; the sixth, at the second of the ships timeline (hit_curtiss_1), hits the conning tower just after the boat has broached and fired",
         "basis": "opened fire about 08:37 (warnings.json: Monaghan at 08:37 sees the midget under fire from Curtiss); the hit at 08:40:18 from us_ships.json Curtiss damage[0] ('Curtiss hit the conning tower with 5-inch fire'); seconds interpolated" },
       "medusa": { "ship": "medusa", "t0": "08:37:50", "rounds": 5, "intervalS": 14, "gun": [4, 10, 20], "caliber": "5in" },
@@ -227,7 +228,7 @@
     }
   },
   "shipRecords": {
-    "note": "bt3: how the ships system's hit records that no weapon of the plan matched by time and place are reconciled with the plan (src/systems/battle/index.js mergeShips). 'deliver': the record IS the Impact of that plan weapon - the Impact takes the record's id (its automatic id is listed in plan.renamedImpacts) and the time and place of the weapon. 'alias': the record is an effect of that weapon's arrival with no explosion of its own; an Impact of the given kind (one fx draws) is added at the weapon's end point and time. The ships system's own record times are unchanged (requestsForCore).",
+    "note": "bt3: how the ships system's hit records that no weapon of the plan matched by time and place are reconciled with the plan (src/systems/battle/index.js mergeShips). 'deliver': the record IS the Impact of that plan weapon - the Impact takes the record's id (its automatic id is listed in plan.renamedImpacts) and the time and place of the weapon. 'alias': the record is an effect of that weapon's arrival with no explosion of its own; an Impact of the given kind (one fx draws) is added at the weapon's end point and time. bt5: the ships system's records now carry the plan's times too (research/us_ships.json damage[].t re-timed with tRecord / timeNote; tools/shp-build.mjs keeps a time given to the second; check tools/bt5-records.mjs).",
     "records": [
       { "id": "hit_detroit_1", "action": "alias", "ordnance": "w1_soryu_torp_05_torp", "kind": "shell_splash", "size": 0.3,
         "what": "the Soryu torpedo aimed at Raleigh that missed, passed close astern of Detroit and buried itself in the mud: a surge of muddy water, no explosion",
@@ -254,7 +255,9 @@
   },
   "shipLightAA": {
     "note": "bt3: machine guns on every US ship that fires (src/systems/battle/index.js lightAA). The ships system picks at most six AA sites per ship, heaviest first, so a ship whose model carries more heavy guns than six (or an auxiliary whose model carries only 3-inch) had no .50 site and no tracer left it. Every US ship with an AA envelope gets machine-gun sites when it has none (at the model's .50 / .30 / 1.1-inch anchors when present, else at the bridge wings and the after superstructure), and every machine-gun site opens before the ship's heavy guns.",
-    "leadS": 90, "notBefore": "07:55:30", "rate": 9, "caliber": ".50",
+    "leadS": 90, "notBefore": "07:55:30", "rate": 9,
+    "rateByType": { "BB": 18, "default": 9 },
+    "rateNote": "bt5: rounds per second at activity 1 per site. A battleship site stands for a pair of .50s (her 4 sites = 8 guns, the battleships' 1941 machine-gun battery as interpolated here), so her tracer stream is twice as dense; other types one gun per site. basis: interpolated", "caliber": ".50",
     "sitesByType": { "BB": 4, "CA": 4, "CL": 4, "default": 2 },
     "basis": "environment.md (machine guns opened first, 5-inch within about five minutes; machine guns and 1.1-inch quads showed as red-orange tracer); people.md (manned ready machine guns on ships fired almost at once; about a quarter of the fleet's .50-calibre guns were manned; Mine Division One fired within 15 minutes, Downes's machine guns within 15 minutes); chronology.md 08:02 (Nevada's machine guns open fire on torpedo planes on her port beam). No dossier lists a ship's 1.1-inch quads for December 1941, so only .50-calibre sites are added; the number of sites per ship and their places are interpolated."
   }

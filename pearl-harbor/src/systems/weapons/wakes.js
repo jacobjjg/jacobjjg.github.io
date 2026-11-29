@@ -92,11 +92,15 @@ export class WakeDecals {
             float ds = max(d - L, 0.0), behind = smoothstep(L * 0.92, L * 1.06, d);
             float cw = beam * (0.5 + 0.5 * (1.0 - exp(-ds / 260.0))) * (0.85 + 0.3 * n1);
             float core = (1.0 - smoothstep(cw * 0.45, cw, lat)) * behind;
+            // r5: small slow sources (a midget's conning tower, a periscope): soft edges and a broken, quickly fading scar - the
+            // sharp-edged uniform pale band read as a painted stripe behind the boat
+            float small = 1.0 - smoothstep(30.0, 60.0, L);
+            core = mix(core, (1.0 - smoothstep(cw * 0.05, cw * 1.4, lat)) * behind, small);
             float fresh = exp(-age / 14.0);
             // fresh foam is solid white; as it ages it thins evenly and only gently breaks into streaks (hard thresholds read as dashes from the air)
             // (fw2: fresh foam no longer saturates into a solid white road behind a destroyer at speed - it stays churned and streaky)
             float foam = core * smoothstep(0.40 - 0.2 * fresh, 0.88 - 0.24 * fresh, turb + 0.22 * (1.0 - lat / cw)) * exp(-age / uLife.x) * (0.7 + 0.3 * n3);
-            float scar = core * 0.17 * exp(-age / uLife.y);
+            float scar = core * 0.17 * exp(-age / mix(uLife.y, 16.0, small)) * mix(1.0, smoothstep(0.32, 0.78, turb) * (0.6 + 0.4 * n3), small);
             float aw = 1.0 + 0.03 * d;
             // Kelvin arms: a sharp outer crest with a short inner slope, broken into the feathered cusps of the diverging waves
             float cusp = smoothstep(0.30, 0.72, wn(vG * 0.25 + 3.0) * 0.5 + n2 * 0.3 + n3 * 0.2) * (0.55 + 0.45 * sin(d * 0.21 - lat * 0.55 + n1 * 3.0));
@@ -177,9 +181,13 @@ const strength = (v) => { const u = Math.min(1, Math.max(0, (v - 0.4) / 5.5)); r
 
 /** Ribbon for a hull from its WakeTrack (already updated for t).  Returns true when something was emitted. */
 export function buildShipWake(D, track, e, t, seed = 0) {
-  const L = e.length || 30, beam = e.beam || L / 8, T = WAKE_TUNING;
+  let L = e.length || 30, beam = e.beam || L / 8; const T = WAKE_TUNING;
   const st = typeof e.state === 'function' ? e.state(t) : null;
   if (st && (st.afloat === false || st.capsized > 0.5)) return false;
+  // r5: a submarine below its conning tower: at periscope depth only the scope cuts the water (a narrow feather, a few metres of
+  // source); deeper nothing shows on the surface
+  let kSub = 1;
+  if (st && st.depth > 1.2) { if (st.depth > 3.2) return false; L = 5; beam = 0.45; kSub = 0.85; }
   e.getPosition(t, _p);
   let fx = 0, fz = -1, v0 = 0;
   if (e.getVelocity) { e.getVelocity(t, _f); v0 = Math.hypot(_f.x, _f.z); if (v0 > 0.2) { fx = _f.x / v0; fz = _f.z / v0; } }
@@ -190,7 +198,7 @@ export function buildShipWake(D, track, e, t, seed = 0) {
   }
   const dArm = 4 * (1.5 * L + 50);
   const halfW = (d) => Math.max(beam * 1.7, (beam + 0.48 * d + 8) * (1 - Math.min(1, Math.max(0, (d - 0.75 * dArm) / (0.25 * dArm)))));
-  const k0 = strength(v0);
+  const k0 = strength(v0) * kSub;
   let n = 0;
   const put = (x, z, cx, cz, d, age, k) => { D.sx[n] = x; D.sz[n] = z; D.cx[n] = cx; D.cz[n] = cz; D.hw[n] = halfW(d); D.sd[n] = d; D.sa[n] = age; D.sk[n] = k; n++; };
   put(_p.x + fx * 0.48 * L, _p.z + fz * 0.48 * L, -fz, fx, 0, 0, k0);
@@ -206,7 +214,7 @@ export function buildShipWake(D, track, e, t, seed = 0) {
     const ax = i > 0 ? X[i - 1] : _p.x, az = i > 0 ? Z[i - 1] : _p.z, bx = i < m - 1 ? X[i + 1] : X[i], bz = i < m - 1 ? Z[i + 1] : Z[i];
     let tx = ax - bx, tz = az - bz; const tl = Math.hypot(tx, tz);
     if (tl > 0.05) { tx /= tl; tz /= tl; } else { tx = fx; tz = fz; }
-    const k = strength(v);
+    const k = strength(v) * kSub;
     if (k > 0.02) any = true;
     put(X[i], Z[i], -tz, tx, 0.48 * L + D0, age, k);
   }

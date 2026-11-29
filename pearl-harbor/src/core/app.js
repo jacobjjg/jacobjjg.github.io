@@ -454,7 +454,12 @@ export class App {
     target.y += yOffset;
     const a = az * geo.DEG, e = el * geo.DEG;
     const pos = new THREE.Vector3(target.x + Math.sin(a) * Math.cos(e) * dist, target.y + Math.sin(e) * dist, target.z - Math.cos(a) * Math.cos(e) * dist);
-    this.setCamera(pos, target, fov);
+    // bt5 (stateless camera): the same request frames the same picture whatever came before it.  Without `fov` the lens is
+    // the default 35 deg (it used to keep whatever lens the previous view had set, so a lookAtEntity after a shot or a --look
+    // with another fov framed the entity differently); and the move is a cut: the next frame is flagged time.jumped, so
+    // camera-dependent history (the sky's environment map, rebuilt where the camera is; trails) is rebuilt for the new view.
+    this.setCamera(pos, target, fov != null && fov > 0 ? fov : 35);
+    this._seekFlag = true;
     return true;
   }
   /** Project a GLOBAL point to CSS pixels: { x, y, depth (m along view), visible }. */

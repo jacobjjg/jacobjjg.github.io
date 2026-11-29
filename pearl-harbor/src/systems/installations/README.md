@@ -216,3 +216,13 @@ Everything below is recorded per object in `basis` / `src`.
   pier plan); downtown blocks and houses are procedural. Fort Shafter's Palm Circle ring and the Tripler wards are
   interpolated.
 - Building heights, bay counts, roof forms and all colours not given by the research are kit defaults.
+
+## Round 5 fixes (fb5)
+
+- `buildkit.poly()`: when the three-point face normal is zero (a repeated vertex: `hip()` on a square footprint has a zero-length
+  ridge, so one long side of every pyramid tent and of the square `tower` roofs had a (0,0,0) normal and rendered black) the
+  normal is taken with Newell's method over all vertices. Every other face keeps its old normal.
+- New building `fort_shafter_info_center` (site `shafter`, type `shed`, 32 x 11 m, white with a green roof): the Aircraft Warning
+  Service Information Center. **Reconstruction note**: the temporary frame building was never located on a plan; it is placed at
+  the radar data's estimate (`data/radar.json infoCenter`, 21.347 N 157.8865 W, +-400 m); size and orientation assumed.
+- Not done: the anti-torpedo net's float line across the channel (g1-05) is still not built.

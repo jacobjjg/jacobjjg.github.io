@@ -22,6 +22,10 @@ import { genericSpec, bareSpec } from './fleet_generic.js';
 import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END_NOFOG } from '../../core/atmosphere.js';
 
 const COLOURS = T('08:00');           // morning colours: ensign and jack hoisted
+// r5 (g1-17): the ships at sea before sunrise steamed darkened (Ward at general quarters hunting a submarine, Condor sweeping, Antares
+// towing): their models are built from a ':dark' copy of the class with palette lights 0 (no lit ports, windows or lamps)
+const DARKENED_AT_SEA = new Set(['ward', 'condor', 'antares']);
+function darkened(spec, id) { return spec && DARKENED_AT_SEA.has(id) ? { ...spec, key: (spec.key || spec.name) + ':dark', paint: { ...(spec.paint || {}), lights: 0 } } : spec; }
 const BLACKOUT = T('07:58');          // peacetime lighting (lit portholes, anchor and gangway lights) until the attack; darkened after
 // wind-indicator steam on the carriers' bows: the fx 'deck_steam' preset (nozzle radius, strength 0..1)
 const WIND_STEAM = { preset: 'deck_steam', radius: 0.32, strength: 0.6 };
@@ -70,11 +74,11 @@ const system = {
     for (const e of fleet.ships) {
       const rec = e.rec; let r = resolveSpec(cat, rec), ship = null;
       for (const attempt of [() => r, () => ({ spec: genericSpec(rec), source: 'generic' }), () => ({ spec: bareSpec(rec), source: 'bare' })]) {
-        try { r = attempt(); ship = buildShip(r.spec, { name: e.id, lod: 2 }); break; } catch (err) { failed.push(`${e.id} (${r.source}): ${err.message}`); ship = null; }
+        try { r = attempt(); ship = buildShip(darkened(r.spec, e.id), { name: e.id, lod: 2 }); break; } catch (err) { failed.push(`${e.id} (${r.source}): ${err.message}`); ship = null; }
       }
       if (!ship) continue;
       // a catalogue model of the wrong size (a stand-in class) would break berths and nests: use the generic hull instead
-      if (r.source === 'catalogue' && Math.abs(ship.dims.length - e.length) > e.length * 0.08 + 2) { failed.push(`${e.id}: catalogue model is ${ship.dims.length.toFixed(0)} m, ship is ${e.length} m - generic hull used`); ship.dispose(); r = { spec: genericSpec(rec), source: 'generic' }; ship = buildShip(r.spec, { name: e.id, lod: 2 }); }
+      if (r.source === 'catalogue' && Math.abs(ship.dims.length - e.length) > e.length * 0.08 + 2) { failed.push(`${e.id}: catalogue model is ${ship.dims.length.toFixed(0)} m, ship is ${e.length} m - generic hull used`); ship.dispose(); r = { spec: genericSpec(rec), source: 'generic' }; ship = buildShip(darkened(r.spec, e.id), { name: e.id, lod: 2 }); }
       this.sources[e.id] = r.source; if (r.source !== 'catalogue') generic.push(e.id);
       const meta = cat && cat.meta(e.id), minLod = meta && meta.options && meta.options.minLod != null ? meta.options.minLod : (rec.options.midget ? 1 : 2);
       // finest LOD worth showing (catalogue: SHIPS[id].options.heroLod = 1 for small craft and midgets; generic boats likewise)

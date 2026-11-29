@@ -147,9 +147,8 @@ fraction of the rolled-off disc radiance, core radius in degrees), `moonSurface`
   above, but the weight is the cover around the CAMERA: a sunlit break inside a deck (Kaneohe's keep-clear) gets the deck's
   whiter fill too (physically fair: the deck is all round), and a camera in the open looking at a distant overcast sees its own
   sky's light. `LOOK.skyGain` 1.25 and `LOOK.cloudLight` stand in for the light of the cumulus all round elsewhere.
-- The clouds system lights its cumulus from above with `env.ambientSky`, which is now camera-dependent under a deck (whiter,
-  up to 1.35x): requested that it read `env.ambientSkyOpen`. Effect seen in the frames: none visible (cloud bases are lit from
-  below and by the march).
+- The clouds system lit its cumulus from above with `env.ambientSky`, which is camera-dependent under a deck (whiter, up to
+  1.35x); since round 5 it reads `env.ambientSkyOpen` (the open-sky light, before the deck adjustment) when present.
 - The sun's light is cut by cloud only through the cloud-shadow hook below; the sky's exposure does not react to an overcast.
 - The flat scene's horizon is at eye level whatever the altitude; the sky converges to the fog colour there by design.
 
@@ -264,7 +263,24 @@ Entries with `points` clear the cover **where a film camera flies inside the lay
 `clouds.insideAt` (camera and 150 m around it, 3 samples per shot) found ln_sunrise (camera at 1,550 m in the launch-area deck),
 tr_toto (1,160 m off the Waianae coast) and br_bomb_fall (1,092 m over Battleship Row) inside cloud; their paths are now in a
 break of the cloud (cover 0.04-0.14), so the shots are framed against cloud instead of in fog. Re-run the scan after a camera
-change (the `after` script in the hand-over report clouds2.json, or `insideAt` from the director).
+change: `node --import ./tools/node-three.mjs tools/f5-cloudscan.mjs [--table] [--lens]` (round 5; also run by
+`tools/script-check.mjs`) samples every shot at 24 fps in about a second through the same law in node (`tools/f5-cloudlib.mjs`):
+camera inside cloud, cloud within 150 m of the camera, more than 100 m of cloud between the camera and the shot's subject,
+optionally cloud within 400 m of the lens across the picture, and the record's clear lines of sight (`SIGHTLINES`).
+Round 5 extended `cam_br_bomb_fall` over the first 1.5 s of the fall (a puff stood 150 m from the lens at the cut) and added
+**`los_hiryu_bombsight`**, a corridor along the line where the Hiryu level formation's line of sight to Arizona (08:05:27-50)
+crosses the layer over the southern harbor: that line ran through 600 - 840 m of cumulus, which contradicts the record's visual
+drop; it now crosses at most about 65 m (a thin cloud edge). The corridor is held narrow (r 440 m) because the weather map's
+500 m texels spread any cut over a kilometre, and a wider one took the second-wave cover at Ford Island under
+`tools/cld-check.mjs`'s 0.33 (now 0.33; 07:55 0.17 there, the dossier's harbor region mean 0.25 +- 0.08 still holds). The 3 % cover floor of the map is cut with the
+rest inside keep-clear areas (`clamp(c, 0.03 x (1 - cut), 0.9)`), so a break or corridor is clear rather than holding the field's highest 3 % of puffs.
+
+**Overview fade** (round 5, `CLOUDS.overview { from: 20000, to: 80000, keep: 0.2, shadowKeep: 0.35 }`): seen from tens of km up
+(the film's tactical plates: tr_routes, op_lost, op_overlay, af_map, sw_routes, 70 - 480 km) the cumulus field is a fine white
+speckle of sub-pixel puffs that hides the island the narration points at. Between `from` and `to` metres above the layer's top
+the cloud's opacity (and radiance) falls to `keep` and its shadow strength to `shadowKeep`: uniform `uPlate`, a pure function of
+the camera height (`clouds.overviewAt(y)` 0..1). No film camera flies between 4 and 70 km, so the ramp is only crossed in
+explore mode. This is an editorial choice for maps, not physics: from orbit the trade cumulus are as opaque as anywhere.
 
 ### Public API (`app.getSystem('clouds')`)
 
@@ -279,6 +295,7 @@ change (the `after` script in the hand-over report clouds2.json, or `insideAt` f
 | `weatherAt(x, z, t?)` | `{ cover, baseM, topM, terrainM }` in one call |
 | `growAt(t)` | lowland growth 0..0.2 at a sim time |
 | `driftAt(t, out)` | displacement of the layer since `CLOUDS.epoch` (07:55), metres |
+| `overviewAt(y)` | overview fade 0..1 for a camera at altitude y (`CLOUDS.overview`, round 5) |
 | `wind`, `windFromDeg` | drift of the layer (m/s toward; from `weather.oahu.windAloft` 1000-2000 m: 047.5 deg, 15 kn) |
 | `CLOUDS`, `WEATHER`, `REGIONS`, `KEEP_CLEAR` | tunables, map constants, dossier regions, keep-clear areas |
 | `debug()` | tier, target size, steps, far-field numbers, drift offsets, key light, ambient |
@@ -299,7 +316,8 @@ live multiplier, 0.25..1).
 (22), `erode` (0.2), `erodeHi` / `hiDetailDist` (fine octave), `baseRuffle` (0.03), `warp`, `shear`, `sunGain`, `ambientGain`,
 `glowGain`, `cloudAltKm`, `epoch`, `detailDrift` / `detailVeer`, `minStep` (30 m), `lightStep` (32 m), `coarseStep`,
 `slabSamples`, `farStart` / `farEnd` (far-layer footprint), `shadowStrength`, `shadowMidAlt`, `shadowFade`, `shadowTauMax`,
-`shadowMinElevation` / `shadowFullElevation`, `shadowDistance`, and `tiers`. `FIELD` (field generator), `PROFILE` (vertical
+`shadowMinElevation` / `shadowFullElevation`, `shadowDistance`, `overview` (round 5: `from` / `to` m above the tops, `keep`,
+`shadowKeep`), and `tiers`. `FIELD` (field generator), `PROFILE` (vertical
 profile), `WEATHER` (map extent, encodings, tops, `growStart` / `growEnd` / `growMax`, `jitter`, `warpFine`) are baked at init.
 
 ### Quality tiers and cost
@@ -386,6 +404,11 @@ node tools/shot.mjs --nosys hud,controls,audio --doc 568 --q medium --out plate.
 - **Keep-clear areas** (and the three camera breaks) are a film decision, not a record: no source says that Opana, Wheeler, Hickam, Ford Island, Kaneohe, Ewa or
   the Navy Yard were in sunshine at the minute of each shot; the photographs show them mostly sunlit and the record says the
   harbor was largely clear.
+- **The Hiryu bombsight corridor** (`los_hiryu_bombsight`, round 5): the record says the formation bombed Arizona visually; that
+  the line of sight was clear at exactly these points (a gap of about 1.5 km over the southern harbor at 1,100 - 2,100 m) is
+  interpolated to agree with it. Fuchida's own run "spoiled by a drifting cloud" (dossier) is still not staged.
+- **The overview fade** of the tactical plates (opacity 0.2, shadows 0.35 from 80 km up; 0.4 still left a grey veil over op_lost) is a legibility choice for maps, not a
+  record or physics.
 - **The Kahuku break**: position (centred on Kahuku Point), size (about 6 km) and permanence through the morning are assumed.
 - **Growth of the lowland cumulus** from 08:10 to 08:55: +0.2 x (1 - cover) on low-cover areas (harbor 0.20 -> 0.37 for the second
   wave). The dossier's 0.5 (low confidence) is kept lower because the photographs and the brief keep the harbor largely clear.
@@ -398,3 +421,11 @@ node tools/shot.mjs --nosys hud,controls,audio --doc 568 --q medium --out plate.
   is not staged.
 - **Launch area**: the map now reaches 432 km north, so the launch area has its own cover (0.72 mean over 12 km, the dossier's
   low-confidence 0.7) from the same "north of the north shore" term instead of a clamped edge; beyond the map the cover is mirrored.
+- **Weather-map filtering (fa5).** The shader samples the 500 m weather map with a five-tap Catmull-Rom cubic (`weatherTex`) and
+  `clouds_weather.js` `sample()` mirrors it (4 x 4 Catmull-Rom): the cover passes through every texel value (keep-clear corridors
+  and the checks' numbers unchanged) and has no creases along the texel lines, which drew walls, square holes and stair steps
+  (op_echo) and a blocky speckle from the plates. A B-spline (smoother, but a low-pass) filled the narrow hiryu_bombsight
+  corridor and was rejected. Cost: four more texture taps per march step. On the plates (`uPlate` < 1) the composite writes the
+  cloud's front depth (no ordered dither) and the stippled depth pass is skipped, so the faded veil no longer punches a dot
+  lattice into the transparent overlays drawn after it (op_lost).
+  The plates now fade the layer to 0 (`CLOUDS.overview.keep` 0, was 0.2); the cloud shadows stay (`shadowKeep` 0.35).

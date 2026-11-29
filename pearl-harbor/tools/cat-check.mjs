@@ -69,11 +69,13 @@ async function checkFile(file, idsName, specName, research) {
     const id = list[0], spec = specOf(id), opt = SHIPS[id].options;
     let r;
     try { r = [0, 1, 2].map((l) => buildRaw(spec, l)); } catch (e) { failures++; console.log(`  FAIL  ${key}: build threw ${e.stack.split('\n').slice(0, 3).join(' | ')}`); continue; }
-    const L = r[2].hull.length, B = r[2].hull.halfBeam * 2, bud = budgetFor(opt.type, L), h = r[bud.heroLod];
+    const L = r[2].hull.length, B = r[2].hull.halfBeam * 2, bud = budgetFor(opt.type, L), h = r[opt.heroLod != null ? opt.heroLod : bud.heroLod];
     const pass = h.triangles <= bud.hero && h.calls <= bud.calls && r[2].triangles <= 600 && r[2].calls === 1 && !r.some((x) => x.nan);
-    console.log(`${pad(key, 26)} ${pad(list.length, 6)} ${pad(L.toFixed(1) + ' x ' + B.toFixed(1), 14)} ${pad(r[0].triangles + '/' + r[0].calls, 12)} ${pad(r[1].triangles + '/' + r[1].calls, 11)} ${pad(r[2].triangles + '/' + r[2].calls, 9)} ${num(r[0].bbox[4].toFixed(0), 4)}  ${bud.label}${bud.heroLod ? '(mid=hero)' : ''} ${pass ? 'ok' : 'OVER'}`);
+    console.log(`${pad(key, 26)} ${pad(list.length, 6)} ${pad(L.toFixed(1) + ' x ' + B.toFixed(1), 14)} ${pad(r[0].triangles + '/' + r[0].calls, 12)} ${pad(r[1].triangles + '/' + r[1].calls, 11)} ${pad(r[2].triangles + '/' + r[2].calls, 9)} ${num(r[0].bbox[4].toFixed(0), 4)}  ${bud.label}${(opt.heroLod != null ? opt.heroLod : bud.heroLod) ? '(mid=hero)' : ''} ${pass ? 'ok' : 'OVER'}`);
     if (!pass) { failures++; console.log(`  FAIL  ${key}: hero ${h.triangles}/${h.calls} (budget ${bud.hero}/${bud.calls}), far ${r[2].triangles}/${r[2].calls} (600/1), nan ${r.map((x) => x.nan)}`); }
-    if (L < 40) ok(opt.heroLod === 1, `${key}: small craft carries options.heroLod = 1`);
+    // r5: the Type A midgets are hero subjects (fs_midget, fs_ward_*, fb_curtiss, fb_ram) and carry heroLod 0 (ships README); the
+    // budget above is then checked on the level actually shown (r[opt.heroLod]).
+    if (L < 40) ok(opt.type === 'SSm' ? opt.heroLod === 0 : opt.heroLod === 1, `${key}: small craft carries options.heroLod = ${opt.type === 'SSm' ? '0 (midget: hero subject)' : 1}`);
     ok(Math.abs(r[0].bbox[2] + L / 2) < 6 && Math.abs(r[0].bbox[5] - L / 2) < 12, `${key}: geometry spans the hull length (z ${r[0].bbox[2].toFixed(1)} .. ${r[0].bbox[5].toFixed(1)})`);
     for (const sid of list) out[sid] = { key, L, B, anchors: r[2].anchors, type: opt.type };
     // research dimensions

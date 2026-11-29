@@ -37,6 +37,7 @@ const OIL_SLICK = {
   color: lin(0x16110d), alpha: 0.6,
 };
 /** The "black dragon" signal flares (flight events of type 'flare'): a pistol shot from the observer's seat. */
+const mix3c = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const SIGNAL_FLARE = {
   muzzle: [18, 62, 0],             // m/s in the aircraft's frame: right, up, forward (added to the aircraft's velocity)
   drag: 0.85, burn: 6.5,           // 1/s; s of smoke-making flight
@@ -344,6 +345,15 @@ const fx = {
           emis: F.trailEmis, emisTau: 0.08, fadeIn: 0.03, fadeOut: 0.55, erode: 0.7,
           tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 1.0, shadow: 0.6, lod: 0,
         });
+        // r5: the shot itself - a brief muzzle flash and a puff of powder smoke at the observer's seat, so a still at the instant
+        // shows WHICH aircraft fired (the trail's foot is left behind in the air as the formation flies on)
+        this.field.addEmitter(g, { mode: MODE.BURST, t0: ev.t, count: 8, life: 0.35, delay: 0, radius: 0.25, srcHeight: 0, dir: [m.x / sp, m.y / sp, m.z / sp], cone: 1.2, speed: [0.5, 3],
+          gravity: 0, drag: 2, size: 1.1, sizeGrow: 2.6, sizeTau: 0.08, sizeVar: 0.3, tile0: TILE.GLOW, tiles: 1, roll: 0,
+          colA: [0, 0, 0], colB: [0, 0, 0], emis: [10, 5.5, 1.8], emisTau: 0.12, alpha: 0.9, fadeIn: 0.01, fadeOut: 0.6, additive: 1, shadow: 0, lod: 0 });
+        this.field.addEmitter(g, { mode: MODE.BURST, t0: ev.t, count: 12, life: 7, delay: 0.04, radius: 0.4, srcHeight: 0, dir: [m.x / sp, m.y / sp, m.z / sp], cone: 0.7, speed: [2, 9],
+          gravity: 0, drag: 1.6, rise: 0.4, riseTau: 3, wind: 1, windTau: 2, size: 0.7, sizeGrow: 3.2, sizeTau: 1.6, sizeVar: 0.3,
+          colA: COLOR.powderOld, colB: mix3c(COLOR.powderOld, [0.5, 0.5, 0.5], 0.4), colTau: 3, alpha: 0.55, fadeIn: 0.03, fadeOut: 0.6, erode: 0.6,
+          tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 1.0, shadow: 0.4, lod: 0 });
         // the head burns for only half of F.burn in the shortest case (see the streamer shader: 50-100 %); one streamer = one flare
         this._finish(g);
         this._planExtra.push(g);

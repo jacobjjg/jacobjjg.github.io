@@ -333,7 +333,9 @@ export const SHIPS = {
   ushio: S('asashio', 'DD', 'Ushio', { standIn: 'Fubuki class shown as Asashio class' }), sazanami: S('asashio', 'DD', 'Sazanami', { standIn: 'Fubuki class shown as Asashio class' }),
   i19: S('sub_b1', 'SS', 'I-19'), i21: S('sub_b1', 'SS', 'I-21'), i23: S('sub_b1', 'SS', 'I-23'),
   i16: S('sub_c1', 'SS', 'I-16'), i18: S('sub_c1', 'SS', 'I-18'), i20: S('sub_c1', 'SS', 'I-20'), i22: S('sub_c1', 'SS', 'I-22'), i24: S('sub_c1', 'SS', 'I-24'),
-  i16_tou: S('midget_a', 'SSm', 'I-16 tou', { heroLod: 1 }), i18_tou: S('midget_a', 'SSm', 'I-18 tou', { heroLod: 1 }), i20_tou: S('midget_a', 'SSm', 'I-20 tou', { heroLod: 1 }), i22_tou: S('midget_a', 'SSm', 'I-22 tou', { heroLod: 1 }), i24_tou_ha19: S('midget_a', 'SSm', 'I-24 tou (Ha-19)', { heroLod: 1 }),
+  // r5: midgets heroLod 0 (was 1): they are the hero subject of fs_midget / fs_ward_* / fb_curtiss / fb_ram from 40-350 m, where the
+  // mid LOD read as stacked boxes; the hero LOD (body of revolution, sail, net-cutter: 6.9 k tris / 2 calls) is drawn near the camera only
+  i16_tou: S('midget_a', 'SSm', 'I-16 tou', { heroLod: 0 }), i18_tou: S('midget_a', 'SSm', 'I-18 tou', { heroLod: 0 }), i20_tou: S('midget_a', 'SSm', 'I-20 tou', { heroLod: 0 }), i22_tou: S('midget_a', 'SSm', 'I-22 tou', { heroLod: 0 }), i24_tou_ha19: S('midget_a', 'SSm', 'I-24 tou (Ha-19)', { heroLod: 0 }),
   kyokuto_maru: S('ijn_tanker', 'AO', 'Kyokuto Maru'), kenyo_maru: S('ijn_tanker', 'AO', 'Kenyo Maru'), kokuyo_maru: S('ijn_tanker', 'AO', 'Kokuyo Maru'), shinkoku_maru: S('ijn_tanker', 'AO', 'Shinkoku Maru'),
   toho_maru: S('ijn_tanker', 'AO', 'Toho Maru'), toei_maru: S('ijn_tanker', 'AO', 'Toei Maru'), nippon_maru: S('ijn_tanker', 'AO', 'Nippon Maru'), shiriya: S('ijn_oiler_shiriya', 'AO', 'Shiriya', { standIn: 'Shiretoko-class naval oiler shown as a scaled merchant tanker' }),
 };

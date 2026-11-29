@@ -12,7 +12,7 @@ export const COLORS = {
   ijnGreyGreen: '#A3A28D',     // [env] D3A1 / E13A1 overall light grey-green
   ijnDarkGreen: '#2F3F33',     // [env] B5N2 field-applied dark green upper surfaces
   ijnBrown: '#6B4A32',         // [env] B5N2 red-brown blotches (2nd Carrier Division reconstructions)
-  ijnBareMetal: '#B5B8BA',     // [env] B5N2 undersides, bare aluminium
+  ijnBareMetal: '#B5B8BA',     // [env] B5N2 undersides, bare aluminium   // r5: lower surfaces roughness 0.38 -> 0.6, metalness 0.85 -> 0.6: weathered dull aluminium (it mirrored the bright sky in a bank)
   ijnCowlZero: '#17191E',      // [env] blue-black cowling
   ijnCowl: '#141414',          // [env] black cowling / anti-glare
   hinomaru: '#A8271E',         // [env]
@@ -169,11 +169,11 @@ export const SCHEMES = {
     wear: 0.03, dirt: 0.2,
   }),
   ijn_green: scheme({ // B5N2: field-applied dark green over bare metal undersides, already chipping
-    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.38, 0.85], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
+    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.6, 0.6], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
     wear: 0.12, dirt: 0.3, soft: 0.25,
   }),
   ijn_green_brown: scheme({ // B5N2, green with red-brown blotches (Soryu / Hiryu reconstructions)
-    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.38, 0.85], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
+    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.6, 0.6], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
     mottle: [C.ijnBrown, 0.55], wear: 0.08, dirt: 0.3, soft: 0.25,
   }),
   ijn_green_grey: scheme({ // B5N2, green over light grey undersides
@@ -181,7 +181,7 @@ export const SCHEMES = {
     wear: 0.1, dirt: 0.3, soft: 0.25,
   }),
   ijn_green_redtail: scheme({ // Fuchida's AI-301: green, whole tail red (traditional reconstruction)
-    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.38, 0.85], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FIN]: [C.ijnTailRed, 0.45, 0], [PART.TAILH]: [C.ijnTailRed, 0.45, 0, C.ijnBareMetal, 0.38, 0.85], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
+    parts: { ...ijnCommon, [PART.FUSE]: [C.ijnDarkGreen, 0.55, 0, C.ijnBareMetal, 0.6, 0.6], [PART.COWL]: [C.ijnCowl, 0.45, 0], [PART.FIN]: [C.ijnTailRed, 0.45, 0], [PART.TAILH]: [C.ijnTailRed, 0.45, 0, C.ijnBareMetal, 0.6, 0.6], [PART.FRAME]: [C.ijnDarkGreen, 0.5, 0] },
     wear: 0.1, dirt: 0.3, soft: 0.25,
   }),
 

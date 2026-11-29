@@ -40,7 +40,7 @@ const _loc = [0, 0, 0], _loc2 = [0, 0, 0];
 export const FRAME_LAG = 2.0;      // s
 export const JOIN_TAU = 5.0;       // s
 const GROUND_YAW = 1.2;            // s: half-width of the mean taken of a ground heading track
-const _sA = [0, 0, 0, 0, 0, 0], _sB = [0, 0, 0, 0, 0, 0], _es = V();
+const _sA = [0, 0, 0, 0, 0, 0, 0, 0, 0], _sB = [0, 0, 0, 0, 0, 0, 0, 0, 0], _es = V();
 const isFormation = (s) => s.kind === 'follow' || s.kind === 'trail';
 const isGroove = (s) => s.kind === 'attach' && s.frame === 'level';
 /** State [x, y, z, vx, vy, vz] of a segment at one of its ends, seen from inside it (side -1: just before t, +1: just after). */
@@ -48,6 +48,12 @@ function endState(seg, t, side, out) {
   if (seg.kind === 'path') {
     seg.path.position(t, _es); out[0] = _es.x; out[1] = _es.y; out[2] = _es.z;
     seg.path.velocity(t, _es); out[3] = _es.x; out[4] = _es.y; out[5] = _es.z;
+    if (out.length >= 9) { // bt5: and the acceleration (one-sided second difference)
+      const h = 0.02 * side, P = seg.path;
+      P.position(t + h, _es); const x1 = _es.x, y1 = _es.y, z1 = _es.z;
+      P.position(t + 2 * h, _es);
+      out[6] = (out[0] - 2 * x1 + _es.x) / (h * h); out[7] = (out[1] - 2 * y1 + _es.y) / (h * h); out[8] = (out[2] - 2 * z1 + _es.z) / (h * h);
+    }
     return out;
   }
   // numeric, one-sided, second order: a central difference would reach across the end, where a stretching delay stops
@@ -58,6 +64,7 @@ function endState(seg, t, side, out) {
   pos(t + 2 * h);
   out[0] = x0; out[1] = y0; out[2] = z0;
   out[3] = (-3 * x0 + 4 * x1 - _es.x) / (2 * h); out[4] = (-3 * y0 + 4 * y1 - _es.y) / (2 * h); out[5] = (-3 * z0 + 4 * z1 - _es.z) / (2 * h);
+  if (out.length >= 9) { out[6] = (x0 - 2 * x1 + _es.x) / (h * h); out[7] = (y0 - 2 * y1 + _es.y) / (h * h); out[8] = (z0 - 2 * z1 + _es.z) / (h * h); }
   return out;
 }
 /**
@@ -88,23 +95,76 @@ function easeVerticalKinks(path) {
   }
   return done;
 }
+/**
+ * bt5: joins between two free paths (a manoeuvre handing over to the next: leaving the trail of a formation for a goto, the
+ * first frame of a crash, a touchdown) are C1 - position and velocity agree, the acceleration steps.  A chase camera 30 m
+ * behind inherits that step as a one-frame jolt of 5 to 50 g.  Where the step is over JOIN_STEP_G, the flight blends the two
+ * sides over a short window: each side is continued past the join by its own second-order Taylor extension, and the two are
+ * mixed with a C2 smootherstep.  The join point itself (position, time) is unchanged, so are the event times; a touchdown or a
+ * liftoff is blended on the airborne side only (no wheel goes through the runway).  Pure functions of t.
+ */
+export const JOIN_STEP_G = 0.5, JOIN_BLEND = 0.5;      // g; s (half-width of a centred window, the width of a one-sided one is 2x)
+const _jq = new THREE.Quaternion(), _jq2 = new THREE.Quaternion();
+function segAcc(seg, t, side, out) {
+  // one-sided second difference of a path segment's position at its end (side -1: from before t, +1: from after)
+  const h = 0.02 * side, P = seg.path;
+  P.position(t, _es); const x0 = _es.x, y0 = _es.y, z0 = _es.z;
+  P.position(t + h, _es); const x1 = _es.x, y1 = _es.y, z1 = _es.z;
+  P.position(t + 2 * h, _es);
+  out[0] = (x0 - 2 * x1 + _es.x) / (h * h); out[1] = (y0 - 2 * y1 + _es.y) / (h * h); out[2] = (z0 - 2 * z1 + _es.z) / (h * h);
+  return out;
+}
+const smoother = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10));
+const smootherD = (u) => (u <= 0 || u >= 1 ? 0 : 30 * u * u * (u - 1) * (u - 1));
+/** Blend record of the join between path segments A and B at tj, or null when the acceleration barely steps there. */
+function makeJoinBlend(A, B) {
+  const tj = B.t0, sa = endState(A, tj, -1, [0, 0, 0, 0, 0, 0]), sb = endState(B, tj, 1, [0, 0, 0, 0, 0, 0]);
+  const aa = segAcc(A, tj, -1, [0, 0, 0]), ab = segAcc(B, tj, 1, [0, 0, 0]);
+  const da = Math.hypot(ab[0] - aa[0], ab[1] - aa[1], ab[2] - aa[2]);
+  if (!(da > JOIN_STEP_G * G) || !Number.isFinite(da)) return null;
+  const touch = A.mode === 'air' && B.mode === 'ground', lift = A.mode === 'ground' && B.mode === 'air';
+  let w = JOIN_BLEND;
+  if (touch) w = Math.min(2 * w, 0.45 * (A.t1 - A.t0)); else if (lift) w = Math.min(2 * w, 0.45 * (B.t1 - B.t0)); else w = Math.min(w, 0.45 * (A.t1 - A.t0), 0.45 * (B.t1 - B.t0));
+  if (!(w > 0.06)) return null;
+  const ta = touch ? tj - w : lift ? tj : tj - w, tb = touch ? tj : lift ? tj + w : tj + w;
+  return { tj, ta, tb, A, B, pa: sa, pb: sb, aa, ab, da, quat: !touch && !lift };
+}
+/** Taylor extension of one side of a join at dt = t - tj (pos into o[0..2], vel into o[3..5]) */
+function jExt(s, a, dt, o) { for (let k = 0; k < 3; k++) { o[k] = s[k] + s[3 + k] * dt + 0.5 * a[k] * dt * dt; o[3 + k] = s[3 + k] + a[k] * dt; } return o; }
+const _jA = [0, 0, 0, 0, 0, 0], _jB = [0, 0, 0, 0, 0, 0];
+/** Blended state of join J at t into _jA (pos + vel) */
+function jState(J, t) {
+  const dt = t - J.tj;
+  if (t < J.tj) { J.A.position(t, _es); _jA[0] = _es.x; _jA[1] = _es.y; _jA[2] = _es.z; J.A.velocity(t, _es); _jA[3] = _es.x; _jA[4] = _es.y; _jA[5] = _es.z; } else jExt(J.pa, J.aa, dt, _jA);
+  if (t > J.tj) { J.B.position(t, _es); _jB[0] = _es.x; _jB[1] = _es.y; _jB[2] = _es.z; J.B.velocity(t, _es); _jB[3] = _es.x; _jB[4] = _es.y; _jB[5] = _es.z; } else jExt(J.pb, J.ab, dt, _jB);
+  const span = J.tb - J.ta, u = (t - J.ta) / span, w = smoother(u), dw = smootherD(u) / span;
+  for (let k = 0; k < 3; k++) { const d = _jB[k] - _jA[k]; _jA[3 + k] += w * (_jB[3 + k] - _jA[3 + k]) + dw * d; _jA[k] += w * d; }
+  return _jA;
+}
 /** Correction record: offset d (m) and velocity offset (m/s) to be reached at the end of the segment it belongs to. */
 function makeCorr(want, own, tau, tA) {
   const c = { tau, ts: tA, te: tA + tau, px: want[0] - own[0], py: want[1] - own[1], pz: want[2] - own[2], vx: want[3] - own[3], vy: want[4] - own[4], vz: want[5] - own[5] };
-  return Math.abs(c.px) + Math.abs(c.py) + Math.abs(c.pz) < 1e-4 && Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.vz) < 1e-4 ? null : c;
+  // bt5: and the acceleration - a quintic correction (C2 at both ends of its window) instead of the cubic, which left a step
+  // in acceleration at the join and at the start of the window (5-15 g on a chase camera where an aircraft leaves its formation)
+  c.ax = want.length >= 9 && own.length >= 9 ? want[6] - own[6] : 0; c.ay = want.length >= 9 && own.length >= 9 ? want[7] - own[7] : 0; c.az = want.length >= 9 && own.length >= 9 ? want[8] - own[8] : 0;
+  if (!Number.isFinite(c.ax + c.ay + c.az)) c.ax = c.ay = c.az = 0;
+  return Math.abs(c.px) + Math.abs(c.py) + Math.abs(c.pz) < 1e-4 && Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.vz) < 1e-4 && Math.abs(c.ax) + Math.abs(c.ay) + Math.abs(c.az) < 1e-3 ? null : c;
 }
+// quintic Hermite bases on u in [0, 1], all zero with their first two derivatives at u = 0; at u = 1 the value / first / second
+// derivative of hp, hv, ha are (1,0,0), (0,1,0), (0,0,1) (hv, ha per unit of u: scale by tau, tau^2)
+const qHp = (u) => u * u * u * (10 + u * (-15 + 6 * u)), qHv = (u) => u * u * u * (-4 + u * (7 - 3 * u)), qHa = (u) => 0.5 * u * u * u * (1 - u) * (1 - u);
 /** Add the entry (c0: full at t0, gone tau later) and exit (c1: nothing until t1 - tau, full at t1) corrections of a formation segment. */
 function addCorr(seg, t, out) {
   const a = seg.c0, b = seg.c1;
   if (a !== null && t < a.te) {
     const d = t - a.ts;
-    if (d <= 0) { out.x += a.px + a.vx * d; out.y += a.py + a.vy * d; out.z += a.pz + a.vz * d; }
-    else { const u = d / a.tau, u2 = u * u, u3 = u2 * u, hp = 2 * u3 - 3 * u2 + 1, hv = (u3 - 2 * u2 + u) * a.tau; out.x += a.px * hp + a.vx * hv; out.y += a.py * hp + a.vy * hv; out.z += a.pz * hp + a.vz * hv; }
+    if (d <= 0) { const q = 0.5 * d * d; out.x += a.px + a.vx * d + a.ax * q; out.y += a.py + a.vy * d + a.ay * q; out.z += a.pz + a.vz * d + a.az * q; }
+    else { const w = 1 - d / a.tau, hp = qHp(w), hv = -qHv(w) * a.tau, ha = qHa(w) * a.tau * a.tau; out.x += a.px * hp + a.vx * hv + a.ax * ha; out.y += a.py * hp + a.vy * hv + a.ay * ha; out.z += a.pz * hp + a.vz * hv + a.az * ha; }
   }
   if (b !== null && t > b.ts) {
     const d = t - b.te;
-    if (d >= 0) { out.x += b.px + b.vx * d; out.y += b.py + b.vy * d; out.z += b.pz + b.vz * d; }
-    else { const u = (t - b.ts) / b.tau, u2 = u * u, u3 = u2 * u, hp = 3 * u2 - 2 * u3, hv = (u3 - u2) * b.tau; out.x += b.px * hp + b.vx * hv; out.y += b.py * hp + b.vy * hv; out.z += b.pz * hp + b.vz * hv; }
+    if (d >= 0) { const q = 0.5 * d * d; out.x += b.px + b.vx * d + b.ax * q; out.y += b.py + b.vy * d + b.ay * q; out.z += b.pz + b.vz * d + b.az * q; }
+    else { const u = (t - b.ts) / b.tau, hp = qHp(u), hv = qHv(u) * b.tau, ha = qHa(u) * b.tau * b.tau; out.x += b.px * hp + b.vx * hv + b.ax * ha; out.y += b.py * hp + b.vy * hv + b.ay * ha; out.z += b.pz * hp + b.vz * hv + b.az * ha; }
   }
   return out;
 }
@@ -272,8 +332,12 @@ function bankChunk(seg, F, t) {
  * a slot stops moving) and reported a velocity the aircraft never flies there.
  */
 function numVel(seg, t, out) {
-  const h = 0.1;
-  if (seg._final && seg.t1 - seg.t0 > 4 * h && (t - h < seg.t0 || t + h > seg.t1)) {
+  let h = 0.1;
+  // bt5: near an end of a finished segment the central difference narrows with the distance to the end (it switched to a
+  // one-sided difference 0.1 s before the end: a 0.5 m/s step in the velocity a chase camera turns into an 11 g jolt)
+  if (seg._final && seg.t1 - seg.t0 > 4 * h) { const d = Math.min(t - seg.t0, seg.t1 - t); if (d < h && d > 2e-3) h = d; }
+  if (seg._final && seg.t1 - seg.t0 > 0.4 && (t - h < seg.t0 || t + h > seg.t1)) {
+    h = 2e-3;
     const s = t - h < seg.t0 ? 1 : -1;
     seg.position(t, out); const x0 = out.x, y0 = out.y, z0 = out.z;
     seg.position(t + s * h, out); const x1 = out.x, y1 = out.y, z1 = out.z;
@@ -729,6 +793,18 @@ export class Flight {
     this.frameLag = FRAME_LAG; this._frame.t = NaN;
     for (const s of S) if (s.kind === 'path' && s.mode === 'air') this.kinksEased = (this.kinksEased || 0) + easeVerticalKinks(s.path);
     for (const s of S) if (s.kind !== 'path') s._final = true;
+    // bt5: C2 blends at the joins of two free paths (see makeJoinBlend)
+    this._joins = null;
+    for (let i = 0; i + 1 < S.length; i++) {
+      const A = S[i], B = S[i + 1];
+      if (A.kind !== 'path' || B.kind !== 'path' || A.mode === 'ground' && B.mode === 'ground') continue;
+      const J = makeJoinBlend(A, B);
+      if (!J) continue;
+      const prev = this._joins && this._joins[this._joins.length - 1];
+      if (prev && J.ta < prev.tb) continue;            // overlapping windows: the first one stands
+      (this._joins = this._joins || []).push(J);
+    }
+    this.joinsBlended = this._joins ? this._joins.length : 0;
     for (let i = 0; i + 1 < S.length; i++) {
       const A = S[i], B = S[i + 1];
       // formation segments give way to their neighbours; so does the airborne part of a deck landing (the groove, flown in the
@@ -750,15 +826,37 @@ export class Flight {
   /** World position at sim time t (clamped to the sortie: before t0 the first point, after t1 the last). */
   getPosition(t, out = new THREE.Vector3()) {
     if (t < this.t0) t = this.t0; else if (t > this.t1) t = this.t1;
+    const J = this._joins !== null && this._joins !== undefined ? this._joinAt(t) : null;
+    if (J) { const s = jState(J, t); return out.set(s[0], s[1], s[2]); }
     return this._find(t).position(t, out);
   }
   getVelocity(t, out = new THREE.Vector3()) {
     if (t < this.t0 || t > this.t1) return out.set(0, 0, 0);
+    const J = this._joins !== null && this._joins !== undefined ? this._joinAt(t) : null;
+    if (J) { const s = jState(J, t); return out.set(s[3], s[4], s[5]); }
     return this._find(t).velocity(t, out);
+  }
+  /** bt5: the join blend whose window holds t (open at both ends), or null */
+  _joinAt(t) {
+    const L = this._joins;
+    for (let i = 0; i < L.length; i++) { const J = L[i]; if (t <= J.ta) return null; if (t < J.tb) return J; }
+    return null;
   }
   /** Model orientation (nose -Z, up +Y) at sim time t.  `res` (optional) receives { bank, n, aoa, airspeed }. */
   getQuaternion(t, out = new THREE.Quaternion(), res = null) {
     if (t < this.t0) t = this.t0; else if (t > this.t1) t = this.t1;
+    const J = this._joins !== null && this._joins !== undefined ? this._joinAt(t) : null;
+    if (J && J.quat) {
+      // bt5: across a blended join the attitude is the slerp of the two sides' (each held at the join on the far side)
+      const u = smoother((t - J.ta) / (J.tb - J.ta));
+      this._rawQuaternion(Math.min(t, J.tj - 1e-3), _jq, t < J.tj ? res : null);
+      this._rawQuaternion(Math.max(t, J.tj + 1e-3), _jq2, t >= J.tj ? res : null);
+      if (_jq.dot(_jq2) < 0) _jq2.set(-_jq2.x, -_jq2.y, -_jq2.z, -_jq2.w);
+      return out.copy(_jq).slerp(_jq2, u);
+    }
+    return this._rawQuaternion(t, out, res);
+  }
+  _rawQuaternion(t, out, res) {
     const seg = this._find(t);
     seg.quaternion(t, out, this, res);
     if (seg.blendIn > 0) {

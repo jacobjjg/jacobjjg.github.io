@@ -777,10 +777,14 @@ const TYPES = {
     const C = RIG_DEFAULTS.chase;
     const lag = isNum(spec.lag) ? Math.max(0, spec.lag) : C.lag, slack = isNum(spec.slack) ? Math.max(0, spec.slack) : C.slack;
     const bank = isNum(spec.bank) ? spec.bank : C.bank, body = spec.frame === 'body';
+    // optional `lookAt` (an anchor) with `aim` 0..1 (keyframable, default 1): the view direction turns from ahead of the
+    // subject toward the anchor by that fraction of the angle between them (round 5: tr_tora, tr_wheeler_dive)
+    const look = spec.lookAt != null ? new Anchor(spec.lookAt, env) : null, aim = P(spec.aim, 1, env, 1, bag);
     const N = C.samples, S = Array.from({ length: N }, (_, i) => -Math.log(1 - (i + 0.5) / N));   // quantiles of an exponential kernel
     const f = new THREE.Vector3(), r = new THREE.Vector3(), uu = new THREE.Vector3(), off = new THREE.Vector3(), upAvg = new THREE.Vector3();
+    const la = new THREE.Vector3(), da = new THREE.Vector3(), db = new THREE.Vector3();
     return {
-      anchors: [subj], subject: subj, safety: true,
+      anchors: look ? [subj, look] : [subj], subject: subj, safety: true,
       place(ctx, st) {
         const e = subj.entity(ctx), t = ctx.sim, u = ctx.u, sec = ctx.sec;
         const p0 = subj.at(ctx, tv());
@@ -805,6 +809,15 @@ const TYPES = {
         }
         basisOf(e, t, body, f, r, uu);
         st.target.copy(p0).addScaledVector(f, lookAhead.at(u, sec, ctx)).addScaledVector(UP, lookUp.at(u, sec, ctx));
+        if (look) {
+          const k = clamp(aim.at(u, sec, ctx), 0, 1);
+          if (k > 0) {
+            look.at(ctx, la);
+            da.copy(st.target).sub(st.pos); const dl = da.length();
+            db.copy(la).sub(st.pos);
+            if (dl > 1e-6 && db.lengthSq() > 1e-6) { da.multiplyScalar(1 / dl); db.normalize(); da.lerp(db, k).normalize(); st.target.copy(st.pos).addScaledVector(da, Math.max(dl, 1)); }
+          }
+        }
         if (bank > 0 && upAvg.lengthSq() > 1e-6) { upAvg.normalize(); st.up.set(0, 1, 0).lerp(upAvg, clamp(bank, 0, 1)).normalize(); }
       },
     };
@@ -942,7 +955,7 @@ export const RIG_TYPES = Object.keys(TYPES);
 const COMMON_KEYS = ['type', 'fov', 'lens', 'fill', 'fillRadius', 'roll', 'compose', 'handheld', 'safety', 'ease', 'shake', 'notes'];
 const TYPE_KEYS = {
   orbit: ['target', 'entity', 'lookAt', 'az', 'el', 'dist', 'height', 'azRate', 'relative'],
-  chase: ['entity', 'target', 'back', 'up', 'side', 'lookAhead', 'lookUp', 'lag', 'slack', 'bank', 'frame'],
+  chase: ['entity', 'target', 'back', 'up', 'side', 'lookAhead', 'lookUp', 'lag', 'slack', 'bank', 'frame', 'lookAt', 'aim'],
   mount: ['entity', 'pos', 'look', 'lookAt', 'yaw', 'pitch', 'level'],
   flyby: ['target', 'entity', 'pos', 'place', 'lag', 'maxRate', 'height'],
   tripod: ['target', 'entity', 'pos', 'place', 'lag', 'maxRate', 'height'],

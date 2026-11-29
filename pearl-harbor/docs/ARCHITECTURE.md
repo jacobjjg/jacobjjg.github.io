@@ -66,6 +66,9 @@ children of `app.world` (never `app.scene`). `app.world` is shifted by `-app.ori
 - `app.camera` is a child of `app.world`; `camera.position` is global. `camera.lookAt(globalTarget)` is overridden to
   work in global coordinates. Use `app.setCamera(pos, target, fov)`, `app.lookAtEntity(id, {dist, az, el, fov})`,
   `app.project(globalPoint)` → CSS pixels. Only the director / controls systems move the camera.
+  `lookAtEntity` is stateless (round 5): without `fov` it uses 35° (it no longer keeps the previous view's lens), and every
+  call is treated as a cut - the next frame has `time.jumped` set, so camera-dependent history (the sky's environment map,
+  trails) is rebuilt for the new view. Any other code that teleports the camera without a time jump should do the same.
 
 ## 3. Time  (`src/core/timeutil.js`)
 
@@ -180,6 +183,9 @@ Anything the director, labels, audio or UI may refer to is registered as an enti
 ```
 All getters are pure functions of sim time. `registry.add(e)`, `get(id)`, `list(kind)`, `addPlace(id, name, lat, lon, alt)`.
 Ids are lowercase snake_case and stable (`arizona`, `west_virginia`, `akagi`, `opana_radar`, `hickam_field`, `w1_akagi_torp_03`).
+Round 5 added (additively) `opana_van` (place: the K-30 van's rear doorway) and `opana_operators` (group: Lockard and Elliott
+inside the van, active until about 07:45), registered by the radar system; the `honolulu` → `honolulu_city` alias was removed
+(use `honolulu_city`). Ids never change once the film script frames on them.
 
 ### Ship entities (registered by the ships system)
 Extra fields: `class`, `type` ('BB','CA','CL','DD','CV',...), `hull`, `length`, `beam`, `model` (Object3D),
@@ -224,6 +230,13 @@ Added by the integration round (all additive; see `src/systems/battle/README.md`
   tracking (depends only on `floor(t)`), meant for aiming flak and tracers at real aircraft.
 - Validation: `tools/plan-check.mjs` (0 errors required), `tools/plan-report.mjs` (totals against the research).
 
+Added by round 5 (additive; ids and event times the film frames on are unchanged): impacts `imp_curtiss_x1` / `imp_curtiss_x2`
+(near misses on the midget off Curtiss, 08:39:56 / 08:39:59; ordnance `curtiss_sub_shot_x1/x2`), fire `fire_nevada_2` (Nevada's
+forecastle, from 09:00:22); `imp_0002` (Ward's No. 3 gun, 06:45:07) now targets `i20_tou`, the drawn midget, and `i20_tou` lies
+40-43 m off Ward's starboard beam at the hit; three hit records are duds or low-order (`hit_west_virginia_9`, `hit_vestal_2`,
+`hit_tennessee_2`); formation-join corrections of flight paths are C2 and large acceleration steps are blended over 0.5 s
+(`JOIN_STEP_G`, `JOIN_BLEND` in `battle/flightkit_flight.js`). See `src/systems/battle/README.md`.
+
 ## 8. Director ↔ HUD ↔ audio
 
 The director owns documentary playback: a list of shots, each mapping documentary time to sim time and a camera rig, with
@@ -233,6 +246,12 @@ captions, narration lines, labels and chapter markers. It exposes `app.getSystem
    letterbox: 0..1, fade: 0..1 (black), mapInset: bool, clockVisible: bool, look: 'colour' | 'newsreel' }`.
 The HUD renders that state (and its own explore-mode UI); audio speaks/plays narration and sound; post applies fade/letterbox/look.
 In explore mode the director is idle and the controls system owns the camera.
+The film script (`src/systems/director/script.js` = `script_part1.js` + `script_part2.js`, helpers in `script_lib.js`) is final:
+130 shots, 12 chapters, 1,439.9 s, 158 narration lines whose recordings live in `assets/audio/narration/` (text frozen; timing moves
+only with `tools/fq1-narr.mjs` / `narrate-plan --sync`, and `tools/narrate-check.mjs --problems` must stay 158 ok). Round 5 added
+the chase rig's `lookAt` + `aim` (turn a fraction of the view toward an anchor) and `cast` roles that fall back to another entity
+in node (`cast.opana_men = ['opana_operators', 'opana_radar']`); see the director README. `tools/f5-shotlist.mjs` writes the shot
+list, `tools/f5-cloudscan.mjs` checks every shot at 24 fps against the cloud field (run by `script-check`).
 
 ## 9. Testing your work
 

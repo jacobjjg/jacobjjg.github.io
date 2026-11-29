@@ -685,7 +685,7 @@
   },
   { "id": "i22_tou", "kind": "track", "reason": "kido_butai.json knots for 08:30-08:43 fall on the Pearl City peninsula; 08:30 from us_ships.json crossFileNotes; 08:36-08:45 laid against the baked tracks of Monaghan (the ram on her stem at 08:43:05) and Curtiss (torpedo 1 passes astern of her to the Pearl City shore) so that the drawn boat is the boat the battle plan fires at (bt3); the submerged run up the channel follows the researched channel way-points"
   },
-  { "id": "i20_tou", "kind": "track", "reason": "kido_butai.json and us_ships.json put the midget and Ward about 1 km apart at 06:45; the midget track was laid 75 m off Ward's starboard beam at 06:45 and back along course 020 at 5 kn"
+  { "id": "i20_tou", "kind": "track", "reason": "kido_butai.json and us_ships.json put the midget and Ward about 1 km apart at 06:45; the midget track was laid 42 m (50 yd or less) off Ward's starboard beam at 06:45 and back along course 020 at 5 kn"
   } ], "ships": [
   { "id": "arizona", "name": "USS Arizona", "hull": "BB-39", "side": "us", "type": "BB", "typeName": "battleship", "classId": "arizona", "className": "Pennsylvania", "options": { "commissioned": true
    }, "length": 185.3, "beam": 32.4, "draught": 9.2, "berth": "F-7 (inboard)", "x": 1021.6, "z": 18.8, "headingDeg": 231.5, "mooring": { "kind": "quay", "with": ["vestal"], "order": ["arizona", "vestal"], "side": "vestal on arizona port side, moored port side to port side (bows opposed)", "note": "Starboard side to the two F-7 mooring quays, bow south-west. Repair ship Vestal alongside to port. Flagship of Battleship Division One (Rear Adm. Isaac C. Kidd)."
@@ -865,6 +865,13 @@
       ["09:11:00", 1],
       ["12:46:15", 0.7],
       ["14:00:00", 0] ], "smoke": 0.85, "plume": 500, "note": "fire (from the state log)"
+    },
+    { "t0": "09:00:22", "t1": "14:00:00", "local": [0, 8.7, -60.4], "kind": "ship", "radius": 12, "intensity": [
+      ["09:00:22", 0],
+      ["09:01:52", 0.6],
+      ["09:06:22", 1],
+      ["12:45:06", 0.7],
+      ["14:00:00", 0] ], "smoke": 0.85, "plume": 500, "note": "forecastle: gasoline fire forward of turret I after the three forecastle bomb hits (wave2.json; us_ships.json state 09:05)"
     } ], "aa": [
     ["08:01:40", 0],
     ["08:03:00", 0.45],
@@ -1051,7 +1058,7 @@
     },
     { "t": "08:20:00", "listDeg": -4, "trimDeg": 0, "sinkM": 0.6, "note": "Counter-flooded."
     },
-    { "t": "08:45:00", "listDeg": -6, "trimDeg": 0, "sinkM": 1, "note": "Bomb hit; fire amidships; power failing."
+    { "t": "09:00:05", "listDeg": -6, "trimDeg": 0, "sinkM": 1, "note": "Bomb hit; fire amidships; power failing."
     },
     { "t": "10:02:00", "listDeg": -8, "trimDeg": 0, "sinkM": 1.5, "note": "Abandoned for 13 minutes."
     },
@@ -1063,9 +1070,9 @@
     },
     { "t": "08:05:06", "kind": "torpedo", "side": "port", "local": [-14.5, -3.4, 28.5], "size": 2.5, "note": "aft, frame 101", "confidence": "high"
     },
-    { "t": "08:25:08", "kind": "near_miss", "side": "port", "local": [-30.7, 0, -79.9], "size": 1, "note": "off the port bow", "confidence": "medium"
+    { "t": "08:59:50", "kind": "near_miss", "side": "port", "local": [-30.5, 0, -79.9], "size": 1, "note": "off the port bow", "confidence": "medium"
     },
-    { "t": "08:45:14", "kind": "bomb", "side": "starboard", "local": [5.9, 7.6, -22.8], "size": 1, "note": "upper deck, frame 59", "confidence": "high"
+    { "t": "09:00:05", "kind": "bomb", "side": "starboard", "local": [5.9, 7.6, -22.8], "size": 1, "note": "upper deck, frame 59", "confidence": "high"
     } ], "fires": [
     { "t0": "10:02:00", "t1": "13:02:00", "local": [0, 8.7, -22.8], "kind": "ship", "radius": 14, "intensity": [
       ["10:02:00", 0],
@@ -1388,7 +1395,7 @@
     { "t": "10:00:00", "listDeg": -90, "trimDeg": 0, "sinkM": 2.5, "capsized": true, "note": "On her port side on the bottom."
     } ], "capsize": { "showM": 3.4, "shiftM": 3, "basis": "interpolated"
    }, "groundedAt": "10:00:00", "variants": [], "hits": [
-    { "t": "08:00:06", "kind": "near_miss", "side": "port", "local": [-22.2, 0, 0], "size": 1, "note": "between Oglala and Helena", "confidence": "medium"
+    { "t": "07:57:12", "kind": "near_miss", "side": "port", "local": [-18.6, 0, 0], "size": 1, "note": "between Oglala and Helena", "confidence": "medium"
     } ], "fires": [], "aa": [
     ["07:59:40", 0],
     ["08:01:00", 0.45],
@@ -2146,7 +2153,7 @@
     },
     { "t": "10:47:40", "x": -7382.5, "z": 13917.7, "headingDeg": 231, "speedKn": 0, "note": "Assumed offshore station: the ships that got out formed an anti-submarine patrol and search screen south and south-west of the entrance. Not a recorded position. (end of the reconstructed track)", "basis": "assumed"
     } ], "state": [], "variants": [], "hits": [
-    { "t": "07:56:19", "kind": "near_miss", "side": "port", "local": [-31.8, 0, 77.9], "size": 1, "note": "astern", "confidence": "medium"
+    { "t": "07:56:28.6", "kind": "near_miss", "side": "port", "local": [-30.8, 0, 77.9], "size": 1, "note": "astern", "confidence": "medium"
     } ], "fires": [], "aa": [
     ["07:59:59", 0],
     ["08:01:19", 0.45],
@@ -2167,7 +2174,7 @@
    }, "length": 150, "beam": 21.2, "draught": 6.4, "berth": "F-10", "x": -450.1, "z": -281.2, "headingDeg": 50.6, "mooring": { "kind": "quay", "with": [], "order": null, "side": null, "note": "Starboard side to F-10, bow north-east, astern of Utah."
    }, "research": { "lat": 21.36754, "lon": -157.96434, "x": -450.1, "z": -281.2, "headingDeg": 50.6
    }, "state": [], "variants": [], "hits": [
-    { "t": "08:00:19", "kind": "near_miss", "side": "port", "local": [-34.4, 0, 0], "size": 1, "note": "close aboard", "confidence": "medium", "basis": "interpolated"
+    { "t": "09:12:04", "kind": "near_miss", "side": "starboard", "local": [25.6, 0, 15], "size": 1, "note": "close aboard", "confidence": "medium"
     } ], "fires": [], "aa": [
     ["07:58:29", 0],
     ["07:59:49", 0.45],
@@ -2196,7 +2203,7 @@
     },
     { "t": "10:27:00", "listDeg": 0, "trimDeg": 0, "sinkM": 0, "note": "Fires out."
     } ], "variants": [], "hits": [
-    { "t": "08:40:18", "kind": "near_miss", "side": "starboard", "local": [33.5, 0, 56.2], "size": 1, "note": "astern", "confidence": "high", "basis": "interpolated"
+    { "t": "08:40:18", "kind": "near_miss", "side": "starboard", "local": [32.4, 0, 56.2], "size": 1, "note": "astern", "confidence": "high", "basis": "interpolated"
     },
     { "t": "09:05:08", "kind": "crash", "side": "starboard", "local": [4.2, 9.2, 16.1], "size": 1.2, "note": "No. 1 crane, starboard side", "confidence": "high"
     },
@@ -2230,7 +2237,7 @@
    }, "length": 147.5, "beam": 21.3, "draught": 6.6, "berth": "X-23", "x": -1275.7, "z": -398.6, "headingDeg": 70, "mooring": { "kind": "buoy", "with": [], "order": null, "side": null, "note": "Moored to buoys west of Curtiss, off the entrance to Middle Loch."
    }, "research": { "lat": 21.3686, "lon": -157.9723, "x": -1275.7, "z": -398.6, "headingDeg": 70
    }, "state": [], "variants": [], "hits": [
-    { "t": "08:35:05", "kind": "near_miss", "side": "unknown", "local": [-24.6, 0, 0], "size": 1, "note": "close aboard", "confidence": "medium", "basis": "interpolated"
+    { "t": "09:05:30", "kind": "near_miss", "side": "starboard", "local": [40.6, 0, 29.5], "size": 1, "note": "close aboard", "confidence": "medium"
     } ], "fires": [], "aa": [
     ["08:04:26", 0],
     ["08:05:46", 0.45],
@@ -4865,22 +4872,22 @@
    }, "attach": { "to": "antares", "local": [0, 0, 241.1], "headingOffset": 0
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": {}, "basis": "interpolated", "confidence": "low"
   },
-  { "id": "akagi", "name": "Akagi", "kanji": "赤城", "hull": null, "side": "jp", "type": "CV", "typeName": "aircraft carrier", "classId": "gen_ijn_cv_akagi", "className": "Akagi (converted Amagi-class battlecruiser, rebuilt 1935-38)", "options": { "template": "carrier", "islandSide": "port", "islandF": 0.47, "funnelsAt": [0.44], "flightDeck": { "length": 249.2, "width": 30.5, "height": 19.4
+  { "id": "akagi", "name": "Akagi", "kanji": "赤城", "hull": null, "side": "jp", "type": "CV", "typeName": "aircraft carrier", "classId": "gen_ijn_cv_akagi", "className": "Akagi", "classNote": "converted Amagi-class battlecruiser, rebuilt 1935-38", "options": { "template": "carrier", "islandSide": "port", "islandF": 0.47, "funnelsAt": [0.44], "flightDeck": { "length": 249.2, "width": 30.5, "height": 19.4
     }, "commissioned": true
    }, "length": 260.67, "beam": 31.32, "draught": 8.7, "berth": "Kido Butai launch disposition", "x": -4252, "z": -446762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 0, "dz": 0, "lagS": 4, "basis": "Guide ship. Head of the starboard (CarDiv 1) column in the reconstruction; see 'formation' object."
-   }, "seaway": { "rollDeg": 10, "pitchDeg": 1.5, "heaveM": 1.1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
-   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Air Fleet flagship / Carrier Division 1 (VAdm Nagumo Chuichi; chief of staff RAdm Kusaka Ryunosuke; air staff Cdr Genda Minoru)", "commander": "Capt. Hasegawa Kiichi", "tailCode": "AI", "islandSide": "port", "wave1": { "A6M2": 9, "B5N2_level": 15, "B5N2_torpedo": 12
+   }, "seaway": { "rollDeg": 10, "pitchDeg": 3.5, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Air Fleet flagship / Carrier Division 1 (VAdm Nagumo Chuichi; chief of staff RAdm Kusaka Ryunosuke; air staff Cdr Genda Minoru)", "commander": "Capt. Hasegawa Kiichi", "classNote": "converted Amagi-class battlecruiser, rebuilt 1935-38", "tailCode": "AI", "islandSide": "port", "wave1": { "A6M2": 9, "B5N2_level": 15, "B5N2_torpedo": 12
     }, "wave2": { "A6M2": 9, "D3A1": 18
     }, "note": "Nagumo's flagship and formation guide. Island on the PORT side amidships. Three elevators. No hinomaru on the flight deck in December 1941; white deck stripes, red-and-white striped round-down aft, katakana 'A' identification letter on the after flight deck. Flew the 'Z' signal flag and battle ensign at launch (Fuchida)."
    }, "basis": "Guide ship. Head of the starboard (CarDiv 1) column in the reconstruction; see 'formation' object.", "confidence": "high"
   },
-  { "id": "kaga", "name": "Kaga", "kanji": "加賀", "hull": null, "side": "jp", "type": "CV", "typeName": "aircraft carrier", "classId": "gen_ijn_cv_kaga", "className": "Kaga (converted Tosa-class battleship, rebuilt 1934-35)", "options": { "template": "carrier", "islandSide": "starboard", "islandF": 0.36, "funnelsAt": [0.45], "funnelLen": 0.07, "flightDeck": { "length": 248.6, "width": 30.5, "height": 20.2
+  { "id": "kaga", "name": "Kaga", "kanji": "加賀", "hull": null, "side": "jp", "type": "CV", "typeName": "aircraft carrier", "classId": "gen_ijn_cv_kaga", "className": "Kaga", "classNote": "converted Tosa-class battleship, rebuilt 1934-35", "options": { "template": "carrier", "islandSide": "starboard", "islandF": 0.36, "funnelsAt": [0.45], "funnelLen": 0.07, "flightDeck": { "length": 248.6, "width": 30.5, "height": 20.2
     }, "commissioned": true
    }, "length": 247.65, "beam": 32.5, "draught": 9.5, "berth": "Kido Butai launch disposition", "x": -4252, "z": -453762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 0, "dz": -7000, "lagS": 2, "basis": "E: second ship of the starboard column. A film frame taken from Akagi during the crossing shows Kaga astern of Akagi with Zuikaku beyond her (S: NHHC NH 75483 caption). Interval is a doctrinal estimate."
-   }, "seaway": { "rollDeg": 10, "pitchDeg": 1.5, "heaveM": 1.1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
-   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Carrier Division 1", "commander": "Capt. Okada Jisaku", "tailCode": "AII", "islandSide": "starboard", "wave1": { "A6M2": 9, "B5N2_level": 14, "B5N2_torpedo": 12
+   }, "seaway": { "rollDeg": 10, "pitchDeg": 3.5, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Carrier Division 1", "commander": "Capt. Okada Jisaku", "classNote": "converted Tosa-class battleship, rebuilt 1934-35", "tailCode": "AII", "islandSide": "starboard", "wave1": { "A6M2": 9, "B5N2_level": 14, "B5N2_torpedo": 12
     }, "wave2": { "A6M2": 9, "D3A1": 26
     }, "note": "Slowest carrier of the force (28 kn). Heaviest aircraft losses of the raid (15). One level bomber of the planned 15 failed to launch in the first wave; one of the planned 27 dive bombers did not go in the second."
    }, "basis": "E: second ship of the starboard column. A film frame taken from Akagi during the crossing shows Kaga astern of Akagi with Zuikaku beyond her (S: NHHC NH 75483 caption). Interval is a doctrinal estimate.", "confidence": "high"
@@ -4889,18 +4896,18 @@
     }, "commissioned": true
    }, "length": 227.5, "beam": 21.3, "draught": 7.6, "berth": "Kido Butai launch disposition", "x": 2748, "z": -446762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 7000, "dz": 0, "lagS": 3, "basis": "E: head of the port (CarDiv 2) column, abeam of Akagi. Side assignment is by analogy with the box formation the force used in 1942 (CarDiv 1 to starboard, CarDiv 2 to port)."
-   }, "seaway": { "rollDeg": 10, "pitchDeg": 1.5, "heaveM": 1.1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 10, "pitchDeg": 3.5, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Carrier Division 2 (flagship of RAdm Yamaguchi Tamon)", "commander": "Capt. Yanagimoto Ryusaku", "tailCode": "BI", "islandSide": "starboard", "wave1": { "A6M2": 8, "B5N2_level": 10, "B5N2_torpedo": 8
     }, "wave2": { "A6M2": 9, "D3A1": 17
     }, "note": "One of nine planned first-wave fighters did not go; one second-wave dive bomber aborted with engine trouble (S: combinedfleet TROM)."
    }, "basis": "E: head of the port (CarDiv 2) column, abeam of Akagi. Side assignment is by analogy with the box formation the force used in 1942 (CarDiv 1 to starboard, CarDiv 2 to port).", "confidence": "high"
   },
-  { "id": "hiryu", "name": "Hiryu", "kanji": "飛龍", "hull": null, "side": "jp", "type": "CV", "typeName": "aircraft carrier", "classId": "gen_ijn_cv_hiryu", "className": "Hiryu (modified Soryu)", "options": { "template": "carrier", "islandSide": "port", "islandF": 0.46, "funnelsAt": [0.41, 0.46], "flightDeck": { "length": 216.9, "width": 27, "height": 12.9
+  { "id": "hiryu", "name": "Hiryu", "kanji": "飛龍", "hull": null, "side": "jp", "type": "CV", "typeName": "aircraft carrier", "classId": "gen_ijn_cv_hiryu", "className": "Hiryu", "classNote": "modified Soryu", "options": { "template": "carrier", "islandSide": "port", "islandF": 0.46, "funnelsAt": [0.41, 0.46], "flightDeck": { "length": 216.9, "width": 27, "height": 12.9
     }, "commissioned": true
    }, "length": 227.35, "beam": 22.32, "draught": 7.8, "berth": "Kido Butai launch disposition", "x": 2748, "z": -453762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 7000, "dz": -7000, "lagS": 13, "basis": "E: second ship of the port column, astern of Soryu."
-   }, "seaway": { "rollDeg": 10, "pitchDeg": 1.5, "heaveM": 1.1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
-   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Carrier Division 2", "commander": "Capt. Kaku Tomeo", "tailCode": "BII", "islandSide": "port", "wave1": { "A6M2": 6, "B5N2_level": 10, "B5N2_torpedo": 8
+   }, "seaway": { "rollDeg": 10, "pitchDeg": 3.5, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Carrier Division 2", "commander": "Capt. Kaku Tomeo", "classNote": "modified Soryu", "tailCode": "BII", "islandSide": "port", "wave1": { "A6M2": 6, "B5N2_level": 10, "B5N2_torpedo": 8
     }, "wave2": { "A6M2": 8, "D3A1": 17
     }, "note": "Island on the PORT side amidships, like Akagi. One fighter and one dive bomber of the planned second-wave launch did not go."
    }, "basis": "E: second ship of the port column, astern of Soryu.", "confidence": "high"
@@ -4909,7 +4916,7 @@
     }, "commissioned": true
    }, "length": 257.5, "beam": 26, "draught": 8.9, "berth": "Kido Butai launch disposition", "x": 2748, "z": -460762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 7000, "dz": -14000, "lagS": 14, "basis": "E: rear of the port column. Which CarDiv 5 ship followed which column is inferred only from the Akagi film frame (Zuikaku behind Kaga)."
-   }, "seaway": { "rollDeg": 10, "pitchDeg": 1.5, "heaveM": 1.1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 10, "pitchDeg": 3.5, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Carrier Division 5", "commander": "Capt. Jojima Takatsugu", "tailCode": "EI", "islandSide": "starboard", "wave1": { "A6M2": 5, "D3A1": 26
     }, "wave2": { "B5N2_level": 27
     }, "note": "Planned first wave was 6 fighters and 27 dive bombers; one of each did not go. Fighters not used in the strikes flew combat air patrol."
@@ -4919,86 +4926,86 @@
     }, "commissioned": true
    }, "length": 257.5, "beam": 26, "draught": 8.9, "berth": "Kido Butai launch disposition", "x": -4252, "z": -460762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 0, "dz": -14000, "lagS": 10, "basis": "E: rear of the starboard column, astern of Kaga (S: Akagi film frame shows Zuikaku beyond Kaga)."
-   }, "seaway": { "rollDeg": 10, "pitchDeg": 1.5, "heaveM": 1.1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 10, "pitchDeg": 3.5, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Carrier Division 5 (flagship of RAdm Hara Chuichi)", "commander": "Capt. Yokokawa Ichihei", "tailCode": "EII", "islandSide": "starboard", "wave1": { "A6M2": 6, "D3A1": 25
     }, "wave2": { "B5N2_level": 27
     }, "note": "Planned first wave was 27 dive bombers; two did not go. LtCdr Shimazaki Shigekazu of Zuikaku led the second wave. Lost no aircraft. Flagship assignment within CarDiv 5 is M (medium)."
    }, "basis": "E: rear of the starboard column, astern of Kaga (S: Akagi film frame shows Zuikaku beyond Kaga).", "confidence": "high"
   },
-  { "id": "hiei", "name": "Hiei", "kanji": "比叡", "hull": null, "side": "jp", "type": "BB", "typeName": "battleship", "classId": "gen_ijn_bb_kongo", "className": "Kongo (fast battleship, rebuilt 1937-40)", "options": { "template": "kongo", "commissioned": true
+  { "id": "hiei", "name": "Hiei", "kanji": "比叡", "hull": null, "side": "jp", "type": "BB", "typeName": "battleship", "classId": "gen_ijn_bb_kongo", "className": "Kongo", "classNote": "fast battleship, rebuilt 1937-40", "options": { "template": "kongo", "commissioned": true
    }, "length": 222, "beam": 31, "draught": 9.7, "berth": "Kido Butai launch disposition", "x": -12252, "z": -458762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": -8000, "dz": -12000, "lagS": 3, "basis": "E: schematic. Fuchida (S) puts the two battleships and two heavy cruisers on the outer flanks of the carrier columns; which flank and how far is not known to me."
-   }, "seaway": { "rollDeg": 6, "pitchDeg": 1.4, "heaveM": 1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
-   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Support Force / Battleship Division 3, 1st Section (flagship of VAdm Mikawa Gunichi)", "commander": "Capt. Nishida Masao", "note": "Carried Type 95 (E8N) reconnaissance floatplanes used for local patrol."
+   }, "seaway": { "rollDeg": 6, "pitchDeg": 3, "heaveM": 1.8, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Support Force / Battleship Division 3, 1st Section (flagship of VAdm Mikawa Gunichi)", "commander": "Capt. Nishida Masao", "classNote": "fast battleship, rebuilt 1937-40", "note": "Carried Type 95 (E8N) reconnaissance floatplanes used for local patrol."
    }, "basis": "E: schematic. Fuchida (S) puts the two battleships and two heavy cruisers on the outer flanks of the carrier columns; which flank and how far is not known to me.", "confidence": "medium"
   },
-  { "id": "kirishima", "name": "Kirishima", "kanji": "霧島", "hull": null, "side": "jp", "type": "BB", "typeName": "battleship", "classId": "gen_ijn_bb_kongo", "className": "Kongo (fast battleship, rebuilt 1934-36)", "options": { "template": "kongo", "commissioned": true
+  { "id": "kirishima", "name": "Kirishima", "kanji": "霧島", "hull": null, "side": "jp", "type": "BB", "typeName": "battleship", "classId": "gen_ijn_bb_kongo", "className": "Kongo", "classNote": "fast battleship, rebuilt 1934-36", "options": { "template": "kongo", "commissioned": true
    }, "length": 222.65, "beam": 31, "draught": 9.7, "berth": "Kido Butai launch disposition", "x": 10748, "z": -458762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 15000, "dz": -12000, "lagS": 4, "basis": "E: schematic outer port flank, mirror of Hiei."
-   }, "seaway": { "rollDeg": 6, "pitchDeg": 1.4, "heaveM": 1, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
-   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Support Force / Battleship Division 3, 1st Section", "commander": "Capt. Yamaguchi Jihei", "note": null
+   }, "seaway": { "rollDeg": 6, "pitchDeg": 3, "heaveM": 1.8, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Support Force / Battleship Division 3, 1st Section", "commander": "Capt. Yamaguchi Jihei", "classNote": "fast battleship, rebuilt 1934-36", "note": null
    }, "basis": "E: schematic outer port flank, mirror of Hiei.", "confidence": "medium"
   },
   { "id": "tone", "name": "Tone", "kanji": "利根", "hull": null, "side": "jp", "type": "CA", "typeName": "heavy cruiser", "classId": "gen_ijn_ca_tone", "className": "Tone", "options": { "template": "cruiser", "layout": "tone", "commissioned": true
    }, "length": 201.6, "beam": 19.4, "draught": 6.2, "berth": "Kido Butai launch disposition", "x": -12252, "z": -444762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": -8000, "dz": 2000, "lagS": 5, "basis": "E: schematic outer starboard flank, forward. The CruDiv 8 cruisers served as flank pickets and scout-plane carriers."
-   }, "seaway": { "rollDeg": 8, "pitchDeg": 2, "heaveM": 1.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 8, "pitchDeg": 4, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Support Force / Cruiser Division 8 (flagship of RAdm Abe Hiroaki)", "commander": "Capt. Okada Tametsugu", "note": "Catapulted the E13A1 that scouted Lahaina Roads at 05:30."
    }, "basis": "E: schematic outer starboard flank, forward. The CruDiv 8 cruisers served as flank pickets and scout-plane carriers.", "confidence": "medium"
   },
   { "id": "chikuma", "name": "Chikuma", "kanji": "筑摩", "hull": null, "side": "jp", "type": "CA", "typeName": "heavy cruiser", "classId": "gen_ijn_ca_tone", "className": "Tone", "options": { "template": "cruiser", "layout": "tone", "commissioned": true
    }, "length": 201.6, "beam": 19.4, "draught": 6.2, "berth": "Kido Butai launch disposition", "x": 10748, "z": -444762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 15000, "dz": 2000, "lagS": 3, "basis": "E: schematic outer port flank, forward."
-   }, "seaway": { "rollDeg": 8, "pitchDeg": 2, "heaveM": 1.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 8, "pitchDeg": 4, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Support Force / Cruiser Division 8", "commander": "Capt. Komura Keizo", "note": "Catapulted the E13A1 that scouted Pearl Harbor at 05:30."
    }, "basis": "E: schematic outer port flank, forward.", "confidence": "medium"
   },
   { "id": "abukuma", "name": "Abukuma", "kanji": "阿武隈", "hull": null, "side": "jp", "type": "CL", "typeName": "light cruiser", "classId": "gen_ijn_cl_nagara", "className": "Nagara", "options": { "template": "cruiser", "layout": "nagara", "commissioned": true
    }, "length": 162.15, "beam": 14.17, "draught": 4.8, "berth": "Kido Butai launch disposition", "x": -752, "z": -436762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 3500, "dz": 10000, "lagS": 4, "basis": "E: schematic, ahead on the formation centreline. Fuchida (S) says the light cruiser and destroyers formed a screen around the force."
-   }, "seaway": { "rollDeg": 10, "pitchDeg": 2.6, "heaveM": 1.3, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 10, "pitchDeg": 4.5, "heaveM": 2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Screening Force / flagship Destroyer Squadron 1 (RAdm Omori Sentaro)", "commander": "Capt. Murayama Seiroku", "note": "Led the destroyer screen."
    }, "basis": "E: schematic, ahead on the formation centreline. Fuchida (S) says the light cruiser and destroyers formed a screen around the force.", "confidence": "medium"
   },
   { "id": "tanikaze", "name": "Tanikaze", "kanji": "谷風", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.5, "beam": 10.8, "draught": 3.8, "berth": "Kido Butai launch disposition", "x": -13252, "z": -451762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": -9000, "dz": -5000, "lagS": 2, "basis": "E: schematic ring station, starboard beam. Individual destroyer stations are not known to me."
-   }, "seaway": { "rollDeg": 12, "pitchDeg": 3.4, "heaveM": 1.5, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 12, "pitchDeg": 5.5, "heaveM": 2.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Destroyer Division 17 (Capt. Sugiura Kaju), DesRon 1", "commander": "Cdr. Katsumi Motoi", "note": "Commander's name M, unverified this session."
    }, "basis": "E: schematic ring station, starboard beam. Individual destroyer stations are not known to me.", "confidence": "low"
   },
   { "id": "urakaze", "name": "Urakaze", "kanji": "浦風", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.5, "beam": 10.8, "draught": 3.8, "berth": "Kido Butai launch disposition", "x": 7748, "z": -438762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 12000, "dz": 8000, "lagS": 8, "basis": "E: schematic ring station, port bow."
-   }, "seaway": { "rollDeg": 12, "pitchDeg": 3.4, "heaveM": 1.5, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 12, "pitchDeg": 5.5, "heaveM": 2.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Destroyer Division 17, DesRon 1", "commander": "Cdr. Shiraishi Nagayoshi", "note": "Commander's name M, unverified this session."
    }, "basis": "E: schematic ring station, port bow.", "confidence": "low"
   },
   { "id": "isokaze", "name": "Isokaze", "kanji": "磯風", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.5, "beam": 10.8, "draught": 3.8, "berth": "Kido Butai launch disposition", "x": -9252, "z": -438762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": -5000, "dz": 8000, "lagS": 6, "basis": "E: schematic ring station, starboard bow."
-   }, "seaway": { "rollDeg": 12, "pitchDeg": 3.4, "heaveM": 1.5, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 12, "pitchDeg": 5.5, "heaveM": 2.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Destroyer Division 17, DesRon 1", "commander": "Cdr. Toshima Shunichi", "note": "Commander's name M, unverified this session."
    }, "basis": "E: schematic ring station, starboard bow.", "confidence": "low"
   },
   { "id": "hamakaze", "name": "Hamakaze", "kanji": "浜風", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.5, "beam": 10.8, "draught": 3.8, "berth": "Kido Butai launch disposition", "x": 11748, "z": -451762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 16000, "dz": -5000, "lagS": 6, "basis": "E: schematic ring station, port beam."
-   }, "seaway": { "rollDeg": 12, "pitchDeg": 3.4, "heaveM": 1.5, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 12, "pitchDeg": 5.5, "heaveM": 2.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Destroyer Division 17, DesRon 1", "commander": "Cdr. Orita Tsuneo", "note": "Commander's name M, unverified this session."
    }, "basis": "E: schematic ring station, port beam.", "confidence": "low"
   },
   { "id": "kagero", "name": "Kagero", "kanji": "陽炎", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.5, "beam": 10.8, "draught": 3.8, "berth": "Kido Butai launch disposition", "x": -8252, "z": -467762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": -4000, "dz": -21000, "lagS": 1, "basis": "E: schematic ring station, starboard quarter."
-   }, "seaway": { "rollDeg": 12, "pitchDeg": 3.4, "heaveM": 1.5, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 12, "pitchDeg": 5.5, "heaveM": 2.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Destroyer Division 18 (Capt. Miyasaka Yoshito), DesRon 1", "commander": "Cdr. Yokoi Minoru", "note": "Commander's name M, unverified this session."
    }, "basis": "E: schematic ring station, starboard quarter.", "confidence": "low"
   },
   { "id": "shiranuhi", "name": "Shiranuhi", "kanji": "不知火", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.5, "beam": 10.8, "draught": 3.8, "berth": "Kido Butai launch disposition", "x": 6748, "z": -467762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 11000, "dz": -21000, "lagS": 2, "basis": "E: schematic ring station, port quarter."
-   }, "seaway": { "rollDeg": 12, "pitchDeg": 3.4, "heaveM": 1.5, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "seaway": { "rollDeg": 12, "pitchDeg": 5.5, "heaveM": 2.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
    }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Destroyer Division 18, DesRon 1", "commander": "Cdr. Akasawa Shizuo", "note": "Commander's name M, unverified this session."
    }, "basis": "E: schematic ring station, port quarter.", "confidence": "low"
   },
@@ -5012,76 +5019,76 @@
    }, "inScene": false, "reason": "Not in the launch formation: with the 1st Supply Group.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Destroyer Division 18, DesRon 1; escort of the 1st Supply Group", "commander": "Cdr. Tomura Kiyoshi", "note": "S (combinedfleet TROMs): detached with the 1st Supply Group's oilers on the morning of 6 December, so NOT in the screen on 7 December. Commander's name M."
    }, "basis": "Not in the launch formation: with the 1st Supply Group.", "confidence": "medium"
   },
-  { "id": "akigumo", "name": "Akigumo", "kanji": "秋雲", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero (long listed as Yugumo class)", "options": { "template": "destroyer", "commissioned": true
+  { "id": "akigumo", "name": "Akigumo", "kanji": "秋雲", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Kagero", "classNote": "long listed as Yugumo class", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.5, "beam": 10.8, "draught": 3.8, "berth": "Kido Butai launch disposition", "x": -752, "z": -464762, "headingDeg": 70, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
    }, "formation": { "dx": 3500, "dz": -18000, "lagS": 2, "basis": "E: schematic, astern of the carrier box near CarDiv 5."
-   }, "seaway": { "rollDeg": 12, "pitchDeg": 3.4, "heaveM": 1.5, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
-   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Attached to Carrier Division 5 (plane guard / screen)", "commander": "Cdr. Arimoto Terumichi", "note": "Commander's name M, unverified this session."
+   }, "seaway": { "rollDeg": 12, "pitchDeg": 5.5, "heaveM": 2.2, "swellFromDeg": 50, "basis": "amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam"
+   }, "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Attached to Carrier Division 5 (plane guard / screen)", "commander": "Cdr. Arimoto Terumichi", "classNote": "long listed as Yugumo class", "note": "Commander's name M, unverified this session."
    }, "basis": "E: schematic, astern of the carrier box near CarDiv 5.", "confidence": "low"
   },
-  { "id": "i19", "name": "I-19", "kanji": "伊19", "hull": null, "side": "jp", "type": "SS", "typeName": "submarine", "classId": "gen_ijn_ss_i_boat", "className": "Type B1 (I-15 class)", "options": { "template": "submarine", "commissioned": true
+  { "id": "i19", "name": "I-19", "kanji": "伊19", "hull": null, "side": "jp", "type": "SS", "typeName": "submarine", "classId": "gen_ijn_ss_i_boat", "className": "Type B1", "classNote": "I-15 class", "options": { "template": "submarine", "commissioned": true
    }, "length": 108.7, "beam": 9.3, "draught": 5.3, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the surface formation; far ahead. See submarines.cordon.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Patrol Unit of the Striking Force (Capt. Imaizumi Kijiro embarked; flagship SubDiv 2)", "commander": "Cdr. Narahara Shogo", "note": "S (combinedfleet): the three boats sailed from Hitokappu with the force as a patrol line ahead of it (about 200 miles ahead according to Fuchida); I-19 was about 110 miles NE of Oahu during the air attack. The search result gave the unit commander's given name as Yoshijiro; other references read it Kijiro."
+   }, "inScene": false, "reason": "Not in the surface formation; far ahead. See submarines.cordon.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Patrol Unit of the Striking Force (Capt. Imaizumi Kijiro embarked; flagship SubDiv 2)", "commander": "Cdr. Narahara Shogo", "classNote": "I-15 class", "note": "S (combinedfleet): the three boats sailed from Hitokappu with the force as a patrol line ahead of it (about 200 miles ahead according to Fuchida); I-19 was about 110 miles NE of Oahu during the air attack. The search result gave the unit commander's given name as Yoshijiro; other references read it Kijiro."
    }, "basis": "Not in the surface formation; far ahead. See submarines.cordon.", "confidence": "medium"
   },
-  { "id": "i21", "name": "I-21", "kanji": "伊21", "hull": null, "side": "jp", "type": "SS", "typeName": "submarine", "classId": "gen_ijn_ss_i_boat", "className": "Type B1 (I-15 class)", "options": { "template": "submarine", "commissioned": true
+  { "id": "i21", "name": "I-21", "kanji": "伊21", "hull": null, "side": "jp", "type": "SS", "typeName": "submarine", "classId": "gen_ijn_ss_i_boat", "className": "Type B1", "classNote": "I-15 class", "options": { "template": "submarine", "commissioned": true
    }, "length": 108.7, "beam": 9.3, "draught": 5.3, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the surface formation; far ahead.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Patrol Unit of the Striking Force", "commander": "Cdr. Matsumura Kanji", "note": "S (combinedfleet): lookout ahead of the force, then assigned to patrol north of Oahu."
+   }, "inScene": false, "reason": "Not in the surface formation; far ahead.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Patrol Unit of the Striking Force", "commander": "Cdr. Matsumura Kanji", "classNote": "I-15 class", "note": "S (combinedfleet): lookout ahead of the force, then assigned to patrol north of Oahu."
    }, "basis": "Not in the surface formation; far ahead.", "confidence": "medium"
   },
-  { "id": "i23", "name": "I-23", "kanji": "伊23", "hull": null, "side": "jp", "type": "SS", "typeName": "submarine", "classId": "gen_ijn_ss_i_boat", "className": "Type B1 (I-15 class)", "options": { "template": "submarine", "commissioned": true
+  { "id": "i23", "name": "I-23", "kanji": "伊23", "hull": null, "side": "jp", "type": "SS", "typeName": "submarine", "classId": "gen_ijn_ss_i_boat", "className": "Type B1", "classNote": "I-15 class", "options": { "template": "submarine", "commissioned": true
    }, "length": 108.7, "beam": 9.3, "draught": 5.3, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the surface formation; far ahead.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Patrol Unit of the Striking Force", "commander": "Cdr. Shibata Genichi", "note": "S (combinedfleet): sailed with the force; reassigned to the Advance Force at 15:10 on the day of the attack and sent to an area north of Hawaii."
+   }, "inScene": false, "reason": "Not in the surface formation; far ahead.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "Patrol Unit of the Striking Force", "commander": "Cdr. Shibata Genichi", "classNote": "I-15 class", "note": "S (combinedfleet): sailed with the force; reassigned to the Advance Force at 15:10 on the day of the attack and sent to an area north of Hawaii."
    }, "basis": "Not in the surface formation; far ahead.", "confidence": "medium"
   },
-  { "id": "kyokuto_maru", "name": "Kyokuto Maru", "kanji": "極東丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker (requisitioned)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "kyokuto_maru", "name": "Kyokuto Maru", "kanji": "極東丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker", "classNote": "requisitioned", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 153, "beam": 20, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the launch formation (detached 6 December). During the crossing the tankers followed astern of the carrier columns (S: Fuchida).", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group (flagship; Capt. Ota Masanao)", "commander": null, "note": "Dimensions approximate (about 153 m between perpendiculars, about 160 m overall); displacement not given because sources quote gross tonnage. Detached on the morning of 6 December."
+   }, "inScene": false, "reason": "Not in the launch formation (detached 6 December). During the crossing the tankers followed astern of the carrier columns (S: Fuchida).", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group (flagship; Capt. Ota Masanao)", "commander": null, "classNote": "requisitioned", "note": "Dimensions approximate (about 153 m between perpendiculars, about 160 m overall); displacement not given because sources quote gross tonnage. Detached on the morning of 6 December."
    }, "basis": "Not in the launch formation (detached 6 December). During the crossing the tankers followed astern of the carrier columns (S: Fuchida).", "confidence": "medium"
   },
-  { "id": "kenyo_maru", "name": "Kenyo Maru", "kanji": "健洋丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker (requisitioned)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "kenyo_maru", "name": "Kenyo Maru", "kanji": "健洋丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker", "classNote": "requisitioned", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 153, "beam": 20, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group", "commander": null, "note": "Detached on the morning of 6 December."
+   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group", "commander": null, "classNote": "requisitioned", "note": "Detached on the morning of 6 December."
    }, "basis": "Not in the launch formation.", "confidence": "medium"
   },
-  { "id": "kokuyo_maru", "name": "Kokuyo Maru", "kanji": "国洋丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker (requisitioned)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "kokuyo_maru", "name": "Kokuyo Maru", "kanji": "国洋丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker", "classNote": "requisitioned", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 153, "beam": 20, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group", "commander": null, "note": "Detached on the morning of 6 December."
+   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group", "commander": null, "classNote": "requisitioned", "note": "Detached on the morning of 6 December."
    }, "basis": "Not in the launch formation.", "confidence": "medium"
   },
-  { "id": "shinkoku_maru", "name": "Shinkoku Maru", "kanji": "神国丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker (requisitioned)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "shinkoku_maru", "name": "Shinkoku Maru", "kanji": "神国丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker", "classNote": "requisitioned", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 153, "beam": 20, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group", "commander": null, "note": "Detached on the morning of 6 December."
+   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "1st Supply Group", "commander": null, "classNote": "requisitioned", "note": "Detached on the morning of 6 December."
    }, "basis": "Not in the launch formation.", "confidence": "medium"
   },
-  { "id": "toho_maru", "name": "Toho Maru", "kanji": "東邦丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker (requisitioned)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "toho_maru", "name": "Toho Maru", "kanji": "東邦丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker", "classNote": "requisitioned", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 153, "beam": 20, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "2nd Supply Group (flagship; Capt. Niimi Kazutaka)", "commander": null, "note": "Detached with Toei Maru, Nippon Maru and destroyer Arare about 11:30 on 5 December."
+   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "2nd Supply Group (flagship; Capt. Niimi Kazutaka)", "commander": null, "classNote": "requisitioned", "note": "Detached with Toei Maru, Nippon Maru and destroyer Arare about 11:30 on 5 December."
    }, "basis": "Not in the launch formation.", "confidence": "medium"
   },
-  { "id": "toei_maru", "name": "Toei Maru", "kanji": "東栄丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker (requisitioned)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "toei_maru", "name": "Toei Maru", "kanji": "東栄丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker", "classNote": "requisitioned", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 153, "beam": 20, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "2nd Supply Group", "commander": null, "note": "Detached about 11:30 on 5 December."
+   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "2nd Supply Group", "commander": null, "classNote": "requisitioned", "note": "Detached about 11:30 on 5 December."
    }, "basis": "Not in the launch formation.", "confidence": "medium"
   },
-  { "id": "nippon_maru", "name": "Nippon Maru", "kanji": "日本丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker (requisitioned)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "nippon_maru", "name": "Nippon Maru", "kanji": "日本丸", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Kawasaki-type fast merchant tanker", "classNote": "requisitioned", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 153, "beam": 20, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "2nd Supply Group", "commander": null, "note": "Detached about 11:30 on 5 December."
+   }, "inScene": false, "reason": "Not in the launch formation.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "2nd Supply Group", "commander": null, "classNote": "requisitioned", "note": "Detached about 11:30 on 5 December."
    }, "basis": "Not in the launch formation.", "confidence": "medium"
   },
-  { "id": "ushio", "name": "Ushio", "kanji": "潮", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Fubuki (Type II / Ayanami group)", "options": { "template": "destroyer", "commissioned": true
+  { "id": "ushio", "name": "Ushio", "kanji": "潮", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Fubuki", "classNote": "Type II / Ayanami group", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.4, "beam": 10.4, "draught": 3.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Separate unit, about 1,100 nm west-north-west of Oahu on 7 December.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "SEPARATE: Midway Neutralization Unit (Capt. Konishi Kaname, Destroyer Division 7)", "commander": "Cdr. Uesugi Yoshitake", "note": "Never part of the carrier formation. With Sazanami and the oiler Shiriya sailed separately from Japan and shelled Midway on the night of 7 December. M, unverified this session."
+   }, "inScene": false, "reason": "Separate unit, about 1,100 nm west-north-west of Oahu on 7 December.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "SEPARATE: Midway Neutralization Unit (Capt. Konishi Kaname, Destroyer Division 7)", "commander": "Cdr. Uesugi Yoshitake", "classNote": "Type II / Ayanami group", "note": "Never part of the carrier formation. With Sazanami and the oiler Shiriya sailed separately from Japan and shelled Midway on the night of 7 December. M, unverified this session."
    }, "basis": "Separate unit, about 1,100 nm west-north-west of Oahu on 7 December.", "confidence": "medium"
   },
-  { "id": "sazanami", "name": "Sazanami", "kanji": "漣", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Fubuki (Type II / Ayanami group)", "options": { "template": "destroyer", "commissioned": true
+  { "id": "sazanami", "name": "Sazanami", "kanji": "漣", "hull": null, "side": "jp", "type": "DD", "typeName": "destroyer", "classId": "gen_ijn_dd_kagero", "className": "Fubuki", "classNote": "Type II / Ayanami group", "options": { "template": "destroyer", "commissioned": true
    }, "length": 118.4, "beam": 10.4, "draught": 3.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Separate unit.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "SEPARATE: Midway Neutralization Unit", "commander": "LtCdr. Uwai Hiroshi", "note": "See Ushio. M, unverified this session."
+   }, "inScene": false, "reason": "Separate unit.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "SEPARATE: Midway Neutralization Unit", "commander": "LtCdr. Uwai Hiroshi", "classNote": "Type II / Ayanami group", "note": "See Ushio. M, unverified this session."
    }, "basis": "Separate unit.", "confidence": "medium"
   },
-  { "id": "shiriya", "name": "Shiriya", "kanji": "尻矢", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Shiretoko-class fleet oiler (IJN)", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
+  { "id": "shiriya", "name": "Shiriya", "kanji": "尻矢", "hull": null, "side": "jp", "type": "AO", "typeName": "oiler", "classId": "gen_ijn_ao_tanker", "className": "Shiretoko-class fleet oiler", "classNote": "IJN", "options": { "template": "auxiliary", "layout": "oiler", "commissioned": true
    }, "length": 138.7, "beam": 17.7, "draught": 8.8, "berth": null, "x": null, "z": null, "headingDeg": null, "mooring": { "kind": "underway", "with": [], "order": null, "side": null
-   }, "inScene": false, "reason": "Separate unit.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "SEPARATE: Midway Neutralization Unit", "commander": null, "note": "Navy oiler supporting Ushio and Sazanami; this is the 'eighth tanker' of some orders of battle. M, unverified this session."
+   }, "inScene": false, "reason": "Separate unit.", "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": null, "casualties": null, "fate": null, "info": { "unit": "SEPARATE: Midway Neutralization Unit", "commander": null, "classNote": "IJN", "note": "Navy oiler supporting Ushio and Sazanami; this is the 'eighth tanker' of some orders of battle. M, unverified this session."
    }, "basis": "Separate unit.", "confidence": "low"
   },
   { "id": "i16", "name": "I-16", "hull": null, "side": "jp", "type": "SS", "typeName": "submarine (midget carrier)", "classId": "gen_ijn_ss_i_boat", "className": "Type C1", "options": { "template": "submarine", "commissioned": true
@@ -5233,17 +5240,27 @@
    }, "active": ["02:57:00", "06:47:00"], "track": [
     { "t": "02:57:00", "x": 1815, "z": 14759.2, "headingDeg": 20, "speedKn": 0, "depth": 0, "note": "released by I-20"
     },
-    { "t": "03:02:00", "x": 1815, "z": 14759.2, "headingDeg": 267.1, "speedKn": 0.7, "depth": 3
+    { "t": "03:02:00", "x": 1815, "z": 14759.2, "headingDeg": 318.5, "speedKn": 5.2, "depth": 3
     },
-    { "t": "06:30:00", "x": -2385, "z": 14973.3, "headingDeg": 281.8, "speedKn": 5, "depth": 0.6, "note": "conning tower awash, trailing Antares toward the entrance", "basis": "interpolated"
+    { "t": "03:40:40", "x": -2263.5, "z": 10151.6, "headingDeg": 318.3, "speedKn": 0.9, "depth": 2.2, "basis": "interpolated"
     },
-    { "t": "06:37:00", "x": -2015.5, "z": 13958.2, "headingDeg": 20, "speedKn": 5, "depth": 0.6, "note": "sighted by Ward", "basis": "interpolated"
+    { "t": "03:42:00", "x": -2252.1, "z": 10187.2, "headingDeg": 99.5, "speedKn": 2.3, "depth": 2.2, "note": "periscope close aboard Condor's starboard bow (warnings.md: sighted 03:42); boat interpolated", "basis": "interpolated"
     },
-    { "t": "06:45:00", "x": -1593.2, "z": 12798, "headingDeg": 20, "speedKn": 2.9, "depth": 0.6, "note": "Ward opens fire at 50-100 yd; holed at the base of the conning tower, then depth-charged", "basis": "interpolated"
+    { "t": "03:43:00", "x": -2184.7, "z": 10164.8, "headingDeg": 70, "speedKn": 2.5, "depth": 2.2, "basis": "interpolated"
     },
-    { "t": "06:45:40", "x": -1572.7, "z": 12741.6, "headingDeg": 20, "speedKn": 1.2, "depth": 1.5, "note": "heels over and sinks", "basis": "interpolated"
+    { "t": "03:44:10", "x": -2100.7, "z": 10132, "headingDeg": 170.5, "speedKn": 0.7, "depth": 3.6, "note": "scope down; turns away", "basis": "interpolated"
     },
-    { "t": "06:47:00", "x": -1555.6, "z": 12694.6, "headingDeg": 20, "speedKn": 0, "depth": 30
+    { "t": "06:20:00", "x": -1649.9, "z": 13367.2, "headingDeg": 171.2, "speedKn": 0.6, "depth": 3, "basis": "interpolated"
+    },
+    { "t": "06:30:00", "x": -1629, "z": 13196.4, "headingDeg": 7, "speedKn": 0.9, "depth": 0.6, "note": "conning tower awash about 1,500 yd on Antares' starboard quarter (Antares signals Ward)", "basis": "interpolated"
+    },
+    { "t": "06:37:00", "x": -1604.6, "z": 12997.1, "headingDeg": 7, "speedKn": 0.9, "depth": 0.6, "note": "sighted by Ward", "basis": "interpolated"
+    },
+    { "t": "06:45:00", "x": -1576.7, "z": 12769.4, "headingDeg": 7.5, "speedKn": 2.2, "depth": 0.6, "note": "Ward opens fire at 50-100 yd; holed at the base of the conning tower, then depth-charged", "basis": "interpolated"
+    },
+    { "t": "06:45:40", "x": -1568.8, "z": 12723.8, "headingDeg": 9.8, "speedKn": 0.9, "depth": 1.5, "note": "heels over and sinks", "basis": "interpolated"
+    },
+    { "t": "06:47:00", "x": -1562.4, "z": 12686.4, "headingDeg": 9.8, "speedKn": 0, "depth": 30, "note": "on the bottom under Ward's depth charges", "basis": "the burst points of the plan's depth charges"
     } ], "state": [], "variants": [], "hits": [], "fires": [], "aa": [], "crew": 2, "casualties": null, "fate": "Sunk by USS Ward at 06:45, the first shots of the Pacific War; both crew lost. Wreck found on 28 August 2002 by the University of Hawaii's submersibles Pisces IV and V in about 400 m of water roughly five statute miles off the harbour mouth, sitting upright with the shell hole in the conning tower and both torpedoes aboard. That this was I-20's boat is the usual attribution, not a certainty.", "info": { "crew": ["Ens. Hiroo Akira", "PO2c Katayama Yoshio"], "mother": "i20", "wreck": { "lat": 21.2453, "lon": -157.967, "depthM": 400, "basis": "E: HURL gives 400 m depth about five miles off the mouth of Pearl Harbor (press reports say three to four miles); coordinates are not published. Placed due south of the harbour mouth at that distance.", "confidence": "low"
     }
    }, "basis": "research/kido_butai.json submarines.midgets", "confidence": "medium"

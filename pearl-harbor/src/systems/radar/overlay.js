@@ -294,16 +294,23 @@ export function createOverlay(app, logic) {
     labelRoot.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;font:500 10.5px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:0.14em;text-transform:uppercase;color:rgba(232,226,206,0.82);text-shadow:0 0 3px rgba(4,6,8,0.95),0 0 1px rgba(4,6,8,0.9);';
     app.hud.appendChild(labelRoot);
   }
-  function drawLabels(list) {
+  /**
+   * list: labels in priority order.  clip (optional, r5): { top, bottom, left, right, rects: [x, y, w, h, ...] } - the picture
+   * area inside the letterbox bars and the boxes of the HUD furniture (clock, entity labels); a label that would leave the
+   * picture or sit on one of those boxes is dropped like one that collides with an earlier label.
+   */
+  function drawLabels(list, clip = null) {
     ensureLabels();
     if (!labelRoot) return;
     let n = 0;
     placed.length = 0;
+    if (clip && clip.rects) for (let i = 0; i + 3 < clip.rects.length; i += 4) placed.push(clip.rects[i], clip.rects[i + 1], clip.rects[i + 2], clip.rects[i + 3]);
     for (const l of list) {
       const pr = app.project(l.pos, _pr);
       if (!pr.visible || !(l.alpha > 0.03)) continue;
       // greedy de-clutter: a label that would sit on one already placed is dropped (the list is in priority order)
       const w = l.text.length * 7.4 + 8, x0 = pr.x + (l.dx || 0) - (l.align === 'right' ? w : 0), y0 = pr.y + (l.dy || 0) - 7;
+      if (clip && (y0 < clip.top || y0 + 14 > clip.bottom || x0 < (clip.left || 0) || x0 + w > (clip.right != null ? clip.right : 1e9))) continue;
       let hit = false;
       for (let i = 0; i < placed.length; i += 4) if (x0 < placed[i] + placed[i + 2] && x0 + w > placed[i] && y0 < placed[i + 1] + placed[i + 3] && y0 + 14 > placed[i + 1]) { hit = true; break; }
       if (hit) continue;

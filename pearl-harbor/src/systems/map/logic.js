@@ -183,7 +183,9 @@ export const VIEWS = {
     camera: [[0, 37, 134, 1.05, 0], [0.3, 38, 129, 1.45, 0], [1, 27, 131, 2.05, 0]],
     layers: {
       graticule: {}, places: { sets: ['asia'] },
-      territory: { run: [0.04, 0.86], notes: true },
+      // stage reveal at shot progress u (rd_expansion, 33 s: Manchuria 1931 / China 1937 in n_008, northern Indochina in n_009,
+      // the south in n_010)
+      territory: { run: [0.04, 0.9], notes: true, windows: [[0.04, 0.15], [0.245, 0.35], [0.36, 0.47], [0.575, 0.65], [0.82, 0.9]] },
       carriers: false, track: false, ops: false, waves: false, radar: false, scale: false, withdrawal: false, clock: false,
     },
   },
@@ -282,7 +284,7 @@ export function evalView(spec, voyage) {
     if (name === 'places' && spec.labels) cfg.sets = spec.labels;
     const alpha = ramp(cfg.fade, u) * (cfg.out ? 1 - ramp(cfg.out, u) : 1);
     const p = cfg.run ? (cfg.run[1] > cfg.run[0] ? clamp((u - cfg.run[0]) / (cfg.run[1] - cfg.run[0]), 0, 1) : 1) : u;
-    const e = { a: alpha, p, cfg };
+    const e = { a: alpha, p, u, cfg };
     if (cfg.from != null && cfg.to != null) { e.t0 = parseT(cfg.from, voyage); e.t1 = parseT(cfg.to, voyage); e.t = lerp(e.t0, e.t1, p); }
     L[name] = e;
   }
@@ -299,13 +301,21 @@ const DEFAULT_ON = {
   places: { sets: ['core'] }, territory: { all: true }, clock: { time: true },
 };
 
-/** Stage weights (0..1 each) of the territory layer for progress p: four stages revealed one after the other. */
+/**
+ * Stage weights (0..1 each) of the territory layer: five stages (empire, Manchuria, China, northern Indochina 1940, southern
+ * Indochina 1941) revealed one after the other over the run (p), or at the shot progress u given per stage by
+ * `windows: [[u0, u1] x 5]` (the film times them to its lines).
+ */
+export const TERRITORY_STAGES = 5;
 export function territoryStages(e) {
-  if (!e) return [0, 0, 0, 0];
+  if (!e) return [0, 0, 0, 0, 0];
   const s = (e.cfg.strength == null ? 1 : e.cfg.strength) * e.a;
-  if (e.cfg.all) return [s, s, s, s];
-  const o = [];
-  for (let i = 0; i < 4; i++) o.push(s * smoothstep(i * 0.25, i * 0.25 + 0.13, e.p));
+  if (e.cfg.all) return [s, s, s, s, s];
+  const o = [], W = e.cfg.windows;
+  for (let i = 0; i < TERRITORY_STAGES; i++) {
+    if (W && W[i]) o.push(s * smoothstep(W[i][0], W[i][1], e.u == null ? e.p : e.u));
+    else o.push(s * smoothstep(i * 0.2, i * 0.2 + 0.11, e.p));
+  }
   return o;
 }
 

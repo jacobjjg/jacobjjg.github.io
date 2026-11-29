@@ -279,3 +279,11 @@ groups in that frame.
   - *Gun pits ashore* (Hunt's guns, the Marine barracks gun, Finn) are moved to the nearest spot clear of building footprints.
   - *Akagi's deck crews* bunch in knots along the deck edge (a hashed wave on the spacing, up to three deep) instead of an even file.
   - *Opana*: the vignette entity follows the radar system's `opana_radar` (the research anchor is 140 m off the modelled set).
+
+## Round 5 fixes (fb5)
+
+- `line` directive: optional `every` (seconds between successive men; default 1.5).
+- `stretcher` directive: optional `bRow { step: [x, z], row: [x, z], perRow }` lays the casualties set down at `b` in spaced rows,
+  one slot each in the order the parties arrive (default: scattered within `rb`).
+- naval_hospital_nurses: the 12 wounded are three rows of four lying men (4 m apart, rows 3.4 m apart, arriving 08:27 - 08:45)
+  and the litter parties set theirs down in two more rows; they had been scattered within 16 m and lay through each other.

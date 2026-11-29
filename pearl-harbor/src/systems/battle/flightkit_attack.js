@@ -93,7 +93,15 @@ export function installAttack(FlightBuilder) {
       const tRel = tGate + lead, tHit = tRel + tl.total;
       const tg = resolveTarget(b, o, tHit);
       const tStart = b.c.t;
-      b._connect(gateAt(tGate), { quiet: !!o.quiet });
+      // r5: lowFor (m): fly the last stretch before the gate at release height + 3 m (descend early at about 3 deg, then hold low),
+      // instead of a straight glide from the previous point that left the Southeast Loch run at 160-215 ft against 'some sixty feet'
+      const lowFor = o.lowFor || 0;
+      const altNodes = lowFor > 0 ? (L, y0, y1) => {
+        const hold = Math.min(lowFor, 0.7 * L), sDown = L - hold, sStart = Math.max(0, sDown - Math.max(300, 19 * (y0 - y1 - 3)));
+        if (!(y0 - y1 > 8) || sDown < 60) return [[0, y0], [L, y1]];
+        return sStart > 1 ? [[0, y0], [sStart, y0], [sDown, y1 + 3], [L, y1]] : [[0, y0], [sDown, y1 + 3], [L, y1]];
+      } : undefined;
+      b._connect(gateAt(tGate), { quiet: !!o.quiet, ...(altNodes ? { altNodes } : {}) });
       // steady run to the release point
       const rx = tg.w.x - dx * range, rz = tg.w.z - dz * range;
       const kp = b._open('air');

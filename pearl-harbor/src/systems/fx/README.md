@@ -361,3 +361,20 @@ The emitter table (393 KB) is re-uploaded every frame.
   are assumptions. `funnel_smoke_underway` opacity 0.02 + 0.12 k + 0.4 k^2 is a visual choice (destroyers 0.2 -> 0.06).
 - Signal flares: head 0.3 m, trail glow [1.2, 0.3, 0.03] for 0.08 s - a smaller bright projectile; the trail was not seen in the
   two tr_flare frames rendered (doc 540.5 / 547.2), so the change is unconfirmed on screen.
+
+## Round 5 fixes (fb5)
+
+- `torpedo_hit`: the after-smoke is a short, low grey-brown haze of spray, mud and oil (19 s, 24 m, blackness 0.42, life <= 20 s)
+  instead of a 42 s, 80 m brown-black column: the Row read as burning at 07:57 although the plan has no fire there before 08:10, and
+  the Japanese photograph of the torpedo attack shows white water and spreading oil. The black columns are the plan's fires.
+- `aircraft_crash`: every crash of the day is a single-engine aircraft. Into the water: fireball `EXPLOSION_TUNING.crashFireballWater`
+  6 m (x max(0.8, k)), 0.5 s burn, 2.2 s life, the splash leading, a 14 s fuel fire of radius 2.6 k, a weaker flash light; on land
+  `crashFireball` 10 m (was 15 m everywhere - at Nevada's side at 08:03:07 it read as an explosion aboard her).
+- Shaw (`magazineShaw`): 20 streamers of 96 overlapping, larger trail puffs (was 72 x 48 thin ones), slower and wider (they curve),
+  28 + 36 sparks with half the streak length (was 80 + 96: the "sparkler" of needles), the fireball denser and longer (144 puffs,
+  10 s) rolling into black, plus a black billow that rises into the column.
+- Signal flares: a 0.35 s muzzle flash and a puff of powder smoke at the observer's seat, so a still at the shot shows which
+  aircraft fired (the trail's foot is left behind in the air).
+- Not done: the horizontal banding of the long overnight plumes in am_dec8 (g5-03; the smoke-shadow map was ruled out by the
+  review, the cause - octave boundaries or flat puff layers - is not identified); the straight edges of large ship-fire flame
+  blocks (g5-09); a warm reflection of the Arizona flash on the water (g3-17, ocean).

@@ -14,6 +14,7 @@
 //                   per shot at --at (fraction of the shot, default 0.55; or 'narr' = middle of its first narration line) into DIR
 //     --only a,b    restrict --shots to these shot ids / chapter ids
 //     --nomotion    skip the 24 fps camera motion / safe-area pass (tools/fq2-motion.mjs)   --motion-table  print it
+//     --noclouds    skip the 24 fps camera / cloud scan (tools/f5-cloudscan.mjs: camera inside cloud, cloud between lens and subject)
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -130,6 +131,18 @@ if (!flag('nomotion')) {
   const m = motionCheck(dir, app, { fps: 24 });
   for (const w of m.warns) warns.push(`motion: ${w}`);
   if (flag('motion-table')) for (const r of m.rows) console.log(`${r.id.padEnd(22)} ${r.type.padEnd(7)} vmax ${r.maxSpeed.toFixed(0).padStart(5)} m/s  aMax ${(r.worstA / 9.81).toFixed(1).padStart(5)} g  pan ${r.maxOm.toFixed(0).padStart(4)} deg/s  out ${r.outPct.toFixed(0).padStart(3)} %`);
+}
+
+// ---- 5c. camera and cloud at 24 fps (tools/f5-cloudscan.mjs, fifth round): a camera inside cloud (clouds.insideAt) or more
+// than 100 m of cloud between the camera and the shot's subject is an error; cloud within 150 m of the camera a warning.
+// The overhead plates look down through the layer by design and are not checked for sight.  --noclouds skips it.
+if (!flag('noclouds')) {
+  try {
+    const { cloudScan } = await import('./f5-cloudscan.mjs');
+    const { makeNodeClouds } = await import('./f5-cloudlib.mjs');
+    const c = cloudScan(dir, app, await makeNodeClouds(app), { fps: 24 });
+    for (const f of c.findings) (f.kind === 'INSIDE' || f.kind === 'SIGHT' || f.kind === 'LINE' ? fails : warns).push(`clouds: ${f.msg}`);
+  } catch (e) { warns.push(`clouds: scan failed: ${e.message}`); }
 }
 
 // ---- 6. shot.mjs batch files ---------------------------------------------------------------------------

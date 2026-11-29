@@ -266,3 +266,12 @@ Nothing here changes what the reconstruction shows; the interface only names and
 - **Place ranks** and short names (`PLACES`) are editorial; rank 4 hides survey reference points the installations system registers for its own use, and names that look generated from survey ids ("Kuahua Sw Corner", "... Tip", "... Corner") rank 3-4 at most (`chart.placeRank`), so they are never major labels.
 - **Provenance lines** on info panels restate the research's own grading (`confidence`, `basis`, `berthConfidence` ...) in three words: documented / reconstructed / interpolated. They add no claims.
 - **Berths** shown on ship panels are the 1941 berth names carried by `data/ships.json` (`info.berth`).
+- **Round 5 (fa5).** Ship pins: above the superstructure along the hull's own up axis, blending as `state.capsized` rises onto
+  the upturned bottom, `0.55 x capsize.showM` above the water (on the red bottom) (the entity position already carries sink and `shiftM`): the
+  Oklahoma / Utah / Oglala pins sit on the hull that shows. Label text never goes onto the letterbox matte (`lbxTop` /
+  `lbxBottom` options of `labels.update`, the matte's bar from `layout.matteBarPx`); a label that has no free slot inside the
+  picture is hidden. Sub-lines drop a class name that repeats the ship's name or type ('Akagi (converted ...)', 'gate vessel')
+  and put a descriptive class after the type ('coastal minesweeper · converted purse seiner'); mixed-case hull designations
+  (YNg-17) are not upper-cased (`.ph-label-asis`). Subtitles: no sentence-end page break inside an open quotation; the orphan
+  rebalance picks the break nearest the middle, preferring one after punctuation. The clock and lower-third scrims are masked
+  to fade to 0 on all four edges (they ended in hard lines over bright sky).

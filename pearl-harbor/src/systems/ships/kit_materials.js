@@ -40,6 +40,12 @@ const FRAG_WEATHER = /* glsl */`
     float uw = smoothstep(0.1, -1.4, vShipPos.y);
     float n3 = phsNoise(vShipPos * vec3(0.35, 0.8, 0.12) + 3.1);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.62, 0.5) + vec3(0.012, 0.018, 0.011), uw * (0.36 + 0.46 * n1 * n3 + 0.18 * smoothstep(-2.5, -0.3, vShipPos.y)));
+    // r5: the deep bottom (seen only on the capsized hulls and in the dry dock): long fore-and-aft fouling and oil streaks and
+    // mottled growth, so an upturned bottom does not read as an evenly lit flat slab of red
+    float deep = smoothstep(-1.5, -4.0, vShipPos.y);
+    float stk = phsNoise(vShipPos * vec3(0.55, 0.7, 0.016) + 11.7), mot = phsNoise(vShipPos * 0.23 + 5.3), mot2 = phsNoise(vShipPos * 1.1 + 2.9);
+    float dark = deep * (0.34 * smoothstep(0.42, 0.8, stk) + 0.24 * smoothstep(0.3, 0.75, mot) + 0.1 * mot2 + 0.1);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.34, 0.29) + vec3(0.01, 0.008, 0.006), clamp(dark, 0.0, 0.85));
   #endif
   for (int i = 0; i < ${MAX_BURN_ZONES}; i++) {
     vec4 b = uBurn[i];

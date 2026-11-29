@@ -155,7 +155,14 @@ export class MeshBuilder {
   poly(F, pts, layer, colName, uvs = null, nrms = null) {
     const col = rgb(colName), a = pts[0], b = pts[1], c = pts[pts.length - 1];
     let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    const len = Math.hypot(nx, ny, nz) || 1; nx /= len; ny /= len; nz /= len;
+    let len = Math.hypot(nx, ny, nz);
+    if (len < 1e-9) {   // r5: a repeated vertex (hip() on a square: zero-length ridge) zeroes the 3-point normal -> Newell's method over all vertices
+      nx = ny = nz = 0;
+      for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length];
+        nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }
+      len = Math.hypot(nx, ny, nz);
+    }
+    len = len || 1; nx /= len; ny /= len; nz /= len;
     if (!uvs) { // planar mapping: flats use the two horizontal axes; walls and slopes use (horizontal run, distance up the slope)
       if (Math.abs(ny) > 0.9) uvs = pts.map((q) => [q[0], q[2]]);
       else { const hl = Math.hypot(nx, nz) || 1, hx = -nz / hl, hz = nx / hl, ex = -hz * ny, ey = hz * nx - hx * nz, ez = hx * ny;   // e = h x n

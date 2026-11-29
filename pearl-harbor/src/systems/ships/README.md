@@ -251,7 +251,7 @@ const akagi = buildShip(ijnSpec('akagi'));          // spec(id) takes a ship id 
 `SHIPS[id] = { classId, options }` for every individual ship (ids = `research/kido_butai.json` / `research/us_ships.json` ids, plus
 `i16_tou .. i24_tou_ha19` midgets, the aliases `shiranui`, `i24_tou`, and the generic boats `motor_launch_50`, `motor_whaleboat_26`).
 `options`: `side` ('us' | 'jp' | 'civ'), `type` (CV BB CA CL DD DM DMS AVD SS SSm AO AR AV AD AS AH CM AG AKS AK AE PG WPG AM AVP ASR AT YT
-AMc PT YFD YG YNg dredge hulk boat), `name`, `hull` (US hull designation), `heroLod: 1` (small craft < 40 m and midgets: the finest level
+AMc PT YFD YG YNg dredge hulk boat), `name`, `hull` (US hull designation), `heroLod: 1` (small craft < 40 m; the midgets carry 0 since r5: the finest level
 worth showing is the kit's mid LOD - see Limitations), `standIn` (text: the ship is shown with another class), `wreckVariant` (name of the
 spec variant that belongs to this ship).  Sister ships share one spec (`spec.key`) and all geometry, except US destroyers and
 flush-deckers: they carry their white bow number, so each has its own key (`us_dd_mahan_373`).
@@ -500,7 +500,7 @@ parted when a ship gets under way, capsizes or sinks.
 
 ### Hero-quality round - what the system does now (index.js)
 
-- **LOD floor per ship**: `SHIPS[id].options.heroLod` (catalogue; 1 for small craft and midgets) is the finest level ever shown; generic
+- **LOD floor per ship**: `SHIPS[id].options.heroLod` (catalogue; 1 for small craft, 0 for the midgets since r5) is the finest level ever shown; generic
   stand-ins under 40 m get the same floor. A yard tug in close-up is its mid LOD (564 triangles, 2 calls).
 - **Build staggering**: while playing, a frame spends at most `BUILD_BUDGET` = 2 build units (hero = 2, mid = 1), i.e. never more than
   one hero build in a frame; on a frame that needed none, the nearest ship within 1.6 x its next switch distance has its finer level
@@ -653,3 +653,33 @@ builds every model spec headless (stub canvas) and compares model length with th
   "rammed a glancing blow at the conning tower, rode over it"; the track (battle3) carries the rest (depth 0.3 -> 1.8 m by 08:43:15).
 - The stern lift from Monaghan's own depth charges (~1.3 deg, damped in ~3 s) follows the record ("which lift her stern") in
   amplitude chosen by eye; Ward's depth charges at about 06:46 lift her stern the same way (same rule).
+
+## Round 5 fixes (fb5)
+
+- Midgets (`i16_tou` .. `i24_tou_ha19`): `heroLod: 0` (was 1) - the hero LOD (body of revolution, sail, scope, net-cutter wire;
+  6.9 k triangles / 2 calls) is drawn near the camera in fs_midget / fs_ward_* / fb_curtiss / fb_ram; only one or two are ever close.
+- `i20_tou` track (tools/shp-build.mjs): at 03:40:40 - 03:44:10 it runs at periscope depth (2.2 m: only the scope shows, with the
+  weapons system's feather) 42-51 m off Condor's starboard bow (warnings.md: periscope sighted close aboard at 03:42), then goes
+  down (3.6 m); at 06:30 it is 1,370 m (1,500 yd) on Antares' starboard quarter at 150 deg relative (was 3.1 km astern), and
+  closes Ward's hit point (06:45, unchanged) at about 1 kn. **Reconstruction note**: which boat Condor saw is unknown; the 06:30 -
+  06:45 speed follows from the two researched positions (Antares' quarter at 06:30, Ward's hit at 06:45), not from a source.
+- Nevada: second fire `fire_nevada_2` (09:00:22 - 14:00, local z = mean of the forecastle bomb hits, -60 m): the forecastle fire
+  after the three forecastle hits (wave2.json; us_ships.json state 09:05). `fire_nevada_1` (09:05, amidships) unchanged.
+  shp-build `EXTRA_FIRES` holds such fires; they are appended after the state-log fire so existing fire ids do not move.
+- Japanese class strings: `className` without the bracketed history (`Akagi`, `Kongo`, `Fubuki` ...); the bracket is in
+  `classNote` and `info.classNote` (the label read "Akagi (converted Amagi-class battlecruiser, rebuilt 1935-38) aircraft carrier").
+- Kido Butai seaway (shp-build `SEA`): pitch / heave raised (CV 3.5 deg / 2.0 m, BB 3.0 / 1.8, CA 4.0, CL 4.5, DD 5.5); roll
+  amplitudes unchanged. kido_butai.md 5.1: rough sea, heavy swell, decks tilting up to 15 deg.
+- Formation spacing (`fleet.js FORMATION_SPACING`): the formation offsets (the LAUNCH disposition, 5-7 km) are drawn at 0.21 of their
+  size (about 1.5 km between carriers, kido_butai.md 'Crossing formation', low confidence) until 1941-12-06 18:00 and open out to
+  the launch box by 1941-12-07 02:00 (interpolated). Pure function of sim time.
+- Hull shader (`kit_materials.js`, steel / far): the deep bottom (model y < -1.5 m) carries long fore-and-aft fouling / oil streaks
+  and mottled growth (darkens up to 85 %). It shows in the dry dock; it does NOT reach the capsized hulls (g3-02 not fixed): renders
+  of br_okla_over at medium and high (08:08) still show Oklahoma's upturned bottom as a flat red slab - apparently the capsized
+  region variant bakes the roll into its vertex positions, so `vShipPos.y` of the bottom is positive there. A fix needs the
+  pre-roll model coordinates as an attribute (or the capsize applied as a transform).
+- Not done: darkened-ship lighting for ships at sea before sunrise (g1-17: lit ports are baked per class); the capsized hulls'
+  waterline edge still aliases (no foam / oil fringe).
+- Darkened at sea (`index.js DARKENED_AT_SEA`: ward, condor, antares): built from a `:dark` copy of their class with palette
+  `lights: 0` - no lit ports, windows or lamps (g1-17; the README limitation above no longer applies to them). Costs one extra class
+  build each (only the LODs actually drawn are built).

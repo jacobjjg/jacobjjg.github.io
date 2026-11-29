@@ -57,7 +57,11 @@ const places = [
   P('r_thailand', 'THAILAND', 17.2, 101.0, 'region', ['asia']),
   P('r_philippines', 'PHILIPPINES', 13.4, 126.3, 'region', ['asia', 'ops'], { sub: '(U.S.)', align: 'left' }),
   P('r_malaya', 'MALAYA', 4.3, 102.0, 'region', ['asia']),
-  P('r_nei', 'NETHERLANDS EAST INDIES', -3.8, 118.0, 'region', ['asia', 'ops']),
+  P('r_nei', 'NETHERLANDS EAST INDIES', 1.0, 114.0, 'region', ['asia', 'ops'], { basis: 'label on Borneo, clear of the subtitle band (fa5; was 3.8 S 118 E)' }),
+  // the oilfields the Japanese plan aimed at (research/chronology.json: Tarakan, Balikpapan, Palembang)
+  P('tarakan', 'Tarakan', 3.3, 117.6, 'base', ['asia'], { sub: 'oil', align: 'left', basis: 'general reference' }),
+  P('balikpapan', 'Balikpapan', -1.27, 116.83, 'base', ['asia'], { sub: 'oil, refinery', align: 'left', basis: 'general reference' }),
+  P('palembang', 'Palembang', -2.99, 104.76, 'base', ['asia'], { sub: 'oil, refineries', align: 'left', basis: 'general reference' }),
   P('r_mandates', 'JAPANESE MANDATE', 9.2, 153.5, 'region', ['asia', 'mandates', 'ops']),
   P('r_kurils', 'Kuril Is.', 47.3, 152.6, 'note', ['voyage', 'asia'], { align: 'left', dx: 10 }),
   P('r_aleutians', 'Aleutian Is.', 51.6, -176.5, 'note', ['voyage', 'core'], { dy: 16, align: 'center' }),
@@ -77,7 +81,8 @@ const places = [
 ];
 
 // ---- Japanese-controlled territory, 1941 --------------------------------------------------------------------
-// stage 0: the empire before 1931   1: Manchuria 1931-33   2: China 1937-41   3: French Indochina 1940-41
+// stage 0: the empire before 1931   1: Manchuria 1931-33   2: China 1937-41   3: northern Indochina, September 1940
+// 4: southern Indochina, July 1941 (the map shader tells Tonkin from the rest by latitude / longitude: both are in the mask's B channel)
 // type 'country': a modern country outline from assets/geo/ne_land.json.
 // type 'clip':    the part of a country outline inside a hand-drawn polygon ([lon, lat] pairs) - generalised.
 // type 'sea':     a hand-drawn sea area (the mandated islands are too small to tint individually).
@@ -88,7 +93,8 @@ const territory = {
     { id: 'empire', title: 'Empire of Japan before 1931', years: '1895-1920' },
     { id: 'manchuria', title: 'Manchuria seized; Manchukuo proclaimed', years: '1931-1933' },
     { id: 'china', title: 'War in China: the north, the Yangtze, the ports', years: '1937-1941' },
-    { id: 'indochina', title: 'French Indochina occupied', years: '1940-1941' },
+    { id: 'indochina', title: 'Northern French Indochina occupied', years: 'September 1940' },
+    { id: 'indochina_south', title: 'Southern French Indochina occupied', years: 'July 1941' },
   ],
   areas: [
     { id: 'japan', stage: 0, type: 'country', country: 'jpn', name: 'Japan', basis: 'general reference', confidence: 'high' },
@@ -106,9 +112,10 @@ const territory = {
     { id: 'canton', stage: 2, type: 'clip', country: 'chn', name: 'Canton and the Pearl River delta, 1938', poly: [[112.6, 21.6], [112.4, 23.5], [113.6, 23.9], [114.6, 23.2], [114.5, 22.2]], basis: 'interpolated', confidence: 'low' },
     { id: 'swatow_amoy', stage: 2, type: 'clip', country: 'chn', name: 'Amoy and Swatow, 1938-39', poly: [[116.3, 23.1], [116.5, 23.75], [117.9, 24.75], [118.4, 24.3], [117.0, 23.1]], basis: 'interpolated', confidence: 'low' },
     { id: 'hainan', stage: 2, type: 'clip', country: 'chn', name: 'Hainan, 1939', poly: [[108.3, 17.9], [108.3, 20.4], [111.3, 20.4], [111.3, 17.9]], basis: 'general reference', confidence: 'medium' },
-    { id: 'indochina_v', stage: 3, type: 'country', country: 'vnm', name: 'French Indochina (north 1940, south July 1941)', basis: 'general reference', confidence: 'high' },
-    { id: 'indochina_l', stage: 3, type: 'country', country: 'lao', name: 'French Indochina', basis: 'general reference', confidence: 'high' },
-    { id: 'indochina_c', stage: 3, type: 'country', country: 'khm', name: 'French Indochina', basis: 'general reference', confidence: 'high' },
+    { id: 'indochina_v', stage: 3, type: 'clip', country: 'vnm', name: 'Northern French Indochina (Tonkin), September 1940', poly: [[102.0, 19.6], [102.0, 23.6], [108.2, 23.6], [108.2, 19.6]], basis: 'interpolated', confidence: 'medium', note: 'Tonkin generalised as Vietnam north of 19.6 N.' },
+    { id: 'indochina_vs', stage: 4, type: 'clip', country: 'vnm', name: 'Southern French Indochina, July 1941', poly: [[102.0, 8.0], [102.0, 19.6], [110.0, 19.6], [110.0, 8.0]], basis: 'interpolated', confidence: 'medium' },
+    { id: 'indochina_l', stage: 4, type: 'country', country: 'lao', name: 'French Indochina (Laos), July 1941', basis: 'general reference', confidence: 'medium' },
+    { id: 'indochina_c', stage: 4, type: 'country', country: 'khm', name: 'French Indochina (Cambodia), July 1941', basis: 'general reference', confidence: 'high' },
   ],
   labels: [
     { stage: 0, text: 'Formosa 1895', lat: 21.6, lon: 123.4, align: 'left' },
@@ -120,7 +127,8 @@ const territory = {
     { stage: 2, text: 'Shanghai, Nanking 1937', lat: 30.0, lon: 123.2, align: 'left' },
     { stage: 2, text: 'Canton 1938', lat: 21.3, lon: 114.4, align: 'left', dy: 14 },
     { stage: 2, text: 'Hainan 1939', lat: 18.2, lon: 111.6, align: 'left' },
-    { stage: 3, text: 'Indochina 1940-41', lat: 9.3, lon: 108.2, align: 'left' },
+    { stage: 3, text: 'Tonkin 1940', lat: 21.4, lon: 107.2, align: 'left', dx: 6 },
+    { stage: 4, text: 'Southern Indochina 1941', lat: 9.3, lon: 108.2, align: 'left' },
   ],
 };
 

@@ -70,6 +70,10 @@ export const CLOUDS = {
   // edge (optical depth 0.3-0.7) by 25-45 %; the sky light is never touched.
   shadowStrength: 0.87, shadowMidAlt: SHADOW_MID_ALT, shadowFade: 300, shadowTauMax: 6, shadowMinElevation: 2.5, shadowFullElevation: 8,
   shadowDistance: 450000,               // m: no cloud shadow beyond this distance from the camera (core default 190 km)
+  // overhead plates (round 5): seen from tens of km up the cumulus field is a fine white speckle (sub-pixel puffs) that hides
+  // the island the narration points at.  From `from` to `to` metres above the layer's top the cloud's opacity falls to `keep`
+  // and its shadow to `shadowKeep` (a pure function of the camera height; no film camera flies between 4 and 70 km)
+  overview: { from: 20000, to: 80000, keep: 0, shadowKeep: 0.35 },   // fa5: keep 0 (was 0.2): from the plates the faded layer read as a grey speckle, not cloud; the shadows stay
 };
 
 const FS_VERT = /* glsl */`
@@ -107,6 +111,7 @@ uniform float uWarp3;       // 3-D warp of the field lookup (m, x 2 x (channel -
 uniform vec3 uKeyDir;       // toward the sun (or the moon when it is the key light)
 uniform vec3 uKeyColor;     // its irradiance / PI at cloud altitude
 uniform vec3 uAmbTop, uAmbBot;
+uniform float uPlate;        // overview fade of the whole layer (1 = none): CLOUDS.overview
 uniform vec3 uFogColor, uFogSunColor;
 uniform vec4 uFogDir;       // xyz: glow direction, w: exponent
 uniform vec4 uFogP;         // x: extinction at sea level, y: height falloff, z: reference height
@@ -120,9 +125,24 @@ float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / pow(max(1.0 +
 
 // the weather map at a place: cover (with growth), base, top, terrain, warp
 struct Wx { float c; float hb; float ht; float ter; float wa; };
+// Catmull-Rom lookup of the weather map (five bilinear taps, the corner taps dropped): C1, so the cover has no creases along
+// the 500 m texel lines (cloud edges formed walls, square holes and stair steps there - close up at Opana, and from the
+// plates), and it still passes through every texel value (the keep-clear corridors stay as baked).  JS mirror: bil() in
+// clouds_weather.js.
+vec4 weatherTex(vec2 uv) {
+  const float N = ${f(WEATHER.size)};
+  vec2 sp = uv * N, p1 = floor(sp - 0.5) + 0.5, fr = sp - p1;
+  vec2 w0 = fr * (-0.5 + fr * (1.0 - 0.5 * fr)), w1 = 1.0 + fr * fr * (-2.5 + 1.5 * fr);
+  vec2 w2 = fr * (0.5 + fr * (2.0 - 1.5 * fr)), w3 = fr * fr * (-0.5 + 0.5 * fr);
+  vec2 w12 = w1 + w2, p0 = (p1 - 1.0) / N, p3 = (p1 + 2.0) / N, p12 = (p1 + w2 / w12) / N;
+  vec4 r = textureLod(tWeather, vec2(p12.x, p0.y), 0.0) * (w12.x * w0.y) + textureLod(tWeather, vec2(p0.x, p12.y), 0.0) * (w0.x * w12.y)
+         + textureLod(tWeather, p12, 0.0) * (w12.x * w12.y) + textureLod(tWeather, vec2(p3.x, p12.y), 0.0) * (w3.x * w12.y)
+         + textureLod(tWeather, vec2(p12.x, p3.y), 0.0) * (w12.x * w3.y);
+  return clamp(r / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y), 0.0, 1.0);
+}
 Wx weather(vec2 xz) {
   vec2 uv = (xz - uWRect.xy) * uWRect.zw;
-  vec4 w = textureLod(tWeather, uv, 0.0);
+  vec4 w = weatherTex(uv);
   Wx o;
   o.ter = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? w.b * ${f(WEATHER.terrainScale)} : 0.0;
   float c = w.r;
@@ -311,6 +331,7 @@ void main() {
   float fogAmt = 1.0 - exp(-uFogP.x * exp(-uFogP.y * min(h0, h1)) * tMean * integ);
   vec3 fogCol = mix(uFogColor, uFogSunColor, pow(max(dot(rd, uFogDir.xyz), 0.0), uFogDir.w));
   L = mix(L, fogCol * A, clamp(fogAmt, 0.0, 1.0));
+  L *= uPlate; A *= uPlate;
   oColor = vec4(L, A);
   float tBack = clamp(2.0 * tMean - tFront, tFront, tFront + 3.0 * (tMean - tFront) + 1.0);
   oAux = vec4(A * tFront * 1e-3, A * tBack * 1e-3, A, 1.0);
@@ -334,6 +355,7 @@ uniform sampler2D tCloud;
 uniform sampler2D tCloudAux;
 uniform vec2 uResolution;
 uniform vec2 uCloudTexel;
+uniform float uPlate;
 varying vec2 vTan;
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
@@ -353,7 +375,8 @@ void main() {
   float inv = 1.0 / max(aux.b, 1e-4);
   // a depth between the front and the back of the cloud, by ordered dither: on average an object at distance s
   // inside the cloud is covered by the share of the cloud that lies in front of it
-  float dist = mix(aux.r, aux.g, ign(gl_FragCoord.xy + 17.0)) * inv * 1000.0;
+  // (overhead plates, uPlate < 1: the faded layer is a veil over a map - its front depth, no dither lattice over the sea)
+  float dist = mix(aux.r, aux.g, uPlate < 0.999 ? 0.0 : ign(gl_FragCoord.xy + 17.0)) * inv * 1000.0;
   float viewDepth = dist / length(vec3(vTan, 1.0));
   #if defined( USE_LOGARITHMIC_DEPTH_BUFFER )
     gl_FragDepth = log2(1.0 + max(viewDepth, 0.0)) * logDepthBufFC * 0.5;
@@ -490,7 +513,7 @@ const clouds = {
       uCoarse: { value: new THREE.Vector2(CLOUDS.coarseStep, CLOUDS.slabSamples) },
       uFar: { value: new THREE.Vector4(CLOUDS.farStart, CLOUDS.farEnd, 0.005, CLOUDS.hiDetailDist) }, uShear: { value: new THREE.Vector4(0, 0, CLOUDS.erodeHi, CLOUDS.baseRuffle) },
       uKeyDir: { value: new THREE.Vector3(0, 1, 0) }, uKeyColor: { value: new THREE.Color() },
-      uAmbTop: { value: new THREE.Color() }, uAmbBot: { value: new THREE.Color() },
+      uAmbTop: { value: new THREE.Color() }, uAmbBot: { value: new THREE.Color() }, uPlate: { value: 1 },
       uFogColor: { value: new THREE.Color() }, uFogSunColor: { value: new THREE.Color() },
       uFogDir: { value: new THREE.Vector4(0, 1, 0, 6) }, uFogP: { value: new THREE.Vector4(6e-5, 1 / 2000, 0, 0) },
     };
@@ -508,7 +531,7 @@ const clouds = {
     // ---- composite ----
     this.material = new THREE.ShaderMaterial({
       name: 'CloudComposite', vertexShader: COMP_VERT, fragmentShader: COMP_FRAG,
-      uniforms: { tCloud: { value: this.target.textures[0] }, tCloudAux: { value: this.target.textures[1] }, uResolution: app.uniforms.uResolution, uCloudTexel: { value: new THREE.Vector2(1, 1) } },
+      uniforms: { tCloud: { value: this.target.textures[0] }, tCloudAux: { value: this.target.textures[1] }, uResolution: app.uniforms.uResolution, uCloudTexel: { value: new THREE.Vector2(1, 1) }, uPlate: this.uniforms.uPlate },
       transparent: true, depthTest: true, depthWrite: false, fog: false, toneMapped: true,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
@@ -570,6 +593,9 @@ const clouds = {
 
   resize(app) { try { this._fit(app); } catch (e) { /* resized again on the next update */ } },
 
+  /** Overview fade (0 none .. 1 full) for a camera at altitude y: CLOUDS.overview. */
+  overviewAt(y) { const o = CLOUDS.overview; return sstep(y - CLOUDS.slabTop, o.from, o.to); },
+
   /** Lowland cloud growth (0..growMax) at a sim time - see WEATHER.growStart. */
   growAt(t) { return WEATHER.growMax * sstep(t, T(WEATHER.growStart), T(WEATHER.growEnd)); },
 
@@ -617,7 +643,8 @@ const clouds = {
   update(app) {
     const on = this.enabled && app.worldVisible !== false && this._fit(app);
     this.mesh.visible = !!on;
-    this.depthMesh.visible = !!on && CLOUDS.occludeTransparents;
+    // no stippled cloud depth on the overhead plates: the faded veil must not punch a dot lattice into what is drawn after it
+    this.depthMesh.visible = !!on && CLOUDS.occludeTransparents && this.overviewAt(app.camera.position.y) <= 0;
     if (!on) { if (this.shadowHook) this.shadowHook.a[3] = 0; return; }
     const env = app.env, cam = app.camera, time = app.time, u = this.uniforms, L = CLOUDS, tier = this.tier;
 
@@ -638,6 +665,7 @@ const clouds = {
     u.uShape.value.set(1 / L.tileBase, 1 / L.tileDetail, this.growAt(time.sim), L.sigma);
     u.uSlab.value.set(L.slabBottom, L.slabTop, L.maxDistance, L.erode);
     u.uStep.value.set(L.minStep, tier.fine, tier.coarse, L.lightStep);
+    u.uPlate.value = 1 - (1 - L.overview.keep) * this.overviewAt(cam.position.y);
     u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, tier.lightGrow); u.uWarp.value = L.warp; u.uWarp3.value = L.warp3d * 2; u.uCoarse.value.set(L.coarseStep, L.slabSamples);
     // footprint of a march pixel: radians per target row
     const pixAngle = 2 / (pe[5] * Math.max(this.target.height, 1));
@@ -672,7 +700,9 @@ const clouds = {
     u.uKeyDir.value.copy(dir);
     if (u.uKeyDir.value.y < -0.02) { u.uKeyDir.value.y = -0.02; u.uKeyDir.value.normalize(); }   // a sun below the horizon lights the bases, almost level
     u.uKeyColor.value.copy(moonKey ? env.moonColor : sun).multiplyScalar(1 / Math.PI);
-    u.uAmbTop.value.copy(env.ambientSky).multiplyScalar(1 / Math.PI);
+    // the cloud tops see the open sky: the sky system's ambientSky is greyed / raised under a deck around the CAMERA (round 4);
+    // ambientSkyOpen is the partly-cloudy light before that adjustment
+    u.uAmbTop.value.copy(env.ambientSkyOpen || env.ambientSky).multiplyScalar(1 / Math.PI);
     u.uAmbBot.value.copy(env.ambientGround).multiplyScalar(1 / Math.PI);
 
     // ---- fog: the same numbers core hands to every material (app._syncUniforms) ----
@@ -688,7 +718,7 @@ const clouds = {
       // the light being shadowed is the scene's key light (the sky system's choice of sun or moon at ground level)
       const sd = (sky && typeof sky.keyIsMoon === 'boolean' ? sky.keyIsMoon : moonKey) ? env.moonDir : env.sunDir;
       const o = app.origin, el = Math.asin(clamp(sd.y, -1, 1)) / DEG;
-      const strength = L.shadowStrength * sstep(el, L.shadowMinElevation, L.shadowFullElevation);
+      const strength = L.shadowStrength * sstep(el, L.shadowMinElevation, L.shadowFullElevation) * (1 - (1 - L.overview.shadowKeep) * this.overviewAt(cam.position.y));
       const ky = Math.max(sd.y, Math.sin(L.shadowMinElevation * DEG));
       sh.a[0] = WEATHER.x0 - o.x; sh.a[1] = WEATHER.z0 - o.z; sh.a[2] = 1 / WEATHER.span; sh.a[3] = strength;
       sh.b[0] = sd.x / ky; sh.b[1] = sd.z / ky; sh.b[2] = L.shadowMidAlt; sh.b[3] = 1 / L.tileBase;

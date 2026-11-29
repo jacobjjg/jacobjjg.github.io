@@ -164,9 +164,12 @@ const STAGING = {
     frame: { world: { obj: 'naval_hospital_flagpole' } }, radius: 150, window: ['07:55:00', '11:00:00'],
     stage: [
       { gen: 'men', n: 14, at: { obj: 'naval_hospital_flagpole', dx: 95, dz: 30 }, r: 12, dress: 'nurse', from: '07:57:00', spread: 60, steps: [{ go: { obj: 'naval_hospital_flagpole', dx: -10, dz: -18 }, r: 14, clip: 'run' }, { hold: [['kneel', 3], ['idle', 2]], until: '11:00:00' }] },
-      { gen: 'men', n: 12, at: { obj: 'naval_hospital_flagpole', dx: -15, dz: -10 }, r: 16, dress: WH, from: '08:27:00', spread: 1800, oil: 0.6, steps: [{ hold: [['lie_wounded', 4], ['sit_ground', 2]], until: '11:00:00' }] },
+      // r5: the wounded in spaced rows on the lawn, one place each (12 men were scattered within 16 m and lay through each other in heaps)
+      { gen: 'line', n: 4, a: { obj: 'naval_hospital_flagpole', dx: -26, dz: -17 }, b: { obj: 'naval_hospital_flagpole', dx: -26, dz: -5 }, dress: WH, clip: 'lie_wounded', every: 140, from: '08:27:00', until: '11:00:00' },
+      { gen: 'line', n: 4, a: { obj: 'naval_hospital_flagpole', dx: -22.6, dz: -17 }, b: { obj: 'naval_hospital_flagpole', dx: -22.6, dz: -5 }, dress: WH, clip: 'lie_wounded', every: 160, from: '08:31:00', until: '11:00:00' },
+      { gen: 'line', n: 4, a: { obj: 'naval_hospital_flagpole', dx: -19.2, dz: -17 }, b: { obj: 'naval_hospital_flagpole', dx: -19.2, dz: -5 }, dress: WH, clip: 'lie_wounded', every: 180, from: '08:36:00', until: '11:00:00' },
       { gen: 'men', n: 10, at: { obj: 'naval_hospital_flagpole' }, r: 30, dress: 'navy_whites', from: '07:58:00', steps: [{ lookUp: '08:10:00' }, { wander: 25, until: '11:00:00' }] },
-      { gen: 'stretcher', parties: 4, a: { obj: 'naval_hospital_flagpole', dx: -70, dz: 15 }, b: { obj: 'naval_hospital_flagpole', dx: -12, dz: -14 }, from: '08:24:00', until: '10:30:00' },
+      { gen: 'stretcher', parties: 4, a: { obj: 'naval_hospital_flagpole', dx: -70, dz: 15 }, b: { obj: 'naval_hospital_flagpole', dx: -15.6, dz: -17 }, bRow: { step: [0, 3.2], row: [3.4, 0], perRow: 5 }, from: '08:24:00', until: '10:30:00' },
     ],
     camera: { dist: 32, az: 120, el: 22, fov: 30, t: '08:40:00', focus: { first: true } },
     notes: ['The nurses\' quarters are taken 95 m east of the hospital flagpole and the dressing station on the lawn beside it (interpolated); 14 nurses stand for "about 30".'],

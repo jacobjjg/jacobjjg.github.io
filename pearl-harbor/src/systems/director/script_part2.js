@@ -24,7 +24,7 @@ const row = chapter('row', [
     say: [[3.4, '07:55. A dive bomber puts the harbor\'s first bomb on the seaplane ramp at the southern end of Ford Island.']],
   },
   {
-    id: 'br_ramp', dur: 5.5, sim: { from: '07:55:07' },
+    id: 'br_ramp', dur: 5.5, sim: { from: '07:55:14' },   // fa5: 'Eight more follow it' over bombs that fall (imp_0111 07:55:15.3, imp_0112 07:55:18; the old window held none)
     rig: vig('ford_island_seaplane_ramp', [250, 200], [322, 338], [15, 12], 32, { handheld: 0.5 }),
     caption: { place: 'Seaplane ramp, Ford Island', time: 'auto:s' },
     say: [[2.4, 'Eight more follow it.']],
@@ -37,7 +37,7 @@ const row = chapter('row', [
   },
   {
     id: 'br_utah_hit', dur: 8, sim: { from: '07:56:03' },
-    rig: orbit({ entity: 'utah', offset: [0, 8, 0] }, [380, 320], [296, 308], [4, 5], 30, { relative: true, handheld: 0.5 }),
+    rig: orbit({ centroid: ['utah', 'raleigh'], world: [0, 8, 0] }, [640, 580], [322, 330], [4, 4.5], 30, { handheld: 0.5 }),   // fa5: off their port (torpedoed) sides, both hulls and both columns (Raleigh's hit 07:56:09) in frame
     caption: { place: 'USS Utah · USS Raleigh', time: 'auto:s' }, labels: ['utah', 'raleigh'],
     say: 'They find the old target ship Utah and the cruiser Raleigh, and torpedo both.',
   },
@@ -110,7 +110,7 @@ const row = chapter('row', [
   },
   {
     id: 'br_okla_roll', dur: 10.5, sim: ['08:02:20', '08:05:20'],   // ends before the level bombers' near misses by Maryland (08:05:33), whose columns stood in front of the lens
-    rig: vig('oklahoma_capsizes_men_walk_the_hull', [175, 140], [206, 220], [11, 9], 32),   // the vignette's own hint (130 m, az 215): the men on the turning hull read as people, not specks
+    rig: vig('oklahoma_capsizes_men_walk_the_hull', [175, 145], [-4, 8], [26, 22], 32),   // fa5: from her starboard quarter, high over Maryland's stern: the rising starboard side and bilge, where the men climb (the old view, off the port bow, saw only the deck)   // the vignette's own hint (130 m, az 215): the men on the turning hull read as people, not specks
     caption: { place: 'USS Oklahoma', time: 'auto' }, labels: ['oklahoma'],
     say: 'Oklahoma is going over. Men climb across her side as she turns, and walk the bottom of the hull.',
   },
@@ -131,7 +131,7 @@ const row = chapter('row', [
     // 750 - 840 m of cumulus in the cloud field (clouds.insideAt), which contradicts a visual drop - the release itself
     // is the image instead; the next shot rides the bomb.
     id: 'br_bombsight', dur: 10.5, sim: { from: '08:05:31.5' }, music: 'silence',
-    rig: chase(KUSUMI, [17, 13], [-5, -6], [44, 38], { lookAhead: 0, lookUp: -3, lag: 0.6, bank: 0.25, fov: [28, 25], handheld: 0.3 }),
+    rig: chase(KUSUMI, [125, 110], [26, 20], [30, 22], { lookAhead: 20, lookUp: -22, lag: 0.6, bank: 0.2, fov: [36, 34], handheld: 0.3 }),   // fa5: behind and above the V of five (wingmen 40-72 m behind him), so 'five aircraft ... releases together' shows (08:05:38)
     caption: { place: 'Level bombers, carrier Hiryu', time: 'auto:s' }, labels: [KUSUMI],
     say: { text: 'One more formation, five aircraft from the carrier Hiryu, releases together over the row.', dur: 6.0 },
   },
@@ -170,7 +170,7 @@ const row = chapter('row', [
   },
   {
     id: 'br_oil', dur: 9, sim: { from: '08:14:00' },
-    rig: orbit({ blend: ['vig_small_boats_in_the_oil_fires', 'arizona'], k: 0.45, world: [0, 6, 0] }, [270, 230], [134, 146], [9, 8], 30),   // the boats AND Arizona's burning oil (oil_arizona_fwd, 190 m from the boats) in one frame
+    rig: orbit({ entity: 'vig_small_boats_in_the_oil_fires', world: [0, 4, 0] }, [195, 165], [204, 214], [8, 7], 26, { lookAt: { blend: ['vig_small_boats_in_the_oil_fires', 'arizona'], k: 0.2, world: [0, 6, 0] } }),   // fa5: closer on the boats, from the SSW, Arizona's burning oil (190 m beyond them) behind them
     caption: { place: 'Battleship Row', time: 'auto' },
     say: 'Burning oil spreads along the row. Men swim through it. Small boats go in after them.',
   },
@@ -316,14 +316,19 @@ const back = chapter('back', [
     say: 'North of Ford Island the destroyer Monaghan is heading for the sea when a midget submarine is sighted inside the harbor.',
   },
   {
-    id: 'fb_curtiss', dur: 9, sim: { from: '08:37:38' },
-    rig: { type: 'fixed', pos: { entity: 'curtiss', offset: [10, 22, -40] }, target: { entity: 'i22_tou', world: [0, 2, 0] }, fov: [8, 5.5], handheld: 0.5 },   // long lens: at 16 - 11 deg the conning tower was a speck 700 m off
+    // f5: real time from 08:39:54.5 so the torpedo (i22_tou_torp_1, 08:40:00) leaves the boat at 5.5 s, under 'The submarine
+    // fires a torpedo' (n_122 speaks 0.7 - 7.5 s); the operator widens as its wake runs out toward the ship (it passes 35 m
+    // astern at 08:40:10, after the cut; Curtiss's hit on the conning tower, 08:40:18, is not in the shot)
+    id: 'fb_curtiss', dur: 9, sim: { from: '08:39:54.5' },
+    rig: { type: 'fixed', pos: { entity: 'curtiss', offset: [10, 22, -40] }, target: { entity: 'i22_tou', world: [0, 2, 0] }, fov: [[0, 8], [0.6, 7.2], [1, 12.5, 'inOutSine']], handheld: 0.5 },   // long lens: at 16 - 11 deg the conning tower was a speck 350 m off
     caption: { place: 'From USS Curtiss', time: 'auto:s' }, labels: ['curtiss'],
     say: 'The seaplane tender Curtiss opens fire on its conning tower. The submarine fires a torpedo, and misses.',
   },
   {
     id: 'fb_ram', dur: 12, sim: { from: '08:42:59' },   // the ram (08:43:05) at 6.0 s, under 'Monaghan rams it'
-    rig: orbit({ entity: 'monaghan', offset: [0, 6, -30] }, [230, 170], [26, 48], [5, 8], 32, { relative: true, handheld: 0.5 }),
+    // f5: off Monaghan's port bow quarter, the sunlit side (sun at 128 deg, she steers 248), 150 -> 125 m from her stem: the boat
+    // closes from the left of frame and the stem strikes it at frame centre (was 170 - 230 m off her starboard quarter)
+    rig: orbit({ entity: 'monaghan', offset: [0, 4, -44] }, [150, 125], [318, 326], [5, 4], 30, { relative: true, handheld: 0.5 }),
     caption: { place: 'USS Monaghan', time: 'auto:s' }, labels: ['monaghan'],
     say: [[4.0, '08:43. Monaghan rams it, and drops two depth charges as she passes over.']],
   },
@@ -446,7 +451,7 @@ const aftermath = chapter('aftermath', [
   },
   {
     id: 'am_yard', dur: 11, sim: ['10:40:00', '10:41:00'],
-    rig: orbit('navy_yard', [1350, 1150], [172, 190], [13, 11], 32),   // from the south: the smoke of Battleship Row stays behind the yard
+    rig: orbit('navy_yard', [1350, 1150], [172, 190], [13, 11], 32),   // from the south: the smoke of Battleship Row stays behind the yard (fa5 tried a pan onto the empty carrier berth F-9: from here it lies behind Ford Island and the smoke - reverted)
     caption: { place: 'Navy Yard and Submarine Base', time: 'auto' }, labels: ['navy_yard', 'submarine_base'],
     say: [
       { text: 'The Navy Yard\'s repair shops, all but untouched. The submarine base.', dur: 4.8 },
@@ -464,7 +469,7 @@ const aftermath = chapter('aftermath', [
   },
   {
     id: 'am_hospital', dur: 13.3, sim: { from: '08:40:00' }, clock: false,
-    rig: vig('naval_hospital_nurses', [62, 46], [200, 216], [16, 13], 30),   // closer (hint 32 m): at 76 - 100 m nobody was visible
+    rig: vig('naval_hospital_nurses', [70, 56], [18, 30], [30, 25], 30),   // closer (hint 32 m): at 76 - 100 m nobody was visible; fa5: from the north, the hospital wards behind the nurses
     caption: { place: 'Naval Hospital, Pearl Harbor', time: null },
     say: [
       'One thousand, one hundred and seventy-eight are wounded.',

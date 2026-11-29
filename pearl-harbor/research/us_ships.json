@@ -1259,22 +1259,26 @@
      "confidence": "high"
     },
     {
-     "t": "08:25",
+     "t": "08:59:50",
      "type": "near_miss",
      "side": "port",
      "location": "off the port bow",
      "detail": "Bomb burst close aboard and opened the bow plating; more flooding forward.",
      "alongFrac": 0.08,
-     "confidence": "medium"
+     "confidence": "medium",
+     "tRecord": "08:25",
+     "timeNote": "bt5: wave2.md note 7 (US times of second-wave events run 20-30 min early); plan w2_soryu_dive_01 (hit_california_3) at 08:59:50"
     },
     {
-     "t": "08:45",
+     "t": "09:00:05",
      "type": "bomb",
      "side": "starboard",
      "location": "upper deck, frame 59",
      "detail": "250 kg bomb went through to the second deck and exploded, setting off an anti-aircraft ammunition magazine; about 50 killed; large fire amidships.",
      "alongFrac": 0.38,
-     "confidence": "high"
+     "confidence": "high",
+     "tRecord": "08:45",
+     "timeNote": "bt5: wave2.md ships table and note 12 (ship's report 08:45, the second wave about 09:00, Soryu); plan w2_soryu_dive_02 (hit_california_4) at 09:00:05"
     },
     {
      "t": "10:02",
@@ -1313,13 +1317,15 @@
      "listDegSigned": -4
     },
     {
-     "t": "08:45",
+     "t": "09:00:05",
      "listDeg": 6,
      "settleM": 1.0,
      "fire": true,
      "note": "Bomb hit; fire amidships; power failing.",
      "listSide": "port",
-     "listDegSigned": -6
+     "listDegSigned": -6,
+     "tRecord": "08:45",
+     "timeNote": "bt5: follows the bomb hit (damage[3]) to the plan's 09:00:05; the record's ship time is 08:45"
     },
     {
      "t": "10:02",
@@ -2103,13 +2109,15 @@
      "confidence": "high"
     },
     {
-     "t": "08:00",
+     "t": "07:57:12",
      "type": "near_miss",
      "side": "port",
      "location": "between Oglala and Helena",
      "detail": "A bomb fell between the two ships and added to the flooding.",
      "alongFrac": 0.5,
-     "confidence": "medium"
+     "confidence": "medium",
+     "tRecord": "08:00",
+     "timeNote": "bt5: the plan has no bomber over Oglala at 08:00 (the first wave's dive bombers attacked airfields only, wave2.md note 12); this record is drawn as the blast of the 07:57 torpedo (damage[0]) between Oglala and Helena (plan alias hit_oglala_1, 07:57:12). Record time 08:00 kept as tRecord"
     },
     {
      "t": "10:00",
@@ -4331,13 +4339,15 @@
    "underway": false,
    "damage": [
     {
-     "t": "07:56",
+     "t": "07:56:28.6",
      "type": "near_miss",
      "side": "port",
      "location": "astern",
      "detail": "A torpedo passed close astern and buried itself in the mud; strafed.",
      "alongFrac": 0.98,
-     "confidence": "medium"
+     "confidence": "medium",
+     "tRecord": "07:56",
+     "timeNote": "bt5: time of the battle plan (w1_soryu_torp_05's torpedo ending astern of Detroit, plan alias hit_detroit_1); the record's 07:56 is the minute"
     }
    ],
    "state": [],
@@ -4612,12 +4622,17 @@
    "underway": false,
    "damage": [
     {
-     "t": "08:00",
+     "t": "09:12:04",
      "type": "near_miss",
-     "side": "port",
+     "side": "starboard",
      "location": "close aboard",
      "detail": "Five near misses during the morning; fragment holes only. Claimed three aircraft and fired on the midget submarine.",
-     "confidence": "medium"
+     "confidence": "medium",
+     "tRecord": "08:00",
+     "sideRecord": "port",
+     "timeNote": "bt5: one of the five near misses delivered by Akagi's second-wave dive bombers (wave2.md ships table, 09:12; plan w2_akagi_dive_14, hit_tangier_1). Nothing Japanese was over Tangier at 08:00. Side: starboard, with wave2.md ('five near misses to starboard'); the record's 'port' is kept as sideRecord (see the battle README, bt5 item 4) Place (alongFrac 0.6, 25.6 m off the centreline) from the plan's bomb_water.",
+     "alongFrac": 0.6,
+     "offsetM": 25.6
     }
    ],
    "state": [],
@@ -4656,12 +4671,14 @@
    "underway": false,
    "damage": [
     {
-     "t": "08:40",
+     "t": "08:40:18",
      "type": "near_miss",
      "side": "starboard",
      "location": "astern",
      "detail": "Torpedo from the midget submarine missed and exploded against a dock at Pearl City. Curtiss hit the conning tower with 5-inch fire.",
-     "confidence": "high"
+     "confidence": "high",
+     "tRecord": "08:40",
+     "timeNote": "bt5: the plan's time of Curtiss's 5-inch hit on the midget's conning tower (curtiss_sub_shot_6, hit_curtiss_1); the torpedo the record names passes astern at 08:40:00 (i22_tou_torp_1)"
     },
     {
      "t": "09:05",
@@ -4764,12 +4781,17 @@
    "underway": false,
    "damage": [
     {
-     "t": "08:35",
+     "t": "09:05:30",
      "type": "near_miss",
-     "side": "unknown",
+     "side": "starboard",
      "location": "close aboard",
      "detail": "Fired on the midget submarine and on aircraft; not hit.",
-     "confidence": "medium"
+     "confidence": "medium",
+     "tRecord": "08:35",
+     "timeNote": "bt5: plan w2_akagi_dive_02 (hit_medusa_1) at 09:05:30; Medusa was not hit (wave2.md notes 7 and 9: the 08:35 lull had nothing over her) The record gives no side or place: starboard, alongFrac 0.7, 40.6 m off the centreline from the plan's bomb_water.",
+     "sideRecord": "unknown",
+     "alongFrac": 0.7,
+     "offsetM": 40.6
     }
    ],
    "state": [],

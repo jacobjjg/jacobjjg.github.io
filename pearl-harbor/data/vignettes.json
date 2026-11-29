@@ -6200,14 +6200,18 @@
      ]
     },
     {
-     "gen": "men",
-     "n": 12,
-     "at": {
+     "gen": "line",
+     "n": 4,
+     "a": {
       "obj": "naval_hospital_flagpole",
-      "dx": -15,
-      "dz": -10
+      "dx": -26,
+      "dz": -17
      },
-     "r": 16,
+     "b": {
+      "obj": "naval_hospital_flagpole",
+      "dx": -26,
+      "dz": -5
+     },
      "dress": [
       [
        "navy_whites",
@@ -6222,24 +6226,74 @@
        3
       ]
      ],
+     "clip": "lie_wounded",
+     "every": 140,
      "from": "08:27:00",
-     "spread": 1800,
-     "oil": 0.6,
-     "steps": [
-      {
-       "hold": [
-        [
-         "lie_wounded",
-         4
-        ],
-        [
-         "sit_ground",
-         2
-        ]
-       ],
-       "until": "11:00:00"
-      }
-     ]
+     "until": "11:00:00"
+    },
+    {
+     "gen": "line",
+     "n": 4,
+     "a": {
+      "obj": "naval_hospital_flagpole",
+      "dx": -22.6,
+      "dz": -17
+     },
+     "b": {
+      "obj": "naval_hospital_flagpole",
+      "dx": -22.6,
+      "dz": -5
+     },
+     "dress": [
+      [
+       "navy_whites",
+       3
+      ],
+      [
+       "skivvies",
+       4
+      ],
+      [
+       "dungarees",
+       3
+      ]
+     ],
+     "clip": "lie_wounded",
+     "every": 160,
+     "from": "08:31:00",
+     "until": "11:00:00"
+    },
+    {
+     "gen": "line",
+     "n": 4,
+     "a": {
+      "obj": "naval_hospital_flagpole",
+      "dx": -19.2,
+      "dz": -17
+     },
+     "b": {
+      "obj": "naval_hospital_flagpole",
+      "dx": -19.2,
+      "dz": -5
+     },
+     "dress": [
+      [
+       "navy_whites",
+       3
+      ],
+      [
+       "skivvies",
+       4
+      ],
+      [
+       "dungarees",
+       3
+      ]
+     ],
+     "clip": "lie_wounded",
+     "every": 180,
+     "from": "08:36:00",
+     "until": "11:00:00"
     },
     {
      "gen": "men",
@@ -6270,8 +6324,19 @@
      },
      "b": {
       "obj": "naval_hospital_flagpole",
-      "dx": -12,
-      "dz": -14
+      "dx": -15.6,
+      "dz": -17
+     },
+     "bRow": {
+      "step": [
+       0,
+       3.2
+      ],
+      "row": [
+       3.4,
+       0
+      ],
+      "perRow": 5
      },
      "from": "08:24:00",
      "until": "10:30:00"

@@ -432,7 +432,11 @@ export function createRadarLogic(app, data) {
     if (c) {
       const wob = 0.6 * snoise(t / 3.1, 3) * (c.id === 'scout' ? 2.2 : 1);        // he is never exactly on it
       out.hairlineMi = c.rangeMi + wob;
-      out.dialMi = Math.round(out.hairlineMi);
+      // r5: the dial reads the range he plots (the pip's centre, rounded), not the hairline's momentary wobble: 131.8 read 131
+      out.dialMi = Math.round(c.id === 'scout' ? out.hairlineMi : c.rangeMi);
+      // ... and while he holds the antenna on the first-wave pip the azimuth read-out shows the plotted bearing; the hunting
+      // moves only the trace (scope.js reads readoutAzDeg when present)
+      if (st.mode === 'hold' && c.id === 'wave1' && c.bearingDeg != null) out.readoutAzDeg = Math.round(c.bearingDeg);
     }
     const made = getPlots(t);
     out.lastPlot = made.length ? made[made.length - 1] : null;

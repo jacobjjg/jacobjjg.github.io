@@ -1108,7 +1108,7 @@
     {
      "x": 2080,
      "z": 2560,
-     "alt": 55,
+     "alt": 38,
      "note": "East of the Navy Yard: the left turn into Southeast Loch begins.",
      "basis": "interpolated",
      "t": null,
@@ -1117,7 +1117,7 @@
     {
      "x": 1700,
      "z": 1620,
-     "alt": 40,
+     "alt": 24,
      "note": "Head of Southeast Loch on the present-day shoreline (the dossier point lies on land in the raster).",
      "basis": "interpolated",
      "t": null,
@@ -1388,7 +1388,7 @@
     {
      "x": 2080,
      "z": 2560,
-     "alt": 55,
+     "alt": 38,
      "note": "East of the Navy Yard: the left turn into Southeast Loch begins.",
      "basis": "interpolated",
      "t": null,
@@ -1397,7 +1397,7 @@
     {
      "x": 1700,
      "z": 1620,
-     "alt": 40,
+     "alt": 24,
      "note": "Head of Southeast Loch on the present-day shoreline (the dossier point lies on land in the raster).",
      "basis": "interpolated",
      "t": null,
@@ -1869,7 +1869,7 @@
     {
      "x": 2080,
      "z": 2560,
-     "alt": 55,
+     "alt": 38,
      "note": "East of the Navy Yard: the left turn into Southeast Loch begins.",
      "basis": "interpolated",
      "t": null,
@@ -1878,7 +1878,7 @@
     {
      "x": 1700,
      "z": 1620,
-     "alt": 40,
+     "alt": 24,
      "note": "Head of Southeast Loch on the present-day shoreline (the dossier point lies on land in the raster).",
      "basis": "interpolated",
      "t": null,
@@ -4707,7 +4707,10 @@
        "hit_vestal_1",
        "hit_vestal_2"
       ],
-      "note": "pattern walks from amidships to the stern of Arizona and across Vestal"
+      "dud": [
+       "hit_vestal_2"
+      ],
+      "note": "pattern walks from amidships to the stern of Arizona and across Vestal (r5: Vestal's aft hit passed out through her bottom - research/wave1.md sec. 6 - drawn as a dud strike)"
      }
     ],
     "basis": "research attribution (Kaga: Arizona aft, Vestal)",
@@ -4816,9 +4819,10 @@
        "hit_west_virginia_9"
       ],
       "dud": [
-       "hit_west_virginia_8"
+       "hit_west_virginia_8",
+       "hit_west_virginia_9"
       ],
-      "note": "West Virginia: one dud through the foretop, one on Turret III"
+      "note": "West Virginia: two duds, through the foretop and on Turret III (r5: wave1.md sec. 6 has both as duds)"
      }
     ],
     "basis": "research: Soryu or Kaga (unresolved)",
@@ -4841,7 +4845,10 @@
        "hit_tennessee_1",
        "hit_tennessee_2"
       ],
-      "note": "Tennessee: Turret II centre gun, Turret III roof"
+      "lowOrder": [
+       "hit_tennessee_2"
+      ],
+      "note": "Tennessee: Turret II centre gun, Turret III roof (r5: low-order, wave1.md sec. 6)"
      }
     ],
     "basis": "research: Soryu or Kaga (unresolved)",

@@ -30,9 +30,10 @@ for (const id of HIT_IDS) {
 
 // ---- groups -------------------------------------------------------------------------------------------------------------
 // keep: last research route index flown by the whole group; add: way-points appended / inserted (basis interpolated)
-const A3 = { x: 1700, z: 1620, alt: 40, note: 'Head of Southeast Loch on the present-day shoreline (the dossier point lies on land in the raster).', basis: 'interpolated' };
+// r5: A3 40 -> 24 m and A2B 55 -> 38 m: the loch run is flown at 20-25 m from its head ('some sixty feet above the water', n_079; wave1.md: 10-20 m)
+const A3 = { x: 1700, z: 1620, alt: 24, note: 'Head of Southeast Loch on the present-day shoreline (the dossier point lies on land in the raster).', basis: 'interpolated' };
 const ALT_FIX = { torpedo: { '21.4,-158.15': 1000, '21.365,-158.07': 560 }, fighter: { '21.4,-158.15': 950, '21.365,-158.09': 720 } };
-const A2B = { x: 2080, z: 2560, alt: 55, note: 'East of the Navy Yard: the left turn into Southeast Loch begins.', basis: 'interpolated' };
+const A2B = { x: 2080, z: 2560, alt: 38, note: 'East of the Navy Yard: the left turn into Southeast Loch begins.', basis: 'interpolated' };
 const WAIANAE_W = { lat: 21.52, lon: -158.19, alt: 1200, note: 'West side of the Waianae Range (as the Akagi torpedo route).', basis: 'interpolated' };
 const HALEIWA = { lat: 21.66, lon: -158.12, alt: 2000, note: 'Off Haleiwa (as the Akagi torpedo route).', basis: 'interpolated' };
 const NANAKULI = { lat: 21.4, lon: -158.15, alt: 950, note: 'Lualualei / Nanakuli (as the Akagi fighter route).', basis: 'interpolated' };
@@ -149,13 +150,13 @@ const level = {
     { id: 'akagi_1', group: 'level_akagi', members: [1, 2, 3, 4, 5], runs: [{ abort: true, tHit: '08:02:50', target: 'tennessee', note: "Fuchida's chutai: cloud over the aim point, no release (first run)" }, { via: egA, target: 'maryland', hits: ['hit_maryland_1', 'hit_maryland_2'], ground: ['auto', 'auto'], note: 'second run: Maryland; two hits claimed, two bombs burrow into Ford Island (Zimm)' }], basis: 'Fuchida narrative; hits from us_ships', confidence: 'medium' },
     { id: 'akagi_2', group: 'level_akagi', members: [6, 7, 8, 9, 10], runs: [{ tHit: '08:03:00', target: 'tennessee', hits: [], note: 'near misses around the Tennessee / West Virginia pair' }], basis: 'interpolated: target and time of this chutai are not established', confidence: 'low' },
     { id: 'akagi_3', group: 'level_akagi', members: [11, 12, 13, 14, 15], runs: [{ target: 'arizona', near: ['hit_arizona_1'], hits: [], note: 'near misses between Arizona and Vestal and off the port quarter' }], basis: 'interpolated attribution of a documented near miss', confidence: 'low' },
-    { id: 'kaga_1', group: 'level_kaga', members: [1, 2, 3, 4, 5], runs: [{ target: 'arizona', hits: ['hit_arizona_2', 'hit_vestal_1', 'hit_vestal_2'], note: 'pattern walks from amidships to the stern of Arizona and across Vestal' }], basis: 'research attribution (Kaga: Arizona aft, Vestal)', confidence: 'medium' },
+    { id: 'kaga_1', group: 'level_kaga', members: [1, 2, 3, 4, 5], runs: [{ target: 'arizona', hits: ['hit_arizona_2', 'hit_vestal_1', 'hit_vestal_2'], dud: ['hit_vestal_2'], note: 'pattern walks from amidships to the stern of Arizona and across Vestal (r5: Vestal\'s aft hit passed out through her bottom - research/wave1.md sec. 6 - drawn as a dud strike)' }], basis: 'research attribution (Kaga: Arizona aft, Vestal)', confidence: 'medium' },
     { id: 'kaga_2', group: 'level_kaga', members: [6, 7, 8, 9, 10], runs: [{ dt: 9, target: 'tennessee', hits: [], note: 'near misses, Tennessee / West Virginia' }], basis: 'interpolated', confidence: 'low' },
     { id: 'kaga_3', group: 'level_kaga', members: [11, 12, 13, 14], runs: [{ dt: 18, target: 'maryland', hits: [], note: 'near misses, Maryland / Oklahoma' }], basis: 'interpolated', confidence: 'low' },
     { id: 'hiryu_1', group: 'level_hiryu', members: [1, 2, 3, 4, 5], runs: [{ target: 'arizona', hits: ['hit_arizona_3'], magazine: 'hit_arizona_4', note: "Kusumi's chutai: the bomb beside Turret II that reaches the forward magazines" }], basis: 'research attribution (NHHC, De Virgilio)', confidence: 'medium' },
     { id: 'hiryu_2', group: 'level_hiryu', members: [6, 7, 8, 9, 10], runs: [{ dt: 12, target: 'nevada', hits: [], note: 'near misses off Nevada' }], basis: 'interpolated: target not established', confidence: 'low' },
-    { id: 'soryu_1', group: 'level_soryu', members: [1, 2, 3, 4, 5], runs: [{ target: 'west_virginia', hits: ['hit_west_virginia_8', 'hit_west_virginia_9'], dud: ['hit_west_virginia_8'], note: 'West Virginia: one dud through the foretop, one on Turret III' }], basis: 'research: Soryu or Kaga (unresolved)', confidence: 'low' },
-    { id: 'soryu_2', group: 'level_soryu', members: [6, 7, 8, 9, 10], runs: [{ target: 'tennessee', hits: ['hit_tennessee_1', 'hit_tennessee_2'], note: 'Tennessee: Turret II centre gun, Turret III roof' }], basis: 'research: Soryu or Kaga (unresolved)', confidence: 'low' },
+    { id: 'soryu_1', group: 'level_soryu', members: [1, 2, 3, 4, 5], runs: [{ target: 'west_virginia', hits: ['hit_west_virginia_8', 'hit_west_virginia_9'], dud: ['hit_west_virginia_8', 'hit_west_virginia_9'], note: 'West Virginia: two duds, through the foretop and on Turret III (r5: wave1.md sec. 6 has both as duds)' }], basis: 'research: Soryu or Kaga (unresolved)', confidence: 'low' },
+    { id: 'soryu_2', group: 'level_soryu', members: [6, 7, 8, 9, 10], runs: [{ target: 'tennessee', hits: ['hit_tennessee_1', 'hit_tennessee_2'], lowOrder: ['hit_tennessee_2'], note: 'Tennessee: Turret II centre gun, Turret III roof (r5: low-order, wave1.md sec. 6)' }], basis: 'research: Soryu or Kaga (unresolved)', confidence: 'low' },
   ],
 };
 

@@ -102,7 +102,8 @@ export function planLevel(W, G) {
         const tD = R.tRel + 0.12 + 0.5 * W.rnd(m.id, 2);
         if (j < hitsLeft.length) {
           const h = hitsLeft[j];
-          b.dropOrdnance({ t: tD, target: h.target, aim: h.local, result: (R.r.dud || []).includes(h.id) ? 'dud' : 'hit', note: `${c.id}: ${R.r.note}`, nudgeMax: 140 });
+          // r5: a low-order detonation (data lowOrder: Tennessee's Turret III hit) bursts at about a third of the bomb's size
+          b.dropOrdnance({ t: tD, target: h.target, aim: h.local, result: (R.r.dud || []).includes(h.id) ? 'dud' : 'hit', ...((R.r.lowOrder || []).includes(h.id) ? { size: 0.65 } : {}), note: `${c.id}: ${R.r.note}`, nudgeMax: 140 });
         } else if (j - hitsLeft.length < ground.length) {
           const nat = [R.lead.w.x + hdgX(hd + 90) * slot[0] - dx * slot[2], R.lead.w.z + hdgZ(hd + 90) * slot[0] - dz * slot[2]];
           const g0 = ground[j - hitsLeft.length], g = g0 === 'auto' ? ashore(nat[0], nat[1]) : g0, onLand = !kit.isWater(g[0], g[1]);

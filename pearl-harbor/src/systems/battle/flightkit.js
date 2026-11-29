@@ -107,6 +107,9 @@ export class FlightKit {
   }
   /** Flight deck rectangle of a carrier entity in model space: { y, xMin, xMax, zMin (bow end), zMax (stern end) }. */
   deckOf(e) {
+    // r5: a carrier's model publishes its flight deck (anchors.flightDeck, the same rectangle as fleetops' CV fallback in node); the
+    // largest of anchors.decks is another deck of the model, and the browser landed Akagi's aircraft forward of the island on it
+    if (e.anchors && e.anchors.flightDeck && !e.anchors.flightDeckFallback) return e.anchors.flightDeck;
     const d = e.anchors && e.anchors.decks && e.anchors.decks.length ? e.anchors.decks.reduce((a, b) => ((b.zMax - b.zMin) * (b.xMax - b.xMin) > (a.zMax - a.zMin) * (a.xMax - a.xMin) ? b : a)) : null;
     if (d) return d;
     const L = e.length || 200, B = e.beam || 24;
@@ -127,7 +130,7 @@ export class FlightKit {
     const id = o.id || this.plan.nextId(`${o.by || 'gun'}_shell`);
     const made = ordnance.makeShell({ id, by: o.by || null, t0: t, p0: [p0.x, p0.y, p0.z], p1: [p1.x, p1.y, p1.z], caliber: o.caliber, targetId: o.target ? this.entity(o.target).id : (o.targetId || null), result: o.result || 'miss', surface: o.surface, size: o.size, note: o.note });
     this.plan.addOrdnance(made.ordnance);
-    made.impactRec = this.plan.addImpact({ ...made.impact, by: o.by || null, local: o.target && made.impact.surface === 'ship' ? (o.aim || null) : null });
+    made.impactRec = this.plan.addImpact({ ...made.impact, ...(o.impactId ? { id: o.impactId } : {}), by: o.by || null, local: o.target && made.impact.surface === 'ship' ? (o.aim || null) : null });   // r5: impactId (optional) names the impact instead of taking the next imp_NNNN
     return made;
   }
   /**

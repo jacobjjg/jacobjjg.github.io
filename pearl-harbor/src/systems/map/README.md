@@ -65,7 +65,7 @@ about 2.3 the globe's limb enters the frame), `tilt` = degrees the camera leans 
 |---|---|---|
 | `graticule` | `step: 1` for the 1 deg grid around Hawaii (default 10 deg) | grid, dashed 180th meridian ("Date Line") |
 | `places` | `sets: [...]` | canvas labels + markers from `data/map.json` `places` |
-| `territory` | `all: true` (all stages together) or staged by `run`; `strength` 0..1; `notes: true` | soft tint of Japanese-controlled areas (land) and of the mandated islands (sea) |
+| `territory` | `all: true` (all stages together) or staged by `run`, or by `windows: [[u0, u1] x 5]` (shot progress); `strength` 0..1; `notes: true` | soft tint of Japanese-controlled areas (land) and of the mandated islands (sea); five stages: empire, Manchuria 1931, China 1937, Tonkin (north Indochina) Sept. 1940, southern Indochina July 1941 |
 | `track` | `from`, `to`, `ticks`, `marker`, `strike` (also the 06:00-13:30 manoeuvres), `ghost` (whole track, faint) | Kido Butai approach track, date ticks, notes, fleet marker, launch point |
 | `carriers` | `clock: 'waves'` (move with that layer's clock; default: positions at 08:00) | Enterprise, Lexington, Saratoga |
 | `ops` | `from`, `to` | simultaneous operations of 7 / 8 December |
@@ -126,7 +126,10 @@ Map scene: 5-8 draw calls (sea sphere, land, coast, graticule, date line, ribbon
 
 ## 7. Limitations
 
-- No automatic label collision handling: offsets are authored per label for the presets; custom cameras may overlap labels.
+- Label keep-out (fa5): every text label (`avoid: true`, the default of the `label()` helper) fades out while its box overlaps the
+  running date block or, in documentary mode, the film's subtitle band (`ui/layout.js filmLayout`, reserved for the whole map
+  shot). `LabelBatch.setKeepOut(camera, rects)` (NDC rectangles) is called by `_apply` each frame. There is still no label-to-label
+  collision handling: offsets are authored per label for the presets; custom cameras may overlap labels.
 - GL lines (coast, graticule) are 1 px at any resolution; ribbons and labels scale with frame height.
 - The relief raster ends at 85 E / 85 W / 70 N / 25 S; beyond it the globe is flat-coloured (soft edge, visible over Tibet).
 - At most 56 ribbon paths (uniform arrays) - currently 24.
@@ -157,3 +160,7 @@ Map scene: 5-8 draw calls (sea sphere, land, coast, graticule, date line, ribbon
 - **US carriers**: research positions derived from stated distances (Enterprise low / medium, Lexington low).
 - **Relief and names.** Modern bathymetry / topography and Natural Earth coastlines; place names in 1941 English usage.
 - The "about 3,500 (statute) miles" sanity range in `tools/map-check.mjs` is a figure from general histories, not from the research.
+- **Round 5 (fa5).** Territory stage 3 is Tonkin (Vietnam north of 19.6 N, occupied September 1940), stage 4 the rest of French
+  Indochina (July 1941); the mask cannot tell Laos from Vietnam, so the shader splits the B channel by place (north of 19.6 N and
+  east of 103.3 E = Tonkin) - a strip of northern Laos shades with Tonkin. The Netherlands East Indies label sits on Borneo
+  (1 N 114 E). Tarakan, Balikpapan and Palembang (set `asia`) are the oilfields of the chronology, at general-reference positions.

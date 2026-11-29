@@ -36,6 +36,27 @@ const _p = new THREE.Vector3();
 const _o = { x: 0, y: 0, depth: 0, visible: false };
 const NO_RECTS = [];
 const ALL_CLASSES = { ships: true, aircraft: true, places: true, people: true };
+// a hull designation written in mixed case (YNg-17: YNg = net gate) keeps its case; the CSS upper-cases every other name
+const DESIGNATION = /^[A-Z]{1,4}[a-z][A-Za-z]*-\d/;
+const caseOf = (name) => (DESIGNATION.test(name) ? name : name.toUpperCase());
+const _a = new THREE.Vector3();
+/**
+ * Where a ship's pin goes: above the upright hull's superstructure (min(22 m, 0.2 x radius) up, along the hull's own up axis
+ * so a listing ship keeps the pin on her upperworks), and, as the hull capsizes (state.capsized 0..1), down onto the
+ * upturned bottom that shows: about half the capsize's `showM` above the water (on the red bottom, not above it,
+ * where the inboard ship behind it shows).  The entity's position already carries the sink and
+ * the capsize's sideways `shiftM`.  Writes into `out` (which holds getPosition(t) on entry).
+ */
+function shipAnchor(e, t, out) {
+  const up = Math.min(22, (e.radius || 60) * 0.2), cap = e.rec && e.rec.capsize;
+  if (e.localToWorld) {
+    const k = cap && e.state ? +e.state(t).capsized || 0 : 0;
+    e.localToWorld(t, [0, up, 0], _a);
+    if (k > 0) { _a.x += (out.x - _a.x) * k; _a.z += (out.z - _a.z) * k; _a.y += (0.55 * (cap.showM || 4) - _a.y) * k; }
+    out.copy(_a);
+  } else out.y += up;
+  return out;
+}
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const SHIP_PRI = { CV: 90, BB: 86, CA: 60, CL: 58, DD: 34, SS: 30, AUX: 26 };
 const PLACE_PRI = { 1: 72, 2: 50, 3: 30 };
@@ -101,7 +122,7 @@ export class Labels {
   _measure(r) {
     const c = this.ctx;
     c.font = this.nameFont;
-    let w = c.measureText(r.name.toUpperCase()).width + this.nameTrack * r.name.length;
+    let w = c.measureText(caseOf(r.name)).width + this.nameTrack * r.name.length;
     if (r.sub) { c.font = this.subFont; w = Math.max(w, c.measureText(r.sub).width + this.subTrack * r.sub.length + (r.pip ? 0.9 * ui.em : 0)); }
     r.w = Math.ceil(w + this.padX * 2) + 6;
     r.h = Math.ceil(this.rowName + (r.sub ? this.rowSub : 0) + this.padY * 2);
@@ -136,6 +157,7 @@ export class Labels {
       r.pip = !!want.sub && (want.side === 'us' || want.side === 'jp');
       r.node.dataset.side = want.side || 'none';
       r.node.classList.toggle('ph-label-nosub', !want.sub);
+      r.nameNode.classList.toggle('ph-label-asis', DESIGNATION.test(want.name));
       r.measured = false;
     }
     r.node.classList.toggle('ph-label-selected', !!want.selected);
@@ -285,6 +307,7 @@ export class Labels {
       this.replace = false;
       for (const r of this.active.values()) { r.level = 0; r.side = 1; r.suppressed = false; r.freeSince = -1; r.levelAt = -1e9; if (snapNow) r.off = -1; }
     }
+    const top = Math.max(0, +opts.lbxTop || 0), bot = Math.max(0, +opts.lbxBottom || 0);   // letterbox bars: no label text on the matte
     const W = proj.w, H = proj.h, now = ui.clock, dpr = Math.min(window.devicePixelRatio || 1, 3);
     const placed = this._placed || (this._placed = []);
     placed.length = 0;
@@ -302,7 +325,7 @@ export class Labels {
         if (!r.e.isActive || r.e.isActive(t)) { r.e.getPosition(t, _p); r.ok = true; }
       } catch (err) { r.ok = false; }
       if (!r.ok) continue;
-      if (r.e.kind === 'ship') _p.y += Math.min(22, (r.e.radius || 60) * 0.2);
+      if (r.e.kind === 'ship') shipAnchor(r.e, t, _p);
       proj.project(_p, _o);
       r.depth = _o.depth;
       if (_o.depth > 0.05) {
@@ -321,7 +344,7 @@ export class Labels {
       if (ok) {
         _o.x = r.x; _o.y = r.y; _o.depth = r.depth;
         if (_o.depth > 0.05) {
-          const edge = smooth(-36, 18, Math.min(_o.x, W - _o.x)) * smooth(-30, 14, Math.min(_o.y, H - _o.y));
+          const edge = smooth(-36, 18, Math.min(_o.x, W - _o.x)) * smooth(-30, 14, Math.min(_o.y - top, H - bot - _o.y));
           let distFade = 1;
           if (want && !want.forced) {
             const m = this.meta.get(r.id);
@@ -341,7 +364,7 @@ export class Labels {
           if (side > 0 ? !canR && canL : !canL && canR) return false;
           const x0 = boxX(r, side), x1 = x0 + r.w;
           const yb = r.y - (this.baseOff + level * step(r)), yt = yb - r.h;
-          if (yt < 2) return false;
+          if (yt < top + 2 || yb > H - bot) return false;
           for (let k = 0; k < placed.length; k++) {
             const b = placed[k];
             if (b.own === r) continue;

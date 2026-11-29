@@ -10,6 +10,7 @@ import { DEG } from '../../core/geo.js';
 import { clamp, smoothstep } from '../../core/math.js';
 import * as L from './logic.js';
 import { MAP_OUT, LabelBatch, RibbonBatch, makeOverlayMaterial, buildOverlayGeometry } from './batches.js';
+import { filmLayout, letterboxPx } from '../ui/layout.js';
 
 const R = 100;                       // globe radius in scene units
 export const MAP_STYLE = {
@@ -131,7 +132,7 @@ export default {
       uniforms: {
         ...this.shared, uRelief: { value: relief }, uMask: { value: mask }, uLand: { value: isLand ? 1 : 0 },
         uSeaV: { value: sea.v }, uSeaC: { value: sea.c }, uLandV: { value: ld.v }, uLandC: { value: ld.c },
-        uShade: { value: MAP_STYLE.shade }, uStage: { value: new THREE.Vector4() }, uTint: { value: col(MAP_STYLE.territoryTint) },
+        uShade: { value: MAP_STYLE.shade }, uStage: { value: new THREE.Vector4() }, uStage4: { value: 0 }, uTint: { value: col(MAP_STYLE.territoryTint) },
         uTintAmt: { value: MAP_STYLE.territoryAmount }, uGrain: { value: MAP_STYLE.grain },
       },
       vertexShader: /* glsl */`${VERT_PARS}
@@ -140,7 +141,7 @@ export default {
       fragmentShader: /* glsl */`${FRAG_PARS} ${MAP_OUT}
         uniform sampler2D uRelief, uMask; uniform float uLand, uShade, uTintAmt, uGrain;
         uniform float uSeaV[6]; uniform vec3 uSeaC[6]; uniform float uLandV[6]; uniform vec3 uLandC[6];
-        uniform vec4 uStage; uniform vec3 uTint;
+        uniform vec4 uStage; uniform float uStage4; uniform vec3 uTint;
         varying vec3 vPos;
         float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
@@ -176,8 +177,10 @@ export default {
           vec2 muv = vec2((lon - 95.0) / 85.0, (lat + 8.0) / 64.0);
           if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
             vec3 m = texture2D(uMask, muv).rgb;
-            float indo = (lon < 108.1 || lat < 17.5) ? 1.0 : 0.0;
-            float tw = uLand > 0.5 ? 1.0 - (1.0 - m.r * uStage.x) * (1.0 - m.g * uStage.y) * (1.0 - m.b * mix(uStage.z, uStage.w, indo)) : m.g * uStage.x * 0.5 * step(lat, 26.0);
+            // B channel: China (stage 2); Indochina by place: Tonkin north of 19.6 N (stage 3, 1940), the rest (stage 4, July 1941)
+            bool indo = lon < 108.1 || lat < 17.5;
+            float wb = indo ? ((lat > 19.6 && lon > 103.3) ? uStage.w : uStage4) : uStage.z;
+            float tw = uLand > 0.5 ? 1.0 - (1.0 - m.r * uStage.x) * (1.0 - m.g * uStage.y) * (1.0 - m.b * wb) : m.g * uStage.x * 0.5 * step(lat, 26.0);
             c = mix(c, uTint * (0.72 + 0.56 * dot(c, vec3(0.3, 0.5, 0.2))), tw * uTintAmt);
           }
           // paper: mottling fixed to the map, fine grain fixed to the screen; the varnished globe darkens to the limb
@@ -250,7 +253,7 @@ export default {
     };
     const pathPoly = (poly) => { ctx.beginPath(); poly.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.closePath(); };
     // one hard-edged layer per channel, composited through a blur: soft outer edges, no seams between abutting areas
-    const CH = ['#ff0000', '#00ff00', '#0000ff', '#0000ff'];
+    const CH = ['#ff0000', '#00ff00', '#0000ff', '#0000ff', '#0000ff'];
     const main = ctx, layers = {};
     const layerOf = (key) => { if (!layers[key]) { const c = document.createElement('canvas'); c.width = W; c.height = H; layers[key] = c; } return layers[key].getContext('2d'); };
     for (const a of this.data.territory.areas) {
@@ -307,7 +310,8 @@ export default {
       arrow2: lb.glyph('arrow2', 16, (c, s) => { const tri = (m, st) => { c.beginPath(); c.moveTo(s - m * 0.4, s / 2); c.lineTo(m, m * 1.2); c.lineTo(m + s * 0.2, s / 2); c.lineTo(m, s - m * 1.2); c.closePath(); c.fillStyle = st; c.fill(); }; tri(0.5, ST.paper); tri(2.6, ST.jp2); }),
     };
     const place = (g, lat, lon, a, extra = {}) => lb.add({ rect: g, lat, lon, a, ...extra });
-    const label = (rect, lat, lon, a, o = {}) => lb.add({ rect, lat, lon, a, align: o.align || 'left', dx: o.dx || 0, dy: o.dy || 0, gap: o.gap == null ? 9 : o.gap, pos: o.pos });
+    // every text label keeps out of the running date block and the film's subtitle band (LabelBatch.setKeepOut)
+    const label = (rect, lat, lon, a, o = {}) => lb.add({ rect, lat, lon, a, align: o.align || 'left', dx: o.dx || 0, dy: o.dy || 0, gap: o.gap == null ? 9 : o.gap, pos: o.pos, avoid: o.avoid !== false });
     const head = { lat: 0, lon: 0 };
     const screenRot = (trackAt) => (S) => { const p = trackAt(S); if (!p) return 0; const q = L.gcDestination(p.lat, p.lon, p.courseDeg, 12); const a = L.projectLL(this.camera, p.lat, p.lon, R), b = L.projectLL(this.camera, q.lat, q.lon, R); return Math.atan2((b.y - a.y) / this.camera.aspect, b.x - a.x); };
     void head;
@@ -458,12 +462,10 @@ export default {
     this.shared.uPx.value = size.y / 1080;
     this.shared.uLabelPx.value = (size.y / 1080) * MAP_STYLE.labelScale;
     this.shared.uPxWorld.value = (2 * Math.tan((S.cam.fov * DEG) / 2)) / size.y;
-    for (const m of [this.matSea, this.matLand]) m.uniforms.uStage.value.set(S.stages[0], S.stages[1], S.stages[2], S.stages[3]);
+    for (const m of [this.matSea, this.matLand]) { m.uniforms.uStage.value.set(S.stages[0], S.stages[1], S.stages[2], S.stages[3]); m.uniforms.uStage4.value = S.stages[4]; }
     const g = S.L.graticule, fine = g && g.cfg.step === 1;
     this.grat10.visible = !!g && !fine; this.grat1.visible = !!g && fine; this.dateLine.visible = !!g && S.cam.alt > 0.7;
     if (g) { this.grat10.material.uniforms.uAlpha.value = MAP_STYLE.graticuleAlpha * g.a; this.grat1.material.uniforms.uAlpha.value = MAP_STYLE.graticuleAlpha * 0.8 * g.a; }
-    this.ribbons.update(S);
-    this.labels.update(S);
     // running clock
     const c = S.L.clock;
     if (c && c.a > 0.001) {
@@ -477,11 +479,33 @@ export default {
           ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
           const draw = (str, font, y, colr) => { ctx.font = font.replace(/(\d+)px/, (m, n) => `${n * s}px`); ctx.strokeStyle = 'rgba(239,230,208,0.85)'; ctx.lineWidth = 4 * s; ctx.strokeText(str, 6 * s, y * s); ctx.fillStyle = colr; ctx.fillText(str, 6 * s, y * s); };
           draw(txt.line1, this._clockFonts.l1, 26, MAP_STYLE.ink); draw(txt.line2, this._clockFonts.l2, 50, 'rgba(43,35,26,0.92)');
+          let w = 0;
+          for (const [str, font] of [[txt.line1, this._clockFonts.l1], [txt.line2, this._clockFonts.l2]]) { ctx.font = font.replace(/(\d+)px/, (m, n) => `${n * s}px`); w = Math.max(w, ctx.measureText(str).width / s); }
+          this._clockW = 6 + w;
         });
       }
       const at = spec.clock && typeof spec.clock === 'object' ? spec.clock : c.cfg;
       this._clockSlot.ndc = [at.x == null ? -0.93 : at.x, at.y == null ? 0.74 : at.y];
     }
+    // keep-out zones for the text labels (NDC): the running date block and, in the film, the subtitle band (reserved for the
+    // whole shot, not only while a line is spoken, so labels do not blink between lines)
+    const keep = this._keep || (this._keep = []);
+    keep.length = 0;
+    const lp = this.shared.uLabelPx.value;
+    if (c && c.a > 0.001 && this._clockSlot.ndc) {
+      const n = this._clockSlot.ndc, sx = (2 * lp) / size.x, sy = (2 * lp) / size.y;
+      keep.push({ x0: n[0] - 8 * sx, x1: n[0] + ((this._clockW || 300) + 14) * sx, y0: n[1] - 62 * sy, y1: n[1] + 4 * sy });
+    }
+    const dir = app.time && app.time.mode === 'doc' ? app.getSystem('director') : null;
+    if (dir && dir.state) {
+      const cw = (app.canvas && app.canvas.clientWidth) || size.x, ch = (app.canvas && app.canvas.clientHeight) || size.y;
+      const FL = filmLayout(cw, ch, { lbx: letterboxPx(cw, ch, +dir.state.letterbox || 0), barPx: 0, narr: true });
+      const half = Math.min(cw * 0.45, FL.em * 1.42 * 17.5);
+      keep.push({ x0: -2 * half / cw, x1: 2 * half / cw, y0: -1 + (2 * (FL.subsBottom - 0.3 * FL.em)) / ch, y1: -1 + (2 * (FL.bandTop + 0.3 * FL.em)) / ch });
+    }
+    this.labels.setKeepOut(this.camera, keep);
+    this.ribbons.update(S);
+    this.labels.update(S);
     this.clock.update(S);
   },
 

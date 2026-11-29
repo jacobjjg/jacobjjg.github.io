@@ -408,10 +408,12 @@ function buildHits(rec) {
     const n = Math.max(1, Math.min(9, d.count || (d.countRange ? d.countRange[0] : 1))), f0 = fracOf(d), t0 = T(d.t);
     for (let i = 0; i < n; i++) {
       const h = h01(`${rec.id}${d.t}${d.type}${i}`), f = Math.max(0.04, Math.min(0.96, f0 + (n > 1 ? (i - (n - 1) / 2) * 0.07 : 0))), sg = sideSign(d.side, i + Math.floor(h * 2));
-      const t = t0 + (kind === 'magazine' ? 7 : i * (kind === 'torpedo' ? 28 : 16) + (n > 1 || kind === 'magazine' ? 0 : Math.floor(h * 20)));
-      const local = kind === 'torpedo' ? [(sg || -1) * (B / 2 - 0.3), -3.4, (f - 0.5) * L] : kind === 'near_miss' ? [(sg || 1) * (B / 2 + 10 + h * 14), 0, (f - 0.5) * L] : kind === 'magazine' ? [0, dy - 4, (f - 0.5) * L] : [sg * B * 0.2, dy + (kind === 'crash' ? 2 : 0.4), (f - 0.5) * L];
+      // bt5: a single hit whose research time carries seconds (re-timed to the battle plan's Impact, timeNote) is taken as it stands
+      const exact = n === 1 && kind !== 'magazine' && /^\d\d:\d\d:\d\d/.test(String(d.t));
+      const t = exact ? t0 : t0 + (kind === 'magazine' ? 7 : i * (kind === 'torpedo' ? 28 : 16) + (n > 1 || kind === 'magazine' ? 0 : Math.floor(h * 20)));
+      const local = kind === 'torpedo' ? [(sg || -1) * (B / 2 - 0.3), -3.4, (f - 0.5) * L] : kind === 'near_miss' ? [(sg || 1) * (d.offsetM != null ? d.offsetM : B / 2 + 10 + h * 14), 0, (f - 0.5) * L] : kind === 'magazine' ? [0, dy - 4, (f - 0.5) * L] : [sg * B * 0.2, dy + (kind === 'crash' ? 2 : 0.4), (f - 0.5) * L];
       const big = /800|armou?r-piercing|\bAP\b/i.test(d.detail || '');
-      out.push({ t: clock(t), kind, side: d.side || null, local: local.map(r1), size: kind === 'torpedo' ? 2.5 : kind === 'magazine' ? (rec.id === 'arizona' ? 40 : rec.id === 'shaw' ? 14 : 6) : kind === 'crash' ? 1.2 : big ? 2 : 1, note: `${d.location}${n > 1 ? ` (${i + 1} of ${n})` : ''}`, confidence: d.confidence || 'medium', ...(n > 1 || d.alongFrac == null ? { basis: 'interpolated' } : {}) });
+      out.push({ t: exact ? String(d.t) : clock(t), kind, side: d.side || null, local: local.map(r1), size: kind === 'torpedo' ? 2.5 : kind === 'magazine' ? (rec.id === 'arizona' ? 40 : rec.id === 'shaw' ? 14 : 6) : kind === 'crash' ? 1.2 : big ? 2 : 1, note: `${d.location}${n > 1 ? ` (${i + 1} of ${n})` : ''}`, confidence: d.confidence || 'medium', ...(n > 1 || d.alongFrac == null ? { basis: 'interpolated' } : {}) });
     }
   }
   out.sort((a, b) => T(a.t) - T(b.t));
@@ -435,8 +437,20 @@ function buildFires(rec, hits) {
     for (const k of s.state || []) { const t = T(k.t); if (k.fire && on == null) on = t; if (!k.fire && on != null) { mk(on, Math.max(t, on + 600), zAt(on), P[0], 'fire (from the state log)'); on = null; } }
     if (on != null) mk(on, on + 3 * 3600, zAt(on), P[0], 'fire (from the state log; end time not recorded)');
   }
+  // r5: fires the state log cannot place (one fire per record sits on the LAST hit before it): appended, so the ids of the fires
+  // above (fire_<ship>_1 ..) do not move
+  for (const f of EXTRA_FIRES[rec.id] || []) {
+    const z = f.zFromHits ? (() => { const hs = hits.filter((h) => h.kind === 'bomb' && h.local[2] >= f.zFromHits[0] && h.local[2] <= f.zFromHits[1]); return hs.length ? hs.reduce((a, h) => a + h.local[2], 0) / hs.length : f.z; })() : f.z;
+    mk(T(f.t0), T(f.t1), z, f.radius || P[0], f.note);
+  }
   return out;
 }
+// r5: Nevada's forecastle fire.  The plan's three forecastle bomb hits (09:00:14, 09:01:07, 09:02:16; local z -71 .. -51) start a
+// gasoline fire forward (research/wave2.json 'starts a gasoline fire forward'; us_ships.json state 09:05 'forecastle and bridge on
+// fire'; Hoga's monitors on the forecastle fires); the state-log fire (fire_nevada_1, 09:05) sits on the last hit, amidships.
+const EXTRA_FIRES = {
+  nevada: [{ t0: '09:00:22', t1: '14:00:00', zFromHits: [-80, -40], z: -60, radius: 12, note: 'forecastle: gasoline fire forward of turret I after the three forecastle bomb hits (wave2.json; us_ships.json state 09:05)' }],
+};
 const AA_OVERRIDE = { utah: null, oklahoma: ['07:58', '08:03'], arizona: ['07:59', '08:06:07'], west_virginia: ['07:59', '08:35'], california: ['08:00', '10:02'], oglala: ['08:00', '09:40'], nevada: ['08:02', '09:15'], shaw: ['08:05', '09:25'], cassin: ['08:05', '09:15'], downes: ['08:05', '09:15'],
   ward: null, antares: null, keosanqua: null, navajo: null, vega: null, condor: null, crossbill: null, cockatoo: null, reedbird: null, baltimore: null, yfd_2: null, sotoyomo: null, turbine: null, yg_17: null, yng_17: null, solace: null };
 function buildAA(rec) {
@@ -471,6 +485,9 @@ for (const rec of recs) {
 // Japanese ships
 // ---------------------------------------------------------------------------------------------------------
 const unwrap = (lon) => (lon > 0 ? lon - 360 : lon);
+// r5: the research's class strings carry their history in brackets ('Akagi (converted Amagi-class battlecruiser, rebuilt 1935-38)'):
+// the label read it as a data dump.  className keeps the class name; the bracket goes to classNote (and info.classNote).
+const jpClass = (c) => { const m = /^([^()]+?)\s*\((.+)\)\s*$/.exec(String(c || '')); return m ? { name: m[1], note: m[2] } : { name: c || null, note: null }; };
 const dayT = (date, hm) => T(`${date} ${hm || '00:00'}`);
 const voyageTrack = KB.voyage.map((v) => { const p = toWorld(v.lat, unwrap(v.lon)); return { t: clock(dayT(v.date, v.timeHST)), lat: v.lat, lon: v.lon, x: Math.round(p.x), z: Math.round(p.z), courseDeg: v.courseDeg ?? null, speedKn: v.speedKn ?? null, event: v.event, confidence: v.confidence }; });
 const dec7 = KB.dec7.map((v) => { const p = toWorld(v.lat, v.lon); return { t: clock(T(v.t)), lat: v.lat, lon: v.lon, x: Math.round(p.x), z: Math.round(p.z), courseDeg: v.courseDeg, speedKn: v.speedKn, event: v.event, confidence: v.confidence }; });
@@ -493,15 +510,17 @@ for (let i = dec7.length - 2; i >= 0; i--) {
 const kbTrack = [...voyageTrack.filter((v) => T(v.t) < 0), ...dec7];
 for (let i = 0; i < kbTrack.length - 1; i++) if (kbTrack[i].courseDeg == null) { const a = kbTrack[i], b = kbTrack[i + 1]; kbTrack[i] = { ...a, courseDeg: r1((Math.atan2(b.x - a.x, -(b.z - a.z)) / DEG + 360) % 360) }; }
 const wx = KB.weatherAtLaunch, SWELL = 50;
-const SEA = { CV: [10, 1.5, 1.1], BB: [6, 1.4, 1.0], CA: [8, 2.0, 1.2], CL: [10, 2.6, 1.3], DD: [12, 3.4, 1.5], SS: [9, 3, 1.2], AO: [8, 2, 1.2] };
+// r5: pitch / heave raised (CV 1.5 -> 3.5 deg, 1.1 -> 2.0 m ...): kido_butai.md 5.1 has a rough sea and a heavy swell, decks pitching and
+// tilting up to 15 deg; on the launch course (070, swell from 050) Akagi pitched only +-0.5 deg in ln_deck
+const SEA = { CV: [10, 3.5, 2.0], BB: [6, 3.0, 1.8], CA: [8, 4.0, 2.0], CL: [10, 4.5, 2.0], DD: [12, 5.5, 2.2], SS: [9, 3, 1.2], AO: [8, 3.5, 1.8] };
 const kb0600 = dec7.find((k) => k.t === '06:00:00') || dec7[0];
 for (const s of KB.ships) {
   const tp = jpType(s), f = s.formation || {}, inF = f.rightM != null;
-  const rec = { id: s.id, name: s.name, kanji: s.kanji, hull: null, side: 'jp', type: tp.type, typeName: s.type.replace(/_/g, ' '), classId: tp.classId, className: s.class, options: { ...tp.options, commissioned: true }, length: s.lengthM, beam: s.beamM, draught: tp.draught,
+  const rec = { id: s.id, name: s.name, kanji: s.kanji, hull: null, side: 'jp', type: tp.type, typeName: s.type.replace(/_/g, ' '), classId: tp.classId, className: jpClass(s.class).name, ...(jpClass(s.class).note ? { classNote: jpClass(s.class).note } : {}), options: { ...tp.options, commissioned: true }, length: s.lengthM, beam: s.beamM, draught: tp.draught,
     berth: inF ? 'Kido Butai launch disposition' : null, x: inF ? kb0600.x - f.rightM : null, z: inF ? kb0600.z + f.aheadM : null, headingDeg: inF ? kb0600.courseDeg : null, /* pose at 06:00; the entity follows the formation track */ mooring: { kind: 'underway', with: [], order: null, side: null },
     ...(inF ? { formation: { dx: -f.rightM, dz: f.aheadM, lagS: Math.round(h01(s.id) * 14), basis: f.basis || null }, seaway: { rollDeg: SEA[tp.type][0], pitchDeg: SEA[tp.type][1], heaveM: SEA[tp.type][2], swellFromDeg: SWELL, basis: 'amplitude from the researched sea state (rolls of 11-15 degrees reported in the beam swell); period from hull length and beam' } } : { inScene: false, reason: f.basis || 'not with the striking force on 7 December' }),
     state: [], variants: [], hits: [], fires: [], aa: [], crew: null, casualties: null, fate: null,
-    info: { unit: s.unit || null, commander: s.commander || null, tailCode: s.tailCode || undefined, islandSide: s.islandSide || undefined, wave1: s.wave1 || undefined, wave2: s.wave2 || undefined, note: s.note || null }, basis: f.basis || null, confidence: s.confidence || 'low' };
+    info: { unit: s.unit || null, commander: s.commander || null, classNote: jpClass(s.class).note || undefined, tailCode: s.tailCode || undefined, islandSide: s.islandSide || undefined, wave1: s.wave1 || undefined, wave2: s.wave2 || undefined, note: s.note || null }, basis: f.basis || null, confidence: s.confidence || 'low' };
   recs.push(rec);
 }
 // mother submarines and midgets
@@ -521,11 +540,41 @@ function midgetTrack(id, m) {
   const L = m.launch;
   if (id === 'i20_tou') { // reconciled with Ward's track (us_ships.json): the two dossiers put them 1 km apart at 06:45
     const w = byId.get('ward')._s.movement.find((k) => k.t === '06:45'), wpz = toWorld(w.lat, w.lon), [rx, rz] = right(w.headingDeg), hdg = 20, [fx, fz] = fwd(hdg), v = 5 * 0.514444;
-    const hit = { x: wpz.x + rx * 75, z: wpz.z + rz * 75 };
+    const hit = { x: wpz.x + rx * 42, z: wpz.z + rz * 42 };   // bt5: was 75 m; research 'No. 3 gun at 50 yards or less' (data/ground.json sea.ward) - the drawn boat is the one Ward hits
     add(L.t, L.lat, L.lon, 0, 'released by I-20'); K.push({ t: T(L.t) + 300, x: K[0].x, z: K[0].z, depth: 3 });
-    for (const [t, d, note] of [['06:30', 0.6, 'conning tower awash, trailing Antares toward the entrance'], ['06:37', 0.6, 'sighted by Ward'], ['06:45', 0.6, 'Ward opens fire at 50-100 yd; holed at the base of the conning tower, then depth-charged']]) { const dt = T('06:45') - T(t); K.push({ t: T(t), x: hit.x - fx * v * dt, z: hit.z - fz * v * dt, depth: d, note, basis: 'interpolated' }); }
-    K.push({ t: T('06:45:40'), x: hit.x + fx * 60, z: hit.z + fz * 60, depth: 1.5, note: 'heels over and sinks', basis: 'interpolated' }, { t: T('06:47'), x: hit.x + fx * 110, z: hit.z + fz * 110, depth: 30 });
-    corrections.push({ id, kind: 'track', reason: 'kido_butai.json and us_ships.json put the midget and Ward about 1 km apart at 06:45; the midget track was laid 75 m off Ward\'s starboard beam at 06:45 and back along course 020 at 5 kn' });
+    // r5 (g1-01): Condor 'sights a periscope close aboard' at 03:42 (warnings.md sec. 5).  Which boat it was is not known; the one
+    // drawn boat outside the harbour is laid there: at periscope depth (2.2 m: only the scope and its feather show) on Condor's
+    // starboard bow, 45-60 m off, keeping pace with her for a minute, then down (3.6 m) and away.  Interpolated.
+    const cr = recs.find((r) => r.id === 'condor');
+    if (cr && cr.track) {
+      const ct = new KnotTrack(cr.track), q = {};
+      const rel = (t, side, ahead) => { ct.at(T(t), q); const [qx, qz] = fwd(q.heading), [sx, sz] = right(q.heading); return { x: q.x + sx * side + qx * ahead, z: q.z + sz * side + qz * ahead }; };
+      for (const [t, side, ahead, d, note] of [['03:40:40', 40, 62, 2.2, undefined], ['03:42:00', 45, 25, 2.2, 'periscope close aboard Condor\'s starboard bow (warnings.md: sighted 03:42); boat interpolated'], ['03:43:00', 50, -10, 2.2, undefined], ['03:44:10', 62, -45, 3.6, 'scope down; turns away']]) {
+        const p = rel(t, side, ahead); K.push({ t: T(t), x: p.x, z: p.z, depth: d, note, basis: 'interpolated' });
+      }
+    }
+    // r5 (g1-03): at 06:30 Antares sights the small conning tower about 1,500 yd on her STARBOARD quarter (warnings.md; the plan's own
+    // Antares 06:30 note): the 06:30 knot is laid 1,370 m from Antares' baked 06:30 position at 150 deg relative (was 3.1 km astern);
+    // from there it closes the point where Ward hits it at about 1 kn (06:37 on the straight line between).  Interpolated.
+    const ar = recs.find((r) => r.id === 'antares'); let p630 = null;
+    if (ar && ar.track) { const at = new KnotTrack(ar.track), q = {}; at.at(T('06:30'), q); const [qx, qz] = fwd(q.heading), [sx, sz] = right(q.heading), rb = 150 * DEG, D = 1370;
+      p630 = { x: q.x + (qx * Math.cos(rb) + sx * Math.sin(rb)) * D, z: q.z + (qz * Math.cos(rb) + sz * Math.sin(rb)) * D }; }
+    if (p630) K.push({ t: T('06:20'), x: p630.x - (hit.x - p630.x) * 0.4, z: p630.z - (hit.z - p630.z) * 0.4, depth: 3, basis: 'interpolated' });
+    for (const [t, d, note] of [['06:30', 0.6, 'conning tower awash about 1,500 yd on Antares\' starboard quarter (Antares signals Ward)'], ['06:37', 0.6, 'sighted by Ward'], ['06:45', 0.6, 'Ward opens fire at 50-100 yd; holed at the base of the conning tower, then depth-charged']]) {
+      const dt = T('06:45') - T(t), u = p630 ? (T(t) - T('06:30')) / (T('06:45') - T('06:30')) : 0;
+      K.push(p630 ? { t: T(t), x: p630.x + (hit.x - p630.x) * u, z: p630.z + (hit.z - p630.z) * u, depth: d, note, basis: 'interpolated' } : { t: T(t), x: hit.x - fx * v * dt, z: hit.z - fz * v * dt, depth: d, note, basis: 'interpolated' });
+    }
+    // bt5: it goes down under Ward's four depth charges (data/ground.json sea.ward.depthCharges, dropped from her stern rack by the
+    // battle plan with the same model, src/systems/battle/ordnance.js makeDepthCharge): it rests at the centroid of their bursts
+    let rest = { x: hit.x + fx * 110, z: hit.z + fz * 110 };
+    const wr = recs.find((r) => r.id === 'ward'), WD = GROUND.sea && GROUND.sea.ward && GROUND.sea.ward.depthCharges;
+    if (wr && wr.track && WD) {
+      const wt = new KnotTrack(wr.track), ps = [];
+      for (let i = 0; i < WD.n; i++) { const t = T(WD.t0) + i * WD.intervalS, q = {}; wt.at(t, q); const [qx, qz] = fwd(q.heading), a = wr.length / 2 - 1; ps.push(makeDepthCharge({ id: 'wdc' + i, by: 'ward', t0: t, p0: [q.x - qx * a, 2.5, q.z - qz * a], v0: [q.vx, 0, q.vz], depth: WD.depth, floor: (x, z) => H.at(x, z) }).ordnance.p1); }
+      rest = { x: ps.reduce((a, p) => a + p[0], 0) / ps.length, z: ps.reduce((a, p) => a + p[2], 0) / ps.length };
+    }
+    K.push({ t: T('06:45:40'), x: hit.x + (rest.x - hit.x) * 0.55, z: hit.z + (rest.z - hit.z) * 0.55, depth: 1.5, note: 'heels over and sinks', basis: 'interpolated' }, { t: T('06:47'), x: rest.x, z: rest.z, depth: 30, note: 'on the bottom under Ward\'s depth charges', basis: 'the burst points of the plan\'s depth charges' });
+    corrections.push({ id, kind: 'track', reason: 'kido_butai.json and us_ships.json put the midget and Ward about 1 km apart at 06:45; the midget track was laid 42 m (50 yd or less) off Ward\'s starboard beam at 06:45 and back along course 020 at 5 kn' });
     return { K, hdg0: hdg, active: [L.t, '06:47:00'] };
   }
   if (id === 'i22_tou') { // harbour penetration; in-harbour knots from the us_ships.json cross-file note (the kido_butai.json ones are on land)

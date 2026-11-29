@@ -241,3 +241,14 @@ Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc
 - Canopies open on deck and during the take-off run: common practice for carrier launches, applied to every type.
 - Colour schemes, carrier bands, number blocks and the per-type notes are documented in `palette.js` and the type
   modules by the engineer who built them (not re-verified in this pass).
+
+## Round 5 fixes (fb5)
+
+- Parked aircraft with a `burned` fate keep their intact model for 2-4 min after `fate.t` (hashed per aircraft, `BURN_DELAY`)
+  while their fire burns, then become wreck 1. `destroyed` stays immediate.
+- `ijn_green` / `ijn_green_brown` lower surfaces (`ijnBareMetal`): roughness 0.38 -> 0.6, metalness 0.85 -> 0.6 (weathered, dull
+  aluminium; banked B5Ns mirrored the bright sky as white-and-chrome).
+- `b17d` schemes: `army_od` first (was `army_metal`), so the B-17C/Ds (Swenson's 40-2063 in af_b17, the parked 5th Group B-17Ds)
+  are olive drab over neutral grey without rudder stripes. **Reconstruction note**: research/environment.md lines 294-304 and
+  open question 12: olive drab over neutral grey is the primary option for the B-17C/D, bare metal only 'possibly' (low
+  confidence); camouflaged Army aircraft carried no rudder stripes.

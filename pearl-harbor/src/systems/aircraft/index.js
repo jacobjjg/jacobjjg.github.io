@@ -176,7 +176,7 @@ const system = {
       if (info.scheme) v.scheme = info.scheme;
       this._parked.push({
         type, position: new THREE.Vector3(p.pos[0], p.pos[1] + rest.y, p.pos[2]), quaternion: attitudeQuat(p.heading, rest.pitch, 0, new THREE.Quaternion()),
-        variant: v, tFate: p.fate ? p.fate.t : Infinity, wreck: p.fate ? (p.fate.kind === 'burned' ? 1 : p.fate.kind === 'destroyed' ? 2 : 0) : 0,
+        variant: v, tFate: p.fate ? p.fate.t + (p.fate.kind === 'burned' ? burnDelay(p.id) : 0) : Infinity, wreck: p.fate ? (p.fate.kind === 'burned' ? 1 : p.fate.kind === 'destroyed' ? 2 : 0) : 0,
         beach: !!T.floatplane && !afloat, gear: afloat ? 0 : 1, gy: afloat ? 0 : p.pos[1], water: !!afloat,
       });
     }
@@ -430,5 +430,10 @@ const system = {
     this.renderer = null;
   },
 };
+
+// r5: a parked aircraft set on fire keeps its shape for 2-4 min while it burns (hashed per aircraft) before it is drawn burnt out
+// (wreck 1); it collapsed the instant it ignited, so the fires at Kaneohe read as bonfires on flat hulks.  'destroyed' stays immediate.
+const BURN_DELAY = [120, 240];
+function burnDelay(id) { let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); } return BURN_DELAY[0] + (BURN_DELAY[1] - BURN_DELAY[0]) * ((h >>> 0) / 4294967296); }
 
 export default system;

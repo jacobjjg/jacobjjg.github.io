@@ -213,3 +213,18 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   values, not sourced per weapon. Burst rhythm and aiming errors of the light guns are invented.
 - Wake geometry constants (foam and scar lifetimes, arm fading) are tuned by eye against aerial photographs of
   destroyers at moderate speed; strength scales with speed (nothing below 0.4 m/s, full above about 6 m/s).
+
+## Round 5 fixes (fb5)
+
+- Tracers (`draw.js STREAK_THIN { near: 300, far: 1600, keepFar: 0.15, clearM: 35 }`): by day (`app.env.dayFactor`) a round from a
+  gun farther than `near` from the camera is kept with a probability falling to `keepFar` at `far` (hashed on the round: the same
+  rounds on every frame and after a seek), and a round from such a gun whose straight path passes within `clearM` of the camera is
+  dropped. `TUNING.shutter` 0.03 -> 0.045 s (longer streaks). The uniform rain of identical dashes over the harbour is thinner;
+  the streams near the camera and the guns are unchanged.
+- Wakes: a small source (length < 30-60 m: midgets, launches) gets soft edges and a broken, quickly fading scar (16 s instead of
+  `scarLife`); a submarine at periscope depth (state.depth 1.2 - 3.2 m) leaves only a narrow feather (5 m source, 0.45 m beam);
+  deeper, nothing.
+- Torpedo entry: a torpedo not launched by a flight (the midgets' bow tubes) throws a 2.2 m boil (`TUNING.tubeBoil`) instead of
+  the 7 m aerial entry column.
+- Heavy AA muzzle flash (`logic.js aaChunk`): drawn 4.5 m out along the line of fire (ahead of the barrel, clear of the mount and
+  its shield) for 0.16 s (was at the mount centre for 0.11 s: hidden by the mount in fb_forgy's daylight close-up).

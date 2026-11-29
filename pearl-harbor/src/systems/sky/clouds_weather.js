@@ -63,7 +63,14 @@ export const KEEP_CLEAR = [
   // the cover is cut where the camera is, so the shot is framed in a break of the cloud instead of in fog
   { id: 'cam_ln_sunrise', points: [[10265, -418458], [10310, -418176], [10353, -417880]], r: 2500, depth: 0.9 },
   { id: 'cam_tr_toto', points: [[-22817, -13805], [-22714, -13508], [-22613, -13210]], r: 1100, depth: 0.9 },
-  { id: 'cam_br_bomb_fall', points: [[726, 258]], r: 400, depth: 0.95 },
+  { id: 'cam_br_bomb_fall', points: [[726, 258], [716, 270], [776, 219], [716, 400], [750, 700]], r: 400, depth: 1 },   // round 5: the first 1.5 s of the fall and the 500 m weather texel south of it (a puff stood 150 m from the lens at the cut)
+  // round 5 (f5): the Hiryu level formation bombed Arizona visually (record); the bombardier's line of sight from the formation
+  // (08:05:27-50, (-1040, 3000, 1738) -> (299, 3000, 615)) to Arizona (about (1020, 0, 20)) crosses the layer along one line over
+  // the southern harbor, where it ran through 600 - 840 m of cumulus: a corridor is cut along it (interpolated: the record says
+  // only that the target was seen).  It is held narrow (r 440 m on the 500 m weather texels): wider, it would take the harbor's
+  // second-wave cover at Ford Island under the dossier-based floor of tools/cld-check.mjs (0.33); with the bomb-fall break's
+  // texel south of it, at most about 65 m of thin cloud edge remains on the line (tools/f5-cloudscan.mjs SIGHTLINES)
+  { id: 'los_hiryu_bombsight', points: [[-150, 990], [-10, 875], [130, 760], [265, 660], [400, 560], [520, 470], [640, 380], [735, 290], [830, 200]], r: 440, depth: 1 },
 ];
 export const SHADOW_MID_ALT = 1350;     // m: where the cloud-shadow lookup crosses the layer (clouds.js CLOUDS.shadowMidAlt)
 
@@ -204,7 +211,7 @@ export function buildWeather(height, opts = {}) {
     c += WEATHER.jitter * (q2(i, j) - 0.5) * 2 * (1 - 0.6 * ridge) * Math.min(1, c / 0.15);
     // keep-clear areas of the film's ground scenes (the strongest cut of the nearby points)
     c *= 1 - cutMap[o];
-    c = clamp(c, 0.03, 0.9);
+    c = clamp(c, 0.03 * (1 - cutMap[o]), 0.9);              // round 5: the 3 % floor is cut too (a camera break / sight corridor is clear)
     let b = 1070 + 130 * north - 170 * windward * (1 - north);
     b = lerp(b, lerp(1000, 800, wKoolau), ridge);
     cover[o] = c; base[o] = b;
@@ -216,10 +223,20 @@ export function buildWeather(height, opts = {}) {
     data[o * 4 + 3] = Math.round(255 * clamp(0.5 + 0.8 * (q4(aq, i, j) - 0.5) + WEATHER.warpFine * (q2w(i, j) - 0.5) * 2, 0, 1));
   }
 
+  // Catmull-Rom cubic, as the shader samples the map (clouds.js weatherTex): it passes through every texel value (the
+  // keep-clear corridors and the checks' numbers stay as baked) with no creases along the texel lines (C1)
+  const bw = (t, o) => { const t2 = t * t, t3 = t2 * t; o[0] = 0.5 * (-t3 + 2 * t2 - t); o[1] = 0.5 * (3 * t3 - 5 * t2 + 2); o[2] = 0.5 * (-3 * t3 + 4 * t2 + t); o[3] = 0.5 * (t3 - t2); };
+  const wu = [0, 0, 0, 0], wv = [0, 0, 0, 0], cl = (k) => (k < 0 ? 0 : k > N - 1 ? N - 1 : k);
   const bil = (f, x, z) => {
-    const fx = clamp(mirror((x - W.x0) / W.span) * N - 0.5, 0, N - 1.001), fz = clamp(mirror((z - W.z0) / W.span) * N - 0.5, 0, N - 1.001);
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * N + i;
-    return (f[o] * (1 - u) + f[o + 1] * u) * (1 - v) + (f[o + N] * (1 - u) + f[o + N + 1] * u) * v;
+    const fx = mirror((x - W.x0) / W.span) * N - 0.5, fz = mirror((z - W.z0) / W.span) * N - 0.5;
+    const i = Math.floor(fx), j = Math.floor(fz);
+    bw(fx - i, wu); bw(fz - j, wv);
+    let s = 0;
+    for (let b = 0; b < 4; b++) {
+      const row = cl(j - 1 + b) * N;
+      s += wv[b] * (wu[0] * f[row + cl(i - 1)] + wu[1] * f[row + cl(i)] + wu[2] * f[row + cl(i + 1)] + wu[3] * f[row + cl(i + 2)]);
+    }
+    return s < 0 ? 0 : s;
   };
   return {
     size: N, data, cover, base, terrain: ter, clearPts,

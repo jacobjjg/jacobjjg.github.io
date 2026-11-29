@@ -395,13 +395,53 @@
   {
    "id": "r_nei",
    "name": "NETHERLANDS EAST INDIES",
-   "lat": -3.8,
-   "lon": 118,
+   "lat": 1,
+   "lon": 114,
    "kind": "region",
    "sets": [
     "asia",
     "ops"
-   ]
+   ],
+   "basis": "label on Borneo, clear of the subtitle band (fa5; was 3.8 S 118 E)"
+  },
+  {
+   "id": "tarakan",
+   "name": "Tarakan",
+   "lat": 3.3,
+   "lon": 117.6,
+   "kind": "base",
+   "sets": [
+    "asia"
+   ],
+   "sub": "oil",
+   "align": "left",
+   "basis": "general reference"
+  },
+  {
+   "id": "balikpapan",
+   "name": "Balikpapan",
+   "lat": -1.27,
+   "lon": 116.83,
+   "kind": "base",
+   "sets": [
+    "asia"
+   ],
+   "sub": "oil, refinery",
+   "align": "left",
+   "basis": "general reference"
+  },
+  {
+   "id": "palembang",
+   "name": "Palembang",
+   "lat": -2.99,
+   "lon": 104.76,
+   "kind": "base",
+   "sets": [
+    "asia"
+   ],
+   "sub": "oil, refineries",
+   "align": "left",
+   "basis": "general reference"
   },
   {
    "id": "r_mandates",
@@ -590,8 +630,13 @@
    },
    {
     "id": "indochina",
-    "title": "French Indochina occupied",
-    "years": "1940-1941"
+    "title": "Northern French Indochina occupied",
+    "years": "September 1940"
+   },
+   {
+    "id": "indochina_south",
+    "title": "Southern French Indochina occupied",
+    "years": "July 1941"
    }
   ],
   "areas": [
@@ -1008,27 +1053,73 @@
    {
     "id": "indochina_v",
     "stage": 3,
-    "type": "country",
+    "type": "clip",
     "country": "vnm",
-    "name": "French Indochina (north 1940, south July 1941)",
-    "basis": "general reference",
-    "confidence": "high"
+    "name": "Northern French Indochina (Tonkin), September 1940",
+    "poly": [
+     [
+      102,
+      19.6
+     ],
+     [
+      102,
+      23.6
+     ],
+     [
+      108.2,
+      23.6
+     ],
+     [
+      108.2,
+      19.6
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "medium",
+    "note": "Tonkin generalised as Vietnam north of 19.6 N."
+   },
+   {
+    "id": "indochina_vs",
+    "stage": 4,
+    "type": "clip",
+    "country": "vnm",
+    "name": "Southern French Indochina, July 1941",
+    "poly": [
+     [
+      102,
+      8
+     ],
+     [
+      102,
+      19.6
+     ],
+     [
+      110,
+      19.6
+     ],
+     [
+      110,
+      8
+     ]
+    ],
+    "basis": "interpolated",
+    "confidence": "medium"
    },
    {
     "id": "indochina_l",
-    "stage": 3,
+    "stage": 4,
     "type": "country",
     "country": "lao",
-    "name": "French Indochina",
+    "name": "French Indochina (Laos), July 1941",
     "basis": "general reference",
-    "confidence": "high"
+    "confidence": "medium"
    },
    {
     "id": "indochina_c",
-    "stage": 3,
+    "stage": 4,
     "type": "country",
     "country": "khm",
-    "name": "French Indochina",
+    "name": "French Indochina (Cambodia), July 1941",
     "basis": "general reference",
     "confidence": "high"
    }
@@ -1101,7 +1192,15 @@
    },
    {
     "stage": 3,
-    "text": "Indochina 1940-41",
+    "text": "Tonkin 1940",
+    "lat": 21.4,
+    "lon": 107.2,
+    "align": "left",
+    "dx": 6
+   },
+   {
+    "stage": 4,
+    "text": "Southern Indochina 1941",
     "lat": 9.3,
     "lon": 108.2,
     "align": "left"

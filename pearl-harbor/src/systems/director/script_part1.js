@@ -39,7 +39,7 @@ const coldOpen = chapter('cold_open', [
   },
   {
     id: 'co_arizona_band', dur: 8.5, sim: { from: '07:53:40' },
-    rig: vig('arizona_band_last_colors', [70, 52], [44, 60], [13, 10], 30),
+    rig: vig('arizona_band_last_colors', [70, 52], [30, 38], [13, 11], 30),   // fa5: az 44-60 put the lens over Nevada's bow (moored astern), her jackstaff in the foreground
     caption: { place: 'USS Arizona', time: 'auto' }, labels: ['arizona'],
     say: 'On their fantails, bands and color guards are forming up. The flag is raised at eight.',
   },
@@ -71,7 +71,7 @@ const coldOpen = chapter('cold_open', [
 const road = chapter('road', [
   {
     id: 'rd_expansion', dur: 33, sim: { at: '07:00' }, clock: false, music: 'tension',
-    map: { view: 'japan_expansion' },
+    map: { view: 'japan_expansion', camera: [[0, 37, 134, 1.05, 0], [0.3, 38, 129, 1.45, 0], [0.6, 29, 121, 1.9, 0], [1, 24, 124, 2.05, 0]] },   // fa5: Indochina above the subtitles for n_009 / n_010; ends on rd_embargo's first key
     transitionIn: { fade: 1.5 }, title: TITLE,
     say: [
       [3.6, 'The road to this morning begins in China.'],
@@ -82,7 +82,7 @@ const road = chapter('road', [
   },
   {
     id: 'rd_embargo', dur: 23.5, sim: { at: '07:00' }, clock: false,
-    map: { view: 'japan_expansion', layers: { territory: { all: true, strength: 0.8 } }, camera: [[0, 24, 124, 2.05, 0], [1, 8, 118, 1.75, 0]] },
+    map: { view: 'japan_expansion', layers: { territory: { all: true, strength: 0.8 } }, camera: [[0, 24, 124, 2.05, 0], [0.5, 15, 120, 1.9, 0], [1, 4, 113, 1.6, 0]] },   // fa5: ends over the Indies during n_013 (Tarakan, Balikpapan, Palembang)
     say: [
       { text: 'President Roosevelt freezes Japanese assets. By August, no American oil is reaching Japan.', dur: 6.3 },
       'Japan imports about nine-tenths of its oil. Its reserves will last two years at most.',
@@ -98,7 +98,9 @@ const road = chapter('road', [
   },
   {
     id: 'rd_yamamoto', dur: 22.5, sim: { at: '07:00' }, clock: false,
-    map: { view: 'pacific_overview', show: ['kido_butai_track'], camera: [[0, 35, 138, 1.15, 0], [0.45, 36, 160, 2.2, 0], [1, 32, 184, 2.5, 0]], layers: { territory: false } },
+    // fa5: the plan, not the voyage - the route as an undated ghost line (no sortie note, date ticks, Niitaka or turn notes,
+    // fleet marker), fading in with 'a secret crossing of the North Pacific'; kb_voyage then plays the dated crossing
+    map: { view: 'pacific_overview', camera: [[0, 35, 138, 1.15, 0], [0.45, 36, 160, 2.2, 0], [1, 32, 184, 2.5, 0]], layers: { territory: false, track: { ghost: true, ticks: false, marker: false, fade: [0.6, 0.78] } } },
     transitionIn: { dissolve: 1.2 },
     say: [
       { text: 'Admiral Isoroku Yamamoto, who commands Japan\'s Combined Fleet, opposes war with the United States.', dur: 6.4 },
@@ -125,8 +127,7 @@ const road = chapter('road', [
 const kido = chapter('kido', [
   {
     id: 'kb_voyage', dur: 30.5, sim: { at: '07:00' }, clock: false, music: 'fleet',
-    map: { view: 'voyage' },
-    transitionIn: { fade: 1.5 }, title: TITLE,
+    map: { view: 'voyage', layers: { track: { run: [0.285, 0.96] } } },   // fa5: the sortie at doc ~167.5 (n_020 'leaves Hitokappu Bay'), 7 December 06:00 by doc 188
     say: [
       { at: 3.6, text: 'The twenty-sixth of November, Tokyo time. The strike force, the Kido Butai, leaves Hitokappu Bay in the Kuril Islands.', dur: 8.4 },
       { text: 'Six carriers, two battleships, three cruisers and nine destroyers, with tankers to fuel them.', dur: 6.3 },
@@ -188,7 +189,7 @@ const firstShots = chapter('first_shots', [
   {
     id: 'fs_gate', dur: 10, sim: ['05:36:00', '05:56:00'],
     rig: orbit({ entity: 'yng_17', offset: [0, 3, 0] }, [420, 340], [170, 186], [9, 7], 32),
-    caption: { place: 'Anti-torpedo net, entrance channel', time: 'auto' }, labels: ['yng_17'],
+    clock: false, caption: { place: 'Anti-torpedo net, entrance channel', time: 'Gate open since 04:58' }, labels: ['yng_17'],   // fa5: the gate opened at 04:58 (warnings.md); the clock read 05:46 under 'is opened'
     say: 'The anti-torpedo net across the entrance channel is opened for the returning minesweepers. It will stay open for nearly four hours.',
   },
   {
@@ -212,9 +213,9 @@ const firstShots = chapter('first_shots', [
   {
     id: 'fs_ward_fires', dur: 10.5,
     sim: { keys: [[0, '06:44:57'], [3.5, '06:45:00.5'], [6.2, '06:45:05.2'], [10.5, '06:45:09.5']], unit: 's', interp: 'spline' },   // spline: no speed steps at the keys
-    rig: { type: 'mount', entity: 'ward', pos: [5.5, 9, -19], lookAt: { blend: [{ entity: 'i20_tou', offset: [0, 1, 0] }, 'midget_ward'], k: 0.6 }, level: 1, fov: [32, 26], handheld: 0.7 },
-    notes: 'from Ward\'s starboard bridge wing, looking down at the midget (i20_tou, 72 - 78 m off her starboard beam) and the plan\'s hit point (midget_ward, a fixed place 34 m from the hull, lined up in front of it from here at 06:45:07); the old camera on her port bow had Ward between it and the submarine',
-    caption: { place: 'USS Ward', time: 'auto:s' },
+    rig: { type: 'mount', entity: 'ward', pos: [5.5, 9, -19], lookAt: { entity: 'i20_tou', offset: [0, 1, 0] }, level: 1, fov: [32, 26], handheld: 0.7 },
+    notes: 'from Ward\'s starboard bridge wing, looking down at the midget (i20_tou, 72 - 78 m off her starboard beam); since round 5 the plan\'s No. 3 gun hit (ward_shot_2, 06:45:07) lands on the drawn boat\'s conning tower (midget_ward, the place, stands on it), so the camera aims at the boat itself (it aimed at a blend of the boat and the old hit point 34 m away); the old camera on her port bow had Ward between it and the submarine',
+    caption: { place: 'From USS Ward', time: 'auto:s' },   // fa5: a point-of-view shot from her bridge wing: no part of Ward is in frame
     say: [{ at: 2.2, text: '06:45. Her first shot passes over.', dur: 3.6 }, [6.1, 'Her second holes the conning tower.']],
   },
   {
@@ -274,13 +275,13 @@ const launch = chapter('launch', [
   },
   {
     id: 'ln_stream', dur: 11.9, sim: ['06:07:36', '06:08:30'],   // x4.5: two take-offs (level_15 06:07:45, Murata 06:08:15) without the carrier's roll turning into a shiver
-    rig: orbit({ entity: 'akagi', offset: [0, 22, -30] }, [330, 280], [196, 186], [7, 5.5], 34, { relative: true }),   // low off the port quarter, along the deck: the take-offs read
+    rig: orbit({ entity: 'akagi', offset: [0, 22, -30] }, [330, 280], [196, 186], [7, 5.5], 34, { relative: true }),   // low off the port quarter, along the deck: the take-offs read (fa5 tried a lift onto the aircraft climbing out ahead: at 1-5 km in the twilight they stay specks - reverted)
     labels: ['akagi'],
     say: { text: 'In fifteen minutes 183 aircraft are in the air: 49 level bombers, 40 torpedo bombers, 51 dive bombers and 43 fighters.', dur: 10.9 },
   },
   {
     id: 'ln_formup', dur: 9, sim: { from: '06:19:40' },
-    rig: chase(FUCHIDA, [46, 32], [5, 3], [-12, 9], { lookAhead: 40, lookUp: -13, lag: 0.9, bank: 0.3, fov: 40 }),
+    rig: chase(FUCHIDA, [150, 125], [42, 34], [-22, 14], { lookAhead: 30, lookUp: -14, lag: 0.9, bank: 0.2, fov: 46 }),   // fa5: 125-150 m behind and above: his wingmen (28-50 m behind him) form up between lens and leader
     caption: { place: 'First wave', time: 'auto' }, labels: [FUCHIDA],
     say: 'Commander Mitsuo Fuchida leads them. At 06:20, formed up behind him, they turn south for Oahu.',
   },
@@ -319,7 +320,10 @@ const opana = chapter('opana', [
   },
   {
     id: 'op_operators', dur: 8.5, sim: { from: '07:00:20' },
-    rig: orbit({ entity: 'opana_radar', world: [0, 0, 0] }, [58, 44], [216, 236], [8, 6], 32),   // (a framing into the van's open door at the offset ships_air gave, [-7.8, 1.6, 12.2], showed empty grass in the render: kept the antenna and truck)
+    // f5: through the K-30 van's open rear door (it faces 242 deg) at the two men inside, a slow push-in from 8.5 to 6.5 m from
+    // a little below their heads (the roof edge hides the standing man's head, which pokes through the roof in the model):
+    // 'opana_operators' (radar system, bt5) is the midpoint of Lockard's and Elliott's heads at their seats
+    rig: orbit('@opana_men', [8.5, 6.5], [239, 243], [-3, -4], 40),
     caption: { place: 'SCR-270 radar, Opana', time: 'auto' },
     say: 'Its watch ends at seven. Privates Joseph Lockard and George Elliott keep the set running, for practice.',
   },
@@ -363,7 +367,7 @@ const opana = chapter('opana', [
     say: [{ at: 1.5, text: 'The operators go on plotting. Ninety-two miles. Sixty-two. Forty-seven.', dur: 5.8 }],
   },
   {
-    id: 'op_lost', dur: 9.8, sim: ['07:33:00', '07:38:50'],
+    id: 'op_lost', dur: 9.8, sim: { keys: [[0, '07:33:00'], [6.6, '07:37:50'], [9.8, '07:39:18']], unit: 's', interp: 'spline' },   // fa5: ends after the loss (clutter 07:39:00, lost 07:39:10; the contact entity goes inactive soon after)
     rig: { type: 'topdown', target: { blend: ['opana_radar', 'opana_contact'], k: 0.28 }, span: [200000, 125000], heading: 3, tilt: 42, fov: 30 },
     overlay: RADAR_ALL,
     labels: ['opana_radar', 'opana_contact'],
@@ -384,14 +388,18 @@ const opana = chapter('opana', [
 const tora = chapter('tora', [
   {
     id: 'tr_landfall', dur: 11.2, sim: { from: '07:39:42' }, music: 'tension',
-    rig: chase(FUCHIDA, [52, 38], [4, 2.5], [14, -9], { lookAhead: 60, lookUp: -15, lag: 0.9, bank: 0.3, fov: 42 }),
+    rig: chase(FUCHIDA, [140, 115], [36, 28], [24, -12], { lookAhead: 60, lookUp: -15, lag: 0.9, bank: 0.25, fov: 46 }),   // fa5: wide enough for his formation (one aircraft alone read as 'the first wave')
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Off Kahuku Point', time: 'auto', at: 3.6 },
     say: [[3.6, '07:40. The first wave is closing on Kahuku Point, the northern tip of Oahu.']],
   },
   {
     id: 'tr_flare', dur: 10, sim: ['07:39:58', '07:40:13'],
-    rig: orbit(FUCHIDA, [44, 34], [50, 96], [4, 9], 40, { relative: true }),
+    // f5: off the port bow, the sunlit side, 115 -> 150 m and a little below, the aircraft low left: the flares (07:40:00 / 07:40:10,
+    // 62 m/s up and 18 m/s out of the cockpit, falling behind under drag) rise into the upper frame and their smoke hangs over the
+    // formation for about 4 s (from 44 m the flare left the frame in a quarter of a second)
+    // (written as a chase - the camera ship flies with the formation - with the side / back / up of a relative orbit at 298 -> 284 deg)
+    rig: chase(FUCHIDA, [-54, -36], [-14, -16], [-101, -145], { lookAhead: 0, lag: 0.4, slack: 0.2, bank: 0.1, fov: 40, compose: [-0.45, -0.5] }),
     caption: { place: 'Fuchida\'s aircraft', time: 'auto:s' }, labels: [FUCHIDA],
     say: { text: 'Fuchida fires one flare: surprise achieved, torpedo planes first. By his account, the fighters do not respond. He fires again.', dur: 8.9 },
   },
@@ -404,7 +412,7 @@ const tora = chapter('tora', [
   {
     id: 'tr_routes', dur: 20.1, sim: ['07:40:00', '07:55:00'],
     rig: { type: 'topdown', target: { blend: ['wheeler_field', 'ford_island_nas'], k: 0.65 }, span: [100000, 86000], northUp: true, tilt: 16, fov: 30 },   // centred low on the island: the harbor stays clear of the subtitles
-    overlay: { routes: { routes: 'wave1', mode: 'flown', width: 6 } },
+    overlay: { routes: { routes: 'wave1', mode: 'dim', width: 6 } },   // fa5: 'dim' - the whole plan faint, the flown part bright: the west-coast run is on screen under its line
     labels: ['wheeler_field', 'kaneohe_nas', 'hickam_field', 'ewa_mcas', 'ford_island_nas'],
     caption: { place: 'Oahu', time: 'auto' },
     say: [
@@ -421,7 +429,7 @@ const tora = chapter('tora', [
   },
   {
     id: 'tr_tora', dur: 10.8, sim: { from: '07:52:55' },
-    rig: chase(MURATA, [44, 30], [4, 2.5], [-14, 10], { lookAhead: 70, lookUp: -16, lag: 0.8, bank: 0.35, fov: 46 }),
+    rig: chase(MURATA, [44, 30], [4, 2.5], [16, 12], { lookAhead: 70, lookUp: -16, lag: 0.8, bank: 0.35, fov: 46, lookAt: 'ford_island_nas', aim: 0.6 }),   // fa5: Ford Island lay 49 deg left of his nose: from his starboard quarter the view turns about 30 deg toward it, aircraft right, harbor left
     caption: { place: 'Torpedo bombers, over the Ewa plain', time: 'auto:s' },
     say: [{ at: 0.8, text: '07:53. The harbor is in sight, and nothing is stirring. Fuchida sends the code for surprise achieved: "Tora, tora, tora."', dur: 9.8 }],
   },
@@ -439,7 +447,7 @@ const tora = chapter('tora', [
   },
   {
     id: 'tr_wheeler_dive', dur: 10, sim: { from: '07:50:52' },
-    rig: chase('w1_zuikaku_dive_01', [34, 26], [2.5, 1.5], [9, -6], { lookAhead: 70, lookUp: -16, lag: 0.5, bank: 0.5, frame: 'body', fov: 46 }),
+    rig: chase('w1_zuikaku_dive_01', [34, 26], [2.5, 1.5], [9, -6], { lookAhead: 70, lookUp: -16, lag: 0.5, bank: 0.5, frame: 'body', fov: 46, lookAt: [-8673, 265, -12915], aim: [[0, 0], [0.5, 0], [0.79, 0.88]] }),   // fa5: during the pull-out the view tilts onto the burst (imp_0134, 07:51:00)
     caption: { place: 'Over Wheeler Field', time: 'auto:s' },
     say: [[1.0, 'At about 07:51, dive bombers fall on Wheeler Field, in the middle of the island.']],
   },

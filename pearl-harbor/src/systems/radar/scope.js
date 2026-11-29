@@ -264,7 +264,7 @@ export function createScope(app, logic) {
     const lit = s.onAir ? 'rgba(255,214,150,0.94)' : 'rgba(255,214,150,0.28)';
     ctx.fillStyle = lit;
     ctx.fillText(s.dialMi == null ? '- - -' : String(s.dialMi).padStart(3, '0'), S * 0.28, H * 0.907);
-    ctx.fillText(`${String(Math.round(s.azimuthDeg) % 360).padStart(3, '0')}°`, S * 0.72, H * 0.907);
+    ctx.fillText(`${String(Math.round(s.readoutAzDeg != null ? s.readoutAzDeg : s.azimuthDeg) % 360).padStart(3, '0')}°`, S * 0.72, H * 0.907);
 
     if (st.board && layerBoard) {
       const b = board(), O = logic.opana.pos;

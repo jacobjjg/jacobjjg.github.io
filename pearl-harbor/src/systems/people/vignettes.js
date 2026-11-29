@@ -269,14 +269,19 @@ export async function createPopulation(app, o = {}) {
     stretcher(C, d, Vg) {
       const a = resolve(d.a, C, Vg, Vg.t0), b = resolve(d.b, C, Vg, Vg.t0), t0 = tOf(d.from), until = Math.min(Vg.t1, tOf(d.until));
       if (!a || !b || a.f !== b.f) return;
+      // r5: bRow { step: [x, z], row: [x, z], perRow } lays the casualties set down at b in spaced rows (one slot each, in the order
+      // the parties arrive) instead of scattering them within rb - at the Naval Hospital they piled up into heaps
+      let slot = 0;
+      const dropAt = () => { if (!d.bRow) return near(C, b, d.rb || 7); const R = d.bRow, k = slot++, j = k % R.perRow, r = Math.floor(k / R.perRow);
+        const x = b.p[0] + R.step[0] * j + R.row[0] * r, z = b.p[2] + R.step[1] * j + R.row[1] * r; return [x, b.f === 0 ? C.ground(x, z) : b.p[1], z]; };
       for (let i = 0; i < d.parties; i++) {
         const A = near(C, a, 6), seed = C.rnd(), tS = t0 + C.rnd() * (d.spread != null ? d.spread : 240), dress = dressOfD(C, d.dress || 'navy_whites');
-        let B = near(C, b, d.rb || 7), dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+        let B = dropAt(), dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
         const mk = (pos) => { const tl = C.man({ t: tS, pos, frame: a.f, dress, hat: d.hat }); tl.p.seed = seed; return tl; };
         let lead = mk(A), trail = mk([A[0] - ux * 1.95, A[1], A[2] - uz * 1.95]), k = 0;
         while (lead.t < until - L / 1.35 - 40 && k++ < 40) {
           if (k % 2 === 1) { // loaded: a casualty waits where they put the litter down
-            if (k > 1) { [lead, trail] = [trail, lead]; B = near(C, b, d.rb || 7); dx = B[0] - lead.x; dz = B[2] - lead.z; L = Math.hypot(dx, dz) || 1; ux = dx / L; uz = dz / L; }
+            if (k > 1) { [lead, trail] = [trail, lead]; B = dropAt(); dx = B[0] - lead.x; dz = B[2] - lead.z; L = Math.hypot(dx, dz) || 1; ux = dx / L; uz = dz / L; }
             const cas = C.man({ t: Math.max(Vg.t0, lead.t - 15 - C.rnd() * 90), pos: [lead.x - ux * 0.825, lead.y, lead.z - uz * 0.825], frame: a.f, dress: dressOfD(C, d.casualtyDress || [['navy_whites', 2], ['skivvies', 3], ['dungarees', 2]]), hat: 'none', face: Math.atan2(ux, -uz) / DEG, steady: true });
             if (d.oil) cas.oilAt(cas.t - 1, d.oil * (0.5 + 0.5 * C.rnd()));
             cas.hold('lie_wounded', lead.t + 4); lead.wait('kneel', 4, undefined, { prop: 0 }); trail.wait('kneel', 4, undefined, { prop: 0 });
@@ -372,7 +377,7 @@ export async function createPopulation(app, o = {}) {
       const t0 = tOf(d.from), until = tOf(d.until), dx = b.p[0] - a.p[0], dz = b.p[2] - a.p[2], h = Math.atan2(dx, -dz) / DEG;
       for (let i = 0; i < d.n; i++) {
         const u = d.n > 1 ? i / (d.n - 1) : 0, x = a.p[0] + dx * u, z = a.p[2] + dz * u, y = a.f === 0 ? C.ground(x, z) : a.p[1];
-        const tl = C.man({ t: t0 + i * 1.5, pos: a.f === 1 && C.deck ? onDeck(C, [x, y, z]) : [x, y, z], frame: a.f, dress: dressOfD(C, d.dress), hat: 'none', face: h + 90, steady: true });
+        const tl = C.man({ t: t0 + i * (d.every || 1.5), pos: a.f === 1 && C.deck ? onDeck(C, [x, y, z]) : [x, y, z], frame: a.f, dress: dressOfD(C, d.dress), hat: 'none', face: h + 90, steady: true });   // r5: every (s between successive men, default 1.5)
         tl.p.seed = (i * 0.21) % 1;                       // phase runs down the line: the shell appears to travel
         tl.hold(d.clip || 'loader', until, h + 90);
         runSteps(C, tl, d.steps, Vg, d, a);

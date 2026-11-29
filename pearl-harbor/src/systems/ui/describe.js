@@ -77,11 +77,13 @@ export function subLine(e, app) {
   const info = e.info || {};
   if (info.labelSub) return String(info.labelSub);
   if (e.kind === 'ship') {
-    const cls = e.class || info.class;
-    const parts = [];
-    if (cls) parts.push(/class/i.test(cls) ? cls : `${cls} class`);
-    parts.push(shipTypeName(e).toLowerCase());
-    return parts.join(' ');
+    const cls = String(e.class || info.class || '').trim(), type = shipTypeName(e).toLowerCase(), lc = cls.toLowerCase();
+    const name = String(e.name || '').replace(/^(USS|HIJMS|IJN)\s+/i, '').toLowerCase();
+    // no class when it only repeats the ship's own name ("Akagi (converted ...)") or the type ("gate vessel" / "net gate vessel")
+    if (!cls || (name && lc.startsWith(name)) || type.includes(lc) || lc.includes(type)) return type;
+    // a proper class name reads "Pennsylvania class battleship"; a description ("converted purse seiner") follows the type
+    if (/class/i.test(cls)) return `${cls} ${type}`;
+    return /^[A-Z0-9]/.test(cls) ? `${cls} class ${type}` : `${type} · ${cls}`;
   }
   if (e.kind === 'aircraft') {
     const a = aircraftType(e), n = splitAircraftName(e);

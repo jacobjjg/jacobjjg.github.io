@@ -127,6 +127,7 @@ export class RibbonBatch {
 // ---------------------------------------------------------------------------------------------------------------
 // Labels and markers: canvas atlas + one quad per entry, anchored to a point of the globe (or to the screen).
 // ---------------------------------------------------------------------------------------------------------------
+const _ndc = new THREE.Vector3();
 export class LabelBatch {
   constructor(R, shared, { width = 2048, height = 1024, scale = 2, dynamic = false } = {}) {
     this.R = R; this.shared = shared; this.scale = scale; this.dynamic = dynamic;
@@ -199,6 +200,7 @@ export class LabelBatch {
       else if (e.align === 'right') ox = -(e.gap == null ? 9 : e.gap) - r.wRef + (e.dx || 0) + 4;
       else ox = (e.gap == null ? 9 : e.gap) + (e.dx || 0) - 4;
       if (e.screen) { ox = 0; oy = -r.hRef; }
+      e._ox = ox; e._oy = oy; e._w = r.wRef; e._h = r.hRef;
       llToVec(e.lat, e.lon, this.R, v);
       for (let k = 0; k < 4; k++) {
         const o = i * 4 + k;
@@ -245,15 +247,39 @@ export class LabelBatch {
   }
   /** Repaint the whole canvas (dynamic text): fn(ctx, scale). */
   redraw(fn) { this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); fn(this.ctx, this.scale); this.texture.needsUpdate = true; }
+  /**
+   * Screen keep-out zones (NDC rectangles { x0, y0, x1, y1 }: the running date block, the film's subtitle band): a label
+   * added with `avoid: true` fades out while its box overlaps one (pure function of the camera; set before update()).
+   */
+  setKeepOut(camera, rects) { this.camera = camera; this.keepOut = rects; }
+  _keepFade(e, v) {
+    const K = this.keepOut;
+    if (!K || !K.length || !this.camera) return 1;
+    _ndc.copy(v).applyMatrix4(this.camera.matrixWorldInverse).applyMatrix4(this.camera.projectionMatrix);
+    const res = this.shared.uMapRes.value, lp = this.shared.uLabelPx.value, sx = (2 * lp) / res.x, sy = (2 * lp) / res.y;
+    const x0 = _ndc.x + e._ox * sx, x1 = x0 + e._w * sx, y0 = _ndc.y + e._oy * sy, y1 = y0 + e._h * sy, area = (x1 - x0) * (y1 - y0);
+    let f = 0;
+    for (let i = 0; i < K.length; i++) {
+      const k = K[i], ox = Math.min(x1, k.x1) - Math.max(x0, k.x0), oy = Math.min(y1, k.y1) - Math.max(y0, k.y0);
+      if (ox > 0 && oy > 0) f = Math.max(f, (ox * oy) / Math.max(area, 1e-9));
+    }
+    return f <= 0 ? 1 : 1 - Math.min(1, f / 0.2) ** 0.5;
+  }
   update(S) {
-    const g = this.mesh.geometry, pos = g.attributes.position, anim = g.attributes.aAnim, v = new THREE.Vector3();
+    const g = this.mesh.geometry, pos = g.attributes.position, anim = g.attributes.aAnim, v = this._v || (this._v = new THREE.Vector3());
+    if (this.camera) { this.camera.updateMatrixWorld(); this.camera.matrixWorldInverse.copy(this.camera.matrixWorld).invert(); }
     let any = false, moved = false;
     for (const e of this.entries) {
-      const a = Math.min(1, Math.max(0, e.a ? e.a(S) : 1)), o = e.index * 4;
+      let a = Math.min(1, Math.max(0, e.a ? e.a(S) : 1));
+      const o = e.index * 4;
       if (a > 0.002) {
-        any = true;
         if (e.screen) { const n = e.ndc || [0, 0]; for (let k = 0; k < 4; k++) pos.setXYZ(o + k, n[0], n[1], 0); moved = true; }
         else if (e.pos) { const p = e.pos(S); if (p) { llToVec(p.lat, p.lon, this.R, v); for (let k = 0; k < 4; k++) pos.setXYZ(o + k, v.x, v.y, v.z); moved = true; } }
+        if (e.avoid && !e.screen) {
+          if (!e.pos) llToVec(e.lat, e.lon, this.R, v);
+          a *= this._keepFade(e, v);
+        }
+        if (a > 0.002) any = true;
       }
       const rot = a > 0.002 && e.rot ? e.rot(S) || 1e-4 : 0;
       for (let k = 0; k < 4; k++) { anim.array[(o + k) * 3] = a; anim.array[(o + k) * 3 + 1] = rot; }

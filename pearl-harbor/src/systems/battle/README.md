@@ -288,6 +288,61 @@ Welch / Taylor sortie 2 09:20-09:35 over Wheeler, Wahiawa, Ewa and Barbers Point
 path of aircraft heading for the rendezvous). The record re-timings follow wave2.md notes 7 and 12 and the ships dossier's own damage details
 (table above). The number and places of the added machine-gun sites are interpolated.
 
+## Fifth round (bt5): the last loose ends
+
+All additive for the director: no flight, entity, impact id or event time is removed or moved (Ward's `imp_0002` keeps 06:45:07;
+the seven ship records keep their ids).
+
+**1. Ward's hit on the drawn boat.** `ground_defence.js` aims No. 3 gun (`ward_shot_2`, its Impact `imp_0002` 06:45:07) at the ships
+entity `i20_tou` (`target` + `aim` = the base of the conning tower, `sea.ward.towerLocal`, default `[0, 0.35, -1.5]`); the round
+lands 1.5 m from the hull and the ships system's midget reaction (shell within 4 m) fires. `midget_ward` (the place) now stands on
+that point (it was 34 m off). Ward's shells carry `targetId: 'i20_tou'`; her depth charges keep `midget_ward`. `tools/shp-build.mjs`
+lays i20_tou 42 m off Ward's starboard beam at 06:45 (was 75 m: research "No. 3 gun at 50 yards or less", `usair-check`) and sinks it
+at the centroid of Ward's four depth-charge bursts (same `makeDepthCharge` model): the charges burst 3.6-11.4 m from where it lies.
+Check: `tools/bt5-ward.mjs`.
+
+**2. Flight paths a chase camera inherits** (`flightkit_flight.js`, all pure functions of t, applied in `finalize()` only, so no
+builder decision changes):
+- formation joins (`makeCorr` / `addCorr`): the entry / exit corrections are quintic Hermite (position, velocity AND acceleration
+  matched, C2 at both ends of the JOIN_TAU window) instead of cubic (C1: the acceleration stepped at the join and at the start of
+  the window);
+- joins of two free paths (`makeJoinBlend`): where the acceleration steps by more than `JOIN_STEP_G` (0.5 g) - a goto after the
+  trail, the first frame of a crash, a touchdown - each side is continued past the join by its second-order Taylor extension and
+  the two are mixed with a smootherstep over `JOIN_BLEND` (0.5 s either side; a touchdown / liftoff only on the airborne side, over
+  1 s, so no wheel goes through the runway). The join point, its time and every event time are unchanged; `getQuaternion` slerps
+  the two sides' attitudes over the same window (`flight.joinsBlended` counts them);
+- `numVel` (formation / attached segments): near a segment end the central difference narrows with the distance to the end
+  (it switched to a one-sided difference 0.1 s before the end: a 0.5 m/s velocity step, an 11 g jolt on a chase camera).
+Results: `w1_kaga_torp_05` (br_kaga_shot) 5.3 g spike at 08:01:50.2 gone (the trail -> goto join at 08:01:48.3, reached by the chase
+rig's lag kernel); `us_sbd_6s4_dickinson` crash entry 08:29:35 and `us_b17_allen` touchdown 08:16:00 blended; `fq2-motion` over the
+whole film: 0 findings (br_kaga_shot aMax spike 5.3 g -> none, af_sbd and af_b17 none). Sweep: `tools/bt5-spikes.mjs` (path and a
+chase probe built like the director's chase rig, 24 fps, every flight; see the hand-over report for the remaining list).
+
+**3. The seven re-timed records** now carry the plan's times in the ships system too: `research/us_ships.json` damage[].t re-timed
+(`tRecord` = the record's own time, `timeNote` per change; Tangier and Medusa also take the plan's side / place, `sideRecord`,
+`alongFrac`, `offsetM`), California's 08:45 state key ("Bomb hit; fire amidships") follows the bomb to 09:00:05; `tools/shp-build.mjs`
+keeps a single hit's time given to the second (no hashed offset) and honours `offsetM` for a near miss. Flooding / listing / sinking
+times the research gives independently of a hit are unchanged (California's three days, Oglala's capsize 10:00). Check:
+`tools/bt5-records.mjs` (0 records off the plan).
+
+**4. Tangier's side**: the plan (starboard) is kept and the record changed: wave2.md's ships table names the side ("five near misses
+to starboard", Akagi, 09:12, medium) while the us_ships.json record ("five near misses during the morning", medium) gives no detail
+for its "port"; the record keeps it as `sideRecord`. Tangier's action report (HyperWar) could not be consulted (no network); if it
+says port, flip `side` in research/us_ships.json and the aim of `w2_akagi_dive_14`.
+
+**5. Machine guns**: Nevada's four `.50` sites are active (0.53) and aimed at `w1_kaga_torp_09` at 08:02:30, the weapons buffer keeps
+her rounds (nearest first) and they leave her bridge wings toward the aircraft 1.3 km to the south. A battleship's machine-gun site
+now stands for a pair of guns (`data/ground.json shipLightAA.rateByType` BB 18 rounds/s): her stream is twice as dense. The
+estimated positions were tested by ray casts against the ship models (see the hand-over report).
+
+**Checks (bt5)**: plan-check PLAN OK, 0 errors, 234 warnings (bt3: 233; +1 `accelerated_stall` on `w1_kaga_torp_05` at 08:01:54,
+inside the crash-entry blend, the second after its fatal hit); wave1-check, wave2-check, usair-check, ships-check, cat-check,
+acw-check, rad-check, bt3-midget, bt5-ward, bt5-records pass.
+
+**Reconstruction notes (bt5)**: the boat's distance from Ward at 06:45 (42 m, inside the record's 50 yards), its resting point
+(under Ward's depth charges) and the conning-tower aim point are interpolated. The pairing of a battleship's .50s two to a site
+(8 guns) is interpolated. Tangier's and Medusa's near-miss places are the plan's.
+
 ## Carrier deck operations (`fleetops.js`)
 
 ```js
@@ -417,3 +472,24 @@ no speed or load-factor excess, no aircraft below mast height over a ship, none 
 
 Builder `wave2.js` (+ `wave2_level.js`, `wave2_dive.js`, `wave2_fighter.js`), data `data/wave2.json` (baked by `tools/w2-data.mjs`), check `tools/wave2-check.mjs`, plots `tools/w2-plot.py`.
 Full documentation (units and flight ids, `plan.wave2`, the hand-off list for the US air module, tunables, check results, limitations, reconstruction notes): [wave2_README.md](wave2_README.md).
+
+## Round 5 fixes (fb5) - additive
+
+- `kit.shell({ ..., impactId })`: an optional impact id (otherwise the next `imp_NNNN`). Two more Curtiss near misses on the
+  I-22 boat (data/ground.json `sea.monaghan.curtiss.extraTimes` 08:39:56.6 / 08:39:59.1, arrival times): ordnance
+  `curtiss_sub_shot_x1/x2`, impacts `imp_curtiss_x1/x2` - under fb_curtiss "Curtiss opens fire on its conning tower". No existing
+  id or time moved.
+- Level bombers (data/wave1.json via tools/w1-data.mjs): `hit_west_virginia_9` (Turret III) and `hit_vestal_2` (aft, passed out
+  through the bottom) are duds; `hit_tennessee_2` (Turret III) is low-order (`lowOrder`: the bomb's impact size 0.65 instead of 2).
+  research/wave1.md sec. 6.
+- Southeast Loch run: the loch route points of the Akagi / Kaga torpedo groups are lower (A2B 55 -> 38 m, A3 40 -> 24 m). Murata is
+  at 44 m (was 61) mid-line of n_079 and at 23 m from 07:56:31 (was 07:56:33). Still above 'sixty feet' at the start of the line:
+  the descent after the turn over the Navy Yard limits it. `torpedoRun({ lowFor })` exists (hold release height + 3 m for the last
+  `lowFor` m) but is not used: it produced 5 vel_jump errors on the Hiryu loch flights.
+- `kit.deckOf(e)`: a carrier's `anchors.flightDeck` (the model's flight deck) wins over the largest of `anchors.decks`; in the browser
+  the landings (am_return) touched down forward of Akagi's island on another deck of the model while node (fleetops CV fallback)
+  put them aft. Node is unchanged; the browser now flies the node-validated landing.
+- B-17C/D flights get `info.scheme: 'army_od'` (environment.md: olive drab over neutral grey is the primary option, open question 12).
+- US aircraft damage records (`usair.js damages`): smoke / fire ramp 3 -> 0.8 s, so the smoke shows at the hit (af_sbd: Dickinson's
+  SBD flew on clean through its 08:27:30 hit). Visual state only; no path changes.
+

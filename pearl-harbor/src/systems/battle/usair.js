@@ -99,7 +99,7 @@ function makeContext(app, plan, kit, D, U) {
       return {
         id, type: o.type || (S.variant === 'b17e' ? 'b17e' : S.type), side: civ ? 'civ' : 'us', name: o.name || `${F.aircraft.split(' (')[0]} - ${F.crew.split(';')[0].split(' and ')[0]}`, unit: F.unit, group: o.group || null, wave: null,
         role: o.role || F.kind, tail: o.tail != null ? o.tail : S.tail != null ? S.tail : 10 + (hashString(id) % 80), leader: o.leader || null,
-        info: { crew: F.crew, model: F.aircraft, research: F.id, outcome: F.outcome, confidence: F.confidence, unitCode: o.unitCode || S.unitCode || null, variant: S.variant || null, ...(S.variant === 'b17e' ? { scheme: 'army_od' } : {}) },
+        info: { crew: F.crew, model: F.aircraft, research: F.id, outcome: F.outcome, confidence: F.confidence, unitCode: o.unitCode || S.unitCode || null, variant: S.variant || null, ...(S.variant === 'b17e' || /^b17/.test(o.type || S.type || '') ? { scheme: 'army_od' } : {}) },   // r5: the B-17Cs too (environment.md: olive drab over neutral grey is the primary option for the B-17C/D, bare metal only 'possibly', open question 12; no rudder stripes on camouflaged Army aircraft)
       };
     },
     /** land on a runway, clear it and stop the engine */
@@ -134,7 +134,7 @@ function makeContext(app, plan, kit, D, U) {
       if (c.t < t + 0.6) { const d = (t + 1.2 - c.t) * Math.max(c.v, 25), h = c.hdg * DEG; b.goto([c.x + Math.sin(h) * d, Math.max(c.y, kit.ground(c.x + Math.sin(h) * d, c.z - Math.cos(h) * d) + 25), c.z - Math.cos(h) * d], { t: t + 1.2 }); }
       return b.crash(o);
     },
-    damages(b, S) { for (const d of S.damage || []) b.damage({ t: T(d.t), smoke: d.smoke, fire: d.fire, ramp: 3 }); },
+    damages(b, S) { for (const d of S.damage || []) b.damage({ t: T(d.t), smoke: d.smoke, fire: d.fire, ramp: 0.8 }); },   // r5: ramp 3 -> 0.8 s: the smoke shows at the hit (af_sbd, Dickinson 08:27:30)
     /** Japanese flights near a point through [t0, t1], nearest first, not yet taken by another American fighter */
     targets(center, radius, t0, t1, types = null) {
       const c = kit.pt(center), tm = (t0 + t1) / 2, out = [];

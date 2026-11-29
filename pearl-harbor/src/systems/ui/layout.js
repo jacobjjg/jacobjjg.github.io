@@ -115,23 +115,32 @@ export function cardFit(w, h, subLen, narr, barPx = 0, textLen = 16, lbxAmount =
 export function chunkNarration(text, budget) {
   const words = String(text).replace(/\s+/g, ' ').trim().split(' ');
   const chunks = [];
-  let cur = '';
+  let cur = '', quote = false;
   const push = () => { if (cur) chunks.push(cur); cur = ''; };
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
     if (cur && cur.length + 1 + w.length > budget) push();
     cur = cur ? `${cur} ${w}` : w;
-    // prefer to break after a sentence end once the chunk is reasonably full
-    if (/[.!?;:]["'”’)]?$/.test(w) && cur.length > budget * 0.55 && i < words.length - 1) push();
+    for (const ch of w) { if (ch === '"') quote = !quote; else if (ch === '\u201c') quote = true; else if (ch === '\u201d') quote = false; }
+    // prefer to break after a sentence end once the chunk is reasonably full - but not inside an open quotation
+    if (!quote && /[.!?;:]["'\u201d\u2019)]?$/.test(w) && cur.length > budget * 0.55 && i < words.length - 1) push();
   }
   push();
-  // avoid a tiny orphan at the end: rebalance the last two chunks
+  // avoid a tiny orphan at the end: rebalance the last two chunks, at the word break nearest the middle, and preferring a
+  // break after punctuation (so "in plain / language: ..." becomes "in plain language: / ...")
   if (chunks.length > 1 && chunks[chunks.length - 1].length < budget * 0.22) {
     const all = `${chunks[chunks.length - 2]} ${chunks[chunks.length - 1]}`.split(' ');
-    const half = Math.ceil(all.join(' ').length / 2);
-    let a = '';
-    while (all.length && (a.length + all[0].length) < half) a = a ? `${a} ${all.shift()}` : all.shift();
-    if (a && all.length && a.length <= budget && all.join(' ').length <= budget) { chunks[chunks.length - 2] = a; chunks[chunks.length - 1] = all.join(' '); }
+    const full = all.join(' ').length, half = full / 2;
+    let best = -1, bestScore = Infinity, len = 0;
+    for (let k = 1; k < all.length; k++) {
+      len += (k > 1 ? 1 : 0) + all[k - 1].length;                 // length of all[0..k-1] joined
+      const rest = full - len - 1;
+      if (len > budget || rest > budget) continue;
+      const punct = /[.,;:!?]["'\u201d\u2019)]?$/.test(all[k - 1]);
+      const score = Math.abs(len - half) + (punct ? 0 : budget * 0.3);
+      if (score < bestScore) { bestScore = score; best = k; }
+    }
+    if (best > 0) { chunks[chunks.length - 2] = all.slice(0, best).join(' '); chunks[chunks.length - 1] = all.slice(best).join(' '); }
   }
   const total = chunks.reduce((s, c) => s + c.length + 12, 0);
   let acc = 0;

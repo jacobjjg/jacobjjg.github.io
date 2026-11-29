@@ -58,6 +58,8 @@ URL conveniences (dev / explore): `?radar=all` or `?radar=rings,plots,…`, `?sc
 
 `opana_radar`, `kawailoa_radar`, `kaaawa_radar`, `koko_head_radar`, `fort_shafter_radar`, `waianae_radar`, `info_center` (kind `place`, side `us`; `info.isOnAir(t)`, `info.antennaAzimuth(t)` on the stations) and `opana_contact` (kind `group`, side `jp`: the echo on the sea surface as plotted, active 07:02–07:39 — for framing and labels).
 
+bt5: `opana_van` (kind `place`: the K-30 van's open rear doorway, 1.5 m above its floor; `info.vanHeadingDeg` 62, `info.doorFacingDeg` 242, `info.centre`) and `opana_operators` (kind `group`: midpoint of Lockard's and Elliott's heads from `operatorPosts(t)`, active until they leave about 07:45) - registry anchors the director can `lookAtEntity` / follow. A camera on the door side, e.g. `lookAtEntity('opana_operators', { dist: 10, az: 240, el: 7, fov: 42 })`, looks through the open rear door at the men. `operatorPosts(t)` is now computed from the site's position and heading only (`_siteToGlobal`: no matrixWorld, no floating origin).
+
 ### Comparison with the simulated first wave
 
 `compareWithPlan()` → `{ rows: [{ id, clock, recordedMi, modelBearingDeg, planMi, planBearingDeg, dRangeMi, dBearingDeg, dPosKm, groupId, count, centroidRangeMi, centroidBearingDeg, used }], rmsRangeMi, rmsBearingDeg, maxAbsRangeMi, n }`.
@@ -115,3 +117,17 @@ At init, if `app.getSystem('people')` exists and has `addGroup`, the system regi
 9. **Other stations and the Information Center** stand at the research's place-name estimates (±1–3 km), nudged at run time to the nearest dry, level ground; their layout headings (the "seaward" side) are chosen by eye.
 10. **Operators' movements** inside the van (who sits where when) follow the testimony only loosely.
 11. **Scope graticule.** The mile scale engraved under the trace is a legibility aid; the real set read range off a mechanical dial with a hairline, which is also shown.
+
+## Round 5 fixes (fb5)
+
+- `operatorPosts(t)`: a post may carry `seat` (the seat point) besides `pos`. While Lockard stands beside Elliott (07:00 - 07:02:40,
+  pose `stand`) `pos` is `site.posts.plotterStand` - the van floor in the aisle in front of the plotter's stool - instead of the stool
+  top (he stood 0.55 m up with his head through the roof). The `opana_operators` anchor still uses the seats (`seat || pos`), so the
+  director's framing of op_operators does not move. New site post: `posts.plotterStand`.
+- `scopeState(t)`: `dialMi` reads the pip the operator follows (`Math.round(contact.rangeMi)`; the scout track keeps the hairline),
+  so the dial shows 132 while n_031 says "132 miles"; new optional `readoutAzDeg` = the plotted bearing (003) while the antenna is
+  held on the first-wave pip - the hunting moves only the trace. scope.js prints `readoutAzDeg` when present.
+- Plot / ring labels (`overlay.drawLabels(list, clip)`): clipped to the picture inside the director's letterbox (same matte
+  formula as the HUD, `ui/layout.js matteBarPx`) and kept off the HUD clock and the entity-label boxes (`.ph-clock.ph-on`,
+  visible `.ph-label-text`), which are pre-seeded into the de-clutter; labels that would fall outside or on them are dropped.
+  `tools/fb5-radar.mjs` prints the read-outs over the op_echo line.

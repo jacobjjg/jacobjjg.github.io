@@ -11,7 +11,8 @@ export function buildHonolulu(L, R) {
   const tower = L.add({ site: Hn, id: 'aloha_tower', name: G.aloha_tower.name, kind: 'tower', type: 'tower', style: 'aloha', x: tx, z: tz, h: 40, L: 12, W: 12, H: G.aloha_tower.heightM, col: 'white', src: 'geography:aloha_tower', basis: G.aloha_tower.basis });
   if (tower) L.place('aloha_tower', 'Aloha Tower', tower.x, tower.z, 'Ten-storey clock tower of 1926 at Piers 9-11, the tallest building in the Territory.', 250);
   L.place('honolulu_city', 'Honolulu', tx + 600, tz - 500, 'Low-rise city between the mountains and the sea. Some 40 explosions in the city that morning were almost all American anti-aircraft shells.', 3000);
-  L.alias('honolulu', 'honolulu_city');   // data baked against the old place id (people's ambient town crowd); 'honolulu' is USS Honolulu in the registry
+  // bt5: the 'honolulu' -> 'honolulu_city' alias is gone: data/vignettes.json and tools/ppl-build.mjs use honolulu_city; 'honolulu' remains the
+  // id of this site (vignettes' baseId) and of the people's ambient town group, and in the registry it is USS Honolulu
 
   // waterfront transit sheds: long corrugated sheds parallel to the quay edge on the city side of the harbor
   { const [cx, cz] = at('honolulu_harbor'), n = [0.643, -0.766];
@@ -56,6 +57,11 @@ export function buildHonolulu(L, R) {
     for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, u = Math.cos(a) * 230, v = Math.sin(a) * 105;
       L.add({ site: Sh, id: `fort_shafter_quarters_${i + 1}`, name: 'Palm Circle quarters', kind: 'building', type: 'hipblock', x: x + ax * u + bx * v, z: z + az * u + bz * v, h: g.orientationDeg + (Math.abs(Math.cos(a)) > 0.8 ? 90 : 0), L: 26, W: 14, H: 6.5, col: 'white', roof: 'green', veranda: 1, optional: true, src: 'geography:fort_shafter', basis: g.basis + '; buildings interpolated round the oval' }); }
     L.add({ site: Sh, id: 'fort_shafter_flagpole', kind: 'flagpole', type: 'flag', x, z, L: 1, W: 1, H: 24, src: 'interpolated', basis: 'interpolated (Palm Circle)' });
+    // r5: the Aircraft Warning Service Information Center (Tyler and McDonald, 07:00-07:20): a temporary one-storey frame building,
+    // never located on a plan - placed at the radar data's estimate (data/radar.json infoCenter, 21.347 N 157.8865 W, +-400 m) so
+    // the op_shafter label stands on a building and not on bare grass
+    { const [ix, iz] = L.ll(21.347, -157.8865);
+      L.add({ site: Sh, id: 'fort_shafter_info_center', name: 'Information Center (Aircraft Warning Service)', kind: 'building', type: 'shed', x: ix, z: iz, h: g.orientationDeg, L: 32, W: 11, H: 5.4, col: 'white', roof: 'green', win: 1, src: 'data/radar.json infoCenter', basis: 'interpolated: temporary frame building, size and orientation assumed; position the radar data estimate (+-400 m)' }); }
     const t = G.tripler_hospital_1941, [hx, hz] = at('tripler_hospital_1941');
     L.rows({ site: Sh, id: 'tripler_ward', name: t.name, kind: 'hospital', type: 'shed', col: 'white', roof: 'green', src: 'geography:tripler_hospital_1941', basis: t.basis + '; wards interpolated' }, hx, hz, 40, 2, 4, 60, 44, [48, 12, 5]); }
 }

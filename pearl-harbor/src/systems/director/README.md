@@ -224,7 +224,8 @@ horizontal), `relative: true` (`az` measured from the subject's heading: 0 = dea
 `lookUp`, `lag` (s, default 0.6: the camera swings round late in turns - computed from the subject's past
 positions), `slack` (s, default 0.35: falls behind under acceleration, swings wide in turns), `bank` (0..1,
 how much the horizon follows the subject's bank, default 0.25), `frame: 'body'` (offsets in the full attitude
-frame instead of the level velocity frame). Works on aircraft, ships, bombs and torpedoes.
+frame instead of the level velocity frame). Works on aircraft, ships, bombs and torpedoes. `lookAt` (anchor) with `aim` (0..1, keyframable): turn the view that
+fraction of the way from ahead of the subject toward the anchor.
 ```js
 { type: 'chase', entity: 'w1_akagi_torp_03', back: 27, up: [6, 3.5], side: [7, -5], lookAhead: 40, lag: 0.7, bank: 0.35, fov: 44 }
 ```
@@ -450,9 +451,10 @@ Limitations of the film (state of this round):
 - **Checked by contact sheet, not in motion**: every shot was rendered once (most at 55 % of the shot, event shots also
   near their end) at 640 x 360, tier `medium`, and judged from sheets; camera moves were checked numerically only
   (`script-check`: continuity, subject in frame, clearances). Nobody has watched it play in real time with sound.
-- **Overheads** (`tr_routes`, `af_map`, `sw_routes`, `op_overlay`, `op_lost`) look straight down through the cloud layer
-  from 60 - 250 km: the island reads dark and the clouds as tiles at tier `medium`. They work as tactical plates, not as
-  photographs; they will follow whatever the cloud system becomes.
+- **Overheads** (`tr_routes`, `af_map`, `sw_routes`, `op_overlay`, `op_lost`) look down through the cloud layer from
+  70 - 480 km. They work as tactical plates, not as photographs: since round 5 the cumulus fades to 20 % opacity from that
+  height (an editorial choice, sky README `CLOUDS.overview`), so the island and the routes read; op_lost, looking at the ocean
+  north of the island through a long slant, still shows a light grey mottle.
 - **Narration** is about 2,460 words, under the brief's 2,700: at the recorded voice's pace (2.3 words/s all in) more
   words would not fit 24 minutes without talking over the centrepiece. Lines are sized for that voice (`lineDur`).
 - **Smoke**: after 08:06 the plume of Arizona drifts south-west over the channel and the Navy Yard; shots there are
@@ -541,6 +543,61 @@ part 2's documentary times did not move):
   the spoken figures.
 - known data mismatch: Ward's 06:45:07 hit (impact on `midget_ward`, a fixed place) lies 34 m from the drawn midget
   (`i20_tou`); fs_ward_fires is shot from Ward's starboard bridge wing, where the two line up.
+
+### Fifth round (f5): loose ends and camera / cloud
+
+- **Camera and cloud**: `node --import ./tools/node-three.mjs tools/f5-cloudscan.mjs [--table] [--lens] [--only ids]` samples every
+  shot at 24 fps (about 29,000 frames in 1 s) against the clouds system's own density law, evaluated in node by
+  `tools/f5-cloudlib.mjs` (`makeNodeClouds(app)`: `insideAt`, `cloudAlong(a, b, t)`): INSIDE (camera in cloud), NEAR (cloud within
+  150 m of the camera), SIGHT (more than 100 m of cloud between the camera and the rig's subject; the topdown plates look
+  through the layer by design and are listed apart), LENS (`--lens`: cloud within 400 m of the lens on five rays across the
+  picture) and LINE (`SIGHTLINES`: lines of sight the record says were clear - the Hiryu formation to Arizona, 08:05:27-50).
+  `script-check` runs it (`--noclouds` skips): INSIDE / SIGHT / LINE are errors, NEAR a warning. A changed camera that flies
+  in the layer needs a camera break in the clouds' `KEEP_CLEAR` (sky README) or a reframe.
+- `fb_curtiss` runs in real time from 08:39:54.5: the midget's torpedo (`i22_tou_torp_1`, 08:40:00) leaves the boat at 5.5 s,
+  under "The submarine fires a torpedo" (n_122 speaks 0.7 - 7.5 s); the long lens widens 7.2 -> 12.5 deg so its wake stays in
+  frame. Curtiss's own rounds of 08:37 and her hit at 08:40:18 are not in the shot (the line's first sentence plays over the
+  conning tower in her sights).
+- `fb_ram` is filmed off Monaghan's port bow quarter, the sunlit side, 150 -> 125 m from her stem (was 170 - 230 m off the
+  starboard quarter): the boat sits ahead of the stem, the stem strikes it at frame centre at 6.0 s.
+- `tr_flare` is a chase off Fuchida's port bow, 115 -> 150 m out and 14 m below, the aircraft low left (`compose`): both flares
+  (07:40:00 at 1.3 s, 07:40:10 at 8.0 s) rise into the upper frame and the first one's smoke stays in frame about 4 s (from 44 m
+  the flare left the frame in a quarter of a second). Written as a chase, not an orbit: the camera ship flies with the formation.
+- `fs_ward_fires` aims at the drawn boat (`i20_tou`): the battle plan's No. 3 gun hit (`ward_shot_2`, 06:45:07) now lands on its
+  conning tower (round 5, battle), so the blend toward the old hit point 34 m away is gone.
+- `op_operators` looks through the K-30 van's open rear door (it faces 242 deg) at the two men, from 8.5 -> 6.5 m and a little
+  below their heads: Elliott at the scope, Lockard standing beside him (his head is cut by the door lintel; from higher up it
+  showed through the van's roof, a model fault reported to the radar owner). The anchor is the radar system's `opana_operators`
+  (round 5) through the script's first **cast** role, `opana_men: ['opana_operators', 'opana_radar']`: the radar system
+  registers the van anchors in the browser only, so the node tools (script-check, the motion and cloud scans) check this shot
+  on the fallback, the radar station.
+- Overheads (`tr_routes`, `op_lost`, `op_overlay`, `af_map`, `sw_routes`): the clouds now fade to 20 % opacity seen from 20 - 80 km
+  up (clouds `CLOUDS.overview`, sky README), so the island and the routes read through the cumulus speckle.
+- `tools/f5-shotlist.mjs [OUT]` writes the shot list (documentary start, duration, id, chapter, sim).
+
+### Fifth round, final fixes (fa5)
+Picture-only changes for the final review's confirmed findings (no id, doc start, length, narration text or timing changed):
+- **chase rig: `lookAt` + `aim`** (additive). `lookAt` is an anchor, `aim` (0..1, keyframable, default 1) the fraction of the
+  angle by which the view turns from "ahead of the subject" toward it. `tr_tora` turns 0.6 of the way to Ford Island (from
+  Murata's starboard quarter: aircraft right, harbor left); `tr_wheeler_dive` tilts onto imp_0134 (07:51:00) during the pull-out
+  (`aim [[0.5, 0], [0.79, 0.88]]`; script-check warns 'subject behind the camera' there by design).
+- `fs_gate`: `clock: false`, caption time 'Gate open since 04:58' (the clock read 05:46 under 'is opened'). `fs_ward_fires`:
+  caption 'From USS Ward' (a point-of-view shot). `co_arizona_band`: az 30-38 (az 44-60 stood over Nevada's jackstaff).
+- `rd_expansion`: camera keys keep Indochina above the subtitles for n_009 / n_010 and end on rd_embargo's first key; the map's
+  territory has five stages (north Indochina 1940, south 1941). `rd_embargo` ends over the Indies (oilfield markers).
+  `rd_yamamoto`: the route is an undated ghost line fading in with n_017 (no sortie, ticks, Niitaka note, marker). `kb_voyage`:
+  `track.run [0.285, 0.96]` - the sortie under 'leaves Hitokappu Bay', 7 December 06:00 by doc 188.
+- `ln_stream` unchanged: a lift / zoom onto the aircraft climbing out ahead of Akagi was tried (they are 1-5 km ahead at
+  240-540 m at 06:08 and stay specks in the twilight at any lens that keeps the carrier in frame).
+  `ln_formup` / `tr_landfall`: chase 115-150 m behind and 28-42 m above the leader (fov 46): his V between lens and leader.
+- `op_lost`: sim keys 07:33:00 / 07:37:50 / 07:39:18 (spline) - the echo goes into the clutter (07:39:00) and is lost (07:39:10)
+  on screen. `tr_routes`: route mode `dim` (whole plan faint, flown part bright).
+- `br_ramp` from 07:55:14 (imp_0111 / imp_0112 fall under 'Eight more follow it'). `br_utah_hit` orbits the centroid of Utah and
+  Raleigh off their port sides, 580-640 m, both hulls and both hits in frame. `br_okla_roll` from her starboard quarter, high
+  (az -4 -> 8, el 26-22): the rising starboard side and bilge. `br_bombsight` 110-125 m behind and above Kusumi: the V of five.
+  `br_oil` 165-195 m SSW of the small boats, fov 26, Arizona's burning oil behind them.
+  `am_hospital` from the north and higher (el 30-25, above the trees): the wards behind the nurses. `am_yard` unchanged (a pan
+  onto the empty carrier berth F-9 was tried: from the south it lies behind Ford Island and the smoke).
 
 ## 8. Demo reel (`script_demo.js`)
 
@@ -640,6 +697,12 @@ the state object is reused.
 - Probing for `script.js` makes one `HEAD` request; while the film does not exist the browser logs a 404
   (use `?script=demo` in tests to avoid it).
 - A map shot without a rig parks the 3D camera 600 km above Oahu; the map system is expected to cover the frame.
+- Round 5 (f5), judged on stills only (960 x 540 medium, HUD on; one high-tier batch): `fb_curtiss` shows the launch plume and
+  a faint wake, not Curtiss's gunfire (her rounds of 08:37 and the 08:40:18 hit lie outside a 9 s real-time window that holds
+  the launch); `fb_ram`'s ram burst reads grey-brown rather than white spray (fx); `tr_flare`'s aircraft is small (150 m) so
+  the trails fit; in its first second the first trail starts where Fuchida was when he fired, which the next aircraft of the
+  formation then flies through, so on a still it can look as if the second aircraft fired; `fs_ward_fires` is shot from Ward
+  (her hull is not in frame; she is seen in the shots before and after).
 
 ## 13. Reconstruction notes
 
@@ -654,3 +717,6 @@ the state object is reused.
 - Camera behaviour is cinematography, not record: operator lag (0.45 s), pan limits, handheld amplitudes and the
   explosion-shake law are chosen to look like period hand-cranked / tripod footage, with no measured basis.
 - Shake arrives with the flash, not with the sound (deliberate: the brief asks for an immediate hit).
+- Round 5: `fb_curtiss` moved to 08:39:54.5 inside its event (Curtiss's fight with the midget, 08:36 - 08:43): the line's two
+  sentences are a summary, the picture holds the torpedo launch. The flare chase, the ram's vantage and the van vantage are
+  cinematography.

@@ -799,6 +799,9 @@ export function buildSiteStatic({ spec, lod = 0, ground, camp = true }) {
   if (vanOut.operatorSeat) {
     posts.scopeSeat = toSiteM(vanM, vanOut.operatorSeat);
     posts.plotterSeat = toSiteM(vanM, vanOut.plotterSeat);
+    // r5: where Lockard STANDS beside the scope after 07:00 - on the van floor in the aisle in front of the plotter's stool
+    // (the stool top made him stand 0.55 m up with his head through the roof)
+    posts.plotterStand = toSiteM(vanM, [0.22, vanOut.plotterSeat[1] - 0.55, 1.08]);
     posts.scope = toSiteM(vanM, vanOut.scope);
     posts.vanPhone = toSiteM(vanM, vanOut.phone);
     posts.lamp = toSiteM(vanM, vanOut.lamp);

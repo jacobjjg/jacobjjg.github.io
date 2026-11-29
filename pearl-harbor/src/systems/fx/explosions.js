@@ -21,7 +21,8 @@ export const EXPLOSION_TUNING = {
   sprayDrag: 1.3, sprayGravity: 9.8,
   bombFireball: 13,          // fireball radius of a 250 kg bomb on a ship (m)
   groundFountainH: 34,       // coral / earth fountain height
-  crashFireball: 15,
+  crashFireball: 10,          // r5: fuel fireball of a single-engine aircraft crashing on land (m; was 15)
+  crashFireballWater: 6,      // r5: ... into the water: the splash leads, the fuel flashes briefly
   shockSpeed: 340,           // m/s, pressure wave across the water (magazine explosions)
   magazineHeroSize: 28,      // size >= this: "Arizona" choreography; below: "Shaw" fan of streamers
   magazineFanSize: 10,       // size below this: a secondary explosion (large bomb-hit recipe)
@@ -239,7 +240,10 @@ const RECIPES = {
     const T = imp.t, k = sizeK(imp), H = EXPLOSION_TUNING.torpedoColumnH * k;
     const e = [
       // dark oil smoke out of the torpedo hole: it shows as the column falls back, behind the water, not as a black core inside it
-      { ...afterSmoke(T, 5 * k, 42, 80, { floorY: 0, dt: 2.6 }), sortBias: -10 },
+      // r5: a SHORT, LOW grey-brown haze of spray, mud and oil (was a 42 s, 80 m brown-black column: the Row read as burning at
+      // 07:57 although the plan has no fire there before 08:10; the Japanese photograph shows white water and spreading oil).  It stays
+      // below the masthead and is gone in about 20 s; the black columns are the plan's fires.
+      { ...afterSmoke(T, 4.2 * k, 19, 24, { floorY: 0, dt: 2.6, smoke: 0.42, life: 20 }), sortBias: -10 },
       // oil-brown inner column: fuel oil and mud blown out of the torpedo hole
       ...waterColumn(T, 0.62 * H, 1.9 * k, { dirty: 0.9, floorY: 0, count: 32 }).slice(0, 1).map((d) => ({ ...d, colA: mix3(COLOR.oilBrown, COLOR.waterMud, 0.5), colB: mix3(COLOR.oilBrown, COLOR.waterGrey, 0.6), alpha: 0.55, shadow: 0.5, sortBias: -6 })),
       ...waterColumn(T, H, 2.4 * k, { dirty: 0.42, floorY: 0, count: 64 }),
@@ -264,19 +268,23 @@ const RECIPES = {
   },
 
   aircraft_crash(imp, c) {
-    const T = imp.t, k = Math.max(0.7, sizeK(imp)), r = EXPLOSION_TUNING.crashFireball * k, onWater = imp.surface === 'water';
-    const burn = onWater ? 28 : 110;
-    const fire = buildFire({ kind: 'aircraft', t0: T + 0.4, t1: T + burn, radius: 5 * k, smoke: 1, plume: 90,
+    // r5: every crash of the day is a single-engine aircraft (A6M, B5N, D3A, SBD, P-36, P-40) that has usually spent its load.  Into the
+    // water it throws up a splash and a short fuel flash (fireball radius ~6 m, under a second of burn), then a small patch of burning
+    // fuel; on land the fuel fireball is ~10 m (was 15 m everywhere: at Nevada's side, 08:03:07, it read as an explosion aboard her)
+    const onWater = imp.surface === 'water', T = imp.t, k = Math.max(0.7, sizeK(imp));
+    const r = (onWater ? EXPLOSION_TUNING.crashFireballWater : EXPLOSION_TUNING.crashFireball) * (onWater ? Math.max(0.8, k) : k);
+    const burn = onWater ? 14 : 110;
+    const fire = buildFire({ kind: 'aircraft', t0: T + 0.4, t1: T + burn, radius: (onWater ? 2.6 : 5) * k, smoke: 1, plume: onWater ? 45 : 90,
       intensity: [[T + 0.4, 1], [T + burn * 0.4, 0.8], [T + burn * 0.8, 0.35], [T + burn, 0]] }, { floorY: c.floorY });
     for (const d of fire.emitters) { if (d.life > 100) { d.life = 100; d.octaves = 5; } }
     const e = [
       ...fire.emitters,
-      smokeBall(T, 0.9 * r, { floorY: c.floorY, colA: COLOR.avgasYoung, colB: COLOR.avgasOld, rise: 60, life: 60 }),
-      // petrol fireball: rolls and burns for seconds
-      fireball(T, r, { floorY: c.floorY, count: 64, burn: 1.25, life: 5, rise: 2.6 * r, riseTau: 3, drag: 1.8, delay: 0.45, colA: COLOR.avgasYoung, colB: COLOR.avgasOld, emis: [6.2, 1.6, 0.15] }),
-      streamers(T, 8, 10, 40, { floorY: c.floorY, flight: 2.6, head: 0.5, cone: 1.3 }),
-      chunks(T, 32, 8, 40, { floorY: c.floorY, size: 0.35 }),
-      sparks(T, 32, 10, 50, { floorY: c.floorY }),
+      smokeBall(T, (onWater ? 0.6 : 0.9) * r, { floorY: c.floorY, colA: COLOR.avgasYoung, colB: COLOR.avgasOld, rise: onWater ? 25 : 60, life: onWater ? 30 : 60 }),
+      // petrol fireball: rolls and burns for seconds on land; a short flash over the water
+      fireball(T, r, { floorY: c.floorY, count: onWater ? 32 : 64, burn: onWater ? 0.5 : 1.25, life: onWater ? 2.2 : 5, rise: (onWater ? 1.2 : 2.6) * r, riseTau: 3, drag: 1.8, delay: onWater ? 0.6 : 0.45, colA: COLOR.avgasYoung, colB: COLOR.avgasOld, emis: [6.2, 1.6, 0.15] }),
+      streamers(T, onWater ? 4 : 8, onWater ? 6 : 10, onWater ? 22 : 40, { floorY: c.floorY, flight: onWater ? 1.6 : 2.6, head: onWater ? 0.35 : 0.5, cone: 1.3 }),
+      chunks(T, 32, 8, onWater ? 26 : 40, { floorY: c.floorY, size: 0.35 }),
+      sparks(T, onWater ? 16 : 32, 10, onWater ? 30 : 50, { floorY: c.floorY }),
       flash(T, 0.8 * r, 0.6),
     ];
     const decals = [];
@@ -285,7 +293,7 @@ const RECIPES = {
       decals.push(foamRing(T, imp.pos, 22 * k, 40, c.seed));
     } else if (imp.surface === 'ground') decals.push(scorch(T, imp.pos, 12 * k, c.seed, 0.85));
     return { emitters: e, decals,
-      light: { ...fire.light, color: FIRE_LIGHT, flash: { t0: T, power: 1.2e4 * k * k, tau: 0.4 } } };
+      light: { ...fire.light, color: FIRE_LIGHT, flash: { t0: T, power: (onWater ? 4e3 : 1.2e4) * k * k, tau: onWater ? 0.25 : 0.4 } } };
   },
 
   // a hull collision (Monaghan rams the midget submarine, hit_monaghan_1): no explosion, no fire - the bow drives into the water
@@ -437,7 +445,10 @@ function magazineShaw(imp, c) {
     tile0: TILE.PUFF, tiles: TILE.PUFFS, roll: 2, shadow: 0.75, glow: mul3(FIRE_LIGHT, 2), glowH: 60 * s, floorY: 0, sortBias: -20,
   });
   // the fireball: a brilliant yellow-white ball, wider than the ship is long, that reddens and lifts off within three seconds
-  e.push(fireball(T, 58 * s, { count: 96, burn: 1.5, life: 6.5, rise: 90 * s, riseTau: 4, drag: 1.9, delay: 0.22, emis: [9, 3.6, 0.55], colA: mix3(COLOR.oilYoung, COLOR.powderYoung, 0.6), colB: COLOR.powderOld, floorY: 0, betaH: 0.18, cone: 1.5 }));
+  // r5: denser and longer-lived, rolling from flame into BLACK smoke (was 96 puffs over 6.5 s fading to a translucent brown haze by +4 s)
+  e.push(fireball(T, 58 * s, { count: 144, burn: 2.0, life: 10, rise: 75 * s, riseTau: 5, drag: 1.9, delay: 0.22, emis: [9, 3.6, 0.55], colA: mix3(COLOR.oilYoung, COLOR.powderYoung, 0.35), colB: COLOR.oilOld, floorY: 0, betaH: 0.18, cone: 1.5 }));
+  //   r5: the billow that rolls up out of the fireball into the black column (photograph: a fireball under black smoke)
+  e.push(smokeBall(T + 0.9, 42 * s, { floorY: 0, count: 64, rise: 150 * s, life: 70, alpha: 0.92 }));
   //   its white-hot heart (additive; gone in a second)
   e.push({
     mode: MODE.BURST, t0: T, count: 32, life: 1.3, delay: 0.15, radius: 12 * s, srcHeight: 14 * s, dir: UP, cone: 1.5, speed: [8 * s, 55 * s], drag: 2.5,
@@ -446,10 +457,12 @@ function magazineShaw(imp, c) {
   });
   // THE fan: burning fragments on arcs in every direction, each drawing a luminous trail that pales to smoke
   const trail = mix3(COLOR.structOld, COLOR.steam, 0.7);
-  e.push(streamers(T, 72, 50 * s, 215 * s, { segs: 3, flight: 6.0, trailLife: 9, head: 2.0 * s, size: 0.85 * s, grow: 2.8 * s, growTau: 3.0, drag: 0.6, cone: 1.5, coneMin: 0.03, radius: 8 * s,
+  // r5: FEWER, LONGER, curving fragments (20 x 96 overlapping trail puffs, wider and slower) - 72 thin streamers and 176 streaked sparks
+  // read as a sparkler of straight needles, then as strings of beads
+  e.push(streamers(T, 20, 42 * s, 160 * s, { segs: 6, flight: 7.0, trailLife: 12, head: 2.0 * s, size: 3.0 * s, grow: 9 * s, growTau: 2.5, drag: 0.42, cone: 1.25, coneMin: 0.25, radius: 8 * s,
     emis: [8, 4.4, 1.2], emisTau: 0.8, colA: trail, colB: trail, alpha: 0.9, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));   // fs3: the trails glow for under a second, then read as pale smoke (were laser-bright lines)
-  e.push(sparks(T, 80, 50 * s, 180 * s, { life: 2.4, drag: 0.8, size: 0.4 * s, streak: 0.016, radius: 8 * s, floorY: 0, cone: 1.5, emis: [13, 7, 1.8] }));
-  e.push(sparks(T, 96, 20 * s, 95 * s, { life: 9, drag: 0.55, size: 0.36 * s, streak: 0.02, emis: [8, 2.8, 0.45], emisTau: 5, radius: 9 * s, floorY: 0, cone: 1.3, delay: 0.4 }));
+  e.push(sparks(T, 28, 50 * s, 160 * s, { life: 1.6, drag: 0.8, size: 0.4 * s, streak: 0.007, radius: 8 * s, floorY: 0, cone: 1.4, emis: [13, 7, 1.8] }));
+  e.push(sparks(T, 36, 20 * s, 95 * s, { life: 9, drag: 0.55, size: 0.36 * s, streak: 0.009, emis: [8, 2.8, 0.45], emisTau: 5, radius: 9 * s, floorY: 0, cone: 1.3, delay: 0.4 }));
   e.push(chunks(T, 64, 25 * s, 120 * s, { size: 0.55 * s, life: 9, drag: 0.2, radius: 8 * s, floorY: 0, cone: 1.3 }));
   // surface blast: spray torn off the water around the dock
   e.push({

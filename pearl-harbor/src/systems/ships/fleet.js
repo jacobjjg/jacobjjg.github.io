@@ -147,6 +147,14 @@ function makeForce(kb) {
     event: (t) => { const i = seg(ts, t); return i < 0 ? null : K[i]; } };
 }
 
+/**
+ * r5: the formation offsets (data: the LAUNCH disposition, ships 5-7 km apart) are drawn at CROSSING spacing - about 1.5 km between
+ * the carriers (research/kido_butai.md, 'Crossing formation', low confidence) - until the evening of 6 December, and open out to the
+ * launch box during the night run-in (interpolated: 18:00 -> 02:00).  A pure function of sim time.
+ */
+export const FORMATION_SPACING = { crossing: 0.21, from: T('1941-12-06 18:00'), to: T('1941-12-07 02:00') };
+function formationScale(t) { const F = FORMATION_SPACING; return F.crossing + (1 - F.crossing) * sstep(F.from, F.to, t); }
+
 const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _tk = {}, _st = {};
 
 function makeEntity(fleet, rec) {
@@ -163,7 +171,7 @@ function makeEntity(fleet, rec) {
     P.t = NaN; // guards re-entrancy through hosts
     let x = rec.x, z = rec.z, heading = rec.headingDeg, vx = 0, vz = 0, depth = rec.depth || 0, y = 0;
     if (rec.formation && fleet.force) {
-      fleet.force.centre(t, _v); x = _v.x + rec.formation.dx; z = _v.z + rec.formation.dz;
+      fleet.force.centre(t, _v); const fk = formationScale(t); x = _v.x + rec.formation.dx * fk; z = _v.z + rec.formation.dz * fk;
       fleet.force.velocity(t, _v); vx = _v.x; vz = _v.z; heading = fleet.force.course(t - (rec.formation.lagS || 0));
     } else if (track) { track.at(t, _tk); x = _tk.x; z = _tk.z; heading = _tk.heading; vx = _tk.vx; vz = _tk.vz; depth = _tk.depth; }
     keys.at(t, _st);

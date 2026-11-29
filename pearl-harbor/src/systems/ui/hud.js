@@ -27,7 +27,7 @@ import { Minimap } from './minimap.js';
 import { Opening, EndCard, Help, Toast, About } from './overlays.js';
 import { Ticker, loadRecord } from './ticker.js';
 import { OPENING, TIMELINE, BOOKMARKS, SIM_RATES, DOC_RATES } from './constants.js';
-import { uiEm, shapeOf, letterboxPx, isPortraitPhone, chapterKeyIndex } from './layout.js';
+import { uiEm, shapeOf, letterboxPx, matteBarPx, isPortraitPhone, chapterKeyIndex } from './layout.js';
 
 const IDLE_HIDE = 3.2;    // seconds without pointer / key activity before the transport bar fades (documentary mode)
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -532,6 +532,8 @@ const hud = {
       docLabels: !explore && state && Array.isArray(state.labels) ? state.labels : null,
       auto: explore, classes: this.settings.classes(),
       keepOut: this._keepOut(explore && !opening, !opening && !ended && this.mapShown(), showTransport),
+      lbxTop: lb > 0 ? matteBarPx(ui.vw, ui.vh, lb) : 0,         // the matte's bars (post, or the dochud fallback): label text stays in the picture
+      lbxBottom: lb > 0 ? matteBarPx(ui.vw, ui.vh, lb) : 0,
       selectedId: explore && !opening && !ui.hidden ? ui.selectedId : null,
       followId: explore && !opening && !ui.hidden && controls ? controls.followId : null,
     });

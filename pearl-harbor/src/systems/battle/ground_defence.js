@@ -71,13 +71,23 @@ export function buildSea(app, plan, kit, D, G) {
   // -- USS Ward, 06:45: the first American shots ---------------------------------------------------------------------
   if (need(S.ward.ship)) {
     const W = S.ward, t1 = T(W.tFirstShot), t2 = T(W.tSecondShot);
-    const sub = kit.entityPoint(W.ship, t2, W.subOffset, new THREE.Vector3()).clone();           // where the conning tower is when No. 3 gun hits it
+    // bt5: the boat Ward fires at is the drawn midget (ships entity i20_tou, its track baked by tools/shp-build.mjs 75 m off Ward's
+    // starboard beam at 06:45): No. 3 gun's round arrives at the base of its conning tower where the boat IS then; midget_ward (the
+    // place) stands on that point.  Without the entity (a sandbox without ships) the old offset from Ward is used.
+    const boatW = kit.hasEntity(W.boat || 'i20_tou') ? kit.entity(W.boat || 'i20_tou') : null, tower = W.towerLocal || [0, 0.35, -1.5];
+    const boatAt = (t, out) => (boatW ? kit.entityPoint(boatW, t, tower, out) : kit.entityPoint(W.ship, t, W.subOffset, out));
+    const tofAt = (t, gun) => { const g = kit.entityPoint(W.ship, t, gun, new THREE.Vector3()), b = boatAt(t, new THREE.Vector3()); return Math.hypot(b.x - g.x, b.z - g.z) / 800; };
+    const sub = boatAt(t2 + tofAt(t2, W.gun3), new THREE.Vector3()).clone();                     // where the conning tower is when No. 3 gun's round arrives
+    const sub1 = boatAt(t1 + tofAt(t1, W.gun1), new THREE.Vector3()).clone();
     const m1 = kit.entityPoint(W.ship, t1, W.gun1, new THREE.Vector3()).clone();
-    const d = Math.hypot(sub.x - m1.x, sub.z - m1.z) || 1, over = W.firstShotOver || 250;
-    const far = [sub.x + ((sub.x - m1.x) / d) * over, 0, sub.z + ((sub.z - m1.z) / d) * over];
-    kit.shell({ id: 'ward_shot_1', by: W.ship, t: t1, from: W.gun1, at: far, caliber: '4in', result: 'miss', targetId: 'midget_ward', note: 'USS Ward, No. 1 gun: the first American shot of the Pacific war passes over the conning tower' });
-    kit.shell({ id: 'ward_shot_2', by: W.ship, t: t2, from: W.gun3, at: [sub.x, sub.y, sub.z], caliber: '4in', result: 'hit', surface: 'water', targetId: 'midget_ward', note: 'USS Ward, No. 3 gun: hit at the waterline of the conning tower; the midget submarine heels and sinks' });
+    const d = Math.hypot(sub1.x - m1.x, sub1.z - m1.z) || 1, over = W.firstShotOver || 250;
+    const far = [sub1.x + ((sub1.x - m1.x) / d) * over, 0, sub1.z + ((sub1.z - m1.z) / d) * over];
+    const tgt = boatW ? boatW.id : 'midget_ward';
+    kit.shell({ id: 'ward_shot_1', by: W.ship, t: t1, from: W.gun1, at: far, caliber: '4in', result: 'miss', targetId: tgt, note: 'USS Ward, No. 1 gun: the first American shot of the Pacific war passes over the conning tower' });
+    if (boatW) kit.shell({ id: 'ward_shot_2', by: W.ship, t: t2, from: W.gun3, target: boatW.id, aim: tower, caliber: '4in', result: 'hit', surface: 'water', note: 'USS Ward, No. 3 gun: hit at the waterline of the conning tower; the midget submarine heels and sinks' });
+    else kit.shell({ id: 'ward_shot_2', by: W.ship, t: t2, from: W.gun3, at: [sub.x, sub.y, sub.z], caliber: '4in', result: 'hit', surface: 'water', targetId: 'midget_ward', note: 'USS Ward, No. 3 gun: hit at the waterline of the conning tower; the midget submarine heels and sinks' });
     const dc = W.depthCharges, tc = [];
+    // (the depth charges keep the place midget_ward as their target: they burst at 30 m where the boat sinks, not on its hull)
     for (let i = 0; i < dc.n; i++) { const t = T(dc.t0) + i * dc.intervalS; tc.push(t); kit.depthCharge({ id: `ward_dc_${i + 1}`, by: W.ship, t, depth: dc.depth, targetId: 'midget_ward', result: i < 2 ? 'hit' : 'near_miss', note: 'USS Ward: depth charges on the midget submarine as she passes over it' }); }
     if (W.second) for (let i = 0; i < W.second.n; i++) kit.depthCharge({ id: `ward_dc2_${i + 1}`, by: W.ship, t: T(W.second.t0) + i * W.second.intervalS, depth: W.second.depth, result: 'miss', note: `USS Ward: second depth-charge attack (${W.second.note})` });
     reg(app, 'midget_ward', 'Midget submarine sunk by USS Ward', sub.x, sub.z, 'The first American shots of the Pacific war, 06:45: hit at the waterline of the conning tower by Ward\'s No. 3 gun, then depth-charged.');
@@ -126,6 +136,18 @@ export function buildSea(app, plan, kit, D, G) {
     return g.rounds;
   };
   const nC = guns(M.curtiss, 'USS Curtiss'), nM = guns(M.medusa, 'USS Medusa'), nG = guns(M.monaghanGun, 'USS Monaghan');
+  // r5 (g4-04): Curtiss is still firing when the boat broaches and fires at 08:40:00 - two more near misses with their own ids (named
+  // impacts, so no imp_NNNN of the plan moves), arriving where the boat is, 12-40 m off
+  const CX = M.curtiss && M.curtiss.extraTimes;
+  if (CX && nC) {
+    const g = M.curtiss, ship = g.ship || M.ship, S5 = SH[g.caliber || '5in'] || SH['5in'];
+    CX.forEach((tm, i) => {
+      const id = `${ship}_sub_shot_x${i + 1}`; let t = T(tm);
+      const gp = kit.entityPoint(ship, t, g.gun, v), [bx, bz] = subAt(t), R = Math.hypot(bx - gp.x, bz - gp.z); t -= (Math.exp(S5.k * R) - 1) / (S5.k * S5.muzzle);
+      const [sx, sz] = subAt(t + 0.7), e = 12 + 26 * h01(id, 2), a = h01(id, 3) * 2 * Math.PI, [x, z] = water(sx + Math.cos(a) * e, sz + Math.sin(a) * e, id, 40);
+      kit.shell({ id, impactId: `imp_curtiss_x${i + 1}`, by: ship, t, from: g.gun, at: [x, 0, z], caliber: g.caliber || '5in', result: 'miss', surface: 'water', targetId: boat.id, note: 'USS Curtiss firing at the conning tower of the midget submarine as it broaches and fires (near miss)' });
+    });
+  }
   // the boat's two torpedoes: Type 97 from the bow tubes, along the boat's heading; misses that explode where they run ashore
   const torps = [];
   const TP = kit.ordnance.TORPEDO;

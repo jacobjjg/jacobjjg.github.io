@@ -114,7 +114,8 @@ function lightAA(app, plan) {
     const est = [[-0.36 * B, br[1] - 2.5, br[2] + 3], [0.36 * B, br[1] - 2.5, br[2] + 3], [-0.3 * B, dk + 3.5, 0.28 * Lm], [0.3 * B, dk + 3.5, 0.28 * Lm]];
     const pts = [];
     for (let i = 0; i < n; i++) pts.push(anchors.length ? anchors[Math.floor((i + 0.5) * anchors.length / n) % anchors.length] : est[i % est.length]);
-    pts.forEach((p, i) => { if (plan.addAASite({ id: `aa_${id}_mg${i + 1}`, attach: id, local: p.slice(), caliber: L.caliber || '.50', rate: L.rate || 9, activity: mg.map((k) => k.slice()), side: 'us', note: 'machine guns (bt3: data/ground.json shipLightAA)' })) out.added++; });
+    const rate = (L.rateByType && (L.rateByType[e.type] || L.rateByType.default)) || L.rate || 9;      // bt5: a battleship site is a pair of guns
+    pts.forEach((p, i) => { if (plan.addAASite({ id: `aa_${id}_mg${i + 1}`, attach: id, local: p.slice(), caliber: L.caliber || '.50', rate, activity: mg.map((k) => k.slice()), side: 'us', note: 'machine guns (bt3: data/ground.json shipLightAA)' })) out.added++; });
     out.ships.push(id);
   }
   return out;

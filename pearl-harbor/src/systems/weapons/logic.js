@@ -307,7 +307,12 @@ export function aaChunk(ctx, S, c, out) {
   if (act <= 0.004) return;
   const w = Math.floor(c / WIN);
   if (gun.heavy) {
-    for (const b of flakWindow(ctx, S, w)) if (b.tFire >= c && b.tFire < c + CHUNK && inRange(ctx.cull, b.mx, b.my, b.mz)) flash(out, b.mx, b.my, b.mz, b.tFire, 0.11, gun.flash);
+    // r5: the flash is drawn 4.5 m out along the line of fire (ahead of the barrel, clear of the mount and its shield) and lasts
+    // 0.16 s - at the mount centre it was hidden by the mount in a daylight close-up (fb_forgy)
+    for (const b of flakWindow(ctx, S, w)) if (b.tFire >= c && b.tFire < c + CHUNK && inRange(ctx.cull, b.mx, b.my, b.mz)) {
+      let fx = b.x - b.mx, fy = b.y - b.my, fz = b.z - b.mz; const fl = Math.hypot(fx, fy, fz) || 1; fx *= 4.5 / fl; fy *= 4.5 / fl; fz *= 4.5 / fl;
+      flash(out, b.mx + fx, b.my + fy, b.mz + fz, b.tFire, 0.16, gun.flash);
+    }
     return;
   }
   const p = sitePosition(ctx.app, S, c + 0.5 * CHUNK, _sp);

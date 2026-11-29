@@ -6,7 +6,7 @@ import { buildB17 } from './_b17.js';
 export const meta = {
   id: 'b17d', name: 'Boeing B-17C/D Flying Fortress', side: 'us', nat: 'army', defaultUnit: '11B',
   span: 31.62, length: 20.68, height: 4.7, cruiseKn: 195, maxKn: 281, crew: 9, gearTrack: 6.44, propDiameter: 3.53, engines: 4,
-  schemes: ['army_metal', 'army_od'],
+  schemes: ['army_od', 'army_metal'],   // r5: olive drab first (environment.md: the Hawaii B-17C/Ds were camouflaged in 1941; bare metal only 'possibly', open question 12)
   loads: {},
   panel: [0.9, 0.6, 0.8],
   wreck: { rootX: 1.2, zA: -3.0, zB: 4.2 },

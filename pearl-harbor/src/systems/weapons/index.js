@@ -21,12 +21,13 @@ export const TUNING = {
   flakRange: 45000,        // m: flak bursts
   wakeRange: 30000,        // m: ship wakes
   maxTimeScale: 12,        // tracers and strikes are skipped in faster time-lapse
-  shutter: 0.03,           // s of travel a tracer streak shows (film exposure)
+  shutter: 0.045,          // s of travel a tracer streak shows (film exposure; r5: 0.03 -> 0.045, longer streaks with the thinned far field)
   tracerChunksBack: 4,     // s of tracer history kept alive (longest burn time)
   wakeSamples: 30, wakeStep: 6,   // a wake remembers samples * step seconds of travel
   bombs: { bomb800: [0.41, 2.83], bomb250: [0.30, 1.81], bomb60: [0.20, 1.08] },   // diameter, length (m)
   depthCharge: [0.45, 0.70],
   entrySplash: 7,          // m: torpedo entry splash size
+  tubeBoil: 2.2,           // m: r5 - the boil of a torpedo leaving a submerged tube (midget submarines)
   prewarmFrames: 24,       // the next tracer chunk / flak window is generated over this many frames ahead of its second
   lookAhead: 20,           // s before a documentary cut: the next shot's flak windows and tracer chunks are generated (look-ahead; fs3: was 8)
   lookAheadSites: 24,      // heavy sites per frame for the look-ahead (tool-stepped frames)
@@ -167,6 +168,7 @@ const system = {
           lists.push(ch);
         }
       }
+      this.streaks.day = app.env && app.env.dayFactor != null ? app.env.dayFactor : 1;     // r5: day-time thinning of the far field (draw.js STREAK_THIN)
       this.streaks.fill(lists, c * L.CHUNK, _anchor, cam); st.tracersDropped = this.streaks.dropped;
     }
     // pre-warm (pure memoisation, same records as the synchronous path): spread the generation of the chunk after next and
@@ -215,7 +217,10 @@ const system = {
         for (const o of this.torps) {
           if (o.tw <= tRef - 3 || o.tw > tRef + ahead) continue;
           o.getPosition(o.tw, _p);
-          items.push({ x: _p.x, y: 0, z: _p.z, t: o.tw, kind: PUFF.ENTRY, size: TU.entrySplash, seed: (hashString(o.id || 'torp') % 997) / 997 });
+          // r5: a torpedo dropped from an aircraft throws up the 7 m entry column; one fired from a submerged tube (the midget's, 'by'
+          // not a flight) only boils the surface - a low burst of about 2 m (the column read as a shell near miss in fb_curtiss)
+          const fromAir = !!(app.plan && app.plan.flightById && app.plan.flightById.has(o.by));
+          items.push({ x: _p.x, y: 0, z: _p.z, t: o.tw, kind: PUFF.ENTRY, size: fromAir ? TU.entrySplash : TU.tubeBoil, seed: (hashString(o.id || 'torp') % 997) / 997 });
         }
       }
       for (const p of this.extra.puffs) if (p.t > tRef - L.FLAK_LIFE && p.t <= tRef + ahead) items.push(p);
