@@ -211,9 +211,11 @@ export class AudioSystem {
 
   // ---- narration ---------------------------------------------------------------------------------------------------
   _prefetch(app, time) {
-    if (time.mode !== 'doc') return;
+    // before the click the opening card runs the explore attract view: fetch the film's first lines (it starts at 0)
+    const doc = time.mode === 'doc' ? time.doc : (!this.voiceReady ? 0 : null);
+    if (doc == null) return;
     const dir = app.getSystem('director');
-    if (dir && dir.narration) this.narration.prefetch(dir.narration, time.doc);
+    if (dir && dir.narration) this.narration.prefetch(dir.narration, doc);
   }
   _narrate(app, ds, time) {
     this._prefetch(app, time);

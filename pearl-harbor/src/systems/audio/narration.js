@@ -101,6 +101,9 @@ export class Narration {
         this.decoding.delete(id); this.bytes.delete(id);          // the bytes were consumed (decodeAudioData detaches them)
         this.decoded.set(id, buf);
         if (this.decoded.size > KEEP) for (const k of this.decoded.keys()) { if (k !== id && k !== this.id) { this.decoded.delete(k); break; } }
+        // the line is waiting for exactly this file and the film is playing: start now rather than on the next frame
+        const app = this.sys.app;
+        if (this.id === id && !this.tried && this.narr && this.sys._on && app && app.time && app.time.mode === 'doc') this._tryStart(app.time);
       });
     this.decoding.set(id, p);
   }
