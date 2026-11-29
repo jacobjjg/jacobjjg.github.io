@@ -286,22 +286,31 @@ const RECIPES = {
   // over the submarine: a burst of white water thrown up and out to both sides of the stem, a churned patch of foam, spray
   // hanging for a few seconds.  imp.pos is the bow (deck height); everything starts at the waterline.
   ramming(imp, c) {
-    const T = imp.t, k = 1.4 * Math.max(0.4, imp.size != null ? imp.size : 0.4) / 0.4, wy = c.waterY || 0, off = [0, wy + 0.4 - imp.pos[1], 0];
+    // fs3: k 1.4 -> 2.2 at the default size (the burst read as a grey smudge from the film's 170 - 230 m)
+    const T = imp.t, k = 2.2 * Math.max(0.4, imp.size != null ? imp.size : 0.4) / 0.4, wy = c.waterY || 0, off = [0, wy + 0.4 - imp.pos[1], 0];
     const base = { mode: MODE.BURST, t0: T, offset: off, floorY: wy, gravity: 9.8, wind: 0.5, windTau: 2.5, betaH: 0, betaX: 0.05,
-      colA: COLOR.waterWhite, colB: mix3(COLOR.waterWhite, COLOR.waterGrey, 0.4), colTau: 2, shadow: 0.45, lod: 0.5 };
+      colA: COLOR.waterWhite, colB: mix3(COLOR.waterWhite, COLOR.waterGrey, 0.3), colTau: 2.5, shadow: 0.3, lod: 0 };
     return { emitters: [
-      // the bow wave burst: white water thrown out to both sides, low and fast
-      { ...base, count: 128, life: 3.4, delay: 0.6, radius: 3.5 * k, srcHeight: 0.6, dir: UP, cone: 1.3, coneMin: 0.55, speed: [4 * k, 14 * k], drag: 0.7,
-        size: 0.6 * k, sizeGrow: 2.2 * k, sizeTau: 0.9, sizeVar: 0.4, stretch: 1.8, alpha: 0.85, fadeIn: 0.04, fadeOut: 0.55, densRef: 3 * k, erode: 0.5, tile0: TILE.SPRAY, tiles: 1, roll: 0.4 },
-      // a thicker sheet straight up the stem as she rides over the hull
-      { ...base, count: 48, life: 2.6, delay: 0.35, radius: 1.5 * k, srcHeight: 0.4, dir: UP, cone: 0.45, speed: [4 * k, 9 * k], drag: 0.9,
-        size: 0.8 * k, sizeGrow: 2.0 * k, sizeTau: 0.8, sizeVar: 0.35, stretch: 1.6, alpha: 0.8, fadeIn: 0.04, fadeOut: 0.5, densRef: 3 * k, erode: 0.5, tile0: TILE.SPRAY, tiles: 1, roll: 0.3 },
+      // the stem strikes the conning tower: white water thrown up and out to both sides of the stem, low and fast
+      { ...base, count: 160, life: 3.4, delay: 0.5, radius: 3.5 * k, srcHeight: 0.6, dir: UP, cone: 1.3, coneMin: 0.5, speed: [3.5 * k, 10 * k], drag: 0.7,
+        size: 0.6 * k, sizeGrow: 2.4 * k, sizeTau: 0.9, sizeVar: 0.4, stretch: 1.8, alpha: 0.9, fadeIn: 0.04, fadeOut: 0.55, densRef: 3 * k, erode: 0.5, tile0: TILE.SPRAY, tiles: 1, roll: 0.4 },
+      // a thicker sheet straight up the stem as the forefoot rides up over the hull, and the burst of the hull rolling under
+      { ...base, count: 64, life: 2.8, delay: 0.45, radius: 1.8 * k, srcHeight: 0.4, dir: UP, cone: 0.4, speed: [4.5 * k, 8 * k], drag: 0.9,
+        size: 0.9 * k, sizeGrow: 2.2 * k, sizeTau: 0.8, sizeVar: 0.35, stretch: 1.6, alpha: 0.85, fadeIn: 0.04, fadeOut: 0.5, densRef: 3 * k, erode: 0.5, tile0: TILE.SPRAY, tiles: 1, roll: 0.3 },
+      // heavy drops falling back (dark against the sky, bright against the hull)
+      { ...base, count: 64, life: 2.2, delay: 0.6, radius: 2.5 * k, srcHeight: 1, dir: UP, cone: 1.1, coneMin: 0.2, speed: [4 * k, 11 * k], drag: 0.3,
+        size: 0.18 * k, sizeVar: 0.5, stretch: -0.04, alpha: 0.9, fadeIn: 0.02, fadeOut: 0.3, tile0: TILE.SPARK, tiles: 1, roll: 0, shadow: 0.2 },
+      // the boil: churned white water where the boat was forced under, welling up along the destroyer's side for seconds
+      { ...base, mode: MODE.PLUME, t0: T + 0.3, t1: T + 9, keys: [[T + 0.3, 1], [T + 3, 0.8], [T + 9, 0]], life: 2.6, octaves: 2, count: 48,
+        radius: 4.5 * k, srcHeight: 0.3, dir: UP, cone: 0.9, speed: [0.8, 2.6], gravity: 2.5, drag: 1.2, rise: 0.6, riseTau: 1, wind: 0.2,
+        size: 0.9 * k, sizeGrow: 1.6 * k, sizeTau: 1.2, sizeVar: 0.4, flat: 0.3, alpha: 0.7, fadeIn: 0.15, fadeOut: 0.6, densRef: 4 * k, erode: 0.5,
+        tile0: TILE.DUST, tiles: 1, roll: 0.3, shadow: 0.35 },
       // spray mist drifting off
       { ...base, t0: T + 0.6, count: 32, life: 9, delay: 1.5, radius: 5 * k, srcHeight: 2, dir: UP, cone: HALF_PI, coneMin: 1.0, speed: [0.5, 2], gravity: 0.4, drag: 0.8,
         rise: 2, riseTau: 5, wind: 1, windTau: 3, size: 2.5 * k, sizeGrow: 4 * k, sizeTau: 4, sizeVar: 0.3, alpha: 0.3, fadeIn: 0.8, fadeOut: 0.6, densRef: 6 * k, erode: 0.6,
         tile0: TILE.WISP, tiles: TILE.WISPS, shadow: 0.25 },
     ],
-    decals: [foamRing(T, imp.pos, 15 * k, 45, c.seed, { y: wy, tau: 2.2, patch: 0.55, alpha: 0.55 })],
+    decals: [foamRing(T, imp.pos, 15 * k, 45, c.seed, { y: wy, tau: 2.2, patch: 0.55, alpha: 0.6 }), foamRing(T + 0.5, imp.pos, 9 * k, 90, c.seed + 3, { y: wy, tau: 6, patch: 0.75, alpha: 0.5 })],
     light: null };
   },
 
@@ -373,9 +382,15 @@ function magazineArizona(imp, c) {
   });
   // 5. debris: hundreds of tons of ship.  Fragments leave fast and are stopped by the air within a few hundred metres, so each
   //    one draws a curved arc: a burning head, a glowing stretch behind it, then a thin trail that darkens and drifts
-  e.push(streamers(T, 36, 60 * s, 230 * s, { segs: 3, flight: 7.5, trailLife: 10, head: 1.2 * s, size: 0.5 * s, grow: 3.2 * s, growTau: 3.5, drag: 0.5, cone: 1.3, coneMin: 0.2, radius: 12 * s,
-    colA: mul3(COLOR.oilYoung, 0.5), colB: mul3(COLOR.oilYoung, 0.9), emis: [3.2, 0.7, 0.06], emisTau: 0.35, alpha: 0.8, floorY: 0, delay: 0.3, speedPow: 1.3, sortBias: 30 }));
-  e.push(chunks(T, 96, 30 * s, 170 * s, { size: 0.55 * s, life: 13, drag: 0.22, radius: 10 * s, floorY: 0, cone: 1.2 }));
+  //    (fs3: 36 thin dark trails all leaving the fireball's rim drew a regular 'hedgehog' of radial dashes; fewer, unequal ones whose
+  //    trails swell into soft smoke and fade, and the tumbling fragments below carry the debris)
+  e.push(streamers(T, 18, 50 * s, 220 * s, { segs: 3, flight: 7.5, trailLife: 6.5, head: 1.2 * s, size: 0.9 * s, grow: 6 * s, growTau: 2.2, drag: 0.5, cone: 1.3, coneMin: 0.25, radius: 12 * s,
+    colA: mul3(COLOR.oilYoung, 0.7), colB: COLOR.oilOld, emis: [3.2, 0.7, 0.06], emisTau: 0.35, alpha: 0.55, floorY: 0, delay: 0.6, speedPow: 1.6, sortBias: 30 }));
+  //    plating and fittings: a few fast pieces flung far, most of them heavy and slow - they tumble (the shader turns each one
+  //    edge-on and face-on), arc over and rain back down around the hull (drag stops them within seconds; then they fall at
+  //    15 - 25 m/s).  Short motion streaks only: long radial dashes all pointing away from the fireball read as a 'hedgehog'
+  e.push(chunks(T, 48, 40 * s, 150 * s, { size: 0.55 * s, life: 13, drag: 0.42, radius: 10 * s, floorY: 0, cone: 1.2, streak: 0.009 }));
+  e.push(chunks(T, 112, 10 * s, 55 * s, { size: 0.8 * s, life: 11, drag: 0.5, radius: 15 * s, floorY: 0, cone: 1.05, streak: 0.005 }));
   // 6. burning powder grains and embers raining down for a quarter of a minute
   e.push(sparks(T, 96, 25 * s, 130 * s, { life: 13, drag: 0.6, size: 0.36 * s, streak: 0.018, emis: [3.4, 0.8, 0.07], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
   e.push(sparks(T, 96, 60 * s, 200 * s, { life: 1.6, drag: 0.9, size: 0.42 * s, streak: 0.026, emis: [9, 3.6, 0.7], radius: 10 * s, floorY: 0, cone: 1.4 }));
@@ -426,8 +441,8 @@ function magazineShaw(imp, c) {
   // THE fan: burning fragments on arcs in every direction, each drawing a luminous trail that pales to smoke
   const trail = mix3(COLOR.structOld, COLOR.steam, 0.7);
   e.push(streamers(T, 72, 50 * s, 215 * s, { segs: 3, flight: 6.0, trailLife: 9, head: 2.0 * s, size: 0.85 * s, grow: 2.8 * s, growTau: 3.0, drag: 0.6, cone: 1.5, coneMin: 0.03, radius: 8 * s,
-    emis: [8, 4.4, 1.2], emisTau: 1.7, colA: trail, colB: trail, alpha: 0.9, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));
-  e.push(sparks(T, 128, 50 * s, 180 * s, { life: 2.4, drag: 0.8, size: 0.4 * s, streak: 0.026, radius: 8 * s, floorY: 0, cone: 1.5, emis: [13, 7, 1.8] }));
+    emis: [8, 4.4, 1.2], emisTau: 0.8, colA: trail, colB: trail, alpha: 0.9, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));   // fs3: the trails glow for under a second, then read as pale smoke (were laser-bright lines)
+  e.push(sparks(T, 80, 50 * s, 180 * s, { life: 2.4, drag: 0.8, size: 0.4 * s, streak: 0.016, radius: 8 * s, floorY: 0, cone: 1.5, emis: [13, 7, 1.8] }));
   e.push(sparks(T, 96, 20 * s, 95 * s, { life: 9, drag: 0.55, size: 0.36 * s, streak: 0.02, emis: [8, 2.8, 0.45], emisTau: 5, radius: 9 * s, floorY: 0, cone: 1.3, delay: 0.4 }));
   e.push(chunks(T, 64, 25 * s, 120 * s, { size: 0.55 * s, life: 9, drag: 0.2, radius: 8 * s, floorY: 0, cone: 1.3 }));
   // surface blast: spray torn off the water around the dock

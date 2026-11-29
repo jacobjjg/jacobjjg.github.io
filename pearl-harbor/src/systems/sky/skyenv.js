@@ -10,6 +10,9 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 const COS_AUREOLE = Math.cos(18 * DEG);
+const _wh = [0, 0, 0], _ex = [0, 0, 0];      // scratch (SkyState.overcast: no per-frame allocations)
+// footprint of the cover average around the camera: the centre and six points on a ring (weights 0.4 / 0.1 each)
+const RING = Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)]);
 
 // =====================================================================================================
 // LOOK - calibration and art direction (see README "Tunables")
@@ -104,6 +107,28 @@ export const LOOK = {
   // from altitude in a yellow-green cast; morning haze away from the sun is grey-white to bluish in photographs and to the eye.
   // The glow toward the sun (fogSunColor = fogColor + the model's excess toward the sun) keeps its warm colour.
   fogHazeTint: [0.88, 1.0, 1.15], fogHazeMix: 0.45,
+  // Round 4: light under a cloud deck (SkyState.overcast).  Everything above is the light of the film's typical "partly cloudy"
+  // morning (cover 0.25-0.35: blue sky overhead, sunlit cumulus all round).  Under a deck (the launch area 0.7 before sunrise,
+  // the Koolau bank at Kaneohe, the ocean north of Oahu) the sky overhead is cloud base: the diffuse light is greyer and, relative
+  // to the sun, larger (the cloud scatters the beam it takes out of the direct light into the diffuse; measured for broken
+  // cumulus 6/8 at a low sun: diffuse 0.3-0.4 of the beam's normal irradiance against 0.2-0.25 for 2/8).  The direct sun is
+  // already taken away where the cloud shadows fall (core phCloudShadow), so only the diffuse terms change here.
+  // weight w = (camera below the layer: 1 at the base .. 0 at the tops) x smoothstep(coverFrom, coverTo, cover around the camera)
+  overcast: {
+    coverFrom: 0.35, coverTo: 0.85,
+    // luminance of the overcast diffuse light relative to the partly-cloudy one, by sun elevation (deg): 1 in twilight and at
+    // night (no beam to scatter; the deck hides the bright part of the twilight sky about as much as its base adds), up to 1.35 by day
+    gainKeys: [[-4, 1.0], [2, 1.12], [10, 1.35], [90, 1.35]],
+    // colour of the light from the cloud base (linear RGB, normalised to luminance 1): grey-white by day (about 7000 K), still
+    // blue-grey in twilight and moonlight (the base is lit by the blue twilight / moonlit sky above it), blended by env.nightGrade
+    white: [0.93, 1.0, 1.10], whiteNight: [0.80, 1.0, 1.32],
+    // ground bounce: under the deck about half the ground is out of the sun
+    groundSun: 0.5,
+    // haze and visible sky toward grey: base fog colour (luminance kept), the sun's glow in the haze, the sky colours
+    fogMix: 0.6, glowCut: 0.55, skyMix: 0.7,
+    // footprint of the cover average (m): radius = clamp(1.2 x height below the base, min, max)
+    footprintMin: 600, footprintMax: 3000,
+  },
 };
 
 /** Illuminance of the moon relative to the full moon for an illuminated fraction k (Allen's phase law). */
@@ -142,7 +167,52 @@ export class SkyState {
     this.sunDiscFraction = 1; this.moonDiscFraction = 1;
     this.fogMatch = 1; this.glowIsMoon = false; this.skyKnee = LOOK.skyKneeDay;
     this.sunElevation = 0; this.moonElevation = 0;
+    // the light under a cloud deck (overcast(): the fields above modified by the overcast weight w; w = 0 gives them unchanged)
+    this.oc = { w: 0, gain: 1, ambientSky: [0, 0, 0], ambientGround: [0, 0, 0], fogColor: [0, 0, 0], fogSunColor: [0, 0, 0],
+      skyZenith: [0, 0, 0], skyHorizon: [0, 0, 0], zenith: [0, 0, 0] };
     this._calibrate();
+  }
+
+  /**
+   * The light under a cloud deck: this state's diffuse light, haze and sky colours with the overcast weight w (0..1, see
+   * LOOK.overcast and overcastWeight()) applied.  Pure function of the last update() and w; writes this.oc and returns it:
+   *   ambientSky    lerp(partly-cloudy ambient, grey-white overcast of gain x its luminance, w)
+   *   ambientGround the ground bounce of that light plus the sun on the part of the ground still in sunlight
+   *   fogColor / fogSunColor / skyZenith / skyHorizon  toward grey (luminance kept), the sun's glow in the haze reduced
+   *   zenith        radiance of the overcast sky at the zenith (CIE overcast: L = Lz (1 + 2 sin el) / 3, so that a level
+   *                 surface receives oc.ambientSky from a full deck: Lz = 9 E / 7 pi) - for the environment map and the sea
+   */
+  overcast(w, sunSin = 0, moonSin = 0) {
+    const O = LOOK.overcast, oc = this.oc;
+    w = clamp(+w || 0, 0, 1);
+    oc.w = w;
+    const night = this.nightGrade, g = keyed(O.gainKeys, this.sunElevation);
+    oc.gain = g;
+    const wh = _wh;
+    for (let c = 0; c < 3; c++) wh[c] = lerp(O.white[c], O.whiteNight[c], night);
+    const wl = lum(wh);
+    for (let c = 0; c < 3; c++) wh[c] /= wl;
+    const la = lum(this.ambientSky);
+    for (let c = 0; c < 3; c++) {
+      const ovc = wh[c] * la * g;
+      oc.ambientSky[c] = lerp(this.ambientSky[c], ovc, w);
+      oc.zenith[c] = ovc * 9 / (7 * Math.PI);
+    }
+    const sinS = Math.max(sunSin, 0), sinM = Math.max(moonSin, 0), sunK = 1 - O.groundSun * w;
+    for (let c = 0; c < 3; c++) oc.ambientGround[c] = LOOK.ambientGroundAlbedo[c] * (oc.ambientSky[c] + (this.sunColor[c] * sinS + this.moonColor[c] * sinM) * sunK);
+    const grey = (src, dst, k) => {
+      const l = lum(src);
+      for (let c = 0; c < 3; c++) dst[c] = lerp(src[c], wh[c] * l, k);
+    };
+    grey(this.fogColor, oc.fogColor, O.fogMix * w);
+    // the glow toward the sun: its excess over the base fog is cut (the air under the deck is mostly out of the sun) and greyed
+    const ex = _ex;
+    for (let c = 0; c < 3; c++) ex[c] = (this.fogSunColor[c] - this.fogColor[c]) * (1 - O.glowCut * w);
+    grey(ex, ex, O.fogMix * w);
+    for (let c = 0; c < 3; c++) oc.fogSunColor[c] = Math.max(0, oc.fogColor[c] + ex[c]);
+    grey(this.skyZenith, oc.skyZenith, O.skyMix * w);
+    grey(this.skyHorizon, oc.skyHorizon, O.skyMix * w);
+    return oc;
   }
 
   /**
@@ -419,6 +489,24 @@ export class SkyState {
     for (let c = 0; c < 3; c++) out[c] = lerp(out[c], lerp(this.fogColor[c], this.fogSunColor[c], lobe), w);
     return out;
   }
+}
+
+/**
+ * Overcast weight at a camera position (0 = the partly-cloudy light of the film, 1 = under a full deck): pure function of the
+ * camera position and of what the cloud map says there (sim time enters through `cover`, the map's lowland growth).
+ *   cover(x, z) -> cloud cover 0..1 at a place (clouds.coverAt with the time bound), base / top: the layer there (m)
+ * The cover is averaged over a footprint that grows with the height of the base above the camera (the cosine-weighted sky a
+ * level surface sees), so the weight changes smoothly when the camera crosses a cover boundary; above the base it falls
+ * linearly (smoothstep) to 0 at the tops - above the deck the sky overhead is clear.
+ */
+export function overcastWeight(cover, base, top, x, y, z) {
+  const O = LOOK.overcast;
+  const v = 1 - sstep(base, Math.max(top, base + 1), y);
+  if (v <= 0) return 0;
+  const r = clamp(1.2 * (base - y), O.footprintMin, O.footprintMax);
+  let c = 0.4 * cover(x, z);
+  for (const q of RING) c += 0.1 * cover(x + q[0] * r, z + q[1] * r);
+  return v * sstep(O.coverFrom, O.coverTo, c);
 }
 
 function keyed(keys, x) {

@@ -13,13 +13,37 @@ export const shapeOf = (w, h) => (w < 560 ? 'narrow' : h < 480 ? 'short' : 'wide
 export const isPortraitPhone = (w, h) => w < 560 && h > w * 1.2;
 
 /**
- * Height of the 2.39:1 letterbox bars the post system draws (CSS px) at letterbox amount 0..1.  On a portrait phone the bars
- * would be more than 16 % of the height each: the HUD then treats the frame as unboxed and uses the black above / below.
+ * The post system's matte (post/index.js, composite shader): picture ratio mix(0.8, 2.39, smoothstep(0.6, 1.2, aspect)) -
+ * 2.39:1 on every landscape screen, easing to 4:5 on portrait screens (a 390 x 844 phone gets a 488 px picture with 178 px
+ * of black above and below).  Keep the two formulas identical.
+ */
+export function matteRatio(w, h) {
+  const t = clamp((w / Math.max(1, h) - 0.6) / 0.6, 0, 1);
+  return 0.8 + (2.39 - 0.8) * t * t * (3 - 2 * t);
+}
+/** Height (CSS px, unrounded) of each bar post draws at letterbox amount 0..1. */
+export function matteBarPx(w, h, amount = 1) {
+  return Math.max(0, (h - w / matteRatio(w, h)) / 2) * clamp(amount, 0, 1);
+}
+/**
+ * Does the film furniture (subtitles, lower third, clock) go INTO the black bars instead of inside the picture above them?
+ * Yes on every screen narrower than 1.2:1 (portrait phones and tablets: the matte eases toward 4:5 and leaves tall bars) and
+ * wherever the full bars are more than 16 % of the height (4:3, 5:4, 16:10 - as before).  16:9 and wider: no.
+ */
+export function furnitureInBars(w, h) {
+  return w / Math.max(1, h) < 1.2 || matteBarPx(w, h, 1) > h * 0.16;
+}
+/**
+ * Height of the letterbox bar the HUD lays its furniture out against (CSS px) at letterbox amount 0..1: the post matte's bar
+ * (same formula, matteBarPx) where the furniture sits inside the picture just above / below the bars, 0 where it goes into
+ * the bars themselves (furnitureInBars: the clock then sits at the top of the screen and filmLayout centres the subtitle band
+ * and the lower third in the bottom bar).
  */
 export function letterboxPx(w, h, amount = 1) {
-  const lbx = Math.round(Math.max(0, (h - w / 2.39) / 2) * clamp(amount, 0, 1));
-  return lbx > h * 0.16 ? 0 : lbx;
+  return furnitureInBars(w, h) ? 0 : Math.round(matteBarPx(w, h, amount));
 }
+/** Height (px) of the lower third (.ph-lower: serif line 1.55 em / 1.35 em on a narrow screen at line-height 1.2, then the 0.78 em small-caps line). */
+export const lowerThirdPx = (w, h) => uiEm(w, h) * ((shapeOf(w, h) === 'narrow' ? 1.35 : 1.55) * 1.2 + 0.78 * (0.4 + 1.4));
 
 /** Subtitle type: { font (px, never below 15), lineH, bandH (two lines + plate padding), maxWidth, chars (budget of one two-line chunk) }. */
 export function subtitleBudget(w, h) {
@@ -35,12 +59,16 @@ export function subtitleBudget(w, h) {
 /**
  * Vertical layout of the film furniture, all in CSS px measured from the bottom edge unless noted.
  * opts: { lbx (letterbox bar px), barPx (measured height of the transport bar box, 0 when hidden), narr (subtitles showing) }
- * -> { em, shape, subsBase (resting bottom of the subtitle band), subsBottom (now), lift (px the band is raised by the bar),
+ * -> { em, shape, inBars (furniture in the black bars, see furnitureInBars), subsBase (resting bottom of the subtitle band), subsBottom (now), lift (px the band is raised by the bar),
  *      bandH, bandTop, lowerBottom, reserved (px at the bottom a title card must stay clear of), room (px a card may use) }
  */
 export function filmLayout(w, h, opts = {}) {
   const em = uiEm(w, h), shape = shapeOf(w, h), lbx = opts.lbx || 0, sub = subtitleBudget(w, h);
-  const subsBase = shape === 'short' ? Math.max(1.1 * em, lbx + 0.6 * em) : Math.max(0.055 * h, 2 * em, lbx + 0.9 * em);
+  // furniture in the bars (portrait, 4:3 ...): the subtitle band and the lower third above it are centred in the full bottom
+  // bar (its height at letterbox 1, so nothing moves while the bars ease in); never closer than 0.6 em to the screen edge
+  const inBars = furnitureInBars(w, h);
+  const subsBase = inBars ? Math.max(0.6 * em, (matteBarPx(w, h, 1) - (sub.bandH + 0.9 * em + lowerThirdPx(w, h))) / 2)
+    : shape === 'short' ? Math.max(1.1 * em, lbx + 0.6 * em) : Math.max(0.055 * h, 2 * em, lbx + 0.9 * em);
   // the bar box starts with a transparent gradient (its padding-top): subtitles sit just above the scrubber row
   const barSolid = opts.barPx > 0 ? Math.max(0, opts.barPx - (shape === 'short' ? 1.5 : 2.4) * em) : 0;
   const subsBottom = Math.max(subsBase, barSolid + 0.35 * em);
@@ -48,7 +76,7 @@ export function filmLayout(w, h, opts = {}) {
   const lowerBottom = bandTop + 0.9 * em;
   const reserved = Math.max(lbx, opts.narr ? bandTop + 0.5 * em : 0, barSolid);
   const room = h - lbx - reserved - 1.2 * em;
-  return { em, shape, subsBase, subsBottom, lift: subsBottom - subsBase, bandH: sub.bandH, bandTop, lowerBottom, reserved, room };
+  return { em, shape, inBars, subsBase, subsBottom, lift: subsBottom - subsBase, bandH: sub.bandH, bandTop, lowerBottom, reserved, room };
 }
 
 /** Estimated height (px) of a title card: kicker, title line(s), rule, sub text.  dense: the compact variant (.ph-title-dense). */

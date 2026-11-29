@@ -39,6 +39,7 @@ const ocean = {
     bedTint: OPTICS.bedTint,
     debugView: 0,          // 1 exposure map, 2 depth/foam/oil, 3 normals, 4 roughness/Hs
     cloudMirror: 1.0,      // the cloud layer in the mirror of the sea (0 = clear sky only)
+    overcastMirror: 1.0,   // round 4: how far the mirrored clear sky gives way to the grey overcast sky under a deck (x env.overcast)
     bodyMottle: 1.0,       // patchiness of the water body colour (silt plumes in the harbor, mottling of the open sea); 0 = flat tint
     cloudMirrorMax: OPTICS.cloudMirror.max, cloudMirrorLit: OPTICS.cloudMirror.lit, cloudMirrorBase: OPTICS.cloudMirror.base, cloudMirrorSky: OPTICS.cloudMirror.sky, cloudMirrorDepth: OPTICS.cloudMirror.depth,
   },
@@ -135,6 +136,7 @@ const ocean = {
       uOcBodyShoal: { value: new THREE.Vector4(...OPTICS.bodyShoal, 1 / OPTICS.shoalDepth) },
       uOcCloud: { value: new THREE.Vector4(0, OPTICS.cloudMirror.lit, OPTICS.cloudMirror.base, OPTICS.cloudMirror.sky) },
       uOcKey: { value: new THREE.Vector4(1, 0, 0, 0) },
+      uOcOvercast: { value: new THREE.Vector4(0, 0, 0, 0) },
       uOcExtClear: { value: v3(OPTICS.extClear) },
       uOcExtTurbid: { value: v3(OPTICS.extTurbid) },
       uOcBedAlbedo: { value: v3(OPTICS.bedAlbedo) },
@@ -300,6 +302,10 @@ const ocean = {
     O.uOcKey.value.x = skySys && skySys.keyIsMoon ? 0 : 1;
     O.uOcKey.value.y = P.bodyMottle;
     O.uOcKey.value.z = P.cloudMirrorMax;
+    // under a cloud deck the sky in the mirror is the overcast's (sky system: env.overcast, env.overcastZenith; round 4)
+    const ovw = Number.isFinite(app.env.overcast) && app.env.overcastZenith ? app.env.overcast * P.overcastMirror : 0;
+    if (ovw > 0) O.uOcOvercast.value.set(app.env.overcastZenith.r, app.env.overcastZenith.g, app.env.overcastZenith.b, ovw);
+    else O.uOcOvercast.value.w = 0;
     O.uOcTune.value.set(P.skyGain, P.glitterGain, P.glitterClamp, P.debugView);
     O.uOcOptics.value.y = P.bedTint;
   },

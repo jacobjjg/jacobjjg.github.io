@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END, GLSL_LIGHTING } from '../../core/atmosphere.js';
 import { GLSL_SMOKE_SHADOW, smokeShadowUniforms } from './smokeshadow.js';
+import { GLSL_NOISE } from '../../core/noise.js';
 
 export const ROW_W = 24;        // texels per emitter row
 export const BLOCK = 16;        // particles per block
@@ -82,6 +83,7 @@ varying vec3 vCol;
 varying vec4 vEmis;   // rgb emissive (or flame tint), w heat
 varying vec3 vLit;    // shade, erode, floor fade coordinate
 varying vec3 vGlow;
+varying vec3 vFl;    // flame: per-particle phase, life fraction, tumble (debris)
 #define EF(i) texelFetch(uEmitTex, ivec2(i, row), 0)
 
 uvec3 pcg3d(uvec3 v) {
@@ -152,7 +154,7 @@ vec3 coneDir(vec3 d, float c0, float c1, vec2 r) {
 
 void main() {
   vUv = position.xy;
-  vTile = vec4(0.0); vRot = vec4(1.0, 0.0, 0.0, 0.0); vCol = vec3(0.0); vEmis = vec4(0.0); vLit = vec3(1.0, 0.0, 1.0); vGlow = vec3(0.0);
+  vTile = vec4(0.0); vRot = vec4(1.0, 0.0, 0.0, 0.0); vCol = vec3(0.0); vEmis = vec4(0.0); vLit = vec3(1.0, 0.0, 1.0); vGlow = vec3(0.0); vFl = vec3(0.0, 0.0, 1.0);
   vec4 mvPosition = vec4(0.0, 0.0, -1.0, 1.0);
   gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   ${VERT_END}
@@ -286,6 +288,10 @@ void main() {
   float rollDir = rC.z < 0.5 ? -1.0 : 1.0;
   float tr = 2.5 + 0.12 * ePos.w;
   float ang = 6.2831853 * rC.z + rollDir * (eTex.z * tr * (1.0 - exp(-age / tr)) + 0.012 * age);
+  // debris fragments tumble end over end at a steady rate (plates turn edge-on and face-on), they do not settle like smoke
+  bool frag = eTex.x > 13.5 && eTex.x < 14.5 && !head;
+  float tumble = 1.0;
+  if (frag) { float spin = (5.0 + 13.0 * rD.x) * rollDir; ang = 6.2831853 * rC.z + spin * age; tumble = abs(cos(0.73 * spin * age + 6.2831853 * rB.y)); }
   vec2 cs = vec2(cos(ang), sin(ang));
   vec2 ext = vec2(sz);
   if (eSize.w != 0.0) {
@@ -331,6 +337,7 @@ void main() {
     float halfLen = 1.05 * sv2 * trailDt;
     if (halfLen > 0.6 * sz && sv2 > 1e-3) { vec2 ax = vv.xy / sv2; cs = vec2(ax.y, -ax.x); ext.y = max(sz, halfLen); }
   }
+  if (frag) ext.x *= 0.22 + 0.78 * tumble;
   vec2 c = position.xy * ext;
   vec2 q = vec2(cs.x * c.x - cs.y * c.y, cs.y * c.x + cs.x * c.y);
   mvPosition.xy += q;
@@ -355,11 +362,14 @@ void main() {
   vLit.z = (worldY - gFloor) / clamp(0.45 * sz, 0.4, 5.0);
   vec3 dS = P - anchor;
   vGlow = eGlow.rgb * Inow / (1.0 + dot(dS, dS) / (eGlow.a * eGlow.a));
+  vFl = vec3(rE.y * 61.0 + rC.x * 7.0, lifeF, 0.55 + 0.45 * tumble);
 }`;
 
 const FRAG = /* glsl */`
 ${FRAG_PARS}
 ${GLSL_LIGHTING}
+${GLSL_NOISE}
+uniform float uTime;
 ${GLSL_SMOKE_SHADOW}
 uniform sampler2D uAtlas;
 varying vec2 vUv;
@@ -369,19 +379,35 @@ varying vec3 vCol;
 varying vec4 vEmis;
 varying vec3 vLit;
 varying vec3 vGlow;
+varying vec3 vFl;    // flame: per-particle phase, life fraction, tumble (debris)
 
 // black-body-ish ramp of a hydrocarbon flame, scene-referred (sunlit white is about 1)
 vec3 flameRamp(float h) {
   vec3 c = vec3(0.42, 0.03, 0.0) * smoothstep(0.0, 0.22, h);
   c = mix(c, vec3(1.45, 0.25, 0.02), smoothstep(0.14, 0.48, h));
   c = mix(c, vec3(2.5, 0.78, 0.07), smoothstep(0.40, 0.80, h));
-  c = mix(c, vec3(3.3, 1.75, 0.42), smoothstep(0.76, 1.0, h));
+  c = mix(c, vec3(3.3, 1.75, 0.42), smoothstep(0.76, 0.94, h));
+  c = mix(c, vec3(3.9, 2.85, 1.35), smoothstep(0.92, 1.06, h));   // the white-yellow core at the root of a tongue
   return c;
 }
 
 void main() {
   ${FRAG_BEGIN}
-  vec2 tuv = vUv * 0.5 + 0.5;
+  vec2 suv = vUv;
+  float tip = 0.0, fn = 0.5, fl = 1.0;
+  if (vTile.w > 0.5) {
+    // a living flame (stateless: uTime is the director's ambient clock, vFl.x a per-particle phase): turbulence flows up through
+    // the tongue faster than the sprite rises, tearing its upper half into licks; the root stays put and the tip whips about
+    tip = clamp(vUv.y * 0.5 + 0.5, 0.0, 1.0);
+    float ft = uTime * 2.3 + vFl.x;
+    vec2 q = vec2(vUv.x * 1.25 + vFl.x * 0.37, vUv.y * 0.85 - ft);
+    float w1 = phNoise2(q * 2.1), w2 = phNoise2(q * 2.1 + vec2(5.2, 1.3));
+    fn = phNoise2(vec2(vUv.x * 4.6, vUv.y * 2.8 - ft * 1.7) + vFl.x * 1.3);
+    float amp = 0.08 + 0.55 * tip * tip;
+    suv = vec2(vUv.x * (0.85 + 0.3 * fract(vFl.x * 0.13)) + (w1 - 0.5 + 0.6 * (fn - 0.5)) * amp, vUv.y + (w2 - 0.5) * 0.45 * amp);
+    fl = 0.84 + 0.32 * phNoise2(vec2(uTime * 9.0 + vFl.x * 3.0, vFl.x));     // each tongue flickers on its own
+  }
+  vec2 tuv = suv * 0.5 + 0.5;
   tuv.x = mix(tuv.x, 1.0 - tuv.x, vTile.z);
   vec4 tx = texture2D(uAtlas, (vTile.xy + clamp(tuv, 0.003, 0.997)) * 0.25);
   float ff = clamp(vLit.z, 0.0, 1.0);
@@ -394,9 +420,17 @@ void main() {
   vec3 col;
   float addv = vRot.w;
   if (vTile.w > 0.5) {
-    float heat = clamp(tx.b * vEmis.w * 1.3 + (vEmis.w - 0.6) * 0.55, 0.0, 1.0);
-    col = flameRamp(heat) * vEmis.rgb;
-    a *= smoothstep(0.02, 0.30, heat);                    // the cool fringe of a flame is invisible (soot belongs to the smoke emitters)
+    // heat: the tongue's own pattern, cooler toward the tip and torn by the turbulence; the tips burn dark orange-red and
+    // shed soot (opaque, not additive), the root is a white-yellow core
+    float heat = clamp(tx.b * vEmis.w * 1.25 + (vEmis.w - 0.6) * 0.5, 0.0, 1.0);
+    heat = heat * mix(1.18, 0.42, pow(tip, 1.2)) + 0.28 * (fn - 0.5) * (0.3 + tip);
+    heat = clamp(heat * (0.9 + 0.2 * fl), 0.0, 1.08);
+    col = flameRamp(heat) * vEmis.rgb * fl;
+    float soot = (1.0 - smoothstep(0.1, 0.36, heat)) * smoothstep(0.3, 0.85, tip) * smoothstep(0.05, 0.3, tx.a);
+    vec3 sootCol = vec3(0.022, 0.019, 0.017) * (0.5 * (uAmbientSky + uAmbientGround) + vGlow * 0.5) + flameRamp(heat) * 0.06;
+    col = mix(col, sootCol, soot);
+    a *= max(smoothstep(0.03, 0.26, heat), soot * 0.75 * (1.0 - 0.6 * vFl.y));
+    addv *= 1.0 - soot;
   } else {
     vec2 nt = tx.rg * 2.0 - 1.0;
     nt.x *= 1.0 - 2.0 * vTile.z;
@@ -426,6 +460,7 @@ void main() {
     float hotness = clamp(max(vEmis.r, vEmis.g) * 0.3, 0.0, 1.0);
     float hw = mix(0.05 + 0.95 * tx.b * tx.b, 0.30 + 0.70 * tx.b, hotness);
     col += vEmis.rgb * hw * vec3(1.0, 0.40 + 0.85 * hw, 0.20 + 1.6 * hw * hw);   // lumps cool to deep red first, crevices stay yellow-orange
+    col *= vFl.z;                                         // a tumbling fragment catches the light face-on, darkens edge-on (1 for smoke)
   }
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}

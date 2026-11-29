@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import * as geo from '../../core/geo.js';
 import { SkyModel, ATMOS } from './skymodel.js';
-import { SkyState, LOOK } from './skyenv.js';
+import { SkyState, LOOK, overcastWeight } from './skyenv.js';
+import { WEATHER, mirror, grownCover, cloudTop } from './clouds_weather.js';
 import { GLSL_SKY, skyUniforms, getSkyUniforms, LUT_W, LUT_H } from './skylib.js';
 import { SkyDome, SkyLut } from './dome.js';
 import { SkyEnvMap } from './envmap.js';
@@ -129,18 +130,26 @@ const sky = {
       this._key = { s: env.sunDir.y, m: env.moonDir.y, i: env.moonIllumination, a: alt, st: sunTer, mt: moonTer, fd: L.fogDensity };
     }
 
+    // 1b. the light under a cloud deck (round 4): overcast weight from the cloud map around the camera (0 without clouds)
+    const oc = st.overcast(this._overcastWeight(app), env.sunDir.y, env.moonDir.y);
+
     // 2. app.env
     env.sunColor.setRGB(st.sunColor[0], st.sunColor[1], st.sunColor[2]);
     env.moonColor.setRGB(st.moonColor[0], st.moonColor[1], st.moonColor[2]);
-    env.ambientSky.setRGB(st.ambientSky[0], st.ambientSky[1], st.ambientSky[2]);
-    env.ambientGround.setRGB(st.ambientGround[0], st.ambientGround[1], st.ambientGround[2]);
+    env.ambientSky.setRGB(oc.ambientSky[0], oc.ambientSky[1], oc.ambientSky[2]);
+    env.ambientGround.setRGB(oc.ambientGround[0], oc.ambientGround[1], oc.ambientGround[2]);
+    // additive (round 4): the overcast weight, the light of the open (partly cloudy) sky it replaces - what the cloud tops
+    // receive whatever the camera is under - and the zenith radiance of the overcast (CIE overcast sky, see SkyState.overcast)
+    env.overcast = oc.w;
+    (env.ambientSkyOpen || (env.ambientSkyOpen = new THREE.Color())).setRGB(st.ambientSky[0], st.ambientSky[1], st.ambientSky[2]);
+    (env.overcastZenith || (env.overcastZenith = new THREE.Color())).setRGB(oc.zenith[0], oc.zenith[1], oc.zenith[2]);
     // the two parts of ambientSky (additive fields): the clear-sky model's own light and the light of the morning's cloud
     (env.ambientSkyClear || (env.ambientSkyClear = new THREE.Color())).setRGB(st.ambientSkyClear[0], st.ambientSkyClear[1], st.ambientSkyClear[2]);
     (env.cloudLight || (env.cloudLight = new THREE.Color())).setRGB(st.cloudLight[0], st.cloudLight[1], st.cloudLight[2]);
-    env.skyZenith.setRGB(st.skyZenith[0], st.skyZenith[1], st.skyZenith[2]);
-    env.skyHorizon.setRGB(st.skyHorizon[0], st.skyHorizon[1], st.skyHorizon[2]);
-    env.fogColor.setRGB(st.fogColor[0], st.fogColor[1], st.fogColor[2]);
-    env.fogSunColor.setRGB(st.fogSunColor[0], st.fogSunColor[1], st.fogSunColor[2]);
+    env.skyZenith.setRGB(oc.skyZenith[0], oc.skyZenith[1], oc.skyZenith[2]);
+    env.skyHorizon.setRGB(oc.skyHorizon[0], oc.skyHorizon[1], oc.skyHorizon[2]);
+    env.fogColor.setRGB(oc.fogColor[0], oc.fogColor[1], oc.fogColor[2]);
+    env.fogSunColor.setRGB(oc.fogSunColor[0], oc.fogSunColor[1], oc.fogSunColor[2]);
     env.fogDensity = st.fogDensity;
     env.fogHeightFalloff = st.fogHeightFalloff;
     env.fogSunPower = st.fogSunPower;
@@ -205,6 +214,22 @@ const sky = {
 
     // 7. environment map
     this._updateEnvMap(app, moved);
+  },
+
+  // ---- the light under a cloud deck --------------------------------------------------------------------
+  /**
+   * Overcast weight at the camera (skyenv.js overcastWeight): the clouds system's weather map (cover with the lowland growth
+   * of this sim time, base, tops) read without allocating; 0 when there are no clouds or the world is not shown.
+   */
+  _overcastWeight(app) {
+    const clouds = app.getSystem ? app.getSystem('clouds') : null;
+    const wm = clouds && !clouds.failed && clouds.enabled !== false ? clouds.weather : null;
+    if (!wm || !wm.cover || !wm.base || app.worldVisible === false) { this._ocCover = 0; return 0; }
+    this._ocMap = wm; this._ocGrow = clouds.growAt(app.time.sim);
+    const cover = this._coverFn || (this._coverFn = (x, z) => grownCover(mapBilinear(this._ocMap, this._ocMap.cover, x, z), this._ocGrow));
+    const p = app.camera.position, c0 = cover(p.x, p.z);
+    this._ocCover = c0;
+    return overcastWeight(cover, mapBilinear(wm, wm.base, p.x, p.z), cloudTop(c0), p.x, p.y, p.z);
   },
 
   // ---- shadows -----------------------------------------------------------------------------------------
@@ -294,12 +319,14 @@ const sky = {
   _updateEnvMap(app, moved) {
     const em = this.envMap, env = app.env, st = this.state, scene = app.scene;
     if (!em) { if (scene.environment && scene.environment.name === 'sky.env') scene.environment = null; return; }
-    const snapshot = () => ({ sun: env.sunDir.clone(), moon: env.moonDir.clone(), amb: Math.max(lum3(st.ambientSky), 1e-9), alt: st.altitudeKm, sunOn: st.sunLutScale[1] > 0, moonOn: st.moonLutScale[1] > 0 });
+    const oc = st.oc;
+    const snapshot = () => ({ sun: env.sunDir.clone(), moon: env.moonDir.clone(), amb: Math.max(lum3(oc.ambientSky), 1e-9), alt: st.altitudeKm, sunOn: st.sunLutScale[1] > 0, moonOn: st.moonLutScale[1] > 0, w: oc.w });
     const prime = () => {
-      const g = st.ambientGround;
+      const g = oc.ambientGround;
       em.uniforms.uEnvGround.value.set(g[0] / Math.PI, g[1] / Math.PI, g[2] / Math.PI, clamp(st.altitudeKm * 1000, 30, 4000));
       em.uniforms.uEnvFog.value = st.fogDensity;
       em.uniforms.uEnvCloud.value.set(st.cloudLight[0] / 1.44, st.cloudLight[1] / 1.44, st.cloudLight[2] / 1.44);
+      em.uniforms.uEnvOvercast.value.set(oc.zenith[0], oc.zenith[1], oc.zenith[2], oc.w);
     };
     const f = this._envFront;
     if (app.time.jumped || !f) {
@@ -311,7 +338,8 @@ const sky = {
         const stale = (f.sunOn && f.sun.dot(env.sunDir) < 0.999962)            // 0.5 deg
           || (f.moonOn && f.moon.dot(env.moonDir) < 0.999962)
           || Math.abs(Math.log(st.altitudeKm / f.alt)) > 0.3 && Math.abs(st.altitudeKm - f.alt) > 0.3
-          || Math.abs(Math.log2(Math.max(lum3(st.ambientSky), 1e-9) / f.amb)) > 0.22
+          || Math.abs(Math.log2(Math.max(lum3(oc.ambientSky), 1e-9) / f.amb)) > 0.22
+          || Math.abs(oc.w - (f.w || 0)) > 0.04
           || f.sunOn !== (st.sunLutScale[1] > 0) || f.moonOn !== (st.moonLutScale[1] > 0);
         if (stale) { prime(); this._envPending = snapshot(); em.begin(); }
       }
@@ -319,7 +347,7 @@ const sky = {
     }
     scene.environment = em.texture;
     // between regenerations the map follows the changing light level exactly (only its colour lags a little)
-    scene.environmentIntensity = clamp(Math.max(lum3(st.ambientSky), 1e-9) / this._envFront.amb, 0.25, 4);
+    scene.environmentIntensity = clamp(Math.max(lum3(oc.ambientSky), 1e-9) / this._envFront.amb, 0.25, 4);
   },
 
   // ---- public helpers ----------------------------------------------------------------------------------
@@ -340,14 +368,15 @@ const sky = {
     const key = this.keyIsMoon ? st.moonColor : st.sunColor, kl = Math.max(lum3(key), 1e-12);
     return {
       // diffuse light on a horizontal surface relative to the key light's normal irradiance, and its blue / red ratio
-      ambientRatio: +(lum3(st.ambientSky) / kl).toFixed(3), ambientBR: +(st.ambientSky[2] / Math.max(st.ambientSky[0], 1e-12)).toFixed(2),
+      ambientRatio: +(lum3(st.oc.ambientSky) / kl).toFixed(3), ambientBR: +(st.oc.ambientSky[2] / Math.max(st.oc.ambientSky[0], 1e-12)).toFixed(2),
       ambientClearRatio: +(lum3(st.ambientSkyClear) / kl).toFixed(3), ambientClearBR: +(st.ambientSkyClear[2] / Math.max(st.ambientSkyClear[0], 1e-12)).toFixed(2),
       ambientSkyClear: r(st.ambientSkyClear), cloudLight: r(st.cloudLight), shadowLift: +(this.app.env.shadowLift || 0).toFixed(3),
       sunElevation: +st.sunElevation.toFixed(2), moonElevation: +st.moonElevation.toFixed(2), keyIsMoon: !!this.keyIsMoon,
       preExposure: +st.preExposure.toPrecision(4), exposure: +st.exposure.toFixed(3), K: +st.K.toFixed(3),
-      sunColor: r(st.sunColor), moonColor: r(st.moonColor), ambientSky: r(st.ambientSky), ambientGround: r(st.ambientGround),
-      skyZenith: r(st.skyZenith), skyHorizon: r(st.skyHorizon), fogColor: r(st.fogColor), fogSunColor: r(st.fogSunColor),
+      sunColor: r(st.sunColor), moonColor: r(st.moonColor), ambientSky: r(st.oc.ambientSky), ambientGround: r(st.oc.ambientGround),
+      skyZenith: r(st.oc.skyZenith), skyHorizon: r(st.oc.skyHorizon), fogColor: r(st.oc.fogColor), fogSunColor: r(st.oc.fogSunColor),
       fogDensity: st.fogDensity, fogSunPower: +st.fogSunPower.toFixed(2), fogMatch: +st.fogMatch.toFixed(2),
+      overcast: { w: +st.oc.w.toFixed(3), gain: +st.oc.gain.toFixed(3), cover: +(this._ocCover || 0).toFixed(3), ambientSkyOpen: r(st.ambientSky), ambientSky: r(st.oc.ambientSky), zenith: r(st.oc.zenith) },
       shadow: { radius: this.shadow.radius, texel: +this.shadow.texel.toFixed(3), center: this.shadow.center.toArray().map((x) => +x.toFixed(1)), override: !!this.shadow.override },
       env: this.envMap ? { size: this.envMap.size, generation: this.envMap.generation, busy: this.envMap.busy, intensity: +this.app.scene.environmentIntensity.toFixed(3), draws: this.envMap.drawCalls } : null,
       lutRenders: this.lut.renders, stars: this.dome.stars.length, brightStars: BRIGHT.length, planets: PLANETS.length,
@@ -365,6 +394,14 @@ const sky = {
     if (app.envProvider === this) app.envProvider = null;
   },
 };
+
+/** Bilinear read of one channel of the clouds' weather map (clouds_weather.js layout, mirrored beyond the edges); no allocation. */
+function mapBilinear(wm, f, x, z) {
+  const N = wm.size;
+  const fx = clamp(mirror((x - WEATHER.x0) / WEATHER.span) * N - 0.5, 0, N - 1.001), fz = clamp(mirror((z - WEATHER.z0) / WEATHER.span) * N - 0.5, 0, N - 1.001);
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * N + i;
+  return (f[o] * (1 - u) + f[o + 1] * u) * (1 - v) + (f[o + N] * (1 - u) + f[o + N + 1] * u) * v;
+}
 
 /**
  * What the sky takes from research/environment.json:

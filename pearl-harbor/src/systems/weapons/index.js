@@ -112,7 +112,15 @@ const system = {
     _anchor.set(Math.round(cam.x / 1024) * 1024, Math.round(cam.y / 1024) * 1024, Math.round(cam.z / 1024) * 1024);
     const cullKey = `${_anchor.x},${_anchor.y},${_anchor.z}`;
     const moved = cullKey !== this._cullKey;
-    if (moved) { this._cullKey = cullKey; this._chunks.clear(); this._job = null; }
+    if (moved) {
+      this._cullKey = cullKey; this._chunks.clear(); this._job = null;
+      // a documentary cut to the camera the look-ahead prepared: take over the tracer chunks it generated for that camera
+      // (same records as the synchronous path; generated from the next shot's first-frame camera, so only a site at the very
+      // edge of tracerRange can differ, and only if the cut frame's camera is not the prepared one - checked to 25 m)
+      const P = this._pfTr;
+      if (P && P.key === cullKey && P.cam.distanceToSquared(cam) < 625) for (const [cc, ch] of P.chunks) this._chunks.set(cc, ch);
+      this.stats.adopted = P && P.key === cullKey ? P.chunks.size : 0;
+    }
     const dirty = this._dirty || moved;
     this._dirty = false;
 
@@ -258,22 +266,43 @@ const system = {
    * cut does not pay for them.  Pure memoisation: the bursts are the same whenever they are computed.
    */
   _lookAhead(app) {
-    const dir = app.getSystem && app.getSystem('director'), ds = dir && dir.state;
-    if (!ds || ds.mode !== 'doc' || !dir.shots || !this.sites.length) return;
-    const nx = dir.shots[ds.shotIndex + 1];
-    if (!nx || !nx.sim || !Number.isFinite(nx.sim.t0) || nx.start - ds.t > this.tuning.lookAhead || nx.start - ds.t < 0) return;
-    let J = this._la;
-    if (!J || J.id !== nx.id) {
-      const ts = nx.sim.t0;
-      J = this._la = { id: nx.id, w: Math.floor((ts - L.FLAK_LIFE - 16) / L.WIN), w1: Math.floor((ts + L.WIN + 0.5) / L.WIN), i: 0 };
+    // the next shot: the core's app.prefetch (its first sim time and camera) where it exists, else the director's shot list
+    // (sim time only: the tracer chunks need the camera, so without app.prefetch only the flak windows are prepared)
+    const pf = app.prefetch, TU = this.tuning;
+    let id, ts, inS, camP = null, scale = 1;
+    if (pf && pf.active) { id = `${pf.shot}:${pf.seq}`; ts = pf.t; inS = pf.inSeconds; camP = pf.camPos; scale = pf.scale; }
+    else {
+      const dir = app.getSystem && app.getSystem('director'), ds = dir && dir.state;
+      if (!ds || ds.mode !== 'doc' || !dir.shots) return;
+      const nx = dir.shots[ds.shotIndex + 1];
+      if (!nx || !nx.sim || !Number.isFinite(nx.sim.t0)) return;
+      id = nx.id; ts = nx.sim.t0; inS = nx.start - ds.t;
     }
-    let n = this.tuning.lookAheadSites;
+    if (!this.sites.length || !Number.isFinite(ts) || !(inS <= TU.lookAhead) || inS < 0) return;
+    if (app.time.jumped) return;                    // never on a cut frame
+    let J = this._la;
+    if (!J || J.id !== id) J = this._la = { id, w: Math.floor((ts - L.FLAK_LIFE - 16) / L.WIN), w1: Math.floor((ts + L.WIN + 0.5) / L.WIN), i: 0 };
+    let n = TU.lookAheadSites;
     while (n > 0 && J.w <= J.w1) {
       if (J.i >= this.sites.length) { J.i = 0; J.w++; continue; }
       const S = this.sites[J.i++];
       if (!S.gun.heavy || J.w * L.WIN + L.WIN < S.tOn || J.w * L.WIN > S.tOff) continue;
       L.flakWindow(this.ctx, S, J.w); n--; this.stats.lookAhead++;
     }
+    // ... then the tracer chunks the next shot's first frame draws (c - tracerChunksBack .. c + 1), for its camera, a slice of
+    // the sites per frame (as the pre-warm does); adopted on the cut frame when the camera lands in the same 1 km cell
+    if (!camP || Math.abs(scale) > TU.maxTimeScale || n <= 0 && J.w <= J.w1) return;
+    let P = this._pfTr;
+    if (!P || P.id !== id) {
+      const a = (v) => Math.round(v / 1024) * 1024, c0 = Math.floor(ts / L.CHUNK);
+      P = this._pfTr = { id, key: `${a(camP.x)},${a(camP.y)},${a(camP.z)}`, cam: camP.clone(), chunks: new Map(), cc: c0 - TU.tracerChunksBack, c1: c0 + 1, job: null };
+    }
+    if (P.cc > P.c1) return;
+    const cull = this.ctx.cull; cull.x = P.cam.x; cull.y = P.cam.y; cull.z = P.cam.z; cull.r2 = TU.tracerRange * TU.tracerRange;
+    const per = Math.ceil(this.sites.length / TU.prewarmFrames);
+    const job = P.job || (P.job = { cc: P.cc, ch: [], i: 0 });
+    if (this._chunkStep(job, P.cam, per)) { P.chunks.set(job.cc, job.ch); P.cc++; P.job = null; }
+    this.stats.lookAheadChunks = P.chunks.size;
   },
 
   /** Generate up to `nSites` more AA sites of a tracer-chunk job { cc, ch, i }; the aircraft, shells and extra rounds follow the last site.  True when complete. */

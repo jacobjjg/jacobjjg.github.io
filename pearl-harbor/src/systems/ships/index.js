@@ -23,11 +23,13 @@ import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END_NOFOG } from '../.
 
 const COLOURS = T('08:00');           // morning colours: ensign and jack hoisted
 const BLACKOUT = T('07:58');          // peacetime lighting (lit portholes, anchor and gangway lights) until the attack; darkened after
-const WIND_STEAM = { life: 2.6, size: 0.55, alpha: 0.5, rise: 1.2 };   // wind-indicator steam on the carriers' bows (fx 'steam' preset overrides)
+// wind-indicator steam on the carriers' bows: the fx 'deck_steam' preset (nozzle radius, strength 0..1)
+const WIND_STEAM = { preset: 'deck_steam', radius: 0.32, strength: 0.6 };
 // Kido Butai funnel haze at 24 kn by type (destroyers: none drawn): oil-fired boilers at steady high power make a thin
-// grey-brown haze, not a black plume - alpha is the fx 'funnel' preset's opacity (its own would be 0.3 and reads as a fire)
-const FUNNEL_HAZE = { CV: 0.06, BB: 0.075, CA: 0.06, CL: 0.06 }, FUNNEL_HAZE_DEF = { life: 50, colA: [0.11, 0.105, 0.1], colB: [0.2, 0.195, 0.19], shadow: 0 };
-const FUNNEL_US = { types: ['BB', 'CA', 'CL'], ids: ['monaghan', 'helm', 'ward', 'blue', 'aylwin'], strength: 0.4, def: { alpha: 0.2, life: 90 } };
+// grey-brown veil, not a black plume - the fx 'funnel_haze' preset (colours and opacity live there), strength 0..1 by type
+const FUNNEL_HAZE = { CV: 0.5, BB: 0.8, CA: 0.5, CL: 0.5 };
+// US ships that got under way: the fx 'funnel_smoke_underway' preset, strength by type (a destroyer at speed: a thin light haze)
+const FUNNEL_US = { types: ['BB', 'CA', 'CL'], ids: ['monaghan', 'helm', 'ward', 'blue', 'aylwin'], strength: { BB: 0.5, CA: 0.35, CL: 0.35, DD: 0.2 } };
 const BUILD_BUDGET = 2;               // LOD builds per live frame (a cut frame too): a hero build costs 2, a mid build 1 (hitch <= one hero build)
 const READY_COST = 0.25;              // a level whose class geometry exists (a sister or a prefetch built it): meshes + private part buffers only
 const PREFETCH_MS = 4;                // ahead-of-time building per frame (ms slices of an incremental build; ?shipsprefetch=0 switches it off)
@@ -81,7 +83,7 @@ const system = {
       e.model = ship.object; e.ship = ship; fleet.setAnchors(e.id, ship.anchors);
       const variants = (rec.variants || []).filter((v) => ship.spec.variants && ship.spec.variants[v.name]).map((v) => ({ t: T(v.t), dur: v.dur || 10, name: v.name }));
       const fires = (rec.fires || []).map((f) => ({ z: f.local[2], half: Math.max(8, f.radius * 1.7), keys: f.intensity.map((k) => [T(k[0]), k[1]]) }));
-      const hits = (rec.hits || []).map((h) => ({ t: T(h.t), amp: (SHUDDER[h.kind] || 0.15) * Math.min(1.6, Math.sqrt(h.size || 1)) * Math.min(1.5, 180 / e.length), side: h.local[0] < 0 ? -1 : 1, mag: h.kind === 'magazine' && h.size >= 30 })).sort((a, b) => a.t - b.t);
+      const hits = (rec.hits || []).map((h, i) => ({ id: `hit_${e.id}_${i + 1}`, t: T(h.t), amp: (SHUDDER[h.kind] || 0.15) * Math.min(1.6, Math.sqrt(h.size || 1)) * Math.min(1.5, 180 / e.length), side: h.local[0] < 0 ? -1 : 1, mag: h.kind === 'magazine' && h.size >= 30 })).sort((a, b) => a.t - b.t);
       // the moment she first moves (awnings are struck, boats cast off): -Infinity for ships under way from the start
       let tMove = Infinity;
       if (rec.formation || rec.mooring.kind === 'underway') tMove = -Infinity;
@@ -263,18 +265,20 @@ const system = {
       const e = it.e, a = e.anchors || {}, fun = (a.funnels || []).filter(Boolean);
       if (e.side === 'jp' && it.rec.formation) {
         if (e.type === 'CV' && a.windSteam) {
-          const local = [a.windSteam[0], a.windSteam[1] + 0.25, a.windSteam[2]], def = { life: WIND_STEAM.life, speed: [0.4, 1.2], cone: 0.5, size: WIND_STEAM.size, alpha: WIND_STEAM.alpha, shadow: 0 };
-          add({ id: `ships_steam_${e.id}_launch`, preset: 'steam', attach: e.id, local, radius: 0.35, rise: WIND_STEAM.rise, t0: T('05:52'), t1: T('07:32'),
-            intensity: [[T('05:52'), 0], [T('05:53'), 1], [T('06:21'), 1], [T('06:22'), 0], [T('07:05'), 0], [T('07:06'), 1], [T('07:31'), 1], [T('07:32'), 0]], def });
-          add({ id: `ships_steam_${e.id}_recovery`, preset: 'steam', attach: e.id, local, radius: 0.35, rise: WIND_STEAM.rise, t0: T('10:10'), t1: T('13:30'), def });
+          const local = [a.windSteam[0], a.windSteam[1] + 0.25, a.windSteam[2]], w = { preset: WIND_STEAM.preset, attach: e.id, local, radius: WIND_STEAM.radius, strength: WIND_STEAM.strength };
+          add({ ...w, id: `ships_steam_${e.id}_launch`, t0: T('05:52'), t1: T('07:32'),
+            intensity: [[T('05:52'), 0], [T('05:53'), 1], [T('06:21'), 1], [T('06:22'), 0], [T('07:05'), 0], [T('07:06'), 1], [T('07:31'), 1], [T('07:32'), 0]] });
+          add({ ...w, id: `ships_steam_${e.id}_recovery`, t0: T('10:10'), t1: T('13:30') });
         }
-        if (fun.length && FUNNEL_HAZE[e.type] != null) add({ id: `ships_funnel_${e.id}`, preset: 'funnel', attach: e.id, local: mean(fun), radius: e.type === 'CV' ? 2.6 : 2.0, rise: e.type === 'CV' ? 14 : 30, strength: 0.1, def: { ...FUNNEL_HAZE_DEF, alpha: FUNNEL_HAZE[e.type] } });
+        if (fun.length && FUNNEL_HAZE[e.type] != null) add({ id: `ships_funnel_${e.id}`, preset: 'funnel_haze', attach: e.id, local: mean(fun), radius: e.type === 'CV' ? 2.6 : 2.0, rise: e.type === 'CV' ? 14 : 30, strength: FUNNEL_HAZE[e.type] });
       } else if (e.side === 'us' && e.track && fun.length && (FUNNEL_US.types.includes(e.type) || FUNNEL_US.ids.includes(e.id))) {
         // under way between the first knot that moves her and the last: raising steam two minutes before, dying away after
         const k = it.rec.track, i0 = k.findIndex((q) => (q.speedKn || 0) > 0.5); if (i0 < 0) continue;
         let i1 = k.length - 1; while (i1 > i0 && !((k[i1 - 1].speedKn || 0) > 0.5)) i1--;
-        const t0 = T(k[Math.max(0, i0 - 1)].t) - 120, t1 = T(k[i1].t) + 60;
-        add({ id: `ships_funnel_${e.id}`, preset: 'funnel', attach: e.id, local: fun[0], radius: e.type === 'BB' ? 2.4 : 1.6, rise: 45, strength: FUNNEL_US.strength, def: e.length < 130 ? { ...FUNNEL_US.def, alpha: 0.11, life: 60 } : FUNNEL_US.def, t0, t1, intensity: [[t0, 0], [t0 + 120, 1], [t1 - 60, 1], [t1, 0]] });
+        const t0 = T(k[Math.max(0, i0 - 1)].t) - 120, t1 = T(k[i1].t) + 60, dd = !FUNNEL_US.types.includes(e.type);
+        const strength = FUNNEL_US.strength[dd ? 'DD' : e.type] ?? 0.35;
+        // a destroyer's haze leaves the middle of her funnel row (a four-stacker's four mouths blur into one thin veil)
+        add({ id: `ships_funnel_${e.id}`, preset: 'funnel_smoke_underway', attach: e.id, local: dd ? mean(fun) : fun[0], radius: e.type === 'BB' ? 2.4 : dd ? 1.4 + 0.6 * (fun.length - 1) : 1.6, rise: dd ? 30 : 45, strength, t0, t1, intensity: [[t0, 0], [t0 + 120, 1], [t1 - 60, 1], [t1, 0]] });
       }
     }
     if (ids.length) console.info(`[ships] ${ids.length} steam / funnel emitters handed to fx`);
@@ -284,27 +288,34 @@ const system = {
    *  array of them), else the director's pure evaluate() at points of the rest of this shot and of the next one. */
   _nextViews(app) {
     const out = this._nv || (this._nv = { key: '', list: [] }), pf = app.prefetch;
-    if (pf && typeof pf === 'object') {
-      const list = [];
+    const list = [];
+    // 1. the core's app.prefetch: { active, t, camPos, quat, fov, seq } = the first frame of the next shot (or an array / older
+    //    { sim, position, fov, quaternion } shape)
+    if (pf && typeof pf === 'object' && (Array.isArray(pf) || pf.active !== false)) {
       for (const v of Array.isArray(pf) ? pf : [pf]) {
-        const pos = v && (v.position || (v.camera && v.camera.position)), sim = v && (v.sim ?? v.t);
-        if (!pos || !Number.isFinite(sim)) continue;
-        list.push({ sim, x: pos.x ?? pos[0], y: pos.y ?? pos[1], z: pos.z ?? pos[2], fov: v.fov || (v.camera && v.camera.fov) || 40, q: v.quaternion || (v.camera && v.camera.quaternion) || null });
+        const pos = v && (v.camPos || v.position || (v.camera && v.camera.position)), sim = v && (v.sim ?? v.t);
+        if (!pos || !Number.isFinite(sim) || (v.active === false)) continue;
+        list.push({ sim, x: pos.x ?? pos[0], y: pos.y ?? pos[1], z: pos.z ?? pos[2], fov: v.fov || (v.camera && v.camera.fov) || 40, q: v.quat || v.quaternion || (v.camera && v.camera.quaternion) || null });
       }
-      if (list.length) { const key = 'p' + list.map((v) => `${v.sim.toFixed(1)},${Math.round(v.x)},${Math.round(v.z)}`).join(';'); if (key !== out.key) { out.key = key; out.list = list; } return out; }
     }
+    // 2. the director's pure evaluate() at the rest of this shot and the middle / end of the next one (the whole next shot, not
+    //    only its first frame: a camera that travels needs other heroes later on)
     const dir = app.getSystem('director');
-    if (!dir || dir.failed || app.time.mode !== 'doc' || !dir.state || !Array.isArray(dir.shots) || typeof dir.evaluate !== 'function') { out.key = ''; out.list = []; return out; }
-    const i = dir.state.shotIndex, key = 'd' + i;
+    const docOk = dir && !dir.failed && app.time.mode === 'doc' && dir.state && Array.isArray(dir.shots) && typeof dir.evaluate === 'function';
+    const i = docOk ? dir.state.shotIndex : -1;
+    const key = (list.length ? 'p' + list.map((v) => `${v.sim.toFixed(1)},${Math.round(v.x)},${Math.round(v.z)}`).join(';') : '') + '|d' + i;
     if (key === out.key) return out;
-    out.key = key; out.list = [];
-    for (const [k, u] of PREFETCH_AT) {
+    out.key = key;
+    if (docOk) for (const [k, u] of PREFETCH_AT) {
+      if (list.length && k === 1 && u === 0) continue;           // app.prefetch already gives the next shot's first frame
       const s = dir.shots[i + k]; if (!s) continue;
       const ev = dir.evaluate(s.start + Math.max(0.02, Math.min(s.dur - 0.02, u * s.dur)), {});
       if (!ev || !ev.pose || !ev.pose.position) continue;
       const P = ev.pose.position;
-      out.list.push({ sim: ev.sim, x: P.x, y: P.y, z: P.z, fov: ev.pose.fov || 40, q: ev.pose.quaternion ? ev.pose.quaternion.clone() : null });
+      list.push({ sim: ev.sim, x: P.x, y: P.y, z: P.z, fov: ev.pose.fov || 40, q: ev.pose.quaternion ? ev.pose.quaternion.clone() : null });
     }
+    // views in priority order: the next shot's first frame (app.prefetch), then the rest of this shot, then the rest of the next one
+    out.list = list.map((v) => ({ ...v, q: v.q && v.q.clone ? v.q.clone() : v.q }));
     return out;
   },
 
@@ -331,9 +342,79 @@ const system = {
     return q;
   },
 
+  /**
+   * What the battle plan does to a midget submarine, as transients on top of its track (the track carries position, heading and
+   * depth): a shell hit shakes it; the ram (plan Impact kind 'ramming' within 15 m of the boat) knocks it over - the stem strikes
+   * the conning tower, the boat heels hard away from the blow and goes down by the head as the forefoot rides over it (the
+   * track takes it under: depth 0.3 -> 1.8 m in 10 s).  Pure functions of t; bound once per plan.
+   */
+  _bindPlanReactions(app, plan) {
+    this._rxPlan = plan;
+    // the hull shudder follows the plan's time for a documented hit when the plan reconciled the record with a weapon
+    // (battle: impactById / renamedImpacts; seven records moved, e.g. hit_tangier_1 08:00:19 -> 09:12:04); a record the plan
+    // now gives to another target (hit_curtiss_1: Curtiss's own shell hitting the midget) shakes nothing
+    const byId = plan && plan.impactById && typeof plan.impactById.get === 'function' ? plan.impactById : null;
+    this.retimed = [];
+    if (byId) for (const it of this.items) {
+      let changed = false;
+      for (const h of it.hits) {
+        if (h.lift) continue;
+        if (h.t0 == null) h.t0 = h.t;
+        const imp = byId.get(h.id);
+        if (!imp) { h.t = h.t0; h.off = false; continue; }
+        const off = imp.targetId != null && imp.targetId !== it.e.id, t = Number.isFinite(imp.t) ? imp.t : h.t0;
+        if (t !== h.t || off !== !!h.off) { changed = true; if (Math.abs(t - h.t0) > 0.5 || off) this.retimed.push({ id: h.id, from: h.t0, to: t, off }); }
+        h.t = t; h.off = off;
+      }
+      if (changed) it.hits.sort((a, b) => a.t - b.t);
+    }
+    // a ship's own depth charges exploding close astern lift her stern (Monaghan, 08:43:29 / :33: 'which lift her stern')
+    if (plan && Array.isArray(plan.impacts) && plan.ordnanceById) for (const imp of plan.impacts) {
+      if (imp.kind !== 'depth_charge') continue;
+      const o = imp.ordnanceId && plan.ordnanceById.get(imp.ordnanceId), it = o && this.items.find((q) => q.e.id === o.by);
+      if (!it || !it.e.isActive(imp.t) || it.hits.some((h) => h.lift && h.t === imp.t)) continue;
+      const p = it.e._pose(imp.t), d = Math.hypot(imp.pos[0] - p.x, imp.pos[2] - p.z);
+      if (d > it.e.length * 0.5 + 40) continue;
+      it.hits.push({ id: imp.id, t: imp.t, amp: 1.3 * Math.max(0.3, 1 - d / (it.e.length * 0.5 + 40)), side: 1, mag: false, lift: true });
+      it.hits.sort((a, b) => a.t - b.t);
+    }
+    const mids = this.items.filter((it) => it.rec.options && it.rec.options.midget);
+    for (const it of mids) it.rx = [];
+    if (!plan || !Array.isArray(plan.impacts) || !mids.length) return;
+    const R = app.registry, fwd = new THREE.Vector3(), q = new THREE.Quaternion();
+    for (const imp of plan.impacts) {
+      if (imp.kind !== 'ramming' && imp.kind !== 'shell_splash') continue;
+      for (const it of mids) {
+        const e = it.e; if (!e.isActive(imp.t)) continue;
+        const p = e._pose(imp.t), d = Math.hypot(imp.pos[0] - p.x, imp.pos[2] - p.z);
+        if (imp.kind === 'ramming' && d < 15) {
+          // the rammer: the ship whose stem made the impact (its target), else the nearest moving ship
+          let ram = imp.targetId && R.get(imp.targetId);
+          if (!ram || ram === e || ram.kind !== 'ship') ram = null;
+          let side = 1;
+          if (ram && ram.getQuaternion) { ram.getQuaternion(imp.t, q); fwd.set(0, 0, -1).applyQuaternion(q); const hr = p.heading * DEG; side = fwd.x * Math.cos(hr) + fwd.z * Math.sin(hr) >= 0 ? 1 : -1; }
+          it.rx.push({ t: imp.t, kind: 'ram', side });     // side +1: the stem pushes toward her starboard (she heels to starboard)
+        } else if (imp.kind === 'shell_splash' && d < 4) it.rx.push({ t: imp.t, kind: 'hit', side: imp.pos[0] - p.x >= 0 ? 1 : -1 });
+      }
+    }
+    for (const it of mids) it.rx.sort((a, b) => a.t - b.t);
+  },
+
+  _midgetReact(it, t, obj) {
+    for (const r of it.rx) {
+      const dt = t - r.t; if (dt < 0) break;
+      if (r.kind === 'hit') { if (dt > 5) continue; _e.set(0, 0, r.side * 7 * DEG * Math.exp(-1.3 * dt) * Math.sin(dt * 8), 'YXZ'); obj.quaternion.multiply(_q.setFromEuler(_e)); continue; }
+      // the ram: heel ~50 deg away from the blow within a second, bow down 9 deg, and a 0.5 m shove under at the moment of impact
+      const k = 1 - Math.exp(-dt / 0.45), w = Math.exp(-1.5 * dt) * Math.sin(dt * 6.5);
+      _e.set(-9 * DEG * k, 0, -r.side * (50 * k + 9 * w) * DEG, 'YXZ'); obj.quaternion.multiply(_q.setFromEuler(_e));
+      obj.position.y -= 0.5 * Math.sin(Math.min(1, dt / 0.7) * Math.PI) ;
+    }
+  },
+
   update(app) {
     if (!this.fleet || app.worldVisible === false) return;
     if (!this._fxTried) { this._fxTried = true; this._attachFx(app); }
+    if (app.plan && app.plan !== this._rxPlan) this._bindPlanReactions(app, app.plan);
     const t = app.time.sim, cam = app.camera, st = this.stats;
     _cam.copy(cam.position);
     const fov = cam.fov || 40, pxPerRad = (app.renderer.domElement.height || 720) / (2 * Math.tan(fov * DEG / 2));
@@ -364,11 +445,13 @@ const system = {
       obj.position.copy(p.p); obj.quaternion.copy(p.q);
       // hull shudder after a documented hit: a damped oscillation in roll (away from the hit side) and a small heave
       for (const h of it.hits) {
-        const dt = t - h.t; if (dt < 0) break; if (dt > 4) continue;
+        const dt = t - h.t; if (dt < 0) break; if (dt > 4 || h.off) continue;
+        if (h.lift) { const k = h.amp * Math.exp(-1.3 * dt) * Math.sin(Math.min(dt * 2.6, Math.PI)); _e.set(-k * DEG, 0, 0, 'YXZ'); obj.quaternion.multiply(_q.setFromEuler(_e)); obj.position.y += 0.25 * h.amp * Math.exp(-1.5 * dt) * Math.sin(dt * 5); continue; }
         const k = h.amp * Math.exp(-1.6 * dt) * Math.sin(dt * 9.5);
         _e.set(h.mag ? 0.03 * Math.exp(-1.2 * dt) * Math.sin(Math.min(dt, 1.1) / 1.1 * Math.PI) : 0, 0, -(-h.side) * k * DEG, 'YXZ'); obj.quaternion.multiply(_q.setFromEuler(_e));
         obj.position.y += (h.mag ? 0.9 : 0.12 * h.amp) * Math.exp(-1.4 * dt) * Math.sin(dt * 7);
       }
+      if (it.rx && it.rx.length) this._midgetReact(it, t, obj);
       // level of detail, with hysteresis
       let lod = ship.lod;
       if (this._forceLod != null) lod = this._forceLod;

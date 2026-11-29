@@ -102,7 +102,7 @@ function upload(g, attrs, n) {
 export const STREAK_COLORS = [[5.2, 0.55, 0.12], [5.6, 1.5, 0.3], [4.6, 2.3, 0.4], [7.0, 4.4, 1.5], [2.4, 2.0, 1.5]];
 /** Tracer look.  dayGain: brightness in full daylight relative to night (a tracer is a faint spark against a bright sky);
  *  core: share of white-hot core at the head; cover: how much of the background the streak hides (0 = purely additive light). */
-export const STREAK_TUNING = { dayGain: 0.5, nightGain: 1.6, core: 0.55, cover: 0.12, minPx: 0.75 };
+export const STREAK_TUNING = { dayGain: 0.7, nightGain: 1.6, core: 0.55, cover: 0.12, minPx: 1.2 };   // fs3: dayGain 0.5 -> 0.7, minPx 0.75 -> 1.2 (ship .50 streams were invisible at 110-300 m in daylight)
 
 export class Streaks {
   constructor(app, capacity = 2048) {

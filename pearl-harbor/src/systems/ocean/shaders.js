@@ -267,6 +267,7 @@ uniform vec4 uOcBodyReef;           // rgb: clear water over reef flats and sand
 uniform vec4 uOcBodyShoal;          // rgb: turbid water over harbor mud flats (pale olive), a: 1 / e-folding depth (1/m)
 uniform vec4 uOcCloud;              // x: optical depth scale of the cloud mask (0 = no cloud in the mirror), y: lit-side gain, z: base gain, w: sky-light gain
 uniform vec4 uOcKey;                // x: 1 when the key (shadow-casting) light is the sun, 0 when it is the moon; y: overhead texture gain; z: max cloud-mirror opacity
+uniform vec4 uOcOvercast;           // rgb: zenith radiance of the overcast sky (env.overcastZenith / sky SkyState.overcast), a: overcast weight x params.overcastMirror
 uniform vec3 uOcExtClear;
 uniform vec3 uOcExtTurbid;
 uniform vec3 uOcBedAlbedo;
@@ -594,6 +595,9 @@ void main() {
   float graze = 1.0 - clamp(V.y, 0.0, 1.0);
   Rv = normalize(Rv + vec3(0.0, 1.8 * sigmaS * graze * graze, 0.0));             // rough water at grazing angles mirrors higher sky
   vec3 refl = phOcSky(Rv);
+  // under a cloud deck (round 4, env.overcast): the clear sky in the mirror gives way to the grey CIE overcast sky the sky system
+  // lights the scene with (Lz (1 + 2 sin el) / 3); the cloud mirror below still draws the cloud field's own pattern on top
+  if (uOcOvercast.a > 0.0) refl = mix(refl, uOcOvercast.rgb * ((1.0 + 2.0 * Rv.y) / 3.0), uOcOvercast.a);
 #ifdef PH_CLOUD_SHADOW
   if (F > 0.03) {
     // the morning's cumulus in the mirror: grey bases overhead, sunlit sides toward the horizon (skipped where the sea is seen
