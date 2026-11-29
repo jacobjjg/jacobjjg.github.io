@@ -57,8 +57,9 @@ export const FIELD = {
   turretMin: 220,         // m: parents larger than this get turrets
   family: 3500,           // m: scale of the grouping noise
   warp: 150,              // m: amplitude of the outline warp
+  cone: 1,              // kernel profile (1 - d / r)^cone: a cone, so the iso-lines step inward with height and each cloud is a dome
   merge: 0.12,            // share of the overlapping kernels added to the strongest (complexes vs separate domes)
-  bgAmp: 0.07, fineAmp: 0.035,   // background noise (1.6 km fbm, 220 m) that shapes the lanes of a deck
+  bgAmp: 0.07, fineAmp: 0.018,   // background noise (1.6 km fbm, 220 m) that shapes the lanes of a deck
   seed: 1207,
   coverSize: 256,         // texels of the cover / shadow tiles (39 m)
 };
@@ -78,7 +79,7 @@ export function buildCumulusField(opts = {}) {
       for (let i = i0; i <= i1; i++) {
         const dx = i + 0.5 - ci, q = (dx * dx + dz * dz) * ir2;
         if (q >= 1) continue;
-        const e = 1 - q, k = A * e * Math.sqrt(e), o = row + mod(i, n);
+        const e = 1 - Math.sqrt(q), k = A * (F.cone === 1 ? e : Math.pow(e, F.cone)), o = row + mod(i, n);
         sum[o] += k; if (k > mx[o]) mx[o] = k;
       }
     }
@@ -91,14 +92,14 @@ export function buildCumulusField(opts = {}) {
       const x = (ci + hash3(ci, cj, 2, s)) * F.cell, z = (cj + hash3(ci, cj, 3, s)) * F.cell;
       const r = F.rMin * Math.pow(F.rMax / F.rMin, Math.pow(hash3(ci, cj, 4, s), F.rSkew));
       const g = 0.7 + 0.6 * fbmP(x / T * fam, z / T * fam, fam, 2, seed + 5);
-      const A = Math.pow(r / F.rMax, 0.4) * (0.75 + 0.5 * hash3(ci, cj, 5, s)) * g;
+      const A = (r / F.rMax) * (0.8 + 0.4 * hash3(ci, cj, 5, s)) * g;   // amplitude ~ radius: the same slope for every cone, so height grows with width
       splat(x, z, r, A); parents++;
       if (r > F.turretMin) {
         const m = 2 + Math.floor(hash3(ci, cj, 6, s) * 4);
         for (let t = 0; t < m; t++) {
           const a = 6.2832 * (t / m + 0.35 * hash3(ci, cj, 7 + t, s)), d = r * (0.35 + 0.5 * hash3(ci, cj, 17 + t, s));
           const rr = r * (0.32 + 0.3 * hash3(ci, cj, 27 + t, s));
-          splat(x + Math.cos(a) * d, z + Math.sin(a) * d, rr, A * (0.7 + 0.3 * hash3(ci, cj, 37 + t, s)));
+          splat(x + Math.cos(a) * d, z + Math.sin(a) * d, rr, A * (rr / r) * (1.5 + 0.6 * hash3(ci, cj, 37 + t, s)));
           turrets++;
         }
       }
@@ -145,7 +146,7 @@ export function buildCumulusField(opts = {}) {
 }
 
 /** Vertical profile of the march (clouds.js g(h)): 1 at the flat base, narrowing to `topWidth` at the top. */
-export const PROFILE = { power: 1.15, topWidth: 0.06, fadeBase: 0.035, fadeTop: 0.9, baseInset: 0.1, baseRound: 0.12 };
+export const PROFILE = { power: 1.4, topWidth: 0.05, fadeBase: 0.035, fadeTop: 0.9, baseInset: 0.1, baseRound: 0.12 };
 export function profileG(hN) {
   const R = PROFILE.baseRound, r = Math.min(Math.max(hN / R, 0), 1), k = Math.max(hN - R, 0) / (1 - R);
   return (1 - (1 - PROFILE.topWidth) * Math.pow(k, PROFILE.power)) * (1 - PROFILE.baseInset * (1 - r * r * (3 - 2 * r)));

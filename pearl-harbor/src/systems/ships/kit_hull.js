@@ -144,7 +144,8 @@ export function makeHull(spec) {
   };
 
   // ---- geometry ---------------------------------------------------------------------------------
-  hull.build = (b, pal) => {
+  /** the hull into Builder b, in steps (a generator: shell, decks, bulkheads, appendages) so that a build can be sliced over frames */
+  hull.buildSteps = function* (b, pal) {
     const lod = b.lod;
     // grid density follows the ship's length (a 30 m tug does not need a battleship's 112 columns); full density from 180 m up
     const ks = Math.min(1, L / 180), small = L < 45;
@@ -197,6 +198,7 @@ export function makeHull(spec) {
       }
     }
 
+    yield;
     // ---- decks ----
     const top = P[nr - 1];
     const wood = h.deck !== 'steel', ww = lod < 2 ? h.waterway : 0;
@@ -217,6 +219,7 @@ export function makeHull(spec) {
       if (ww > 0 && !steel) { b.mat('steel'); b.color(pal.deckSteel); const ds2 = b.cur.uvScale; void ds2; q(ia, a[0], e[0], ie); q(-a[0], -ia, -ie, -e[0]); }
     }
     b.mat('steel');
+    yield;
     // forecastle-break bulkheads
     for (const k of breaks) {
       const yHi = sheer(k.t - 1e-3), yLo = sheer(k.t + 1e-3), z = zOf(k.t, yLo), xe = topX(k.t, yLo), xh = topX(k.t, yHi);
@@ -235,6 +238,7 @@ export function makeHull(spec) {
     }
     if (lod === 2) return;
 
+    yield;
     // ---- appendages below the waterline ----
     const bk = h.bilgeKeel;
     if (bk) {
@@ -290,6 +294,8 @@ export function makeHull(spec) {
     }
   };
 
+  /** the whole hull at once */
+  hull.build = (b, pal) => { for (const _ of hull.buildSteps(b, pal)) { /* step */ } };
   /** portholes along the hull side.  rows: [{ y | below (m below the deck edge), z0, z1, spacing, skip: [[z0, z1], ...], lit: 0..1 }] */
   hull.portholes = (b, pal, rowsSpec, seed = 1) => {
     if (b.lod > 1) return;

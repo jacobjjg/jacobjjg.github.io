@@ -113,7 +113,7 @@ kind (+0.5 = may tint toward the terrain), width multiplier, near range, far ran
 
 - Cells are generated lazily around the camera: tier 0 (trees) out to the far range, tier 1 (close detail) out to
   440 m, with a 150 m prefetch ring, nearest first. Everything at once on the first frames and in screenshot mode
-  (`manual=1`). After a live cut (`time.jumped`) or a camera jump of more than 160 m: the cells within `cutNear` (700 m)
+  (`manual=1`). After a live cut (`time.jumped`) or a camera jump of more than 160 m: the cells within `cutNear` (300 m; was 700 m)
   at once, the rest within `cutBudget` (3 ms) per frame, the buffers re-filled every fifth frame meanwhile, so far trees
   arrive nearest first over a few frames instead of stalling the cut frame (perf round: 100-780 ms cut frames). Live
   otherwise: cells within the same 3 ms budget per frame (at least one). Cells sort their instances by far range, so "what is visible
@@ -147,7 +147,7 @@ avoid decoding them twice), `shadowTex` (the baked mountain shadow) and `ground.
 ### Tunables
 
 `TUNE` in index.js: `step`, `margin`, `cardCap` (x `quality.foliage`, x the live governor's `quality.dyn.foliage`),
-`modelCap`, `maxCells` (4000), `cutNear` (700 m) / `cutBudget` (3 ms), `prefetch`, `farScale` / `nearScale` per tier,
+`modelCap`, `maxCells` (4000), `cutNear` (300 m) / `cutBudget` (3 ms), `prefetchBudget` (2 ms, the next shot's cells), `prefetch`, `farScale` / `nearScale` per tier,
 `wind`, `tint`, `shadowOpacity`. field.js: `CELL`, `NEAR_MAX`, `FAR_MAX`,
 `DETAIL_MAX`, `KINDS` (heights, widths, clearances), the species tables `T`, the site table `SITE`, `GROVES`, the
 densities in `generate`. kit.js: the builders (`buildPalm`, `buildBroad`, ...), sprite painters, `SHADOW` (crown
@@ -157,11 +157,29 @@ Quality tiers: `low` = palms and big trees near bases and towns only (no close d
 far / near ranges x 0.4 / 0.55, no shadow maps (ground shadows for everything), impostor atlas baked without
 supersampling; `medium` ranges x 0.75 / 0.8; `high` and `ultra` full ranges, `ultra` 1.5 x the card cap.
 
+### Cuts and prefetch (cut round)
+
+- **Prefetch** (`app.prefetch`, docs/PERFORMANCE.md 5a): once per shot the next shot's first camera is surveyed into a
+  second need list; its cells (both tiers) are generated nearest first within `TUNE.prefetchBudget` (2 ms) on live frames
+  that did no other generation or re-fill, and 2 ms per tool-stepped frame. A documentary cut then finds its cells made and
+  only surveys and re-fills the buffers. Cells are a pure function of position: when they are made changes nothing drawn.
+  `stats.prefetched` counts the cells made ahead.
+- **Live cut frames** generate only the cells within `cutNear` (300 m, was 700 m) at once, the rest within `cutBudget` per
+  frame; tool-stepped frames (`app.manual`, i.e. `?manual=1` and now also `?capture=1`) generate everything at once.
+- **Atlas on the GPU**: the supersampled impostor render is resolved by three full-screen passes (2 x 2 alpha-weighted box
+  filter + painted tiles; per-tile mean colour of the opaque texels into a 36 x 1 float target; transparent texels take the
+  mean) into an sRGB render target with mip-maps whose texture is the atlas (`kit.atlas`, name `veg-atlas`). The integer byte
+  arithmetic and truncations of the CPU path are reproduced; no `readRenderTargetPixels`, no 32 MB CPU array. Without
+  `EXT_color_buffer_float`, or with `?vegatlas=cpu`, the CPU read-back path is used.
+- Measured (`tools/cut-gpu-check.mjs`, medium, software GL): the GPU-resolved atlas equals the CPU read-back atlas byte for
+  byte (0 of 8.4 M bytes differ); `buildKit` 924 ms -> 236 ms.
+- **Live foliage multiplier**: `app.quality.dyn.foliage` (frame-time governor) scales the card cap; a change re-fills the buffers.
+
 ## Performance (measured, headless software GL on a shared 4-core machine, 960 x 540, all systems loaded)
 
 | | low | medium | high |
 | --- | --- | --- | --- |
-| init (field + kit incl. atlas bake and read-back) | 1.2-1.6 s | 2.2 s | 2.0-3.9 s |
+| init (field + kit incl. atlas bake; read-back until the cut round, see below) | 1.2-1.6 s | 2.2 s | 2.0-3.9 s |
 | card instances in view | 120-500 | 870-4,200 | 560-10,500 |
 | full models in view | 0-85 | 0-204 | 0-492 |
 | vegetation draw calls (incl. shadow pass) | 2-5 | 2-12 | 2-12 |

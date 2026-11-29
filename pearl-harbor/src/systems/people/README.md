@@ -40,7 +40,7 @@ node tools/shot.mjs --out b.png --sys sky,terrain,ocean,installations,ships,peop
 | `addGroup(spec)` | add a group at run time. Scripted: `{ id, anchor: shipEntityId | [x, y, z], local?, radius, t0, t1, build(C, G) }` (`build` uses the generators below; `C` = build context). Posted (what the radar system uses for the Opana operators): `{ id, anchor, dress, members: [{ id, pos, headingDeg, pose }], isActive(t), posts(t) -> [{ pos, headingDeg, pose: 'sit_scope' | 'sit_plot' | 'phone' | 'stand' | 'away' }] }`. Re-adding an id replaces the group. |
 | `getGroup(id)` | a `Group` (`people`, `boats`, `events`, `t0`, `t1`, `radius`, `getCenter(t)`), ids `vig_<vignette>`, `amb_<ship>`, `amb_<base>`, `amb_town_<id>`. |
 | `gen` | the `behaviours.js` module (generators, `Tl`, `deckOf`, `DRESS`, `HAT`, `PROP`); `clips` = clip table. |
-| `stats` | `{ groups, active, near, people (evaluated), drawn, hero, mid, far, calls, triangles, cap, built, buildMs, prebuilt }` (`prebuilt`: groups built ahead of a cut by the look-ahead) |
+| `stats` | `{ groups, active, near, people (evaluated), drawn, hero, mid, far, calls, triangles, cap, built, buildMs, prebuilt }` (`prebuilt`: groups built ahead of a cut by the look-ahead / prefetch) |
 | `lod` | `{ hero: 46, mid: 190, far: 1500 }` metres at a 35 deg lens (scaled by focal length); tunable. |
 
 Entities: one per vignette, `kind: 'group'`, id `vig_<id>` (e.g. `vig_nevada_band_national_anthem`), `getPosition(t)` = the group's
@@ -182,7 +182,7 @@ Second round (pp2), same loaded box (load average 10-12, three headless browsers
 | `people.update`, 8 consecutive frames, `--q high` | Arizona's fantail 1,106 drawn: 0.9-3.2 ms (median 1.45); Oklahoma 732 drawn: 0.7-2.0 ms; fb_miller_gun 299 drawn: 0.6-1.3 ms, with 5.1 / 8.6 ms on the two frames that built a group of the next shot (look-ahead) |
 | draw calls / triangles | 1-5 (+1 while the Buick is in range); 0.5-82 k triangles in 60 vignette and film frames |
 | ground following | one `app.height.at` per walking / running man on land per frame; deck figures unaffected |
-| look-ahead | one group build per frame in the last 8 s before a documentary cut (`stats.prebuilt`) |
+| look-ahead | one group build per frame while a documentary shot plays: the groups active at the next shot's first sim time within figure range of its camera or 700 m of its target (`app.prefetch`, docs/PERFORMANCE.md 5a; falls back to the director's next shot in the last 8 s without it); never on a cut frame (`stats.prebuilt`) |
 
 The 1.5 ms target holds as a median at `high` for the heaviest crowd (1,100 figures) and in scenes up to about 500 figures; single
 frames on this loaded box reach 2-6 ms, and a look-ahead group build costs one 5-9 ms frame before a cut (instead of the cut frame).

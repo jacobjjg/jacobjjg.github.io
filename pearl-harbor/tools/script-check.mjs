@@ -13,6 +13,7 @@
 //     --shots DIR   write shot.mjs batch files (frames_NN.json, <= --per shots each, default 14) rendering one frame
 //                   per shot at --at (fraction of the shot, default 0.55; or 'narr' = middle of its first narration line) into DIR
 //     --only a,b    restrict --shots to these shot ids / chapter ids
+//     --nomotion    skip the 24 fps camera motion / safe-area pass (tools/fq2-motion.mjs)   --motion-table  print it
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -120,6 +121,15 @@ if (flag('frames')) console.log('\n' + rows.join('\n'));
   const snap = (t) => { const e = dir.evaluate(t, {}); return [e.sim, ...e.pose.position.toArray(), ...e.pose.quaternion.toArray(), e.pose.fov].map((x) => x.toFixed(6)).join(','); };
   const a = times.map(snap), b = times.slice().reverse().map(snap).reverse();
   if (a.some((x, i) => x !== b[i])) fails.push('evaluate() is not order-independent (stateless rule)');
+}
+
+// ---- 5b. camera motion and framing at 24 fps (tools/fq2-motion.mjs): kinks, pan / platform speeds, starts and
+// stops, subject inside the 2.39:1 action-safe area on every frame.  Warnings; --nomotion skips it, --motion-table prints it.
+if (!flag('nomotion')) {
+  const { motionCheck } = await import('./fq2-motion.mjs');
+  const m = motionCheck(dir, app, { fps: 24 });
+  for (const w of m.warns) warns.push(`motion: ${w}`);
+  if (flag('motion-table')) for (const r of m.rows) console.log(`${r.id.padEnd(22)} ${r.type.padEnd(7)} vmax ${r.maxSpeed.toFixed(0).padStart(5)} m/s  aMax ${(r.worstA / 9.81).toFixed(1).padStart(5)} g  pan ${r.maxOm.toFixed(0).padStart(4)} deg/s  out ${r.outPct.toFixed(0).padStart(3)} %`);
 }
 
 // ---- 6. shot.mjs batch files ---------------------------------------------------------------------------

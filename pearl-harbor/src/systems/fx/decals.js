@@ -53,6 +53,7 @@ ${GLSL_LIGHTING}
 ${GLSL_NOISE}
 uniform vec3 uOrigin;
 uniform vec3 uSkyZenith;
+uniform float uDayFactor;
 varying vec2 vUv;
 varying vec4 vInfo;
 varying vec4 vPar;
@@ -106,6 +107,7 @@ void main() {
     float env = (1.0 - exp(-age / max(vPar.y, 1e-3))) * exp(-age / max(vPar.x, 1e-3));
     float n = phFbm2(wxz * 0.11 + seed);
     a = exp(-r * r * 4.5) * env * (0.55 + 0.9 * n);
+    a *= mix(1.0, 0.35, uDayFactor);                 // by day the sunlit water swamps the fireball's light: keep it a faint warm tint
     add = 1.0;
   }
   a *= vColor.a * (1.0 - smoothstep(0.93, 1.0, r));

@@ -3,11 +3,12 @@
 // Technique (see README.md "Clouds" for the reasoning and the cost estimate):
 //   1. a ray-marched volume, rendered ONCE per frame into a small off-screen target (a fraction of the drawing
 //      buffer by quality tier).  Density = weather map (where cloud can be: clouds_weather.js, from the research
-//      dossier + the terrain) x a tileable Perlin-Worley shape volume drifting with the trade wind
-//      (clouds_noise.js) eroded by a Worley detail volume.  Lit by the real sun or moon with a short light
-//      march (self-shadowing), a three-octave multiple-scattering approximation with a forward lobe (silver
-//      lining), sky light from above and sea / land light from below.  The Earth's curvature is applied to the
-//      layer (cloud sinks below the horizon with distance); the scene fog is applied to the result.
+//      dossier + the terrain) x a 2-D cumulus field of flat-based domes (clouds_field.js, round 2) drifting with the
+//      wind aloft, warped and eroded by a 3-D Worley volume (cauliflower; a finer octave near the camera).  Lit by the
+//      real sun or moon with a short light march (self-shadowing), a three-octave multiple-scattering approximation with a
+//      forward lobe (silver lining), sky light from above and sea / land light from below.  Beyond a march-pixel
+//      footprint of 320-750 m the puffs give way to a far layer of the field's mean opacity.  The Earth's curvature is
+//      applied to the layer; the scene fog is applied to the result.
 //   2. one full-screen triangle in the transparent queue of the scene composites that target.  It writes
 //      gl_FragDepth (logarithmic, like every other material) from the cloud's own distance, chosen per pixel
 //      between the front and the back of the cloud by ordered dither, so aircraft, ships, masts and mountains
@@ -38,13 +39,14 @@ export const CLOUDS = {
   sigma: 0.016,                         // 1/m: extinction of full-density cloud (visibility inside ~ 60 m)
   edge: 22.0,                           // sharpness of the cloud boundary (density per unit of field above threshold): crisp edges
   erode: 0.2,                           // how far the erosion volume moves the cloud boundary (in units of the field)
-  erodeHi: 0.45,                        // share of the 4x finer erosion octave close to the camera (aircraft close-ups)
+  erodeHi: 0.3,                        // share of the 4x finer erosion octave close to the camera (aircraft close-ups)
   hiDetailDist: 7000,                   // m: the fine octave fades out by this distance
   baseRuffle: 0.03,                     // the erosion volume moves the flat base up / down by this fraction of the cloud depth
   warp: 0.5,                            // displacement of the field lookup by the weather map's warp channel (tiles)
+  warp3d: 110,                          // m: 3-D warp of the field lookup by the erosion volume (no vertical extrusion look)
   shear: 0.012,                         // tops lean downwind by this many tiles (wind shear in the layer)
   sunGain: 0.78,                        // sunlit cloud radiance relative to a white card facing the sun
-  ambientGain: 1.45,                    // sky / ground light on the cloud
+  ambientGain: 1.25,                    // sky / ground light on the cloud
   glowGain: 0.5,                        // twilight: share of the horizon glow that lights the cloud like a low sun
   cloudAltKm: 1.5,                      // altitude at which the cloud's own sunlight is evaluated (sunrise comes earlier up there)
   epoch: T('07:55'),                    // drift is zero at this sim time
@@ -52,16 +54,16 @@ export const CLOUDS = {
   // off-screen target scale, march steps, light steps by tier.  fine / coarse: step per metre of distance; lightGrow: the
   // light march's step growth.  The cost table is in the README.
   tiers: {
-    low: { scale: 0.25, steps: 40, light: 3, fine: 0.02, coarse: 0.05, lightGrow: 2.6 },
-    medium: { scale: 0.32, steps: 48, light: 4, fine: 0.016, coarse: 0.042, lightGrow: 2.3 },
-    high: { scale: 0.4, steps: 56, light: 4, fine: 0.013, coarse: 0.036, lightGrow: 2.3 },
-    ultra: { scale: 0.5, steps: 80, light: 5, fine: 0.01, coarse: 0.03, lightGrow: 2.0 },
+    low: { scale: 0.25, steps: 40, light: 3, lightMax: 8, fine: 0.02, coarse: 0.05, lightGrow: 2.6 },
+    medium: { scale: 0.32, steps: 48, light: 4, lightMax: 10, fine: 0.016, coarse: 0.042, lightGrow: 2.3 },
+    high: { scale: 0.4, steps: 52, light: 4, lightMax: 12, fine: 0.013, coarse: 0.036, lightGrow: 2.3 },
+    ultra: { scale: 0.5, steps: 80, light: 5, lightMax: 24, fine: 0.01, coarse: 0.03, lightGrow: 2.0 },
   },
   minStep: 30,                          // m: smallest march step
   lightStep: 32,                        // m: first step of the light march
   coarseStep: 140,                      // m: smallest empty-space step
   slabSamples: 12,                      // at least this many fine samples per crossing of the layer (overhead views)
-  farStart: 130, farEnd: 380,           // m: march-pixel footprint where the far layer (mean opacity, no puffs) takes over
+  farStart: 320, farEnd: 750,           // m: march-pixel footprint where the far layer (mean opacity, no puffs) takes over
   noiseBottom: 600, noiseHeight: 2400,  // legacy 3-D shape volume (clouds_noise.js buildBaseNoise, still checked by tools/cld-check.mjs; not drawn)
   occludeTransparents: true,            // second composite pass: cloud depth (stippled by opacity) for the transparent things drawn after it
   // cloud shadows on the scene (core/atmosphere.js hook): 0 = off.  Thick core cuts the sun by `shadowStrength`, a thin
@@ -101,6 +103,7 @@ uniform vec4 uFar;          // x, y: footprint where the far layer starts / is c
 uniform vec4 uShear;        // xy: lean of the tops (tiles), z: fine-erosion share, w: base ruffle
 uniform vec2 uCoarse;       // x: min coarse step, y: min samples per crossing of the layer
 uniform float uWarp;
+uniform float uWarp3;       // 3-D warp of the field lookup (m, x 2 x (channel - 0.5))
 uniform vec3 uKeyDir;       // toward the sun (or the moon when it is the key light)
 uniform vec3 uKeyColor;     // its irradiance / PI at cloud altitude
 uniform vec3 uAmbTop, uAmbBot;
@@ -145,16 +148,19 @@ float fadeH(float hN) { return smoothstep(0.0, ${f(PROFILE.fadeBase)}, hN) * smo
 
 // Full density: the erosion volume pushes the boundary in and out (cauliflower), a 4x finer octave close to the camera
 // sharpens the billows, and the base is ruffled by a few metres only (flat bases).
-float densNear(vec3 p, float alt, Wx w, float lod, float lodD, float hi, out float hN) {
+float densNear(vec3 p, float alt, Wx w, float lod, float lodD, float hi, float sharp, out float hN) {
   vec3 dp = vec3(p.x * uShape.y - uNoise.z, alt * uShape.y, p.z * uShape.y - uNoise.w);
-  float e = textureLod(tDetail, dp, lodD).r;
+  vec2 ed = textureLod(tDetail, dp, lodD).rg;
+  float e = ed.r;
   hN = (alt - w.hb) / (w.ht - w.hb) + (e - 0.55) * uShear.w;
   if (hN <= 0.0 || hN >= 1.0) return 0.0;
-  float s = shape(p.xz, w, hN, lod);
+  // 3-D warp of the 2-D lookup by the erosion volume's two channels: the outline wanders with height (bulges, overhangs),
+  // so the sides are not vertical extrusions of the footprint
+  float s = shape(p.xz + (ed - 0.5) * uWarp3, w, hN, lod);
   float amp = uSlab.w * (0.35 + 0.65 * smoothstep(0.0, 0.3, hN));
   if (s < -amp) return 0.0;                                   // too far outside for the erosion to reach
   if (hi > 0.0 && s < amp) e = mix(e, 0.45 * e + 0.55 * textureLod(tDetail, dp * 4.03 + vec3(0.37, 0.11, 0.73), 0.0).r, hi);
-  return clamp((s + (e - 0.55) * amp * 1.4) * uLook.z, 0.0, 1.0) * fadeH(hN);
+  return clamp((s + (e - 0.55) * amp * 1.4) * uLook.z * sharp, 0.0, 1.0) * fadeH(hN);
 }
 
 // The far layer: the mean column opacity of the field at this cover (no puffs, no tile: nothing repeats) spread over the
@@ -190,7 +196,7 @@ vec3 shade(float tauL, float cosT, float hN, float ao) {
   float p0 = min(mix(hg(cosT, -0.15), hg(cosT, 0.8), 0.55), 10.0);
   float p1 = mix(1.0, p0, 0.3), p2 = mix(1.0, p0, 0.06);
   // direct + two broader, deeper-reaching octaves standing in for multiple scattering
-  float e = p0 * exp(-tauL) + 0.55 * p1 * exp(-tauL * 0.3) + 0.2 * p2 * exp(-tauL * 0.08);
+  float e = p0 * exp(-tauL) + 0.45 * p1 * exp(-tauL * 0.3) + 0.16 * p2 * exp(-tauL * 0.08);
   vec3 amb = uAmbTop * (0.35 + 0.65 * hN) * ao + uAmbBot * (0.55 * (1.0 - hN));   // bases: sky light through and around the cloud + light off the sea
   return uKeyColor * (uLook.x * e) + amb * uLook.y;
 }
@@ -231,6 +237,7 @@ void main() {
   int miss = 0;
   vec3 L = vec3(0.0);
   float Tr = 1.0, tFront = -1.0, tSum = 0.0, wSum = 0.0, dPrev = 0.0, tauHold = -1.0;
+  int nLight = 0;
   float cosT = dot(rd, uKeyDir);
   for (int i = 0; i < MARCH_STEPS; i++) {
     if (t >= t1 || Tr < 0.01) break;
@@ -268,8 +275,13 @@ void main() {
       if (lastCoarse) { lastCoarse = false; t = max(t - dsC * 0.8, t0); continue; }
     }
     float dsF = min(max(uStep.x, t * uStep.y), segF) * fat;
-    float hi = uShear.z * (1.0 - smoothstep(uFar.w * 0.3, uFar.w, t));
-    float d = densNear(p, alt, w, lod, clamp(log2(max(fp, dsF * 0.25) / DETAIL_TEXEL), 0.0, 4.0), hi, hN);
+    float hi = uShear.z * (1.0 - smoothstep(uFar.w * 0.3, uFar.w, t)) * (1.0 - smoothstep(35.0, 60.0, dsF));   // only where the step resolves it
+    // the boundary is softened where the step is long (no slicing terraces in distant cloud); sub-pixel puffs, which the
+    // composite's filter spreads over several pixels, are thinned so the apparent cover stays right from far above
+    float sharp = clamp(36.0 / dsF, 0.3, 1.0);
+    Wx wn = w;
+    wn.c *= 1.0 - 0.4 * smoothstep(40.0, 320.0, fp);
+    float d = densNear(p, alt, wn, lod, clamp(log2(max(fp, dsF * 0.25) / DETAIL_TEXEL), 0.0, 4.0), hi, sharp, hN);
     if (far > 0.0) { float hF; d = mix(d, densFar(alt, w, hF), far); }
     float dm = 0.5 * (d + dPrev);                         // trapezoid: thin cloud does not flicker with the sample phase
     dPrev = d;
@@ -278,7 +290,8 @@ void main() {
       float Ti = exp(-dm * uShape.w * dsF);
       float wgt = Tr * (1.0 - Ti);
       float hc = clamp(hN, 0.0, 1.0);
-      if (Tr > 0.3 || tauHold < 0.0) tauHold = lightTau(p, alt, w, 0.0);   // deep inside an opaque cloud the light term is reused
+      // deep inside an opaque cloud, and after LIGHT_MAX light marches on one ray, the last light term is reused
+      if ((Tr > 0.3 && nLight < LIGHT_MAX) || tauHold < 0.0) { tauHold = lightTau(p, alt, wn, 0.0); nLight++; }
       L += shade(tauHold, cosT, hc, mix(0.6, 1.0, hc)) * wgt;
       Tr *= Ti;
       if (tFront < 0.0) tFront = t - 0.5 * dsF;
@@ -385,9 +398,9 @@ function fullScreenTriangle() {
   return g;
 }
 
-function tex3d(data, nx, nz, ny, wrapR) {
+function tex3d(data, nx, nz, ny, wrapR, format = THREE.RedFormat) {
   const t = new THREE.Data3DTexture(data, nx, nz, ny);
-  t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType;
+  t.format = format; t.type = THREE.UnsignedByteType;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.wrapR = wrapR;
   t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true;
@@ -446,7 +459,14 @@ const clouds = {
       this.shadowHook.tile.value = this.shadowTile;
     }
     const nd = app.quality.tier === 'low' ? 48 : 64;
-    this.detailTexture = tex3d(buildDetailNoise(nd), nd, nd, nd, THREE.RepeatWrapping);
+    // erosion volume, RG: R the inverted Worley fbm, G the same volume shifted by a third of a tile (decorrelated): the two
+    // drive the erosion and the 3-D warp of the field lookup
+    const det = buildDetailNoise(nd), det2 = new Uint8Array(nd * nd * nd * 2), sh3 = Math.round(nd / 3);
+    for (let y = 0; y < nd; y++) for (let z = 0; z < nd; z++) for (let x = 0; x < nd; x++) {
+      const o = (y * nd + z) * nd + x, o2 = (((y + sh3) % nd) * nd + (z + 2 * sh3) % nd) * nd + (x + sh3) % nd;
+      det2[o * 2] = det[o]; det2[o * 2 + 1] = det[o2];
+    }
+    this.detailTexture = tex3d(det2, nd, nd, nd, THREE.RepeatWrapping, THREE.RGFormat);
 
     // ---- off-screen march ----
     this.target = new THREE.WebGLRenderTarget(4, 4, {
@@ -458,7 +478,7 @@ const clouds = {
     const W = WEATHER;
     this.uniforms = {
       tWeather: { value: wt }, tField: { value: this.fieldTexture }, tDetail: { value: this.detailTexture },
-      uMeanOpacity: { value: new THREE.Vector4().fromArray(Array.from(ft.coverMips[ft.coverMips.length - 1].data, (v) => v / 255)) },
+      uWarp3: { value: CLOUDS.warp3d * 2 }, uMeanOpacity: { value: new THREE.Vector4().fromArray(Array.from(ft.coverMips[ft.coverMips.length - 1].data, (v) => v / 255)) },
       uCamPos: { value: new THREE.Vector3() }, uCamX: { value: new THREE.Vector3() }, uCamY: { value: new THREE.Vector3() }, uCamZ: { value: new THREE.Vector3() },
       uTan: { value: new THREE.Vector2(1, 1) },
       uWRect: { value: new THREE.Vector4(W.x0, W.z0, 1 / W.span, 1 / W.span) },
@@ -476,7 +496,7 @@ const clouds = {
     };
     this.marchMaterial = new THREE.ShaderMaterial({
       name: 'CloudMarch', glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: FS_VERT, fragmentShader: MARCH_FRAG,
-      defines: { MARCH_STEPS: tier.steps, LIGHT_STEPS: tier.light },
+      defines: { MARCH_STEPS: tier.steps, LIGHT_STEPS: tier.light, LIGHT_MAX: tier.lightMax },
       depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, fog: false,
     });
     this.marchScene = new THREE.Scene();
@@ -527,7 +547,7 @@ const clouds = {
       this.tierName = name;
       this.tier = CLOUDS.tiers[name] || CLOUDS.tiers.medium;
       if (this.marchMaterial) {
-        this.marchMaterial.defines.MARCH_STEPS = this.tier.steps; this.marchMaterial.defines.LIGHT_STEPS = this.tier.light;
+        this.marchMaterial.defines.MARCH_STEPS = this.tier.steps; this.marchMaterial.defines.LIGHT_STEPS = this.tier.light; this.marchMaterial.defines.LIGHT_MAX = this.tier.lightMax;
         this.marchMaterial.needsUpdate = true;
       }
     }
@@ -570,9 +590,9 @@ const clouds = {
   layer: { bottom: CLOUDS.slabBottom, top: CLOUDS.slabTop },
 
   /**
-   * Cloud density (0 clear .. 1 solid) at a GLOBAL point and sim time: the march's density law without the erosion
-   * (which moves the boundary by up to about 60 m).  Cameras: keep insideAt(pos) at 0, or stay below baseAt - 30 m /
-   * above topAt + 30 m.  pos: Vector3 or [x, y, z].
+   * Cloud density (0 clear .. 1 solid) at a GLOBAL point and sim time: the march's density law without the erosion and
+   * the 3-D warp (which move the boundary by up to about 150 m).  Cameras: keep insideAt at 0 at the camera and 150 m
+   * around it, or stay below baseAt - 30 m / above topAt + 30 m.  pos: Vector3 or [x, y, z].
    */
   insideAt(pos, t) {
     if (!this.field) return 0;
@@ -618,7 +638,7 @@ const clouds = {
     u.uShape.value.set(1 / L.tileBase, 1 / L.tileDetail, this.growAt(time.sim), L.sigma);
     u.uSlab.value.set(L.slabBottom, L.slabTop, L.maxDistance, L.erode);
     u.uStep.value.set(L.minStep, tier.fine, tier.coarse, L.lightStep);
-    u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, tier.lightGrow); u.uWarp.value = L.warp; u.uCoarse.value.set(L.coarseStep, L.slabSamples);
+    u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, tier.lightGrow); u.uWarp.value = L.warp; u.uWarp3.value = L.warp3d * 2; u.uCoarse.value.set(L.coarseStep, L.slabSamples);
     // footprint of a march pixel: radians per target row
     const pixAngle = 2 / (pe[5] * Math.max(this.target.height, 1));
     u.uFar.value.set(L.farStart, L.farEnd, pixAngle, L.hiDetailDist);

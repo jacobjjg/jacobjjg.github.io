@@ -98,6 +98,9 @@ World frame (metres, +x east, +z south, origin Ford Island), headings degrees tr
 
 ## Rendering
 
+- Materials (`buildkit.js makeMaterial`): `MeshStandardMaterial`, vertex colours, roughness 0.85, `envMapIntensity` 1.0 like
+  terrain and ships (sa3: it was 0.55, which with three's IBL also scaled the diffuse sky light, so building shade was darker
+  than every other material under the same sky).
 - Per site up to three merged meshes on one material family: `main` (buildings, tanks, piers, cranes; casts and receives
   shadows), `detail` (bollards, fenders, flagpoles, vehicles, crane cables; hidden beyond 2.6 km) and, only when the
   terrain system has no 1941 ground plan (a dev sandbox without it) or with `?gnddecals=1`, `decal` (runways / aprons

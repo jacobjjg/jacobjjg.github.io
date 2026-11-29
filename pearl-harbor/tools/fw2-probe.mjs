@@ -27,3 +27,5 @@ console.log('aa calibers', JSON.stringify(count(plan.aa, (a) => a.caliber)));
 console.log('fires total', plan.fires.length, 'big ship fires', plan.fires.filter((f) => f.kind === 'ship' && f.radius >= 14).length);
 for (const f of plan.fires.filter((f) => f.radius >= 18 || (f.plume || 0) >= 500)) console.log('  BIG', f.id, f.kind, ck(f.t0), f.t1 ? ck(f.t1) : '-', f.attach, f.radius, f.plume, f.smoke);
 console.log('wind', JSON.stringify(plan.wind));
+// shells (Ward's gun etc.) and AA aim coverage
+for (const o of plan.ordnance.filter((o) => o.kind === 'shell').slice(0, 6)) console.log('  shell', o.id, o.by, ck(o.t0), ck(o.t1), (o.t1 - o.t0).toFixed(2), JSON.stringify(o.p0.map((v) => +v.toFixed(0))), JSON.stringify(o.p1.map((v) => +v.toFixed(0))));

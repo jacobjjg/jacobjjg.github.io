@@ -93,7 +93,7 @@ export const BOOKMARKS = [
 export const PLACES = {
   ford_island_nas: { rank: 1, name: 'Ford Island' }, battleship_row: { rank: 1 }, navy_yard: { rank: 1, name: 'Navy Yard' }, hickam_field: { rank: 1 },
   wheeler_field: { rank: 1 }, kaneohe_nas: { rank: 1, name: 'Kaneohe Bay' }, ewa_mcas: { rank: 1, name: 'Ewa Field' }, bellows_field: { rank: 1 }, haleiwa_field: { rank: 1 },
-  opana_radar: { rank: 1, name: 'Opana radar' }, schofield_barracks: { rank: 1 }, honolulu: { rank: 1 }, kido_butai_launch_point: { rank: 1 },
+  opana_radar: { rank: 1, name: 'Opana radar' }, schofield_barracks: { rank: 1 }, honolulu_city: { rank: 1, name: 'Honolulu' }, kido_butai_launch_point: { rank: 1 },
   submarine_base: { rank: 2 }, dry_dock_1: { rank: 2 }, ten_ten_dock: { rank: 2 }, fuel_farm_upper: { rank: 2 }, fuel_farm_lower: { rank: 3 }, harbor_entrance: { rank: 2 },
   hospital_point: { rank: 2 }, aloha_tower: { rank: 2 }, fort_shafter: { rank: 2 }, kido_butai_recovery_area: { rank: 2 }, enterprise_tf8: { rank: 2 },
   info_center: { rank: 3, name: 'Information Center' }, midget_ward: { rank: 3 }, midget_ha19: { rank: 3 }, midget_ford: { rank: 3 },

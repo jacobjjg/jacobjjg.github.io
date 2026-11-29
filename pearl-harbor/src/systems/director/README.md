@@ -321,9 +321,18 @@ After the rig places the camera and before it is aimed:
 
 A pure function of sim time and camera position: every impact of `app.plan.impacts` in the last 5 s adds
 `sqrt(size) / (1 + (distance / 220 m)^2)` degrees of rattle (11 Hz noise + an initial kick), hitting at once
-(no sound-speed delay) and decaying in `0.28 x size^0.3 + 0.12` s. Scaled by `shot.shake` x `rig.shake`;
+and decaying in `0.28 x size^0.3 + 0.12` s. Scaled by `shot.shake` x `rig.shake`;
 faded out for time scales above 1 (none from x2). A 250 kg bomb at 200 m is about half a degree; the Arizona
 magazine at 800 m about the same, for a second.
+
+**Shock-front delay** (third round): for the impact kinds in `RIG_DEFAULTS.shake.shockKinds` (default
+`['magazine_explosion']`: Arizona 08:06:07, Shaw 09:30:07) the shake starts when the pressure wave reaches the camera,
+`fx.MAGAZINE_TIMELINE.shockAt(r)` seconds of sim time after the impact (r / 340 m/s; `shockSpeed` is the fallback
+when the fx system is absent, e.g. in node), the same instant the audio system's speed-of-sound delay
+(`audio/logic.js soundDelay`) brings the bang. At 900 m that is 2.6 s of sim time - in a slow-motion shot it is
+correspondingly more documentary time (br_az_hit: flash at 7.4 s, shock at about 14.3 s). Other impact kinds still hit
+at once (bombs are mostly close; unchanged from before). `shockMaxDelay` (12 s) bounds the look-back.
+Compiled rigs also expose `rig.subject` (the Anchor the rig frames, or null) for tools.
 
 ---
 
@@ -451,6 +460,82 @@ Limitations of the film (state of this round):
 - The safety push-out knows hulls and terrain, not masts, cranes or buildings; deck-level vignette shots
   (`co_*_band`, `fb_forgy`, `fb_miller*`) rely on the vignette's own camera hint staying clear.
 - `br_bomb_fall` (riding the bomb) and `br_bombsight` are dim and hazy at 3,000 m; `kb_saturday` and `am_wv` shoot into the sun.
+
+### Film QA tools (third round, second half)
+
+- `tools/fq2-motion.mjs` (also run by `script-check`, `--nomotion` skips, `--motion-table` prints): every shot evaluated
+  at 24 fps - isolated acceleration spikes (velocity kinks), angular steps, pan rates (shake excluded; flyby whips
+  allowed), platform speeds (ground / boat / helicopter rigs, scaled by subject distance), hard starts / stops, and the
+  rig's subject inside the 2.39:1 action-safe area and out of the subtitle band on every frame.
+- `tools/fq2-timing.mjs [--all] [--events]`: narration against the RECORDED clips (`assets/audio/narration/state.json`
+  speech lengths): slot >= speech + 0.1 s, >= 0.35 s from the end of speech to the next line, cuts / music changes
+  while a line speaks (watched lines: the recording check's pace outliers and possible clipped starts), silences;
+  `--events` lists the plan's impacts on each shot's subjects at their documentary second, next to the line speaking.
+- After a timing change: `node --import ./tools/node-three.mjs tools/narrate-lines.mjs ; node tools/narrate-plan.mjs --sync ;
+  node tools/narrate-check.mjs --problems` (0 over their slot, 0 missing, 0 stale).
+
+Second-half decisions of the third round (script_part2.js; ids, flight / impact ids and event times unchanged):
+- line slots from the measured clips: 21 lines got an explicit `dur` (speech + 0.1 s at least; n_126 was 0.04 s
+  shorter than its clip); lines moved onto their image: n_080 (torpedoes strike WV / Oklahoma, hits at 7.0 s), n_088
+  (Nevada's torpedo, hit at 12.0 s), n_123 (Monaghan's ram at 6.0 s);
+- sim times moved inside the documented windows so the hit lands under its words: br_california (+3 s), br_tenn
+  (+3 s), sw_drydock (+3.5 s), sw_hickam (+2 s), fb_ram (+3 s), fb_taylor (Taylor's burst 08:45:41 instead of no
+  burst), br_kaga_shot (-1.2 s: the shot ends before the aircraft is gone), af_sbd (-5.9 s: ends as the fatal turn
+  starts; a chase cannot follow the crash path's kink);
+- rigs: af_b17 is a tripod beside Hickam's runway at the touchdown (the chase inherited the touchdown's 6 g step),
+  sw_nevada_aground orbits a fixed point of Nevada's track (lead keyframes) instead of slewing with a 22x time-lapse,
+  br_level_high looks down less (the bomber sat under the top letterbox bar), fb_miller swung to West Virginia's port
+  beam (Miller's platform), br_az_hit / sw_shaw_explodes speed ramps are splines (no rate step);
+- from the renders: br_first_bomb films from a boat in the channel 470 m ESE of the seaplane ramp (from the ferry landing
+  the hangars hid the burst); br_ramsey and af_toll from upwind (they started inside smoke); br_loch_run lookUp -10 (the
+  aircraft sat under the subtitles); br_okla_roll on the hull vignette's own hint and ending before the near misses by
+  Maryland; **br_bombsight** is now beside Hiryu's lead at the release (08:05:38 at 6.5 s): the bombardier's line of sight
+  to Arizona ran through 750 - 840 m of cumulus (clouds.insideAt), which contradicts a visual drop; br_bomb_fall starts
+  under the cloud base (08:05:58.4) with the camera 7 m behind and 3.5 m beside the bomb; br_az_close is a slow-motion
+  replay ending before the second Hiryu group's five identical near-miss columns (08:06:16); br_oil frames the boats and
+  Arizona's burning oil together; af_b17 long lens composed above the lower third; fb_forgy composed above the lower
+  third; fb_curtiss 8 - 5.5 deg lens on the conning tower; sw_shaw_explodes from Ford Island's south shore at 450 m (from
+  760 m a burning hangar stood in front of the blast), sw_shaw_burns from the east so the two Shaw shots differ by 80 deg.
+
+### Film QA tools and decisions (third round, first half: `script_part1.js`)
+
+- `tools/fq1-check.mjs [--timing] [--motion] [--only ids] [--from id --to id]`: `--timing` lists every line against its
+  MEASURED clip (slot vs speech + 0.1 s, silence before the next line, how far the speech runs past its cut, cuts and music
+  changes inside a spoken line, the recording check's flagged lines); `--motion` evaluates every frame at 24 fps: speed,
+  g, angular rate, the largest frame-to-frame velocity / angular-velocity steps, and where EVERY subject of the rig (not
+  only the aim point) sits in the frame (share of frames outside the safe area of the 2.39:1 frame and the subtitle band).
+- `tools/fq1-narr.mjs --set '{"n_044": {"dur": 4.6}}' | --fit`: sets a line's `at` / `dur` in `script_part1.js` by finding
+  its exact text literal (the text, and so the recording's link, cannot change); `--fit` gives every part-1 line a slot of
+  at least its measured speech + 0.1 s.
+- `tools/fq1-shots.mjs --out DIR [--at 0.1,0.5,0.9] [--only ids]`: `tools/shot.mjs` batches with the HUD on and the dev
+  banner hidden (`document.documentElement.classList.remove('ph-dev')`).
+
+First-half decisions (ids, entity / flight / impact ids, event times and the part-1 running time 626.8 s unchanged, so
+part 2's documentary times did not move):
+- narration: every line's slot >= its measured speech + 0.1 s (22 explicit `dur`s; n_001 was 0.04 s shorter than its
+  clip); no line runs past its cut into the next line or a music change any more (kb_niitaka +0.6 / kb_akagi -0.6,
+  ln_stream +1.1 / ln_deck -0.7 / ln_first -0.4, tr_church +0.9 / tr_routes -0.9 s); `finalize()` never starts a line
+  earlier than 0.7 s into its shot, whatever its `at`;
+- time-lapse near ships: the ships' seaway is a function of sim time (Akagi rolls about 9 deg at 05:50, Zuikaku 8 deg),
+  so a x30 - x40 time-lapse turns it into a shiver: ln_turn x2.9 (was x38), ln_stream x4.5 (x39), ln_second_spot and
+  fs_ward_search real time; ln_sunrise real time (it orbited a flying aircraft at 2.5 km/s);
+- rigs: fs_report chases Ward in her hull frame (drifting at about 1 kn, the velocity frame flipped at the 0.5 m/s
+  threshold: a 107 m/s one-frame jump); fs_ward_fires is a deck mount abaft Ward's bridge looking down at the midget
+  30 - 45 m off her starboard bow (the old camera on her port bow had Ward between it and the submarine) with spline sim
+  keys; ln_first stands on Akagi's flight deck edge (it was 3 m below the deck, looking at the hull); op_overlay /
+  op_lost are framed so that radar and contact both stay in the safe area (a 212 km echo cannot fit a 330 km-wide
+  letterboxed frame with north up); co_prep runs from 07:54:53.2 (the line is spoken at 07:54:55, the shot ends 0.8 s
+  before the first bomb); kb_carriers' map camera ends at [1, 28, 203, 1.95, 0] (San Diego inside the frame);
+  co_nevada_band from the port quarter, rd_fleet from over Aiea, rd_shallow over the loch's water, kb_niitaka on a long
+  lens bow-on to the force, fs_first closer, op_operators into the K-30 van's open rear door (Lockard and Elliott),
+  tr_kaneohe from upwind over the bay (the first fire's smoke was between lens and ramp);
+- truth on screen: ln_sunrise moved to 06:31:10, when Fuchida (2,450 m) is above the tops (<= 2,115 m; at 06:27 he was
+  inside the layer and the frame was cloud walls) - caption 'First wave, above the cloud' with the sunrise time as sub;
+  op_echo runs in real time from 07:01:58 so the scope reads 132 miles while the line says it (x3.3 ran it to 130);
+  op_plot is a spline speed ramp whose keys put 07:15 / 07:25 / 07:30 (92 / 62 / 47 miles on scope and board) under
+  the spoken figures.
+- known data mismatch: Ward's 06:45:07 hit (impact on `midget_ward`, a fixed place) lies 34 m from the drawn midget
+  (`i20_tou`); fs_ward_fires is shot from Ward's starboard bridge wing, where the two line up.
 
 ## 8. Demo reel (`script_demo.js`)
 

@@ -135,40 +135,56 @@ fraction of the rolled-off disc radiance, core radius in degrees), `moonSurface`
 ### Technique, and why
 
 **A ray-marched volume rendered once per frame into a small off-screen target, composited by one full-screen triangle in the
-scene's transparent queue that writes its own logarithmic depth.**
+scene's transparent queue that writes its own logarithmic depth.** (Round 2 replaced the cloud *shape*; the frame of the
+technique is the predecessor's.)
 
 - *Why a volume and not impostor particles.* The camera has to be below the layer, inside it and above a solid deck that
   stretches to the horizon. Billboard clusters cannot make a deck without enormous overdraw, pop when flown through, and are lit
   per particle. A density field gives flat bases, cauliflower tops, self-shadowing, silver linings and a fly-through for free, and
   is trivially stateless: the field is a function of position and sim time.
-- *Why off-screen at reduced resolution.* Cloud is low-frequency; marching at 16-25 % of the pixels is what makes the cost fit.
-  The march offsets its start by a 2 x 2 ordered pattern (each quarter jittered inside itself) and the composite takes four taps
-  half a march-texel out on each diagonal: that tent weights the four phases equally, i.e. four times the sampling density along
-  the ray with no visible noise and no temporal filter (nothing to rebuild after a cut).
+- *Why off-screen at reduced resolution.* Marching at 16-25 % of the pixels is what makes the cost fit. The march offsets its
+  start by a 2 x 2 ordered pattern (each quarter jittered by interleaved gradient noise, a stable blue-noise-like pattern tied to
+  the pixel, not to the frame) and the composite takes four taps half a march-texel out on each diagonal: that tent weights the
+  four phases equally, i.e. four times the sampling density along the ray with no visible noise and no temporal filter (nothing to
+  rebuild after a cut).
 - *Why its own depth instead of the scene's.* The post system does not expose the scene depth and the composite runs inside the
   scene pass. The march returns, per pixel, the distance of the front of the cloud and of its opacity-weighted back; the composite
-  writes `gl_FragDepth` (same log-depth formula as every material) at a distance chosen between the two by ordered dither. The
-  ordinary depth test then does the rest: an aircraft in front of a cloud is untouched, one behind is hidden, and one *inside* is
-  covered in proportion to the cloud in front of it (as a fine dither that the grain absorbs). MSAA edges of ships and aircraft stay
-  correct because the test is per sample.
-- *Mountains.* The weather map carries the mean terrain height; rays stop there, so cloud behind a ridge is never accumulated into
-  a pixel whose front is in front of the ridge.
-- *Earth curvature.* The layer follows the curved Earth (`alt = y + d^2 / 2R`): cloud sinks toward the horizon and the deck seen
-  from 3000 m has a horizon of its own, instead of converging on eye level for ever.
+  writes `gl_FragDepth` (same log-depth formula as every material) at a distance chosen between the two by ordered dither.
+- *Mountains.* The weather map carries the mean terrain height; rays stop there.
+- *Earth curvature.* The layer follows the curved Earth (`alt = y + d^2 / 2R`).
 
-Density = `clamp((shape - 1 + cover x profile(h) + erosion) x edge)`:
-`cover`, base and terrain from the weather map (static, anchored to the island); `shape` from a 12 km tileable volume (Worley
-peaks = separate puffs, closed cells with clear lanes at high cover; a Perlin term groups them into families and open patches;
-equalised so that `cover` is an area fraction) drifting with the wind aloft; `profile` 1 at the flat base, narrowing to the top; `erosion` from a 2 km Worley volume that drifts a little faster
-and veered (the edges evolve), which also ruffles the base by a few tens of metres.
+**The cumulus field (round 2, `clouds_field.js`).** The predecessor's 12 km Perlin-Worley shape volume made smooth clumps
+2-5 km across and an even "mackerel" lattice under a deck. The shape is now a **2-D field** (1024^2 over a 10 km tile, 9.8 m
+texels), built at boot in about 0.3 s, as a *sparse convolution of cone kernels*: about 1,000 parent clouds per tile at random
+places (0-3 per 380 m cell, no lattice), radius 100-800 m with many more small than large, amplitude growing with size, loosely
+grouped by a 3.5 km noise; every parent over 220 m gets 2-5 smaller turret lobes on its flanks (lobed outline, multi-domed top);
+a weak background noise shapes the lanes of a deck; a 150 m domain warp frays every outline; histogram equalisation makes the
+weather map's `cover` the exact area fraction at the cloud base (`tools/cl2-check.mjs` measures 1.1-1.5 separate clouds per km2
+at cover 0.2-0.25, 90 % of them under 700 m, a few complexes of 1.5-3 km).
 
-Light: a short march toward the key light (sun, or the moon when it is brighter) for self-shadowing; direct light with a
-two-lobe phase function (silver lining toward the sun) plus two broader, deeper-reaching octaves for multiple scattering; sky
-light from above and sea / land light from below by height in the cloud. The **sun is evaluated at cloud altitude** (1.5 km): it
-clears the horizon about six minutes before sea-level sunrise and is not hidden by the mountains, so the cloud turns pink before
-the harbor is lit; in twilight a share of the horizon glow lights the cloud like a broad low sun. Before that the cloud is lit by
-the moon and the twilight sky only: dark blue-grey against the glow. The result is fogged with the scene's own height fog at the
-cloud's mean distance, so distant cloud melts into the same haze as distant land.
+Density = `clamp((n - 1 + cover x g(h) + erosion) x edge) x fade(h)`: `n` the field (drifting with the wind aloft), `g(h)` the
+vertical profile (rounded underside edge, widest at 12 % of the depth, then a dome `1 - 0.95 k^1.8` to a narrow top), so each
+cloud is a **flat-based dome** whose height follows its field value; `fade` gives a 25 m-sharp flat base. The erosion is the 3-D
+Worley volume (2 km tile, billows of 500 / 250 / 125 m, drifting faster and veered so edges evolve) plus a **4x finer octave
+within 7 km of the camera** at the cloud boundary only (31 m billows for aircraft close-ups). `edge` 22 makes the boundary
+about 40 m thick: crisp. Tops lean 120 m downwind (shear).
+
+**Far field.** Where a march pixel covers more than 320-750 m of ground (from orbit-like heights and near the horizon), puffs are
+sub-pixel: the field is replaced by a **far layer** with the field's exact mean column opacity for the local cover (one
+`vec4` uniform, no texture: nothing can repeat), densest near the base, lit analytically (no light march, one fetch per step).
+Steps are bounded by the layer's own crossing (at least 12 fine samples per crossing), so a view straight down from 94 km samples
+the 1.3 km layer properly instead of jumping 3 km at a time (the predecessor's "square tiles"), and the 190 km limit is now a
+**horizontal** range: a camera 300 km up still sees the layer under it. The tile's repeat is hidden by two non-periodic terms
+of the weather map: a 2.5-6 km cover jitter (+-0.11: puffs come and go differently in every repeat, clouds clump in families)
+and a 5 km component of the lookup warp (+-600 m: every repeat is displaced differently). The core shadow hook reads the same
+channels, so shadows still match clouds.
+
+Light: a short march toward the key light (sun, or the moon when it is brighter): 3-5 steps from 32 m growing x2-2.6 (the
+nearest steps resolve the billows: self-shadowed cauliflower), one 2-D fetch per step with the sample's weather reused; deep
+inside an opaque cloud (transmittance < 0.3) the last light value is reused. Direct light with a two-lobe phase function
+(silver lining toward the sun) plus two broader, deeper-reaching octaves for multiple scattering; sky light from above
+(occluded toward the base) and sea / land light from below. The **sun is evaluated at cloud altitude** (1.5 km). The result is
+fogged with the scene's height fog at the cloud's mean distance (integrated in a form that stays finite from orbit).
 
 ### Composition rules
 
@@ -177,115 +193,163 @@ cloud's mean distance, so distant cloud melts into the same haze as distant land
   drawn **first** of the transparent queue after the sea (`renderOrder` -50; the ocean is -100 and writes depth) and a second
   full-screen pass (`clouds.depth`, -49, colour writes off) puts the cloud's depth into the depth buffer, stippled by its
   opacity. Whatever is drawn later is then hidden by cloud in front of it and not by cloud behind it, whichever side the camera
-  is on: smoke under the deck seen from above disappears behind cloud and shows in the gaps, a smoke column or a propeller disc
-  in front of cloud is drawn over it. `CLOUDS.occludeTransparents = false` drops the second pass.
+  is on. `CLOUDS.occludeTransparents = false` drops the second pass.
 - The march runs in `update()` (order 22), from the camera the director / controls set in the same frame.
 
 ### Cloud shadows (optional hook in `src/core/atmosphere.js`)
 
-`cloudShadow` in core holds two small static textures (the cover map and a 128 x 128 tiling mask of the shape volume's vertical
-optical depth for cover 0.2 / 0.4 / 0.6 / 0.8) and four vec4s that this system rewrites every frame (origin, light slant, drift,
-growth, darkness). The fog chunk declares `float phCloudShadow(vec3 viewPos)`; the `lights_fragment_begin` chunk multiplies the
-**directional light of every built-in lit material** by it, so terrain, ships, buildings and aircraft below the layer get
-drifting cloud shadows that match the clouds above them (two texture fetches per lit fragment; nothing above the layer is
-shadowed; strength fades out below a light elevation of 2.5-8 degrees, when shadows are endless anyway).
-Backward compatible: without the clouds system the strength is 0 and the function returns 1; if three.js words the chunk
-differently nothing is patched.
-**Custom ShaderMaterials are not reached automatically** (ocean, particles, crowds): one built with `app.makeUniforms()` +
-`FRAG_PARS` and `fog: true` can multiply its own sun term by `phCloudShadow(vFogViewPos)`.
+`cloudShadow` in core holds two small static textures and four vec4s that this system rewrites every frame. Since round 2 the
+tile is the cumulus field's **column optical depth** for cover 0.2 / 0.4 / 0.6 / 0.8 (256^2 over the 10 km tile, 39 m texels,
+box-filtered: soft edges) with a **hand-made mip chain that stores the effective optical depth `-ln(mean(exp(-tau)))`**: seen
+from far away the ground is darkened by the cover fraction, not by the mean optical depth (which made the island read black from
+the overhead plates). Strength: `shadowStrength` 0.87 - a thick core cuts the direct sun by 87 %, a thin edge (optical depth
+0.3-0.7) by 22-45 %; **the sky light is never touched**, so a shadowed field is lit by the full sky (about 0.23 of the sun's
+irradiance at 07:55). Shadows are drawn to 450 km (`shadowDistance`, the hook's `d[3]`), since the layer is now drawn under the
+overhead plates. `lights_fragment_begin` multiplies the directional light of every built-in lit material; custom
+ShaderMaterials call `phCloudShadow(vFogViewPos)` (the ocean does, and mirrors the same mask).
+
+**Keep-clear areas** (`KEEP_CLEAR` in `clouds_weather.js`): the weather map is static and the field drifts through it, so a
+scene's shadow is decided by the cover at the point where the sun's ray from the scene crosses the middle of the layer. For each
+of the film's key ground scenes (Opana 06:55-07:42, Wheeler 07:45-08:05, Hickam 07:50-08:20 and 08:55-09:15, Battleship Row
+07:45-08:30, Kaneohe 07:45-08:20, Ewa 07:55-08:10, Navy Yard 08:55-09:35) that point is computed from the real sun every 5
+minutes and the cover is cut around it (gaussian, 1.3-1.6 km, by 60-90 %). Small clouds still drift through, so shadows pass
+nearby. `tools/cl2-check.mjs` prints the share of time each scene is in cloud shadow: 6-15 % in the first wave, 22-23 % in
+the second (the lowland growth adds cover everywhere; the core hook's growth law cannot be masked).
+Entries with `points` clear the cover **where a film camera flies inside the layer**: a scan of all 130 shots with
+`clouds.insideAt` (camera and 150 m around it, 3 samples per shot) found ln_sunrise (camera at 1,550 m in the launch-area deck),
+tr_toto (1,160 m off the Waianae coast) and br_bomb_fall (1,092 m over Battleship Row) inside cloud; their paths are now in a
+break of the cloud (cover 0.04-0.14), so the shots are framed against cloud instead of in fog. Re-run the scan after a camera
+change (the `after` script in the hand-over report clouds2.json, or `insideAt` from the director).
 
 ### Public API (`app.getSystem('clouds')`)
 
 | member | meaning |
 |---|---|
 | `enabled` | false = no march, no composite, no shadows |
-| `weatherAt(x, z, t?)` | `{ cover, baseM, topM, terrainM }` of the weather map at a world position (cover includes the growth at sim time `t`) |
-| `growAt(t)` | lowland growth 0..0.33 at a sim time |
+| `coverAt(x, z, t?)` | cloud cover 0..1 (area fraction at the base) at a world position and sim time (default: now) |
+| `baseAt(x, z, t?)` | altitude (m) of the flat cloud base there |
+| `topAt(x, z, t?)` | altitude (m) of the highest tops there (1800 m scattered .. 2100 m banked) |
+| `insideAt(pos, t?)` | cloud density 0..1 at a GLOBAL point (Vector3 or [x, y, z]): the march's law without the erosion and the 3-D warp, which move the boundary by up to about 150 m. **Cameras: keep `insideAt` at 0 at the camera and at points 150 m around it, or stay below `baseAt - 30` / above `topAt + 30`** |
+| `layer` | `{ bottom: 780, top: 2115 }`: no cloud anywhere outside this slab |
+| `weatherAt(x, z, t?)` | `{ cover, baseM, topM, terrainM }` in one call |
+| `growAt(t)` | lowland growth 0..0.2 at a sim time |
 | `driftAt(t, out)` | displacement of the layer since `CLOUDS.epoch` (07:55), metres |
 | `wind`, `windFromDeg` | drift of the layer (m/s toward; from `weather.oahu.windAloft` 1000-2000 m: 047.5 deg, 15 kn) |
-| `CLOUDS`, `WEATHER`, `REGIONS` | tunables, map constants, the dossier regions used by the check |
-| `debug()` | tier, target size, steps, drift offsets, key light, ambient, render order |
+| `CLOUDS`, `WEATHER`, `REGIONS`, `KEEP_CLEAR` | tunables, map constants, dossier regions, keep-clear areas |
+| `debug()` | tier, target size, steps, far-field numbers, drift offsets, key light, ambient |
 
-Module exports: `CLOUDS` (also as `LOOK`), `readWindAloft(json)`, `buildShadowTile(base, nx, ny)`; `clouds_weather.js`:
-`buildWeather(height)`, `WEATHER`, `REGIONS`, `cloudTop(cover)`, `grownCover(cover, grow)`; `clouds_noise.js`: `buildBaseNoise`,
-`buildDetailNoise`.
+Module exports: `clouds.js`: `CLOUDS` (also as `LOOK`), `readWindAloft(json)`, `buildShadowTile` (legacy, for the old
+volume), `grownCover`, `KEEP_CLEAR`; `clouds_field.js`: `buildCumulusField(opts)`, `buildFieldTextures(field, n, law)`,
+`FIELD`, `PROFILE`, `profileG(h)`, `columnTau(...)`; `clouds_weather.js`: `buildWeather(height, opts)`, `WEATHER`, `REGIONS`,
+`KEEP_CLEAR`, `shadowPoint(x, z, ground, t)`, `mirror(u)`, `cloudTop(cover)`, `grownCover(cover, grow)`; `clouds_noise.js`:
+`buildDetailNoise` (and the legacy `buildBaseNoise`, no longer drawn).
+
+**Robustness.** `resize()` is safe at any time (before `init`, on a zero-size canvas: it skips; on a live tier change the march
+is re-sized and its step counts recompiled). The march target follows `app.quality.dyn.cloud` (the frame-time governor's
+live multiplier, 0.25..1).
 
 ### Cloud tunables (`CLOUDS`, live)
 
-`slabBottom` / `slabTop`, `maxDistance`, `tileBase` / `tileDetail`, `sigma` (extinction of full cloud, 1/m), `edge` (boundary
-sharpness), `erode`, `baseRuffle`, `warp` (breaks the tiling with the map's alpha), `sunGain`, `ambientGain`, `glowGain`,
-`cloudAltKm`, `epoch`, `detailDrift` / `detailVeer`, `minStep`, `lightStep`, `coarseStep`, `coarseBias`,
-`shadowStrength` (0 = no cloud shadows), `shadowMidAlt`, `shadowFade`, `shadowTauMax`, `shadowMinElevation` /
-`shadowFullElevation`, and `tiers`. `WEATHER`: map extent, encodings, tops, `windFromDeg` / `windKn` (fallback), `growStart`
-/ `growEnd` / `growMax`. Changing `tileBase`, the noise or the weather constants needs a reload (they are baked at init).
+`slabBottom` / `slabTop`, `maxDistance` (horizontal), `tileBase` (= `FIELD.tile`) / `tileDetail`, `sigma` (0.016 1/m), `edge`
+(22), `erode` (0.2), `erodeHi` / `hiDetailDist` (fine octave), `baseRuffle` (0.03), `warp`, `shear`, `sunGain`, `ambientGain`,
+`glowGain`, `cloudAltKm`, `epoch`, `detailDrift` / `detailVeer`, `minStep` (30 m), `lightStep` (32 m), `coarseStep`,
+`slabSamples`, `farStart` / `farEnd` (far-layer footprint), `shadowStrength`, `shadowMidAlt`, `shadowFade`, `shadowTauMax`,
+`shadowMinElevation` / `shadowFullElevation`, `shadowDistance`, and `tiers`. `FIELD` (field generator), `PROFILE` (vertical
+profile), `WEATHER` (map extent, encodings, tops, `growStart` / `growEnd` / `growMax`, `jitter`, `warpFine`) are baked at init.
 
 ### Quality tiers and cost
 
-| tier | march target | steps (budget) | light steps | volumes |
+| tier | march target | steps (budget) | light steps (growth) | erosion volume |
 |---|---|---|---|---|
-| low | 0.25 x drawing buffer (1/16 of the pixels) | 44 | 4 | 96^2 x 16, 48^3 |
-| medium | 0.32 | 52 | 4 | 128^2 x 24, 64^3 |
-| high | 0.40 | 64 | 5 | same |
-| ultra | 0.50 | 96 | 6 | same |
+| low | 0.25 x drawing buffer (1/16 of the pixels) | 40 | 3 (x2.6) | 48^3 |
+| medium | 0.32 | 48 | 4 (x2.3) | 64^3 |
+| high | 0.40 | 56 | 4 (x2.3) | 64^3 |
+| ultra | 0.50 | 80 | 5 (x2.0) | 64^3 |
 
-Measured here (software GL, so only the CPU side means anything): `clouds.update` 0.1-0.4 ms; +2 draw calls / +2 triangles in the
-scene (colour composite + depth composite) and one off-screen draw (the march); init (weather map 0.17 s + noise volumes) 0.7 s at
-low and about 1 s at medium and above in the browser on the loaded build machine.
+All tiers share the cumulus field (1024^2 RG8 + mips, 2.8 MB), the shadow tile (256^2 RGBA8 + mips, 0.35 MB) and the
+weather map (1024^2 RGBA8, 4 MB: it now spans 512 km and includes the launch area).
 
-**GPU cost is an estimate from fill-rate arithmetic, not a measurement** (only SwiftShader was available). Texture fetches per
-ray: 2 per empty-space step (cover map + shape volume), 3 per fine step, +2 per light step on a lit sample.
-At `high`, 1080p: 768 x 432 = 332 k rays.
-- from the ground, half the frame sky: 166 k rays x about 126 fetches = 21 M
-- above the deck, every ray hits cloud and goes opaque quickly: 332 k x about 110 = 36 M
-- worst case, inside the layer in clear air looking level (the whole 64-step budget): 332 k x about 290 = 97 M
-- composite: 4 + 4 bilinear fetches on covered pixels at full resolution, + 4 for the depth pass: up to 25 M
+**GPU cost is an estimate from fetch counts, not a measurement** (only SwiftShader was available). Texture fetches per sample,
+before (round 1) and now; in brackets the same weighted 2 for a 3-D trilinear fetch and 1 for a 2-D one:
 
-Taking 15 G filtered fetches a second as the sustained rate of a mid-range discrete GPU in a shader like this one (about a tenth of a
-GTX 1660's nominal texel rate): **1.5-2.5 ms typical plus 1-1.5 ms for the two composite passes, about 6 ms in the worst case**. If hardware
-shows the worst case matters, drop `CLOUDS.tiers.high.scale` to 0.33 (cost scales with its square).
-At `low`, 720p: 320 x 180 = 58 k rays x about 110 = 6 M fetches, plus up to 11 M for the composites: 6-9 ms on integrated graphics at
-2-3 G fetches a second, inside a 33 ms frame. The cloud-shadow hook adds two fetches to every lit fragment (4-8 M a frame at 1080p).
+| sample | round 1 | round 2 |
+|---|---|---|
+| empty-space step | 2 (3): cover map + shape volume | 2 (2): weather + field max mip |
+| fine step, no cloud | 3 (5) | 3 (4): weather + erosion (3-D, RG) + field |
+| lit sample | 3 + 5 x 2 = 13 (20): every light step re-read the weather and the 3-D shape | 3 + 4 x 1 = 7 (8): 2-D field only, weather reused |
+| deep inside (transmittance < 0.3) or after `lightMax` light marches | 13 (20) | 3 (4): light term reused |
+| far layer (footprint > 320-750 m) | - | 1 (1): weather only, analytic opacity, no light march |
+| fine erosion octave (boundary, < 7 km) | - | +1 (+2) |
+
+At `high`, 1080p, the march target is 768 x 432 = 332 k rays (52 steps, 4 light steps, at most 12 light marches per ray):
+
+| case | round 1 | round 2 |
+|---|---|---|
+| from the ground, half the frame sky | 166 k x ~126 = 21 M | 166 k x ~70 = 12 M (14 M weighted) |
+| above the deck (every ray goes opaque fast) | 332 k x ~110 = 36 M | 332 k x ~42 = 14 M (17 M weighted) |
+| worst case: inside the layer, clear air, level view, whole budget | 332 k x ~290 = 97 M (148 M weighted) | 332 k x ~176 = 58 M (68 M weighted): 16 coarse + 12 lit + 24 held / empty |
+| composite (4 + 4 taps colour / depth, + 4 depth pass) at full resolution | up to 25 M | unchanged |
+
+At the predecessor's assumed 15 G filtered fetches a second (a mid-range discrete GPU in a shader like this): **typical 0.9-1 ms
+(was 1.4-2.4) plus 1-1.5 ms for the two composite passes; worst case about 3.9 ms (was 6.5)** - still above the 3 ms target in
+the worst case if hardware confirms the estimate; `CLOUDS.tiers.high.scale` 0.36 would cut it by a fifth. At `low`, 720p:
+320 x 180 = 58 k rays x ~50 = 3 M fetches plus up to 11 M for the composites. The cloud-shadow hook is unchanged: two fetches per
+lit fragment (its mip chain makes far fragments cheaper on cache). CPU: `update()` 0.1-0.4 ms; init builds the field (0.25-0.3 s
+in node, 0.3-0.6 s in the loaded browser), its textures (0.15 s), the weather map (0.4-0.5 s, it is 4x larger) and the erosion
+volume (0.1 s); the old 3-D shape volume (0.5 s) is no longer built. Scene: +2 draw calls / +2 triangles, one off-screen draw.
 
 ### Testing
 
 ```
-node --import ./tools/node-three.mjs tools/cld-check.mjs
+node --import ./tools/node-three.mjs tools/cl2-check.mjs   # field sizes / equalisation / tiling, shadow + far mips, keep-clear areas
+node --import ./tools/node-three.mjs tools/cld-check.mjs   # weather map against the dossier, wind, drift (and the legacy volume)
 node tools/shot.mjs --query "script=demo" --nosys hud,controls,audio --t 07:10 --look w1_akagi_level_01,70,350,12,50 --q high --out chase.png
-node tools/shot.mjs --query "script=demo" --nosys hud,controls,audio --scene dev/scenes/cld_sort.js --t 07:20 --cam "5200,2500,-112500,6000,1500,-110000,45" --out sort.png
-# in --shots files:  "eval": "app.getSystem('clouds').enabled = false"   (sky only)   |   "return app.getSystem('clouds').debug()"
+node tools/shot.mjs --nosys hud,controls,audio --doc 568 --q medium --out plate.png      # an overhead tactical plate
+# in --shots files:  "eval": "app.getSystem('clouds').enabled = false"   |   "return app.getSystem('clouds').debug()"
 ```
 
 ### Limitations
 
-- No temporal filter by design; at `low` the layer is soft (a 4-pixel march texel) and near cloud lacks fine detail.
-- A cloud entered by the camera fades to a uniform fog; there is no precipitation, no virga, no anvil or high cloud (cirrus) layer.
-- Cloud does not dim the sky light or the environment map (see the sky's limitations); it only shadows the sun / moon light of
-  built-in materials. The sea and the smoke are not shadowed until their shaders call `phCloudShadow`.
-- The shadow mask uses the layer's column density at mid height: at a very low sun the shadows are approximate, and they are faded out.
-- Only the first passage of a ray through the layer is marched (a level ray that leaves through the bottom and re-enters beyond the
-  horizon is cut short); nothing is marched beyond 190 km.
+- No temporal filter by design; at `low` the layer is soft (a 4-pixel march texel). At 1080p `high` the flanks of the nearest
+  cloud (1-3 km behind an aircraft close-up) show a faint fine hatch where the 2 x 2 interleaved march phases disagree on a crisp
+  boundary; `erodeHi` 0.3 and the step-dependent edge reduced it, a wider composite filter or more steps would remove it.
+- From the overhead plates (60-100 km up) the field reads as a busy, fairly even scatter of small puffs (apparent cover a little
+  above the map's, more uniform than photographs show over the lowlands); the orographic bank over the Koolau stands out only
+  moderately.
+- A cloud entered by the camera fades to a uniform fog; there is no precipitation, no virga, no anvil or cirrus layer.
+- Cloud does not dim the sky light or the environment map (the sky system owns them); the sea mirrors the cloud through the
+  shadow mask (ocean system), not the rendered volume.
+- The shadow mask uses the layer's column density at mid height without the erosion and the lean of the tops: shadow edges are
+  soft and match the clouds to within about 50-100 m; at a very low sun the shadows are approximate, and they are faded out.
+- Only the first passage of a ray through the layer is marched; nothing is marched beyond 190 km horizontally.
+- The field is periodic (10 km); its repeat is broken by the map's cover jitter and lookup warp, not removed: a regular pattern
+  can still be found by a careful eye from straight above a uniform deck.
+- The far layer (footprint over 320-750 m) is a smooth mean: from 250-300 km up the cumulus read as a translucent mottled veil,
+  not as individual puffs.
+- The depth dither is visible as a fine pattern on an object sitting exactly inside a cloud boundary, and on smoke seen through
+  thin cloud. A smoke column crossing the layer is sorted against the cloud as a whole (before or behind), not interleaved.
 - A director dissolve that renders the outgoing shot from a second camera inside one frame gets the cloud of the incoming camera.
-- The depth dither is visible as a fine pattern on an object sitting exactly inside a cloud boundary, and on smoke seen through thin cloud.
-- The 12 km shape tile is broken up by the map's warp and by its mesoscale cover variation; from very high above an even deck a
-  faint regularity can still be found.
-- Under a solid deck lit from the horizon (dawn at the launch point) the closed cells of the shape volume read as a rather
-  even "mackerel" pattern, about 2 km apart: the Worley lattice is only jittered, not randomised.
-- Clouds are not in the environment map and are not reflected by the sea (optional item of the brief, not done).
 
 ### Reconstruction notes (interpolated)
 
 - **The cover map between the dossier's areas** is interpolated: a "windward" term (0.30 -> 0.68 from the lee to the north-east
   side of the island), a "north of the north shore" term (-> 0.8), an orographic term from the terrain (cloud on slopes that rise
   downwind and 1-2 km over the crest), a lee-side reduction behind the ranges, +0.07 on the high central plateau.
-- **Harbor basin 0.18 instead of 0.25** at 07:55: the dossier's own text ("mostly clear over the Pearl Harbor basin", Japanese
-  photographs of about 08:00 with clear air over the ships and cumulus beyond) was followed inside the table's tolerance.
-- **The Kahuku break**: the dossier says Fuchida found the coast through a break and saw the surf line; its position (centred on
-  Kahuku Point), size (about 6 km) and permanence through the morning are assumed.
-- **Growth of the lowland cumulus** from 08:10 to 08:55 (toward the dossier's 0.5 for the second wave) is applied to every
-  low-cover area, not only the harbor.
-- **Cloud tops** follow the cover (1800 m scattered .. 2100 m banked); the dossier itself marks tops as estimates.
+- **Harbor basin about 0.20 at 07:55** (dossier 0.25, "mostly clear over the Pearl Harbor basin"): the predecessor's basin cut
+  (-0.07) is now -0.02, and the film's scenes are kept sunlit by the keep-clear areas instead, which act where the sun's ray
+  crosses the layer (a few km south-east of each scene), not over the scene itself.
+- **Keep-clear areas** (and the three camera breaks) are a film decision, not a record: no source says that Opana, Wheeler, Hickam, Ford Island, Kaneohe, Ewa or
+  the Navy Yard were in sunshine at the minute of each shot; the photographs show them mostly sunlit and the record says the
+  harbor was largely clear.
+- **The Kahuku break**: position (centred on Kahuku Point), size (about 6 km) and permanence through the morning are assumed.
+- **Growth of the lowland cumulus** from 08:10 to 08:55: +0.2 x (1 - cover) on low-cover areas (harbor 0.20 -> 0.37 for the second
+  wave). The dossier's 0.5 (low confidence) is kept lower because the photographs and the brief keep the harbor largely clear.
+- **Cloud sizes and shapes** (100-800 m parent radius, turrets, 1-1.5 clouds per km2 at 0.25 cover) are typical of trade-wind
+  cumulus humilis / mediocris, not measurements of that morning. Tops follow the cover (1800 m scattered .. 2100 m banked).
 - **Drift**: the dossier's winds aloft (045-050 deg, 15 kn at 1000-2000 m) are low-confidence estimates; the layer moves
   4.6 km in 10 minutes toward the south-west while the map stays put (orographic cloud re-forms on the ridge).
-- **Mesoscale variation** (+-0.16 of cover at 14-50 km scales, damped near the harbor) and every individual cloud are noise:
-  no cloud in the film is a particular cloud of that morning. Fuchida's bombing run "spoiled by a drifting cloud" is not staged.
-- Launch area: the map is clamped at its northern edge (cover 0.69, base 1200 m), matching the dossier's low-confidence 0.7.
+- **Mesoscale variation** (+-0.16 of cover at 14-50 km, damped near the harbor), the 2.5-6 km jitter (+-0.11) and every individual
+  cloud are noise: no cloud in the film is a particular cloud of that morning. Fuchida's bombing run "spoiled by a drifting cloud"
+  is not staged.
+- **Launch area**: the map now reaches 432 km north, so the launch area has its own cover (0.72 mean over 12 km, the dossier's
+  low-confidence 0.7) from the same "north of the north shore" term instead of a clamped edge; beyond the map the cover is mirrored.

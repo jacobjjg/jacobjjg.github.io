@@ -2,7 +2,8 @@
 // Performance and robustness check of the assembled film, headless.  Prints tables; exit code 1 on page errors, a leak,
 // or a failed robustness step.
 //
-//   node tools/pf-check.mjs [--q high] [--w 1920 --h 1080] [--only hitch,leak,draw,live] [--out report.json] [--raster] [--top 20] [--warm]
+//   node tools/pf-check.mjs [--q high] [--w 1920 --h 1080] [--only hitch,leak,draw,live,livecut] [--out report.json] [--raster] [--top 20] [--warm]
+//                           [--lead 3 --leadFrames 45] [--query "prefetch=0"]   (livecut)   [--override-dir DIR]   serve DIR's files over the tree's
 //     --warm   run the production boot's precompile (window.__ph.precompile) first, as a viewer's session does
 //
 // 1. HITCHES   every film cut is a seek.  Steps through the first frame of each shot in film order (what a viewer gets),
@@ -17,6 +18,11 @@
 // 4. LIVE      a real animation loop (small viewport): resize, portrait, devicePixelRatio change, hidden tab, fullscreen
 //              event, frame-time governor running, WebGL context lost -> message -> restored -> reload -> picture again.
 //
+// 5. LIVECUT  (not in the default set) the cut frames as a viewer's live loop meets them: no ?manual (systems take their
+//              live-loop paths: frame budgets, look-ahead, prefetch), the page's rAF loop stopped and frames driven from
+//              here.  Each cut is preceded by --lead s (3) of film in --leadFrames frames (45; a viewer at 60 fps gets 4x
+//              as many, so this is conservative).  Prints the top hitches on the cut frame, the worst cut frame per system
+//              and the worst lead-in frame per system (what the look-ahead / prefetch costs while the previous shot plays).
 // Parts 1 - 3 run at the given tier and size with RASTERIZER_DISCARD switched on (--raster turns real rasterisation back
 // on): update logic, LOD choice, draw submission and shader compilation are all real, only the pixels are skipped, so a
 // 1080p 'high' session runs in minutes on the software renderer and the CPU timings are not drowned by it.
@@ -30,7 +36,15 @@ const BUDGET = { calls: 450, triangles: 3e6 };
 const report = { tier, size: [W, H], errors: [] };
 let failed = false;
 const fail = (msg) => { failed = true; console.log('FAIL: ' + msg); (report.failures = report.failures || []).push(msg); };
-const server = await serve();
+// --override-dir DIR: every file under DIR is served in place of the tree's file at the same relative path (before / after
+// comparisons against a snapshot of some files while the tree keeps changing)
+const overrides = {};
+if (o['override-dir']) {
+  const walk = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const r = rel ? rel + '/' + e.name : e.name; if (e.isDirectory()) walk(d + '/' + e.name, r); else overrides[r] = d + '/' + e.name; } };
+  walk(String(o['override-dir']), '');
+  console.log(`serving ${Object.keys(overrides).length} files from ${o['override-dir']}`);
+}
+const server = await serve(overrides);
 const origin = `http://127.0.0.1:${server.address().port}`;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -78,7 +92,7 @@ const INSTRUMENT = `(discard) => {
     return { sys, frameMs: app.stats.frameMs, calls: app.stats.calls, tris: app.stats.triangles, draw: P.draw };
   };
   const dir = app.getSystem('director');
-  P.mem = mem;
+  P.mem = mem; P.frame = frame;
   P.shots = () => (dir && dir.shots ? dir.shots.map((s) => ({ id: s.id, start: s.start, dur: s.dur, chapter: s.chapter })) : []);
   /** the cut frame, then two playing frames */
   P.cut = (t) => {
@@ -338,6 +352,79 @@ if (only.includes('live')) {
     report.errors.push(...errs);
     report.live = steps;
   } catch (e) { fail('live session: ' + (e && e.stack ? e.stack : e)); } finally { await browser.close(); }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 5. live-loop cut frames (see the header)
+// ---------------------------------------------------------------------------------------------------------------------
+if (only.includes('livecut')) {
+  const LEAD = +(o.lead || 3), NLEAD = Math.max(2, +(o.leadFrames || 45)), extra = o.query ? '&' + o.query : '';
+  const browser = await launch();
+  try {
+    const url = `${origin}/index.html?dev=1&q=${tier}&doc=0&nosys=audio&gov=0&warm=0${extra}`;
+    const { page, errors } = await openPage(browser, url, { w: W, h: H, timeout: 1200000 });
+    page.setDefaultTimeout(1200000);
+    const init = await page.evaluate(`(${INSTRUMENT})(${o.raster ? 'false' : 'true'})`);
+    await page.evaluate(() => {
+      const P = window.__pf, app = window.__ph.app, dir = app.getSystem('director');
+      app.stop();
+      P.liveCut = (t, lead, n) => {
+        app.seekDoc(Math.max(0, t - lead)); app.play();
+        P.frame(0);
+        const leadMax = {}; let leadFrame = 0;
+        for (let k = 1; k < n; k++) { const f = P.frame(lead / n); for (const s in f.sys) leadMax[s] = Math.max(leadMax[s] || 0, f.sys[s]); leadFrame = Math.max(leadFrame, f.frameMs); }
+        const pf = app.prefetch ? { shot: app.prefetch.shot, active: !!app.prefetch.active } : null;
+        const m0 = P.mem();
+        const a = P.frame(Math.max(1e-4, t + 1e-4 - app.time.doc));
+        const shot = dir.state.shot;
+        // what the cut frame could not build within its budget (live-loop fallbacks): terrain view incomplete, vegetation cells pending
+        const ter = app.getSystem('terrain'), veg = app.getSystem('vegetation');
+        const fallback = { terrain: ter && ter.stats && ter.stats.complete === false, vegetation: !!(veg && veg._pending) };
+        const b = P.frame(1 / 30), c = P.frame(1 / 30);
+        const m1 = P.mem();
+        return { a: { sys: a.sys, frameMs: a.frameMs }, b: { sys: b.sys, frameMs: b.frameMs }, c: { sys: c.sys, frameMs: c.frameMs }, leadMax, leadFrame, pf, shot, fallback, d: { geometries: m1.geometries - m0.geometries, programs: m1.programs - m0.programs }, errors: app.errors.length };
+      };
+    });
+    const shots = await page.evaluate(() => window.__pf.shots());
+    console.log(`\n== 5. live-loop cut frames: tier ${init.quality}, ${init.buffer.join('x')}, ${shots.length} shots, lead ${LEAD} s in ${NLEAD} frames${extra ? ', ' + extra.slice(1) : ''} ==`);
+    const cuts = [];
+    const pick = o.cuts ? new Set(String(o.cuts).split(',')) : null;   // --cuts id,id: only these
+    for (let i = 1; i < shots.length; i++) {
+      if (pick && !pick.has(shots[i].id)) continue;
+      const c = await page.evaluate(([t, l, n]) => window.__pf.liveCut(t, l, n), [shots[i].start, LEAD, NLEAD]);
+      if (c.shot !== shots[i].id) console.log(`  note: cut to ${shots[i].id} landed in ${c.shot}`);
+      cuts.push({ ...shots[i], ...c });
+      if (cuts.length % 10 === 0) console.log(`  ... ${cuts.length} cuts (${shots[i].id}, cut frame ${c.a.frameMs.toFixed(0)} ms)`);
+    }
+    const rows = [], perSys = {};
+    for (const c of cuts) for (const k in c.a.sys) {
+      const cut = c.a.sys[k], steady = Math.min(c.b.sys[k] != null ? c.b.sys[k] : cut, c.c.sys[k] != null ? c.c.sys[k] : cut);
+      rows.push({ shot: c.id, t: c.start, sys: k, cut, steady, hitch: cut - steady, lead: c.leadMax[k] || 0, d: c.d });
+      const p = perSys[k] || (perSys[k] = { max: 0, at: '', sum: 0, n: 0, leadMax: 0, leadAt: '', over8: 0 });
+      if (cut > p.max) { p.max = cut; p.at = c.id; }
+      if ((c.leadMax[k] || 0) > p.leadMax) { p.leadMax = c.leadMax[k]; p.leadAt = c.id; }
+      if (cut > 8) p.over8++;
+      p.sum += cut; p.n++;
+    }
+    rows.sort((x, y) => y.hitch - x.hitch);
+    const top = rows.slice(0, TOP);
+    console.log('shot'.padEnd(22) + pad('doc s', 8) + '  ' + 'system'.padEnd(14) + pad('cut', 8) + pad('steady', 8) + pad('lead max', 10) + '  new prog/geom');
+    for (const h of top) console.log(h.shot.padEnd(22) + pad(h.t.toFixed(1), 8) + '  ' + h.sys.padEnd(14) + pad(h.cut.toFixed(1), 8) + pad(h.steady.toFixed(1), 8) + pad(h.lead.toFixed(1), 10) + '  ' + `${h.d.programs}/${h.d.geometries}`);
+    console.log('\nper system over all cuts (ms):');
+    console.log('system'.padEnd(16) + pad('worst cut', 10) + '  at'.padEnd(24) + pad('mean cut', 10) + pad('cuts>8ms', 10) + pad('worst lead', 12) + '  at');
+    for (const [k, p] of Object.entries(perSys).sort((x, y) => y[1].max - x[1].max)) console.log(k.padEnd(16) + pad(p.max.toFixed(1), 10) + ('  ' + p.at).padEnd(24) + pad((p.sum / p.n).toFixed(2), 10) + pad(p.over8, 10) + pad(p.leadMax.toFixed(1), 12) + '  ' + p.leadAt);
+    const whole = cuts.map((c) => ({ id: c.id, ms: c.a.frameMs, steady: Math.min(c.b.frameMs, c.c.frameMs), lead: c.leadFrame })).sort((x, y) => y.ms - x.ms);
+    console.log('\nworst whole cut frames (JS ms incl. render submission): ' + whole.slice(0, 10).map((w) => `${w.id} ${w.ms.toFixed(0)} (steady ${w.steady.toFixed(0)})`).join('; '));
+    const fbT = cuts.filter((c) => c.fallback && c.fallback.terrain).map((c) => c.id), fbV = cuts.filter((c) => c.fallback && c.fallback.vegetation).map((c) => c.id);
+    console.log(`cut frames drawn with a coarser terrain LOD somewhere (budget hit): ${fbT.length} of ${cuts.length}${fbT.length ? ' (' + fbT.slice(0, 30).join(' ') + ')' : ''}`);
+    console.log(`cut frames with vegetation cells still pending (arrive over the next frames): ${fbV.length} of ${cuts.length}${fbV.length ? ' (' + fbV.slice(0, 30).join(' ') + ')' : ''}`);
+    const pfOn = cuts.filter((c) => c.pf && c.pf.active && c.pf.shot === c.id).length;
+    console.log(`prefetch aimed at the coming shot on the last lead frame: ${cuts[0] && cuts[0].pf ? pfOn + ' of ' + cuts.length : 'no app.prefetch'}`);
+    report.livecut = { lead: LEAD, leadFrames: NLEAD, query: extra, top, perSystem: perSys, wholeWorst: whole.slice(0, 20), cuts: cuts.map((c) => ({ id: c.id, t: c.start, cut: c.a.sys, steady: c.b.sys, lead: c.leadMax, frameMs: c.a.frameMs, fallback: c.fallback })) };
+    const pageErrors = await page.evaluate(() => window.__ph.errors.slice());
+    report.errors.push(...pageErrors, ...errors);
+    await page.close();
+  } catch (e) { fail('livecut session: ' + (e && e.stack ? e.stack : e)); } finally { await browser.close(); }
 }
 
 server.close();

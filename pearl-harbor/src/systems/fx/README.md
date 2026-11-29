@@ -13,6 +13,7 @@ presets.js     TUNING: colours, fire recipes per Fire.kind, generic emitter pres
 explosions.js  TUNING + recipes per Impact.kind, MAGAZINE_TIMELINE hooks
 decals.js      scorch marks, foam rings, pressure wave, oil slicks, fireball glow on the water (one draw call)
 lights.js      pool of 4 PointLights shared by fires and flashes
+smokeshadow.js the smoke shadow on the world: CPU map of the plumes' optical depth + GLSL phSmokeShadow (see "Smoke shadow")
 ```
 Dev fixtures: `dev/scenes/fx_common.js` (helpers), `fx_fire.js`, `fx_row.js`, `fx_apron.js`, `fx_explosions.js`,
 `fx_stress.js`, `fx_atlas.js` (usage in each file header).
@@ -28,13 +29,16 @@ fx.addEmitter(spec)       -> id           // funnel smoke, steam, dust, raw emit
 fx.remove(id)             -> bool         // anything added through the three calls above
 fx.clear()                                // everything added imperatively (plan-driven effects stay)
 fx.magazineTimeline()     -> MAGAZINE_TIMELINE
-fx.stats                                  // { particles, blocks, emitters, groups, lights, decals, dropped, cpuMs }
+fx.stats                                  // { particles, blocks, emitters, groups, lights, decals, dropped, cpuMs, shadowMs, shadowBlobs,
+                                          //   peakMs (worst frame since a tool set it to 0), recent (Float32Array ring of the last 8 frames) }
+fx.smokeShadow.stats                      // { blobs, texels, ms, splatMs, upMs, encMs, rebuilt, strength, span }
 fx.autoParkedFires = true                 // see "Data in"; set false BEFORE app.plan is bound to switch off
 fx.autoFlightTrails = true
 ```
 Re-exported constants: `fx.MODE`, `fx.TILE`, `fx.DECAL`, `fx.COLOR`, `fx.FIRE_KIND`, `fx.FIRE_TUNING`,
 `fx.EXPLOSION_TUNING`, `fx.MAGAZINE_TIMELINE`, `fx.EMITTER_DEFAULTS`, `fx.IMPACT_KINDS`, `fx.BUDGET`,
-`fx.OIL_SLICK`, `fx.SIGNAL_FLARE` (tunables of the two plan-derived effects below; edit before the plan is bound).
+`fx.OIL_SLICK`, `fx.SIGNAL_FLARE`, `fx.OIL_DRIFT` (tunables of the plan-derived effects below; edit before the plan is bound),
+`fx.SMOKE_SHADOW`, `fx.SMOKE_SHADOW_TUNING`, `fx.GLSL_SMOKE_SHADOW`, `fx.smokeShadowUniforms` (see "Smoke shadow").
 
 Passing an existing `id` replaces that effect. All times are sim seconds.
 
@@ -42,8 +46,11 @@ Passing an existing `id` replaces that effect. All times are sim seconds.
 ```js
 { id?, t0, t1? /* omitted = burns for ever */, attach?: entityId, local?: [x,y,z] /* model space */, pos?: [x,y,z] /* global */,
   kind?: 'ship'|'oil'|'aircraft'|'building'|'fuel', radius? /* m, default 10 */, intensity?: [[t, 0..1], ...],
-  smoke?: 0..1 /* blackness, default per kind */, plume? /* rise height m, default per kind */, trail?: bool }
+  smoke?: 0..1 /* blackness, default per kind */, plume? /* rise height m, default per kind */, trail?: bool,
+  path?: [[t, x, z], ...] /* a fire that moves over the water (burning oil): linear between keys, clamped; y = pos[1] or 0 */ }
 ```
+- `path` (additive, fw2): the anchor is a pure function of sim time along the keys; the smoke trails from where the fire was
+  when each puff was born (the same path machinery as attached fires).
 - `attach` is resolved through `app.registry` (then `app.plan.flightById`). `entity.localToWorld(t, local, out)` is used
   when present, otherwise `getPosition` + `getQuaternion`. If the entity is not registered yet the fire waits for it
   (re-tried every 32 frames); with both `attach` and `pos`, `pos` is used until the entity appears.
@@ -57,7 +64,7 @@ Passing an existing `id` replaces that effect. All times are sim seconds.
 
 ### Impact
 ```js
-{ id?, t, kind: 'bomb_hit'|'bomb_ground'|'bomb_water'|'shell_splash'|'torpedo_hit'|'depth_charge'|'aircraft_crash'|'magazine_explosion',
+{ id?, t, kind: 'bomb_hit'|'bomb_ground'|'bomb_water'|'shell_splash'|'torpedo_hit'|'depth_charge'|'aircraft_crash'|'magazine_explosion'|'ramming',
   pos: [x,y,z], surface: 'ship'|'water'|'ground'|'building', size /* 1 = 250 kg bomb */, style?: 'arizona'|'shaw', soil?: 'earth' }
 ```
 `magazine_explosion`: `size >= 28` plays the Arizona choreography, `10 <= size < 28` the Shaw fan, smaller sizes a heavy
@@ -66,15 +73,35 @@ carries two such small records (`hit_vestal_3` at Arizona's second, `hit_downes_
 a second starburst beside each hero explosion.
 Strafing hits are not handled here (weapons system).
 
+- `ramming` (`hit_monaghan_1`, 08:43:05, Monaghan rides over the midget submarine): a hull collision - a burst of white water
+  thrown out to both sides of the stem at the waterline, a sheet up the stem, spray mist and a ragged foam patch; no flash, no
+  fire, no debris, no light.  The depth charges that follow are their own `depth_charge` impacts.  An Impact of any OTHER
+  unknown kind draws nothing (`buildImpact` returns null).
+- Where an impact falls (`_placeImpact`, every plan impact and every `addImpact`): inside a dry rectangle of the ocean
+  (`ocean.dryLevelAt(x, z, t)`; Dry Dock No. 1 is dry until about 09:20) a water effect, a ground burst or a water-surface
+  record becomes a ground burst ON THE DOCK FLOOR (coral-concrete dust, debris, scorch) - no water column, no foam; while the
+  dock floods the water effects stand on the risen water level.  A water effect whose point is land (`app.height.isWater`:
+  the plan has `imp_0231`, a bomb_water record on the dock coping) is a ground burst at the surface; a ground burst is never
+  drawn below the terrain (the plan's dock-side records carry y = 0 on ground 3.4 m high).  The dock floor is
+  `ocean.dryLevelAt(x, z, -1e9)` (the level before any flooding).
+
 ### addEmitter
 ```js
-{ id?, preset?: 'funnel'|'steam'|'dust'|'smoke', attach?, local?, pos?, t0? /* omitted = always on */, t1?, intensity?: keys,
+{ id?, preset?: 'funnel'|'steam'|'dust'|'smoke'|'deck_steam'|'funnel_haze'|'funnel_smoke_underway', attach?, local?, pos?, t0? /* omitted = always on */, t1?, intensity?: keys,
   radius?, rise?, strength? /* funnel 0..1 */, smoke? /* 0..1 */, dir?, floorY?,
   def?: { ...overrides applied to every emitter of the preset },
   emitters?: [ { ...raw emitter definition } ] /* instead of a preset */ }
 ```
 An emitter without `t0` is "steady": its clock wraps seamlessly, so it is exact at any date (carrier funnel smoke
 on 26 November works). Example: `fx.addEmitter({ preset: 'funnel', attach: 'akagi', local: [9, 22, -8], radius: 2.5, strength: 0.6 })`.
+
+Ship presets (fw2; meant for the ships system's `ships_steam_*` / `ships_funnel_*` emitters, which still override 'steam' /
+'funnel' - see the hand-over request):
+| preset | what | parameters |
+|---|---|---|
+| `deck_steam` | wind-indicator steam jet at a carrier's bow: a thin white wisp laid flat aft by the wind over the deck, torn off within ~3 s | `radius` nozzle (0.3), `strength` 0..1 (0.6), `rise` (1.5 m) |
+| `funnel_haze` | oil-fired boilers at steady high power: a faint grey-brown veil (Kido Butai at 24 kn), alpha 0.035-0.095 | `radius` funnel (2.2), `strength` 0..1 (0.5 carrier, 1 battleship), `rise` (20 m) |
+| `funnel_smoke_underway` | raising steam / getting under way (Nevada's sortie, destroyers): brown-grey, leaning down-wind, trailing the ship | `radius` (2.0), `strength` 0..1 (0.5; 0.2 for a destroyer at patrol speed), `rise` (45 m) |
 
 ### Emitter definition (raw)
 Defaults and one-line documentation of every field: `EMITTER_DEFAULTS` in `particles.js`. Summary:
@@ -112,7 +139,12 @@ Every frame the system reads `app.plan` (tolerates `null`; a new plan object is 
   burn time, smoke life). Fuchida's two "black dragons" (`w1_akagi_level_01`, 07:40:00 and 07:40:10) are the only ones.
 - `plan.impacts` of kind `torpedo_hit` on a ship, and magazine explosions of size >= 10 - fuel oil on the water: per
   ship four `SLICK` decals released over 55 minutes that spread and drift down-wind (`OIL_SLICK`; `on: false` disables).
-The last four are derived from plan data, never invented; switch the first two off with the `auto*` flags if the
+- `OIL_DRIFT` (fw2): burning oil drifting from the plan fire `oil_arizona_wv` down the Row onto California: four patches let
+  go 5, 20, 40 and 60 minutes after it ignites, each an `oil` fire on a `path` through open water outboard of Oklahoma /
+  Maryland and the F-4 wharf to California's berth (F-3), the first arriving at 10:00; they thin to 55 % on the way and keep
+  burning where they stop for 45 minutes.  The path is checked against `app.height.isWater` (with the lateral offsets) and keeps
+  40-60 m off every hull, so no flame stands on a deck or the shore.  `on: false` disables.
+The last five are derived from plan data, never invented; switch the first two off with the `auto*` flags if the
 battle system emits those Fire entries itself.
 
 After a seek the effects of the old time are released BEFORE those of the new time are created, and a failed creation
@@ -121,6 +153,52 @@ is retried on the next jump, so the first frame after a cut is complete (it used
 Events: none emitted. Other systems that want the hero timing read `fx.MAGAZINE_TIMELINE`:
 `{ flash: [0, 0.3], hullLift: [0.05, 1.1], fireball: 1.5, cloud300: 7, debris: [2.5, 14], column: 40, shockAt(r) }`
 (seconds after `Impact.t`; `shockAt(r) = r / 340`). The forward hull lifting is the ships system's job - `hullLift` is its window.
+
+## Smoke shadow (fw2)
+
+The pall and the big columns take the sun (or moon) off the ground, the sea, the ships and the smoke below them.
+`smokeshadow.js` rebuilds a top-down map of the smoke's optical depth every `quantum` (1 s) of sim time and on every cut, from the
+ANALYTIC plume shapes of the active emitters (the CPU mirror of the particle kinematics: centreline, plume radius, sprite size,
+opacity, octave densities, fades; bursts such as the Arizona mushroom as one blob), never by rendering particles:
+- the map lies on the plane y = 0, every point projected along the light: `q = xz + B.xy * y`, `B.xy = -L.xz / L.y`, so a
+  receiver looks up the texel its own light ray passes through.  192 x 192 RGBA8 = transmittance in four height bands
+  (below 150 m, 150-450, 450-1100, above 1100): a receiver counts only the smoke above it (aircraft over the pall stay lit).
+- each plume is sampled at 4-10 ages (log-spaced), segments subdivided until the projected blobs overlap; each sample is an
+  anisotropic gaussian (long axis along the light's azimuth: the vertical spread projects that way) whose integral is the
+  projected opaque area of the particles it stands for (`n(a) * da * -ln(1 - alpha) * pi * s^2`).  Blobs are drawn into a
+  4-level pyramid where they span about a texel, then summed up (bilinear) - the cost per blob is bounded.
+- the map frame follows the camera: centre where the view meets the ground (at most `lead` x span ahead), side 18-48 km by
+  camera height in quarter-octave steps, snapped to 8 texels.  Pure function of (quantized sim time, map frame, light): a seek
+  and playback give the same map.  Strength fades in with the light's elevation (2-6 deg); by moonlight x 0.85 x illumination.
+
+Uniforms + GLSL (shared objects; `GLSL_SMOKE_SHADOW` is guarded by `#ifndef PH_SMOKE_SHADOW`):
+```js
+import { smokeShadowUniforms, GLSL_SMOKE_SHADOW } from '../fx/smokeshadow.js';    // no fx instance needed (module-level objects)
+uniforms: app.makeUniforms({ ...smokeShadowUniforms(), ... })                    // phSmokeTex, phSmokeA, phSmokeB
+fragment: `${FRAG_PARS} ${GLSL_SMOKE_SHADOW} ... sun *= phSmokeShadow(vFogViewPos);`   // with fog: true
+          phSmokeShadowAt(renderPos)            any render-space point (no fog varyings needed)
+          phSmokeShadowAbove(renderPos, gap)    only the smoke more than `gap` m above the point (smoke particles use 220 m)
+```
+Without the fx system (or before the first frame) strength is 0 and every lookup returns 1.  The particles take
+`mix(1, phCloudShadow, 0.8) * phSmokeShadowAbove(p, 220)^0.75`.
+
+**Core hook (requested, tested by `dev/scenes/fw2_smokeshadow.js`)**: the fixture applies at run time exactly the patch the
+core should adopt in `src/core/atmosphere.js`: export `smokeShadow = { tex: { value }, a: Float32Array(4), b: Float32Array(4) }`
+(fx fills `tex.value` at module load), add `phSmokeTex / phSmokeA / phSmokeB` in `add(u)`, and in `fog_pars_fragment` rename
+`phCloudShadow` to `phCloudShadowOnly`, append `GLSL_SMOKE_SHADOW`, `#define PH_CLOUD_SHADOW_HAS_SMOKE` and
+`float phCloudShadow(vec3 vp) { return phCloudShadowOnly(vp) * phSmokeShadow(vp); }`.  Then every material that already takes
+the cloud shadow - built-in materials through the lighting chunk (terrain, ships, installations, aircraft), and the custom
+shaders that call `phCloudShadow` (ocean, vegetation, people crowds, aircraft blobs) - takes the smoke shadow with no change of
+their own.  Built-in materials hold CLONES of the texture uniform; they share the one GL texture (same source and parameters),
+which fx uploads with `renderer.initTexture` right after each rebuild.  Test: `--scene dev/scenes/fw2_smokeshadow.js`.
+
+Tunables: `SMOKE_SHADOW_TUNING` (`size`, `spanMin/Max/PerAlt`, `lead`, `quantum`, `gain` (1 = what the particles draw),
+`profile`, `maxTau`, `minLife` (shorter-lived emitters cast nothing), `samples`, `maxSub`, `minElev/fullElev`, `bands`).
+Cost: one rebuild per sim second and per cut: 1-2 k blobs at the peak of the attack, 3-25 ms on this loaded software machine
+(load 10-20; see the hand-over), no draw call, 147 KB texture upload.  Limitations: a receiver inside a band counts the share
+of that band above it (uniform within the band); smoke trails of aircraft in flight and emitters living under 18 s cast none;
+the map ends 18-48 km across (edge faded over 14 %); a column's own slice cannot be told from smoke between a puff and the sun,
+hence the 220 m gap for particles.
 
 ## How it works
 
@@ -175,6 +253,10 @@ pool 60 k), Arizona 08:06:10 13.8 k. At `medium` the same views use 6.7 k / 11.6
 Draw calls: 2 (particles, decals) + 4 pooled lights (no draw calls). Triangles: 2 per particle.
 Streamers cost `16 x segs` particles each: Arizona 36 x 48 = 1 728, Shaw 72 x 48 = 3 456, a bomb hit 10 x 32 = 320.
 Nothing is allocated per frame by this system (plan queries allocate inside the plan, at most 4 per sim second).
+fw2, full application at `medium`, load 24-26 on the shared 4-core machine: steady frames 0.6-0.9 ms; smoke-shadow rebuild
+(once per sim second and on a cut) 1.6-30 ms with 200-2 150 blobs (median about 8 ms; expect a third of that unloaded);
+the worst fx frame of a cut (group creation + shadow rebuild) 13-71 ms in a 20-cut sequence through the attack chapters.
+Draw calls unchanged (2); the shadow map adds one 147 KB texture upload per rebuild and one texture tap per lit fragment.
 Pool: 60 000 particles x `quality.particles` (18 000 at low, 96 000 cap at ultra). Emitter rows: 1024.
 The emitter table (393 KB) is re-uploaded every frame.
 
@@ -182,20 +264,21 @@ The emitter table (393 KB) is re-uploaded every frame.
 
 - No depth-buffer soft particles (no scene depth texture is exposed): sprites cut hard where they pass behind
   geometry. Bases are kept dense and small, and sprites fade softly at the water / ground plane instead.
-- Particles neither cast nor receive shadows; plumes do not shadow each other or the ground.
+- Particles do not cast sun-shadow-map shadows; the smoke shadow map (above) shades the world and the smoke below the pall.
+  Built-in and other systems' materials receive it only once the core hook is adopted (or the system adds the chunk).
 - Within a 16-particle block the order is by age, not depth; visible only as slight mixing inside very thick smoke.
 - Impacts are fixed in the world: the 40-60 s of smoke after a hit on a ship under way stays where the hit happened.
 - `env.wind` is assumed steady: a change of wind re-bends every plume at once.
 - Decals assume flat ground / calm water; on slopes a scorch mark floats or clips.
 - Plumes end after one particle lifetime (max 1000 s, ~6-7 km down-wind at 10 kn) instead of filling the island.
 - The pall is drawn by sprites up to 300 m across; from directly underneath it is a soft grey-brown ceiling without
-  the ragged detail of the photographs. Particles are not shadowed, so the ground under the pall stays sunlit.
+  the ragged detail of the photographs.
 - The cloud system composites all clouds either before (camera below the deck) or after (above) every smoke sprite:
   a column that rises through the cloud deck is not interleaved with it.
 - Oil slicks and the fireball glow are flat decals at sea level: they do not follow the swell, are hidden by land only
   through the depth test, and the slick does not avoid hulls or the shore while drifting.
-- The oil FIRES on the water are the plan's three static `oil` Fire records; nothing here makes them drift toward
-  California (the slick does; a drifting fire needs a moving record from the ships system).
+- The plan's three `oil` Fire records stay where the plan puts them (two of them overlap hulls); the drifting patches
+  (`OIL_DRIFT`) follow a fixed path, not a current field, and do not spread as one sheet (four separate patches).
 - Signal flare: the head burns 50-100 % of `SIGNAL_FLARE.burn` (the streamer hash), not a fixed time.
 - Steady emitters re-seed nothing at their wrap (seamless), but more than 1024 emitter rows or 128 attached anchors
   are refused (the fire is retried later).
@@ -242,3 +325,10 @@ The emitter table (393 KB) is re-uploaded every frame.
   plausible estimates with no source. Depth-charge plumes shrink with the depth of the burst (`pos[1]`): Ward's four
   charges at 30 m throw about 25 m of water each, a shallow one about 40 m.
 - Automatic parked-aircraft fires burn 15-25 minutes with radius 5.5 m; the duration is an assumption.
+- Burning oil drift (`OIL_DRIFT`, fw2): environment.md has the ebb and the breeze pushing the oil south-west along the Ford
+  Island shore, engulfing the sterns of West Virginia and Tennessee and reaching California about 10:00 (chronology 10:02:
+  California abandoned "with burning oil drifting down on her").  The route outboard of Oklahoma, Maryland and the F-4 wharf,
+  the four release times, sizes, thinning and the 45 minutes of burning at California are my assumptions; the speed
+  (0.12 m/s, 690 m in 100 minutes) follows from the two documented ends.
+- Ramming: Monaghan's bow riding over the midget submarine - spray heights and foam size are estimates (no photograph).
+- Dry dock: the effect of a bomb on the dry dock floor (coral-concrete dust, scorch) is the ground-burst recipe; no source.

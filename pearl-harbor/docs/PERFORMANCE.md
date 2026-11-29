@@ -70,7 +70,10 @@ Which `app.quality` fields are live:
 |---|---|---|
 | `pixelRatio`, `maxPixels` | live (core `_resize`) | - |
 | `dyn.scale` (= `k`) | live (post HDR target, then canvas) | - |
-| `dyn.particles`, `dyn.crowd`, `dyn.foliage`, `dyn.cloud` | published live, **not yet read by any system** | requests to fx / weapons / people / vegetation / clouds |
+| `dyn.crowd` | live | people: figure cap x `dyn.crowd` every frame |
+| `dyn.foliage` | live | vegetation: card cap x `dyn.foliage` (the instance buffers are re-filled when it changes) |
+| `dyn.cloud` | live | clouds: march scale (sky/clouds.js) |
+| `dyn.particles` | live | fx (plume LOD) and weapons (spawn counts) |
 | `msaa`, `bloom`, `post` | reload | post init (render target samples, shader define), vegetation alpha-to-coverage |
 | `shadows`, `shadowMap` | reload | sky init (light + map), radar, aircraft, vegetation |
 | `particles` | reload | fx pool size, weapons caps (init) |
@@ -144,6 +147,41 @@ Which `app.quality` fields are live:
   texture bytes equal a fresh bake: 375 ms -> 0.2 ms) and identical PNG md5 for a fresh bake, a cache hit and the
   frame before the change (doc 1255).
 
+## 5a. Cuts: prefetch and frame budgets
+
+The film has 130 cuts and every cut is a seek. What a cut frame would have to build (terrain tiles of a new area, the
+mountain shadow of another sun, vegetation cells, crowds) is prepared while the previous shot plays, and in the live loop
+no cut frame does more than a frame budget of building.
+
+**`app.prefetch`** (core, `App._updatePrefetch`, after the director's update every frame):
+`{ enabled, active, shot, index, docT, inSeconds, t, scale, camPos, target, fov, seq }`: the first frame of the director's
+next shot (its sim time, sim rate and camera), taken once per shot from the director's pure `evaluate(nextShot.start)`.
+`active` is true in doc mode while a next shot exists; `inSeconds` counts down to the cut; `seq` changes whenever the target
+changes. A pure function of documentary time. `?prefetch=0` keeps it inactive (the comparison switch). Consumers:
+
+| system | what it builds ahead | budget |
+|---|---|---|
+| terrain | tile LODs the next shot's camera wants (nearest first, resumable row slices), its two mountain-shadow bakes | what is left of `TUNE.frameMs` (5 ms) live; `TUNE.prefetchMs` (3 ms) per tool-stepped frame; never on a cut frame |
+| vegetation | the cells the next camera surveys (both tiers) | `TUNE.prefetchBudget` (2 ms) on live frames that did nothing else; 2 ms per tool-stepped frame |
+| people | crowd groups active at the next sim time within figure range of the next camera or 700 m of its target | one group per frame, not on a cut frame |
+| weapons (own look-ahead, not changed here) | flak windows of the next shot | its own `lookAhead` |
+
+**The rule**: prefetching changes only WHEN something is built, never what is drawn. Tool-stepped frames (`?manual=1`,
+`?capture=1`) still build everything their view needs at once, so screenshots are exact whatever was built before; the
+proof is `tools/cut-frames.mjs` (same film frames with `?prefetch=0` and on, reached by different seek orders: identical
+bytes).
+
+**Live-loop budgets** (not in tool-stepped frames, not in the first 4 frames): terrain builds within 5 ms per frame (6 ms on
+a cut frame) and draws the next coarser LOD that exists until the wanted one is built (the coarsest LOD of every tile is
+built at init); a mountain-shadow bake not yet in the cache keeps the previous picture up until its row slices are done.
+Vegetation generates the cells within `cutNear` (300 m) on a cut frame and the rest within 3 ms per frame (every 5th frame
+shows what has arrived).
+
+**Measuring**: `tools/pf-check.mjs --only livecut` plays the last 3 s before every cut (45 frames) in the live-loop code paths
+(no `?manual`, the rAF loop stopped and frames driven by the tool) and reports the cut frame per system and the worst lead-in
+frame (what the prefetch costs while the previous shot plays). `--query prefetch=0` gives the same without prefetch,
+`--override-dir DIR` serves a snapshot of files over the tree (before / after in one tree state).
+
 ## 6. Tools
 
 ```
@@ -152,6 +190,9 @@ node tools/pf-boot.mjs [--q low] [--runs 3] [--live] [--profile] [--override src
 node tools/pf-check.mjs [--q high] [--only hitch,leak,draw,live] [--out report.json] [--warm]
 node tools/pf-probe.mjs [--query "manual=1&dev=1&q=low"] [--override a=b] [--eval "js"]   one boot, info + errors + an eval
 node --import ./tools/node-three.mjs tools/pf-seacache-check.mjs                         sea-state bake cache = fresh bake
+node tools/pf-check.mjs --only livecut [--query prefetch=0] [--override-dir DIR] [--cuts id,id]   live-loop cut frames (5a)
+node --import ./tools/node-three.mjs tools/cut-shadow-check.mjs                          terrain mountain-shadow bake = the original march, byte for byte
+node tools/cut-frames.mjs ...                                                            prefetch / seek-order neutrality (identical PNG bytes)
 ```
 `pf-check` steps the film at its 130 cuts with rasterisation discarded (update logic, LOD choice, draw
 submission and shader compilation are real; pixels are not), so a 1080p `high` session takes minutes on the
@@ -162,8 +203,8 @@ resize / DPR / hidden tab / context loss.
 ## 7. Limits
 
 - No measurement on a real GPU exists. The governor's thresholds are reasoned and simulated, not tuned on hardware.
-- A tier step is live only for resolution; until systems read `quality.dyn`, a machine that is CPU or geometry
-  bound gets help only from the next session's lower tier.
+- A tier step is live for resolution and for the crowd, foliage, cloud and particle counts; everything else of a tier
+  (shadow maps, MSAA, mesh detail) follows only at the next session's lower tier.
 - Without the GPU timer (Firefox, Safari) headroom is found by trial: a step up that does not hold costs about
   1.5 s of missed frames before it is taken back; the back-off makes such trials rare (at most one per 128 s).
 - The warm-up covers one view per chapter; shots that bring in a material for the first time later can still

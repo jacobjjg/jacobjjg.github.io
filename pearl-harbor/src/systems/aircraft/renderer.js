@@ -216,6 +216,7 @@ export class AircraftRenderer {
     this._st = new Float32Array(maxAircraft * 12);   // gear flap brake canopy hook prop wreck visNear visFar aux alpha _
     this._lod = new Int8Array(maxAircraft);
     this._px = new Float32Array(maxAircraft);
+    this._maxl = new Int8Array(maxAircraft);         // finest level allowed per instance (o.maxDetail: 2 hero, 1 mid, 0 far)
     // propeller discs
     const discCap = Math.max(256, maxAircraft * 2);
     const quad = new THREE.PlaneGeometry(2, 2);
@@ -295,6 +296,7 @@ export class AircraftRenderer {
    *   gear        0 retracted .. 1 down (default 0)       prop   0 stopped .. 1 full power (default 1)
    *   wreck       0 | 1 burnt-out | 2 broken (parked attitude expected)
    *   flaps, brake (dive brakes), canopy (open), hook: 0..1;  crew: bool (default: prop > 0);  beach: bool (beaching gear);  alpha: 0..1 speck fade
+   *   maxDetail   finest level of detail allowed: 2 hero (default), 1 mid, 0 far
    */
   add(o) {
     const id = TYPE_MODULES[o.type] ? o.type : resolveType(o.type);
@@ -309,6 +311,7 @@ export class AircraftRenderer {
     s[k + 5] = o.prop ?? 1; s[k + 6] = o.wreck | 0;
     s[k + 7] = visMaskFor(meta, o, false); s[k + 8] = visMaskFor(meta, o, true);
     s[k + 9] = o.aux ?? 0; s[k + 10] = o.alpha ?? 1;
+    this._maxl[i] = o.maxDetail == null ? 2 : o.maxDetail;
     return true;
   }
 
@@ -348,6 +351,7 @@ export class AircraftRenderer {
       pxs[i] = px;
       if (px < L.cull) { lod[i] = -2; culled++; continue; }
       let l = px >= L.hero ? 2 : px >= L.mid ? 1 : px >= L.far ? 0 : -1;
+      if (l > this._maxl[i]) l = this._maxl[i];
       if (l === 2 && rt.n[2] >= rt.lods[2].cap) l = 1;
       if (l >= 0 && rt.n[l] >= rt.lods[l].cap) { l = l > 0 && rt.n[l - 1] < rt.lods[l - 1].cap ? l - 1 : -1; }
       lod[i] = l;

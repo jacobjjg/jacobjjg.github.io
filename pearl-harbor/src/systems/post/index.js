@@ -219,7 +219,11 @@ void main() {
   col += gn * mix(uGradeB.z, uNewsA.x, news) * (0.35 + 0.65 * 4.0 * gl * (1.0 - gl));
 
   // ---- mattes: 2.39:1 letterbox, 4:3 newsreel pillarbox with rounded gate corners ----
-  float bar = max(0.0, 0.5 * (1.0 - aspect / 2.39)) * uLetterbox;
+  // On a portrait screen 2.39:1 leaves a thin band (163 px of 844 on a 390 x 844 phone): the matte ratio eases to 4:5 there
+  // (0.8 at aspect <= 0.6, 2.39 from aspect 1.2 up, smooth in between), which still leaves black above and below the
+  // picture for the HUD's clock, captions and subtitles (ui/layout.js letterboxPx puts them at the screen edges there).
+  float ratio = mix(0.8, 2.39, smoothstep(0.6, 1.2, aspect));
+  float bar = max(0.0, 0.5 * (1.0 - aspect / ratio)) * uLetterbox;
   float px = 1.0 / uOutRes.y;
   float matte = smoothstep(bar - px, bar + px, vUv.y) * smoothstep(bar - px, bar + px, 1.0 - vUv.y);
   if (news > 0.001) {

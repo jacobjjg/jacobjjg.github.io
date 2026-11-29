@@ -36,7 +36,21 @@ camera anchor moves (1024 m grid) or something is added. A seek shows the bursts
 already swollen and drifted. Verified: same `--t` reached directly and after other times -> 0 differing pixels
 (battle + aircraft + weapons; two times); `acw-check` compares a fresh context visited in another order.
 
-### Flak (`logic.flakWindow`)
+### Aimed at the aircraft the plan names (fw2: `plan.aaAim`)
+When the plan has `aaAim(site, t)` (the battle system's stateless choice of the aircraft a site is tracking, a pure function
+of floor(t)), every gun takes its target from it - heavy guns at each window start, light guns at each 1 s chunk - instead of
+the nearest flight:
+- heavy: each round bursts at the aircraft's TRUE position at burst time (two-step time of flight), minus the under-lead of
+  `AA_AIM` (it trails the aircraft by `lag` s of its own flight and sits `low` m below it on average), plus the fuze / laying
+  errors of `FLAK_ERR` scaled by `err`.  Early in the attack (until 08:30) lag 1.0-2.8 s, 55 m low, wider errors; from 09:00
+  0.2-1.2 s, 15 m low: the bursts cluster behind and below the bombers over the harbor, closing up in the second wave.
+- light AA: each burst aims at the aircraft's true position a share `lead` of the time of flight ahead (0.2-0.85 early,
+  0.45-1.05 later) with the burst aim error and per-round cone as before, so the streams of several guns converge just
+  behind a real low-flying aircraft.  `aaAim` returning null = nothing in reach = the gun is silent.
+- plans without `aaAim` (the demo plan) keep the nearest-target logic below.  `w.AA_AIM` is exported (edit before the first frame).
+Density is unchanged (`FLAK_TUNING.rateScale` 0.08): about 210-335 bursts alive at 08:20-09:05 in the full film.
+
+### Flak (`logic.flakWindow`, fallback without `aaAim`)
 For every heavy `AASite` (`5in`, `3in`) and window: with probability `activity(t)` per slot (`rate x
 FLAK_TUNING.rateScale` rounds per second at activity 1) a shot is fired at the nearest enemy flight within the gun's
 range (9 km / 6.5 km) that is ABOVE `minTargetAlt` (150 m: time-fuzed guns do not engage torpedo planes and strafers on
@@ -63,7 +77,9 @@ thinned deterministically by their own seed.
   and end there; for `state(t).firing` without a strafe (air-to-air) rounds leave along the nose with the aircraft's
   velocity added. 16 tracers per second. Japanese tracers are drawn yellow-orange, US red (see notes).
 - Strike effects (`logic.strafeStrikes`): about 20 strikes per second of burst in two lanes; a dust spurt on land, a
-  small splash on water (`app.height.isWater`).
+  small splash on water (`app.height.isWater`).  Inside a dry rectangle of the ocean (`logic.dryDockAt(app, x, z, t)` from
+  `ocean.dryLevelAt`: Dry Dock No. 1 until it floods about 09:20) strikes are dust on the dock floor; on the flooding dock,
+  splashes on the risen water.
 - Tracers, strikes and entry splashes are skipped when `|time.scale| > tuning.maxTimeScale` (time-lapse).
 
 ### Wakes (`wakes.js`, `logic.WakeTrack`)
@@ -119,6 +135,16 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   0.4-1.6 ms on most boundaries and 3-11 ms on some 4-second window boundaries (puff buffer rebuild; the machine is
   noisy, the same pass run twice differs by 5x in the tail).
 - `airChunk` asks `flight.state(t).firing` at four instants of a chunk before generating that flight's 16 rounds.
+- Cut cost (fw2): `flakVisible` is now window-major, so all sites of one window share the plan's one sky scan (`aaAim` caches
+  one second at a time; site-major order rescanned the sky for every site and window).  Node, full plan, load ~26 on 4 cores:
+  generating every flak window of a cut 1.4-2.4 s (site-major) -> 0.10-0.27 s (window-major).  In the browser (same load) the
+  worst weapons frame of a cut was 0.6-2.9 s in a 20-cut sequence before the change and 0.16-0.85 s after it (08:10, with 431
+  sites firing, is the worst: the six tracer chunks of the cut, one sky scan each, plus the flak windows).  Steady frames
+  0.4-0.8 ms.  Tracer chunks depend on the camera and are not looked ahead.
+- Documentary look-ahead (fw2, `_lookAhead`): in the last `tuning.lookAhead` (8) s of a shot the flak windows the NEXT shot
+  shows on its first frame (71 s of bursts) are generated, `lookAheadSites` (24) heavy sites per frame, window by window (the
+  plan's sky scan is shared per second).  Pure memoisation.  `stats.lookAhead` counts them; `stats.peakMs` (worst frame since a
+  tool set it to 0) and `stats.recent` (Float32Array ring of the last 8 frames' cost) are for cut-cost measurements.
 
 ## Performance of the primitives (measured earlier, `dev/scenes/acw_perf.js`: 400 flights, 150 AA sites, 16 hulls, 40 torpedoes, 30 strafes)
 - steady state **0.24 ms** per frame (ordnance matrices + 62 wake ribbons / 6.5 k triangles); budget 1.5 ms
@@ -144,8 +170,8 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   ships (the track of a miss runs on to `p1`).
 - A pre-warmed tracer chunk is culled around the camera position of the frames in which it was generated (up to a
   second before it is shown); a gun exactly at the 7 km tracer range may differ from the same frame reached by a seek.
-- AA guns pick the nearest target only; fire is not distributed, guns have no arcs or masking, and nothing they fire
-  ever hits (losses come from the plan; the plan's shoot-down times are not synchronised with a burst).
+- Guns take the target `plan.aaAim` gives (spread over the raid by the battle system's hash); they have no arcs or masking,
+  and nothing they fire ever hits (losses come from the plan; the plan's shoot-down times are not synchronised with a burst).
 - The aircraft-gun muzzle positions are generic (two lanes 1.9 m from the centreline) for every type.
 - Shells are drawn as a streak from `p0` to `p1`; the demo's two shells have zero flight time and show only a flash.
 - Dust / splash choice uses the height field's water mask, not the ships: bullets "striking" a ship produce splashes.
@@ -165,6 +191,9 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   the dossier (about 300 at the peak) - it is NOT derived from an ammunition count. The 150 m engagement floor, the
   180-300 m burst floor and the shared fuze error per 4 s window are invented.
 - Tracers by day are drawn at half their night brightness (`STREAK_TUNING.dayGain`); that ratio is a visual choice.
+- Under-lead (`AA_AIM`, fw2): that the gunners trailed their targets, worst in the first half hour, is the usual account of crews
+  firing in local control with hand-cut fuzes; the lags, the low offsets and the 08:30-09:00 blend are invented to match the
+  dossier's "near misses" and Fuchida's "sky clouded with near misses", not measured.
 - Bow wave, stern wash and arm strengths are tuned by eye from memory of aerial photographs of destroyers and
   carriers at speed; nothing is computed from hull form or Froude number.
 - Tracer colours (US red, 1.1-inch red-orange, Japanese yellow-orange), tracer ratios and burn times are plausible

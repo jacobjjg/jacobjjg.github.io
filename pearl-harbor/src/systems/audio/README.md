@@ -141,6 +141,16 @@ real context and checks play / pause (suspended) / resume / seek / API / setting
 - Music keeps its own tempo when the documentary plays at a rate other than 1; each pause costs about 0.2 s of music-to-picture
   drift, corrected by a short restart of the cue once it exceeds 0.8 s.
 
+## Tables updated in fw2 (logic.js only)
+- `impactSound('ramming', ...)`: a hull collision (Monaghan ramming the midget submarine, 08:43:05) plays the existing
+  `crash_water` voice (tearing metal + water rush) at rate 0.6 (a destroyer's stem, lower and longer than an aircraft), gain
+  0.75, d0 320 m - never an explosion.  Before, an unknown kind fell through to the bomb default.  Every Impact kind in the
+  plan now has an explicit sound (`tools/fw2-probe.mjs` lists them).
+- `ENGINES` has `b17d`, `b17e` (as `b17`: four R-1820s) and the types the plan has only on the ground (b18, a20, j2f, sb2u,
+  os2u, soc, civil / cub), so every aircraft type of the plan has an entry; `strafeGun` treats every `b17*` as a .50.
+  The civil light aircraft (a direct-drive flat four, ~75 Hz firing) is voiced as a six so its firing frequency stays inside
+  the 100-320 Hz the engine voice is built for (`pa-audio-check`).
+
 ## Reconstruction notes
 
 - Radio times (07:49 "To, To, To", 07:53 "Tora, Tora, Tora") are from `research/chronology.md` / `warnings.md` (high /

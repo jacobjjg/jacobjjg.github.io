@@ -57,7 +57,26 @@ function getClass(spec) {
   return cls;
 }
 
+/** build a level of a class at once (or finish an incremental build started by stepLod: the result is the same). */
 function buildLod(cls, lod) {
+  if (cls.lods[lod]) return cls.lods[lod];
+  const g = (cls.pending || (cls.pending = [null, null, null]))[lod] || buildLodSteps(cls, lod);
+  let r; do r = g.next(); while (!r.done);
+  cls.pending[lod] = null;
+  return r.value;
+}
+
+/** advance an incremental build of a level by roughly `ms` milliseconds (at least one step: the hull, or one spec item).
+ *  Steps run the same code in the same order as buildLod, so the geometry is identical; only when it is ready changes. */
+function stepLod(cls, lod, ms) {
+  if (cls.lods[lod]) return true;
+  const pend = cls.pending || (cls.pending = [null, null, null]), g = pend[lod] || (pend[lod] = buildLodSteps(cls, lod)), t0 = performance.now();
+  let r; do r = g.next(); while (!r.done && performance.now() - t0 < ms);
+  if (r.done) pend[lod] = null;
+  return r.done;
+}
+
+function* buildLodSteps(cls, lod) {
   if (cls.lods[lod]) return cls.lods[lod];
   const { spec, hull } = cls, pal = lod === 2 ? cls.palFar : cls.pal;
   const b = new Builder(lod); b.atlas = ATLAS;
@@ -82,14 +101,16 @@ function buildLod(cls, lod) {
     /** resolve a spec position: null / undefined y -> main-deck height at that z. */
     pos: (at) => [at[0], at[1] == null ? hull.deckY(at[2]) : at[1], at[2]],
   };
-  hull.build(b, pal);
+  if (hull.buildSteps) { for (const _ of hull.buildSteps(b, pal)) yield; } else hull.build(b, pal);
   if (spec.hull.portholes) hull.portholes(b, pal, spec.hull.portholes);
+  yield;
   for (const item of spec.parts) {
     if (!item) continue;
     if (item.lod != null && lod > item.lod) continue;           // item.lod = coarsest LOD the item appears in
     const fn = typeof item.kind === 'function' ? item.kind : COMPONENTS[item.kind];
     if (!fn) throw new Error(`ship kit: unknown component kind "${item.kind}" in ${spec.name}`);
     if (item.part) b.part(item.part, () => fn(ctx, item), item.pivot || (item.at ? ctx.pos(item.at) : null)); else fn(ctx, item);
+    yield;
   }
   const geoms = b.geometries();
   // bounds
@@ -176,7 +197,7 @@ export class ShipModel {
     this.lods.hero = this.lods[0]; this.lods.mid = this.lods[1]; this.lods.far = this.lods[2];
     this.materials = getShipMaterials(_app);
     this._ownMaterials = false; this._ownGeom = [null, null, null]; this._built = [false, false, false];
-    this.castShadow = options.castShadow !== false;
+    this.castShadow = options.castShadow !== false; this._castOn = true;
     this.lod = -1; this.variant = null; this.damage = [];
     buildLod(cls, 2);
     this.anchors = cls.anchors; this.dims = cls.dims;
@@ -192,6 +213,11 @@ export class ShipModel {
 
   /** build LOD geometry ahead of time (otherwise a level is generated the first time it is shown). */
   prebuild(levels = [0, 1, 2]) { for (const l of levels) this._ensure(l); return this; }
+  /** build a level ahead of time in slices of about `ms` milliseconds per call (true once it is ready; it stays hidden until setLod).
+   *  Sister ships share the class build, so one call can make several ships ready. */
+  buildAhead(level, ms = 4) { if (this._built[level]) return true; if (!stepLod(this.cls, level, ms)) return false; this._ensure(level); return true; }
+  /** true when the class geometry of a level exists (this ship then only needs its meshes, which is cheap). */
+  isReady(level) { return this._built[level] || !!this.cls.lods[level]; }
 
   _ensure(level) {
     if (this._built[level]) return;
@@ -200,12 +226,21 @@ export class ShipModel {
       const geo = data.geoms[k];
       const mesh = k === 'lines' ? new THREE.LineSegments(geo, this.materials.lines) : new THREE.Mesh(geo, this.materials[k]);
       mesh.name = k;
-      if (k !== 'lines') { mesh.castShadow = this.castShadow && level < 2; mesh.receiveShadow = true; }
+      // shadow casters: every surface of the hero level; at mid only the plating (the steel hull and upperworks give the
+      // silhouette - planked tops lie inside it and the cut-out rails and decals are too fine to show at mid distance)
+      if (k !== 'lines') { mesh.castShadow = this.castShadow && this._castOn && (level === 0 || (level === 1 && k === 'steel')); mesh.receiveShadow = true; }
       g.add(mesh);
     }
     for (const n in data.partRanges) { if (!this.parts[n]) this.parts[n] = new PartHandle(this, n, this.cls.partPivot[n]); else if (!this.parts[n]._hasPivot && this.cls.partPivot[n]) { this.parts[n].pivot = this.cls.partPivot[n]; this.parts[n]._hasPivot = true; } }
     this._built[level] = true;
     if (this._partsActive) this._applyParts(level);
+  }
+
+  /** switch shadow casting of the built levels on / off at run time (e.g. small craft far from the camera); cheap, call on change. */
+  setCastShadow(on) {
+    on = !!on; if (on === this._castOn) return this; this._castOn = on;
+    for (let l = 0; l < 2; l++) for (const m of this.lods[l].children) if (m.name !== 'lines') m.castShadow = this.castShadow && on && (l === 0 || m.name === 'steel');
+    return this;
   }
 
   /** show one LOD: 0 hero, 1 mid, 2 far (or 'hero' | 'mid' | 'far'); -1 hides the ship. */
@@ -274,8 +309,22 @@ export class ShipModel {
     for (let l = 0; l < 3; l++) if (this._built[l] && (this._partsActive || this._ownGeom[l])) this._applyParts(l);
   }
 
+  /** does any moved / hidden part (or region) touch the geometry of this level? */
+  _levelAffected(level) {
+    const data = this.cls.lods[level], regions = this.spec.regions || {};
+    for (const n in this.parts) { const p = this.parts[n]; if (p.identity) continue; if (regions[n] || (data.partRanges[n] && data.partRanges[n].length)) return true; }
+    return false;
+  }
+
   _applyParts(level) {
     const data = this.cls.lods[level], group = this.lods[level];
+    // a level no active part touches draws the shared class geometry (e.g. the far level while only the flags are struck:
+    // it has no flags) - private buffers only where something actually moves, and given back when everything is reset
+    if (!this._levelAffected(level)) {
+      const own = this._ownGeom[level];
+      if (own) { for (const mesh of group.children) if (data.geoms[mesh.name]) mesh.geometry = data.geoms[mesh.name]; for (const k in own) own[k].dispose(); this._ownGeom[level] = null; }
+      return;
+    }
     // copy-on-write: this ship gets its own position / normal buffers for the level
     if (!this._ownGeom[level]) {
       const own = {};

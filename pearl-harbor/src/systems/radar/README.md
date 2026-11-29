@@ -81,7 +81,10 @@ The plan side is the centroid of the **leading group** of `plan.flights` with `s
 - **Overlay depth**: shaders write the logarithmic depth biased toward the camera by `max((uPull + footprint) × dist / cameraHeight, 6e-4 × dist)` (`uPull` 4.5 m ≈ largest wave amplitude). Lines therefore never z-fight the sea and still vanish behind land. Fades: within 30–320 m of the lens, and with grazing angle (`dist / cameraHeight`: rings gone above about 420, track / bearing above 3000–6000), so from ground level only the lobe and the bearing line remain, from altitude everything.
 - **Overlay colours**: chart ink `(0.86, 0.82, 0.68)` for rings / north line / stations, pale phosphor `(0.80, 0.97, 0.80)` for plots, track, bearing, echo. Normal blending, values < 1 (no bloom).
 - **Scope**: `NOISE_HZ` 18 trace frames per sim second, two frames of afterglow; redraws only when the trace frame changes.
-- Site layout: `LAYOUT` in `site.js` (site-local metres, −Z = `layoutHeadingDeg` of the station in `data/radar.json`).
+- Site layout: `LAYOUT` in `site.js` (site-local metres, −Z = `layoutHeadingDeg` of the station in `data/radar.json`). The K-30's
+  open rear door faces the tent (van heading 54° site-local = 062° true at Opana; sa3: it was 96°, the doorway 42° away from
+  the tent): from the film's Opana cameras (op_operators az 216-236°, op_echo 196-214°) one looks into the lit van at the
+  scope and the two operators. Film editors: op_operators (--doc 438) now has the men in view through the doorway.
 
 ## Performance (measured headless, software GL, 960×540)
 

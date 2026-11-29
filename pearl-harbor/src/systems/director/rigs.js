@@ -46,6 +46,12 @@ export const RIG_DEFAULTS = {
     maxAmp: 2.4,           // clamp of the summed amplitude
     freq: 11,              // Hz of the rattle
     decay: 0.28,           // s (x size^0.3, + 0.12)
+    // shock-front delay: for these impact kinds the shake starts when the pressure wave reaches the camera,
+    // fx.MAGAZINE_TIMELINE.shockAt(r) (340 m/s; fallback r / shockSpeed) - the same instant the audio system's
+    // speed-of-sound delay brings the bang.  Other kinds hit at once (as before).
+    shockKinds: ['magazine_explosion'],
+    shockSpeed: 340,       // m/s, fallback when the fx system is absent (node, sandboxes)
+    shockMaxDelay: 12,     // s - impacts this much older than the window are still looked at (4 km)
   },
 };
 
@@ -543,24 +549,37 @@ function impactsIn(plan, t0, t1) {
   return out;
 }
 
+/** Seconds the pressure wave of a magazine explosion takes to reach r metres (fx.MAGAZINE_TIMELINE.shockAt). */
+function shockDelay(app, r, S) {
+  const fx = app.getSystem ? app.getSystem('fx') : null;
+  const tl = fx && (fx.MAGAZINE_TIMELINE || (typeof fx.magazineTimeline === 'function' ? fx.magazineTimeline() : null));
+  const d = tl && typeof tl.shockAt === 'function' ? tl.shockAt(r) : r / S.shockSpeed;
+  return Math.min(S.shockMaxDelay, Math.max(0, d));
+}
+
 /**
  * Camera shake caused by nearby impacts.  out = { yaw, pitch, roll (deg), x, y, z (m), amp }.
- * amplitude = sqrt(size) / (1 + (distance / refDist)^2), hitting instantly (no sound-speed delay) and
- * decaying exponentially (bigger blasts rumble longer).  A pure function of (sim time, camera position).
+ * amplitude = sqrt(size) / (1 + (distance / refDist)^2), hitting instantly - or, for RIG_DEFAULTS.shake.shockKinds
+ * (magazine explosions), when the shock front arrives (fx.MAGAZINE_TIMELINE.shockAt(distance)) - and decaying
+ * exponentially (bigger blasts rumble longer).  A pure function of (sim time, camera position).
  */
 export function explosionShake(app, sim, pos, strength, out = {}) {
   out.yaw = out.pitch = out.roll = out.x = out.y = out.z = out.amp = 0;
   if (!(strength > 0) || !app || !app.plan) return out;
   const S = RIG_DEFAULTS.shake;
-  const list = impactsIn(app.plan, sim - S.window, sim);
+  const kinds = S.shockKinds || null;
+  const list = impactsIn(app.plan, sim - S.window - (kinds && kinds.length ? S.shockMaxDelay : 0), sim);
   if (!list || !list.length) return out;
   let total = 0;
   for (let i = 0; i < list.length; i++) {
-    const imp = list[i], age = sim - imp.t;
-    if (!(age >= 0) || age > S.window || !imp.pos) continue;
+    const imp = list[i];
+    if (!imp.pos) continue;
     const size = imp.size > 0 ? imp.size : 1;
     const dx = pos.x - imp.pos[0], dy = pos.y - imp.pos[1], dz = pos.z - imp.pos[2];
-    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) / S.refDist;
+    const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const age = sim - imp.t - (kinds && kinds.includes(imp.kind) ? shockDelay(app, r, S) : 0);
+    if (!(age >= 0) || age > S.window) continue;
+    const d = r / S.refDist;
     const tau = S.decay * Math.pow(size, 0.3) + 0.12;
     const a = (Math.sqrt(size) / (1 + d * d)) * Math.exp(-age / tau);
     if (a < 2e-3) continue;
@@ -988,6 +1007,7 @@ export function compileRig(spec, env = {}) {
 
   return {
     type, spec, problems: [...new Set(problems)], ids, anchors,
+    subject: core.subject || null,   // the Anchor the rig frames (null: none) - read by tools (framing / safe-area checks)
     eval(ctx0, pose) {
       // rig-level easing re-times every keyframed parameter of the move
       let ctx = ctx0;

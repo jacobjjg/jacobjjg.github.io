@@ -12,17 +12,45 @@ src/systems/terrain/
 tools/gnd-check.mjs   node check of the ground plan (tables + invariants)        tools/gnd-shots.mjs   review-view batch for tools/shot.mjs
 ```
 
-## Geometry (unchanged)
+## Geometry
 
 Two tile sets with distance LODs and skirts: ISLAND (32 m raster, 16 x 12 tiles) and HARBOR (8 m raster, 8 x 8 tiles, replaces the
 island tiles inside `RECT_HARBOR`). Vertex heights come from `app.height.at()`, so the mesh agrees with every other system's
 placement. The sea floor is drawn too (reefs show through the ocean's transparent shallows).
 
+## Cuts and prefetch (cut round)
+
+The film cuts 130 times; every cut is a seek. What a cut needs is built ahead and never more than a frame budget of it on
+the cut frame in the live loop:
+
+- **Tile builds are resumable** (`tileJob` / `stepTile`: rows until a deadline). Tiles of one size share their index and
+  up-normal buffers. Live loop: the current view's missing LODs (nearest first) within `TUNE.frameMs` (5 ms; `TUNE.cutMs`
+  6 ms on a cut frame); a tile whose LOD is not built yet draws the next coarser LOD that is (the coarsest is built at
+  init). Tool-stepped frames (`app.manual`: `?manual=1` / `?capture=1`) and the first 4 frames build everything at once.
+- **Prefetch** (`app.prefetch`, docs/PERFORMANCE.md 5a): the LODs the next documentary shot's first camera wants and its two
+  mountain-shadow bakes are built in what is left of the budget (3 ms per tool-stepped frame), never on a cut frame.
+- **Merged blocks**: tiles of one LOD in the same 4 x 4 block (`TUNE.block`) are drawn as one mesh (island LOD >= 1, harbor
+  LOD >= 2: `TUNE.mergeLod`), cached by block, LOD and tile set (LRU of `TUNE.mergeCache` = 64). Same vertices, same
+  material: the picture is that of the separate tiles; from altitude the whole island is about 16 - 20 draw calls instead
+  of 217 - 236. The block meshes are frustum-culled as a whole (more triangles may be submitted, never different pixels).
+- **Mountain shadow, a pure function of sim time**: bake `b` is the horizon march for the sun at sim time `b x 60 s`
+  (`TUNE.shadowBucket`) seen from Ford Island; the picture at time t blends bakes `floor(t / 60)` and the next one in 32 steps
+  (`TUNE.shadowBlend`). Bakes are cached (LRU of 12, 320 kB each), built in row slices within the live frame budget (the
+  previous picture stays up meanwhile; during playback the bake after the next is built from the middle of each minute)
+  and prefetched for the next shot. Before, the bake depended on when it had last run (re-baked when the sun had moved
+  0.63 deg: up to 0.63 deg of sun difference between a played and a seeked frame) and cost 180 - 250 ms on every cut to
+  another time. The march skips 8 x 8-cell blocks whose highest cell can no longer change the result (exact:
+  `tools/cut-shadow-check.mjs` compares it byte for byte with the original march at 10 sun times, whole and sliced).
+- **Normal maps baked on the GPU** at init from a float copy of the height raster (`bakeNormalsGPU`: same formula and the
+  same truncation to bytes as the CPU bake, which stays as the fallback; `?gpunormals=0` forces it). No CPU copy is kept.
+  The brief asked for an offline bake into assets/geo: a PNG of these normals would add several MB to the download for a
+  bake that now costs the main thread only the upload of the height array (see Limitations).
+
 ## Shading
 
 `MeshStandardMaterial` + `onBeforeCompile` (one program for both tile sets): satellite albedo, a baked world-space normal map,
 the scene shadow map, global fog and cloud shadows for free, plus a CPU-baked **mountain shadow map** (horizon march over the
-height raster, re-baked when the sun has moved about 0.6 deg). On top of that, in `groundshader.js`:
+height raster, a pure function of sim time: see "Cuts and prefetch"). On top of that, in `groundshader.js`:
 
 1. **Near-field detail, tiling-free.** One 256 x 256 tileable noise texture (RG gradient, B height, A cells) is sampled as two
    neighbouring bands of a *distance ladder* (tile size 2.5 m x 6^n, n chosen from the fragment's distance, every other level
@@ -77,15 +105,22 @@ ground and the roads off (A / B).
 | --- | --- |
 | `getClassAt(x, z)` | present-day land class: 0 deep water, 1 shallow, 2 beach, 3 forest, 4 grass / scrub, 5 bare soil, 6 built-up, 7 pavement |
 | `getColorTexture('island' \| 'harbor')` | the satellite colour texture |
-| `sunShadowAt(x, z)` | 0 (in mountain shadow) .. 1 (sunlit) for the current sun |
+| `sunShadowAt(x, z)` | 0 (in mountain shadow) .. 1 (sunlit) for the current sun (what is shown: the blend of the two bakes around the sim time) |
+| `paintsAprons` | true when the terrain paints the 1941 aprons / runways / hardstands itself and hides the installations' draped decals (people use it for the feet lift) |
+| `shadowTex` | the mountain-shadow texture (R8 640 x 512 over `RECT_ISLAND`; vegetation samples it) |
+| `regions.island\|harbor` | `{ name, rect, normal, color, builtTex, cls: { data, w, h }, lods, material }` (vegetation reads `cls`) |
+| `TUNE` | the cut / prefetch / merge / shadow tunables (below) |
 | `surfaceAt(x, z)` | painted 1941 surface: `'concrete' \| 'asphalt' \| 'unpaved' \| 'road' \| 'rail' \| null` (vector test, for dust / wheels / footsteps) |
 | `roads` | `[{ id, name, kind, k, width, confidence, basis, pts: [[x, z]..] }]` cross-country roads and the railway |
 | `ground` | `{ layout: { shapes, streets, patches, atlas, hulls, joints, roads, segments, surfaceAt }, maskTex, zoneTex, roadTex, detailTex, uniforms, stats }` |
 | `shared` | the material uniforms (`uGndTune`, `uGndLight`, `uAlbedoGain`, ...) |
-| `stats` | `{ tiles, triangles, builds, shadowMs, ground: {...}, initMs: {...} }` |
+| `stats` | `{ tiles, triangles, calls (terrain draw calls before frustum culling), builds, merges, complete (current view fully built), prefetchDone, shadowMs (total bake ms), shadowBakes, normals ('gpu' \| 'cpu'), ground: {...}, initMs: {...} }` |
 
 ## Tunables
 
+- `index.js` `TUNE` (cut round): `frameMs` 5, `cutMs` 6 (live build budget per frame / on a cut frame), `prefetchMs` 3 (per
+  tool-stepped frame), `shadowBucket` 60 s, `shadowBlend` 32, `shadowCache` 12, `block` 4, `mergeLod` { island 1, harbor 2 },
+  `mergeCache` 64.
 - `index.js`: `ISLAND_LODS`, `HARBOR_LODS`; `uAlbedoGain` (0.86 since lighting round 2; was 0.78); `uGndTune` = (albedo detail, normal detail, 1941 base ground on,
   roads on); `uGndLight` = (sky-light scale 1.0, sky-light desaturation 0, specular environment scale 0.35) since lighting round 2 (was 1.6, 0.75, 0.35).
 - `layout41.js`: `MASK_MPP` (2.5 m), `PATCH_SITES`, hardstand margins per building type (`shapesOf`), street spacing
@@ -114,14 +149,35 @@ the class PNGs are decoded without a canvas (`decodeGrayPNG`: native inflate + s
 `jsonMs, layoutMs, rasterMs, texMs, atlas, patches, shapes, streets, roads, roadSegments, gpuMB`).
 Not measured: frame time on a real GPU (the shader was only run on SwiftShader).
 
+### Cut round (measured, software GL, shared machine at load 17-30)
+
+| | before | after |
+| --- | --- | --- |
+| whole-frame draw calls / triangles at medium 960 x 540 (same frames, tool-stepped): co_row --doc 20; tr_landfall 532; tr_routes 568; af_map 913 | 184 / 0.87 M; 238 / 0.48 M; 256 / 0.48 M; 239 / 0.45 M | 130 / 0.87 M; 40 / 0.52 M (earlier tree); 36 / 0.48 M; 35 / 0.45 M |
+| normal maps at init (main thread) | CPU bake 197 ms harbor + 123 ms island | GPU bake 80 + 70 ms (float upload + one pass); 12 of 37.7 M bytes differ by 1 from the CPU bake |
+| mountain shadow on a cut to another time | 180 - 250 ms on the cut frame, every time | live: 0 on the cut frame when prefetched (row slices while the previous shot plays), cached across revisits; tool-stepped: up to two bakes on a first visit |
+
 ## Checks
 
 ```
 node --import ./tools/node-three.mjs tools/gnd-check.mjs      # ground plan tables + invariants (atlas size, roads on dry land, grid overflow)
+node --import ./tools/node-three.mjs tools/cut-shadow-check.mjs   # mountain-shadow bake = the original march, byte for byte (whole and sliced)
+node tools/cut-gpu-check.mjs                                  # GPU normal bake vs CPU bake (and the vegetation atlas), in Chromium
+node tools/cut-frames.mjs --docs 20,150,532,568,913,1050 --out DIR [--query prefetch=0] [--order reverse]; --compare A B
 node tools/gnd-shots.mjs OUTDIR tag [views] > shots.json && node tools/shot.mjs --shots shots.json --q medium --nosys hud,controls
 ```
 
 ## Limitations
+
+- Live loop only: right after a seek that the prefetch did not foresee (scrubbing, explore-mode jumps) near tiles can show
+  their coarser LOD for some frames and the mountain shadow can lag its sun by up to a bake (about 40 - 150 frames of 2 - 5 ms
+  on this machine); tool-stepped frames are exact.
+- The mountain shadow is the sun's at the two whole minutes around the sim time, as seen from Ford Island (not from the
+  camera), blended: at most a few metres of shadow-edge difference against an exact bake; it is now the same whether a
+  frame is played or reached by a seek.
+- In tool-stepped frames a cut to a new minute bakes two shadows (both blend partners) at once: tool-mode cut frames pay up
+  to twice the old single bake on a first visit (cached afterwards). Viewers' live playback prefetches them.
+- No offline normal bake: the GPU bake needs float textures (WebGL 2 core) and falls back to the CPU bake otherwise.
 
 - The ground is flat paint: cane, kiawe, lawns and town roofs have no height. From eye level a cane field is a striped green
   plane (the vegetation system would have to stand plants on it); town roofs are for views from about 300 m up.

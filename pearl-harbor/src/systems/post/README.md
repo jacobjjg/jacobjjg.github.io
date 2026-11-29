@@ -41,7 +41,7 @@ URL parameters: `nopost=1`, `bloom=0|1` (override the tier), `scale=0.75` (fixed
 | field | effect |
 |---|---|
 | `fade` 0..1 | to black (after the grade, so black is black; dither stays on to keep the ramp smooth) |
-| `letterbox` 0..1 | 2.39:1 bars drawn in the shader; no bars when the window is already wider than 2.39 |
+| `letterbox` 0..1 | 2.39:1 bars drawn in the shader; no bars when the window is already wider than 2.39. On portrait screens the matte ratio eases to 4:5 (ratio = mix(0.8, 2.39, smoothstep(0.6, 1.2, aspect))): a 390 x 844 phone gets a 488 px picture with 178 px of black above and below for the HUD (was a 163 px band) |
 | `look` `'colour'` \| `'newsreel'` | newsreel emulation. It snaps on cuts / seeks / in capture mode and eases over 0.4 s if it changes inside a shot |
 | `lookAmount` 0..1 | explicit newsreel amount (overrides `look`; lets the director key a transition) |
 | `flash` 0..1 | white-out on scene light before tone mapping (`hdr * (1 + 6f) + 10 f²`) |

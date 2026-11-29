@@ -101,7 +101,9 @@ export function makeTextureArray(anisotropy = 4) {
 export function makeMaterial(app, tex, kind) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: kind === 'decal' ? THREE.FrontSide : THREE.DoubleSide });
   mat.shadowSide = THREE.BackSide;
-  mat.envMapIntensity = 0.55;
+  // 1.0 like terrain and ships: with three's IBL the environment map is also the diffuse sky light, so 0.55 (set before the
+  // sky's ambient was fixed at the source) left building shade darker than every other material under the same sky (sa3)
+  mat.envMapIntensity = 1.0;
   const uSim = app.uniforms.uSimTime;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uInsTex = { value: tex };

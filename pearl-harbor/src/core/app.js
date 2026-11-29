@@ -139,6 +139,23 @@ export class App {
     };
     this._seekFlag = true;
 
+    // ---- documentary prefetch (see docs/PERFORMANCE.md "Prefetch") -----------------------------------------------------
+    // In doc mode the director knows the next shot: its first frame (sim time + camera) is published here every frame so
+    // that systems can build what it will need while the current shot plays, a few ms per frame, and the cut frame finds it
+    // ready.  A pure function of documentary time.  Prefetching may only change WHEN something is built, never what is
+    // drawn.  ?prefetch=0 switches it off (active stays false).
+    this.prefetch = {
+      enabled: this.params.bool('prefetch', true),
+      active: false,              // true in doc mode while a next shot exists
+      shot: null, index: -1,      // the next shot (director id and index)
+      docT: 0,                    // its documentary start time (s)
+      inSeconds: Infinity,        // documentary seconds until the cut
+      t: 0, scale: 1,             // its first sim time and sim rate
+      camPos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 35,   // its first camera (global metres, degrees)
+      quat: new THREE.Quaternion(),                                         // ... and its orientation
+      seq: 0,                     // incremented whenever the prefetch target changes
+    };
+
     // ---- environment (written by the sky system; sane defaults otherwise) ------------------
     this.env = {
       sunDir: new THREE.Vector3(0.5, 0.4, 0.7).normalize(), sunAzimuth: 120, sunElevation: 18,
@@ -579,6 +596,7 @@ export class App {
     // phase 1: time + camera owners (director, controls): order < 10
     let k = 0;
     for (; k < ordered.length && ordered[k].order < 10; k++) this._update(ordered[k]);
+    this._updatePrefetch();
 
     // bookkeeping between the phases
     time.dSim = time.sim - time.prevSim;
@@ -618,6 +636,31 @@ export class App {
     }
     this.stats.system[sys.id] = performance.now() - t0;
     if (this.world.children.length !== this._taggedW || this.scene.children.length !== this._taggedS) this._tagOwner(sys.id);   // objects added lazily
+  }
+
+  /** app.prefetch <- the first frame of the director's next shot (its pure evaluate(); once per shot). */
+  _updatePrefetch() {
+    const pf = this.prefetch;
+    if (!pf.enabled || this.time.mode !== 'doc') { pf.active = false; return; }
+    const dir = this._dirSys === undefined ? (this._dirSys = this.getSystem('director')) : this._dirSys;
+    const st = dir && !dir.failed ? dir.state : null;
+    const nx = st && st.mode === 'doc' && dir.shots && typeof dir.evaluate === 'function' ? dir.shots[st.shotIndex + 1] : null;
+    if (!nx) { pf.active = false; return; }
+    if (pf.shot !== nx.id) {
+      let ev = null;
+      try { ev = dir.evaluate(nx.start, this._pfEv || (this._pfEv = {})); } catch (e) { ev = null; }
+      if (!ev || !ev.pose || !ev.pose.position) { pf.active = false; return; }
+      const P = ev.pose;
+      pf.shot = nx.id; pf.index = st.shotIndex + 1; pf.docT = nx.start; pf.t = ev.sim; pf.scale = ev.scale;
+      pf.camPos.copy(P.position); pf.fov = P.fov || 35;
+      if (P.quaternion) pf.quat.copy(P.quaternion);
+      if (P.target && P.target.isVector3) pf.target.copy(P.target);
+      else if (P.quaternion) pf.target.set(0, 0, -100).applyQuaternion(P.quaternion).add(P.position);
+      if (!P.quaternion) { _m4.lookAt(pf.camPos, pf.target, this.camera.up); pf.quat.setFromRotationMatrix(_m4); }
+      pf.seq++;
+    }
+    pf.inSeconds = nx.start - st.t;
+    pf.active = true;
   }
 
   _updateOrigin() {

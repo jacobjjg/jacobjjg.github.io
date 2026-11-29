@@ -70,7 +70,7 @@ const fx = {
   /** smoke shadow on the world (see README "Smoke shadow"): shared uniforms, GLSL chunk, tunables */
   SMOKE_SHADOW, SMOKE_SHADOW_TUNING, GLSL_SMOKE_SHADOW, smokeShadowUniforms,
   /** live counters: { particles, blocks, emitters, groups, lights, decals, dropped, cpuMs } */
-  stats: { particles: 0, blocks: 0, emitters: 0, groups: 0, lights: 0, decals: 0, dropped: 0, cpuMs: 0, shadowMs: 0, shadowBlobs: 0, peakMs: 0 },
+  stats: { particles: 0, blocks: 0, emitters: 0, groups: 0, lights: 0, decals: 0, dropped: 0, cpuMs: 0, shadowMs: 0, shadowBlobs: 0, peakMs: 0, recent: new Float32Array(8), frames: 0 },
   /** set false before a plan is bound to disable the automatic effects derived from plan.parked / plan.flights */
   autoParkedFires: true,
   autoFlightTrails: true,
@@ -230,7 +230,9 @@ const fx = {
       }
       return WATERY || imp.surface === 'water' ? { ...imp, pos: [x, S.dry.level, z], _waterY: S.dry.level } : imp;     // flooding: the water is lower than the sea
     }
-    if (WATERY && !S.water && H && H.at) {      // a "water" record on land (the dock coping, a quay): a ground burst at the surface
+    if (WATERY && !S.water && H && H.at && H.at(x, z) > 0.8 && !H.isWater(x + 5, z) && !H.isWater(x - 5, z) && !H.isWater(x, z + 5) && !H.isWater(x, z - 5)) {
+      // a "water" record on land (the dock coping): a ground burst at the surface.  Only where the ground is clearly land all
+      // round - the 8 m water mask can call the narrow water between a ship and her quay land
       const y = Math.max(imp.pos[1] || 0, H.at(x, z));
       return { ...imp, kind: imp.kind === 'aircraft_crash' ? 'aircraft_crash' : 'bomb_ground', surface: 'ground', pos: [x, y, z] };
     }
@@ -406,6 +408,10 @@ const fx = {
         if (g.attachId && !g.entity) { g.entity = this._resolve(g.attachId); if (g.entity) g.missing = false; }
       }
     }
+    // live quality (frame-time governor, app.quality.dyn.particles <= 1): thin the plumes through the LOD instead of a reload
+    const dyn = app.quality && app.quality.dyn, dp = dyn && dyn.particles > 0 ? Math.min(1, dyn.particles) : 1;
+    if (this._lodPx0 == null) this._lodPx0 = this.field.lodPx;
+    this.field.lodPx = this._lodPx0 / Math.max(0.3, dp);
     this.field.update(t);
     this.smokeShadow.update(t);
 
@@ -431,6 +437,7 @@ const fx = {
     s.shadowMs = this.smokeShadow.stats.ms; s.shadowBlobs = this.smokeShadow.stats.blobs;
     s.cpuMs = performance.now() - t0;
     if (s.cpuMs > s.peakMs) s.peakMs = s.cpuMs;          // the worst frame since a tool last reset it
+    s.recent[(s.frames = (s.frames | 0) + 1) & 7] = s.cpuMs;       // ring of the last 8 frames' cost (tools read the cut frame)
   },
 
   dispose() {

@@ -19,6 +19,7 @@ import { hash3, hashString } from '../../core/math.js';
 
 /** Tunables (change at run time through app.getSystem('aircraft').tuning). */
 export const TUNING = {
+  deckHeroRange: 150,     // m: aircraft spotted on a flight deck farther than this are drawn at most at the mid level of detail
   heroRange: 1.25,        // aircraft closer than (hero LOD distance x this) are handed to the renderer nearest-first
   shadowAgl: 260,         // m above the ground below which aircraft cast shadows
   shadowRange: 3500,      // m from the camera
@@ -57,7 +58,9 @@ export function variantFor(f, plan, leaders) {
     if (info.carrier || CARRIERS[unit]) v.carrier = info.carrier || unit;
     if (/[A-Za-z]/.test(tail)) v.code = tail.toUpperCase(); else if (tail !== '') v.number = +tail;
     let s = info.stripes != null ? info.stripes | 0 : (STRIPES[info.command] || 0);
-    if (info.stripes == null && !info.command) {
+    // the plan names its leaders (battle/crews.js: info.command on the leaders the dossiers name): nobody else wears
+    // stripes.  Only a plan without command titles (dev scenes, an older plan) has them inferred from its group structure.
+    if (info.stripes == null && !info.command && !(leaders && leaders.hasCommand)) {
       const g = f.group && plan && plan.groups ? plan.groups.get(f.group) : null;
       if (g && g.leaderId === f.id && g.memberIds && g.memberIds.length > 1) s = 2;
       else if (!f.leader && leaders && leaders.has(f.id)) s = 1;
@@ -119,15 +122,17 @@ const system = {
     };
     const leaders = new Set();
     for (const f of plan.flights || []) if (f.leader) leaders.add(f.leader);
+    leaders.hasCommand = (plan.flights || []).some((f) => f.info && f.info.command);
     for (const f of plan.flights || []) {
       const type = typeOf(f.type, f.id);
       if (!type) continue;
       const T = AIRCRAFT_TYPES[type];
       const rec = { f, type, variant: variantFor(f, plan, leaders), seed: hashString(f.id) & 0xffff, guns: null, exh: null, tTank: -Infinity };
       this._recs.set(f, rec);
-      // Zeros launched with the 330 litre drop tank and let it go before combat: it is shown until shortly before the
-      // flight's first attack phase (the plan carries no tank state); a fighter that never attacks keeps it.
-      if (type === 'a6m' && f.side === 'jp' && !(f.info && f.info.tank === false)) {
+      // Zeros launched with the 330 litre drop tank and let it go before combat.  The plan carries it (state(t).load === 'tank'
+      // until info.tankRelease, battle/crews.js); only for a plan without tank state is it inferred: shown until shortly
+      // before the flight's first attack phase, kept by a fighter that never attacks.
+      if (type === 'a6m' && f.side === 'jp' && !(f.info && (f.info.tank === false || f.info.tank === true || 'tankRelease' in f.info))) {
         let tA = Infinity;
         try { for (let tt = f.t0; tt <= f.t1; tt += 15) if (f.state(tt).phase === 'attack') { tA = tt; break; } } catch (e) { tA = -Infinity; }
         rec.tTank = tA - TUNING.dropTankLead;
@@ -351,7 +356,7 @@ const system = {
 
   _addStatic(s, wreck, d2, o) {
     o.type = s.type; o.position = s.position; o.quaternion = s.quaternion; o.variant = s.variant;
-    o.load = null; o.gear = wreck === 1 ? 0 : s.gear; o.prop = 0; o.wreck = wreck; o.flaps = 0; o.brake = 0; o.canopy = 0; o.hook = 0; o.crew = false; o.beach = !!s.beach;
+    o.load = null; o.gear = wreck === 1 ? 0 : s.gear; o.prop = 0; o.wreck = wreck; o.flaps = 0; o.brake = 0; o.canopy = 0; o.hook = 0; o.crew = false; o.beach = !!s.beach; o.maxDetail = 2;
     this.renderer.add(o);
     const near = d2 < this.tuning.shadowRange * this.tuning.shadowRange;
     if (near) this._low.add(s.type);
@@ -376,6 +381,8 @@ const system = {
     o.flaps = s.flaps || 0; o.brake = s.brake || 0; o.hook = s.hook || 0;
     o.canopy = s.phase === 'deck' || s.phase === 'takeoff' ? 1 : 0;       // canopies open on deck and for take-off
     o.crew = true; o.beach = false;
+    // a deck full of aircraft: only the nearest are worth the hero level (ln_deck had 300 k triangles of hero aircraft)
+    o.maxDetail = s.phase === 'deck' && d2 > TU.deckHeroRange * TU.deckHeroRange ? 1 : 2;
     this.renderer.add(o);
     this.stats.flights++;
     // shadows near the ground

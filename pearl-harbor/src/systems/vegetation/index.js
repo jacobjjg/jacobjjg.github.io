@@ -22,8 +22,9 @@ export const TUNE = {
   cardCap: 22000,      // card instances at foliage 1.0 ('high'); scaled by app.quality.foliage
   modelCap: 700,       // instances per model group
   maxCells: 4000,      // cached cells (LRU; about 2 kB each: the film's dozen vegetated places stay cached)
-  cutNear: 700,        // m: after a cut (live playback) cells nearer than this are generated at once, the rest over the next frames
+  cutNear: 300,        // m: after a cut (live playback) cells nearer than this are generated at once, the rest over the next frames
   cutBudget: 3,        // ms of cell generation per live frame while cells are missing
+  prefetchBudget: 2,   // ms per frame for the next documentary shot's cells (app.prefetch), on frames with nothing else to do
   prefetch: 150,       // m beyond the drawing radius in which cells are generated ahead of need
   farScale: { low: 0.4, medium: 0.75, high: 1.0, ultra: 1.0 },
   nearScale: { low: 0.55, medium: 0.8, high: 1.0, ultra: 1.2 },
@@ -369,7 +370,7 @@ const sys = {
   id: 'vegetation',
   order: 36,
   TUNE,
-  stats: { initMs: 0, kitMs: 0, cards: 0, models: 0, modelsByGroup: [], cells: 0, cached: 0, generated: 0, rebuilds: 0, rebuildMs: 0, genMs: 0, triangles: 0, drawCalls: 0, maxSurveyMs: 0, maxGenMs: 0, maxRebuildMs: 0 },
+  stats: { prefetched: 0, initMs: 0, kitMs: 0, cards: 0, models: 0, modelsByGroup: [], cells: 0, cached: 0, generated: 0, rebuilds: 0, rebuildMs: 0, genMs: 0, triangles: 0, drawCalls: 0, maxSurveyMs: 0, maxGenMs: 0, maxRebuildMs: 0 },
 
   async init(app) {
     const t0 = performance.now();
@@ -434,7 +435,8 @@ const sys = {
     shadow.mesh = new THREE.Mesh(shadow.g, mShadow); shadow.mesh.name = 'veg:shadows'; shadow.mesh.frustumCulled = false; shadow.mesh.visible = false; shadow.mesh.renderOrder = -4; shadow.mesh.matrixAutoUpdate = false;
     root.add(cards.mesh, shadow.mesh);
 
-    this._manual = app.params.bool('manual');
+    this._manual = app.manual != null ? !!app.manual : app.params.bool('manual');   // tool-stepped frames (shot / capture)
+    this.needPf = []; this._pfSt = { _hEff: 0, _rh0: 0, _rh1: 0 }; this._pfSeq = -1; this._pfDone = true; this._dynFol = 1;
     this.cells = new Map();
     this.need = [];
     this._last = new THREE.Vector3(1e9, 1e9, 1e9);
@@ -451,16 +453,16 @@ const sys = {
   },
 
   /** which cells matter from here (sorted near to far) */
-  _survey(cam) {
+  _survey(cam, need = this.need, st = this) {
     const H = this.app.height, R0 = FAR_MAX * this.farScale, R1 = this.minimal ? 0 : DETAIL_MAX * this.farScale;
     // the highest ground within reach decides how far down the ranges still touch the terrain
     let hmax = H.at(cam.x, cam.z);
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; hmax = Math.max(hmax, H.at(cam.x + Math.cos(a) * R0 * 0.7, cam.z + Math.sin(a) * R0 * 0.7), H.at(cam.x + Math.cos(a) * R0 * 0.3, cam.z + Math.sin(a) * R0 * 0.3)); }
     const hEff = Math.max(0, cam.y - Math.max(0, hmax) - 30);
-    this._hEff = hEff;
+    st._hEff = hEff;
     const rh0 = Math.sqrt(Math.max(0, R0 * R0 - hEff * hEff)), rh1 = Math.sqrt(Math.max(0, R1 * R1 - hEff * hEff));
-    this._rh0 = rh0; this._rh1 = rh1;
-    const need = this.need; need.length = 0;
+    st._rh0 = rh0; st._rh1 = rh1;
+    need.length = 0;
     if (rh0 <= 0 || cam.x < RECT_ISLAND.x0 - R0 || cam.x > RECT_ISLAND.x1 + R0 || cam.z < RECT_ISLAND.z0 - R0 || cam.z > RECT_ISLAND.z1 + R0) return;
     const R = rh0 + TUNE.prefetch, stamp = ++this._stamp;
     const c0x = Math.floor((cam.x - R) / CELL), c1x = Math.floor((cam.x + R) / CELL), c0z = Math.floor((cam.z - R) / CELL), c1z = Math.floor((cam.z + R) / CELL);
@@ -493,6 +495,31 @@ const sys = {
     return made;
   },
 
+  /**
+   * Prefetch (documentary playback): generate the cells the NEXT shot's first frame will survey (app.prefetch camera),
+   * nearest first, until the deadline.  Cells are a pure function of their position, so when they are made never changes
+   * what is drawn.  True when all are there.
+   */
+  _prefetchCells(deadline) {
+    const st = this._pfSt, wantDetail = st._rh1 > 0;
+    for (const c of this.needPf) {
+      if ((c.t0 && (!wantDetail || c.t1 || c.d >= st._rh1 + TUNE.prefetch))) { c.stamp = this._stamp; continue; }
+      if (performance.now() > deadline) return false;
+      c.stamp = this._stamp;
+      if (!c.t0) { c.t0 = this.field.generate(c.cx, c.cz, 0); this.stats.prefetched++; }
+      if (wantDetail && !c.t1 && c.d < st._rh1 + TUNE.prefetch) { c.t1 = this.field.generate(c.cx, c.cz, 1); this.stats.prefetched++; }
+    }
+    return true;
+  },
+
+  /** prefetch the next documentary shot's cells: live, on frames that did nothing else; tool-stepped frames, a little each */
+  _prefetch(app, busy) {
+    const pf = app.prefetch;
+    if (!pf || !pf.active || app.time.jumped || (busy && !this._manual) || !this.field) return;
+    if (this._pfSeq !== pf.seq) { this._pfSeq = pf.seq; this._survey(pf.camPos, this.needPf, this._pfSt); this._pfDone = !this.needPf.length; }
+    else if (!this._pfDone) this._pfDone = this._prefetchCells(performance.now() + TUNE.prefetchBudget);
+  },
+
   /** fill the instance buffers from the cached cells */
   _rebuild(cam) {
     const t0 = performance.now(), fs = this.farScale, ns = this.nearScale, M = TUNE.margin;
@@ -500,7 +527,9 @@ const sys = {
     this.root.position.set(ax, 0, az); this.root.updateMatrix();
     for (const m of this.models) { m.n = 0; m.mesh.position.set(0, 0, 0); }
     const dyn = this.app.quality && this.app.quality.dyn, A = this.cards.arr, hEff = this._hEff, rh0 = this._rh0, rh1 = this._rh1;
-    const cap = Math.max(1, Math.round(this.cardCap * (dyn && dyn.foliage > 0 ? Math.min(1, dyn.foliage) : 1)));   // the live frame-time governor
+    const fol = dyn && dyn.foliage > 0 ? Math.min(1, dyn.foliage) : 1;
+    this._dynFol = fol;
+    const cap = Math.max(1, Math.round(this.cardCap * fol));   // the live frame-time governor
     let n = 0;
     const nearR = NEAR_MAX * ns + M;
     for (const c of this.need) {
@@ -559,7 +588,7 @@ const sys = {
   update(app) {
     if (!this.root) return;
     if (app.plan !== this._planBound) this._bindPlan(app.plan || null);
-    if (app.worldVisible === false) { this.root.visible = false; return; }
+    if (app.worldVisible === false) { this.root.visible = false; this._prefetch(app, false); return; }
     const cam = app.camera.position, U = this.U;
     U.uCamPos.value.copy(cam).sub(app.origin);
     // wind sway: a pure function of sim time (one-hour period; the shader's frequencies are whole cycles per hour), damped
@@ -574,18 +603,23 @@ const sys = {
     // live, a frame does survey or generation (within TUNE.cutBudget) or a buffer re-fill; after a cut all of it at once
     // for the cells within TUNE.cutNear
     let busy = false;
+    // the live frame-time governor lowered (or restored) the foliage multiplier: re-fill the buffers with the new card cap
+    const dyn = app.quality && app.quality.dyn, fol = dyn && dyn.foliage > 0 ? Math.min(1, dyn.foliage) : 1;
+    if (fol !== this._dynFol) this._dirty = true;
     if (stepped || (app.time.jumped && moved > 0)) {
       const t0 = performance.now();
       this._survey(cam); this._last.copy(cam); this._dirty = true; this._pending = 1; busy = !sync;
       const dt = performance.now() - t0; if (!sync && dt > this.stats.maxSurveyMs) this.stats.maxSurveyMs = dt;
     }
     this.root.visible = this.need.length > 0;
-    if (!this.root.visible) { const st = this.stats; if (st.cards || st.models || st.triangles) { st.cards = 0; st.models = 0; st.triangles = 0; st.drawCalls = 0; st.modelsByGroup = [0, 0, 0, 0, 0]; } return; }
+    if (!this.root.visible) { const st = this.stats; if (st.cards || st.models || st.triangles) { st.cards = 0; st.models = 0; st.triangles = 0; st.drawCalls = 0; st.modelsByGroup = [0, 0, 0, 0, 0]; } this._prefetch(app, false); return; }
     // while cells are still coming (after a live cut or a fast move), every 5th frame shows what has arrived
     const showNow = this._dirty && this._pending && this._sinceBuild > 4;
     if (this._pending && !busy && !showNow) busy = this._generate(sync) > 0 && !sync;
     this._sinceBuild++;
-    if (this._dirty && (sync || (!busy && (!this._pending || this._sinceBuild > 4)))) { this._rebuild(cam); if (!sync && this.stats.rebuildMs > this.stats.maxRebuildMs) this.stats.maxRebuildMs = this.stats.rebuildMs; }
+    let rebuilt = false;
+    if (this._dirty && (sync || (!busy && (!this._pending || this._sinceBuild > 4)))) { this._rebuild(cam); rebuilt = true; if (!sync && this.stats.rebuildMs > this.stats.maxRebuildMs) this.stats.maxRebuildMs = this.stats.rebuildMs; }
+    this._prefetch(app, busy || rebuilt || this._pending > 0);
 
     // fake ground shadows: strength of the direct light on level ground, and where the real shadow map takes over
     const env = app.env, sky = app.getSystem('sky');

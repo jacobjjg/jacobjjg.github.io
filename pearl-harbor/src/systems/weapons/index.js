@@ -55,7 +55,7 @@ const system = {
   GUNS: L.GUNS, AIR_GUN: L.AIR_GUN, FLAK_ERR: L.FLAK_ERR, FLAK_TUNING: L.FLAK_TUNING, AA_AIM: L.AA_AIM, STREAK_TUNING, PUFF_TUNING, WAKE_TUNING, STREAK_COLORS, ORD_COLORS, PUFF, COLOR: L.COLOR, logic: L,
   plan: null,
   /** per frame: ordnance drawn, tracers (rounds + flashes in the buffer), puffs in the buffer (flak / other), wake ribbons, wake triangles, cpuMs */
-  stats: { ordnance: 0, tracers: 0, puffs: 0, flak: 0, wakes: 0, wakeTris: 0, sites: 0, cpuMs: 0, rebuildMs: 0, peakMs: 0, lookAhead: 0 },
+  stats: { ordnance: 0, tracers: 0, puffs: 0, flak: 0, wakes: 0, wakeTris: 0, sites: 0, cpuMs: 0, rebuildMs: 0, peakMs: 0, lookAhead: 0, recent: new Float32Array(8), frames: 0 },
 
   async init(app) {
     this._app = app;
@@ -188,7 +188,8 @@ const system = {
       const bursts = [];
       L.flakVisible(this.ctx, this.sites, tRef, ahead, (b) => { const dx = b.x - cam.x, dz = b.z - cam.z; if (dx * dx + dz * dz < fr2) bursts.push(b); });
       // too many for the buffer: thin deterministically (a burst is kept or dropped by its own seed)
-      const lobes = Math.max(1, L.FLAK_TUNING.lobes | 0), room = Math.floor((this.puffs.cap - 160) / lobes);
+      const dyn = app.quality && app.quality.dyn, dp = dyn && dyn.particles > 0 ? Math.min(1, dyn.particles) : 1;   // live quality (governor)
+      const lobes = Math.max(1, L.FLAK_TUNING.lobes | 0), room = Math.floor(((this.puffs.cap - 160) / lobes) * Math.max(0.3, dp));
       let flak = bursts.length;
       if (flak > room) { const keep = room / flak; let n = 0; for (let i = 0; i < bursts.length; i++) if (bursts[i].seed < keep) bursts[n++] = bursts[i]; bursts.length = n; flak = n; }
       // a burst is a small cluster: the core + lobes share position, birth and seed (the shader spreads them)
@@ -248,6 +249,7 @@ const system = {
     this._lookAhead(app);
     st.cpuMs = performance.now() - t0;
     if (st.cpuMs > st.peakMs) st.peakMs = st.cpuMs;           // the worst frame since a tool last reset it (cut / seek costs)
+    st.recent[(st.frames = (st.frames | 0) + 1) & 7] = st.cpuMs;       // ring of the last 8 frames' cost (tools read the cut frame)
   },
 
   /**

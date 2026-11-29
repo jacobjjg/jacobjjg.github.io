@@ -123,7 +123,10 @@ function chunks(T, n, v0, v1, o = {}) {
   return {
     mode: MODE.BURST, t0: T, count: n, life: o.life || 4.5, delay: 0.05, radius: o.radius || 1, dir: UP, cone: o.cone != null ? o.cone : 1.0, coneMin: 0.1,
     speed: [v0, v1], gravity: 9.8, drag: o.drag || 0.15, size: o.size || 0.3, sizeVar: 0.6, tile0: TILE.DEBRIS, tiles: 1, roll: 7,
-    colA: o.col || COLOR.debrisDark, colB: o.col || COLOR.debrisDark, alpha: 1, fadeIn: 0.01, fadeOut: 0.08, shadow: 0.3, floorY: o.floorY, lod: 0.6,
+    // motion-blurred (a fragment at 100 m/s is a short dark dash on film, not a dot); no count LOD: the LOD's compensating
+    // size-up turned a far shower of fragments into arcs of round black dots
+    stretch: o.streak != null ? -o.streak : -0.025,
+    colA: o.col || COLOR.debrisDark, colB: o.col || COLOR.debrisDark, alpha: 1, fadeIn: 0.01, fadeOut: 0.08, shadow: 0.3, floorY: o.floorY, lod: 0,
   };
 }
 /** A column of water thrown up: narrow core + feathered outer spray, rising, hanging and collapsing. */
@@ -283,7 +286,7 @@ const RECIPES = {
   // over the submarine: a burst of white water thrown up and out to both sides of the stem, a churned patch of foam, spray
   // hanging for a few seconds.  imp.pos is the bow (deck height); everything starts at the waterline.
   ramming(imp, c) {
-    const T = imp.t, k = Math.max(0.4, imp.size != null ? imp.size : 0.4) / 0.4, wy = c.waterY || 0, off = [0, wy + 0.4 - imp.pos[1], 0];
+    const T = imp.t, k = 1.4 * Math.max(0.4, imp.size != null ? imp.size : 0.4) / 0.4, wy = c.waterY || 0, off = [0, wy + 0.4 - imp.pos[1], 0];
     const base = { mode: MODE.BURST, t0: T, offset: off, floorY: wy, gravity: 9.8, wind: 0.5, windTau: 2.5, betaH: 0, betaX: 0.05,
       colA: COLOR.waterWhite, colB: mix3(COLOR.waterWhite, COLOR.waterGrey, 0.4), colTau: 2, shadow: 0.45, lod: 0.5 };
     return { emitters: [
@@ -372,7 +375,7 @@ function magazineArizona(imp, c) {
   //    one draws a curved arc: a burning head, a glowing stretch behind it, then a thin trail that darkens and drifts
   e.push(streamers(T, 36, 60 * s, 230 * s, { segs: 3, flight: 7.5, trailLife: 10, head: 1.2 * s, size: 0.5 * s, grow: 3.2 * s, growTau: 3.5, drag: 0.5, cone: 1.3, coneMin: 0.2, radius: 12 * s,
     colA: mul3(COLOR.oilYoung, 0.5), colB: mul3(COLOR.oilYoung, 0.9), emis: [3.2, 0.7, 0.06], emisTau: 0.35, alpha: 0.8, floorY: 0, delay: 0.3, speedPow: 1.3, sortBias: 30 }));
-  e.push(chunks(T, 128, 30 * s, 170 * s, { size: 0.75 * s, life: 13, drag: 0.22, radius: 10 * s, floorY: 0, cone: 1.2 }));
+  e.push(chunks(T, 96, 30 * s, 170 * s, { size: 0.55 * s, life: 13, drag: 0.22, radius: 10 * s, floorY: 0, cone: 1.2 }));
   // 6. burning powder grains and embers raining down for a quarter of a minute
   e.push(sparks(T, 96, 25 * s, 130 * s, { life: 13, drag: 0.6, size: 0.36 * s, streak: 0.018, emis: [3.4, 0.8, 0.07], emisTau: 7, radius: 12 * s, floorY: 0, cone: 1.25, delay: 0.5 }));
   e.push(sparks(T, 96, 60 * s, 200 * s, { life: 1.6, drag: 0.9, size: 0.42 * s, streak: 0.026, emis: [9, 3.6, 0.7], radius: 10 * s, floorY: 0, cone: 1.4 }));
@@ -389,7 +392,7 @@ function magazineArizona(imp, c) {
   e.push(fb[1], fb[2]);
   const decals = [
     shockRing(T, imp.pos, 1500 * s, c.seed, { alpha: 0.34, width: 16 }),
-    foamRing(T, imp.pos, 170 * s, 34, c.seed, { tau: 1.0, patch: 0.3, alpha: 0.5 }),
+    foamRing(T, imp.pos, 170 * s, 9, c.seed, { tau: 1.0, patch: 0.25, alpha: 0.35 }),      // a brief ruffle of spray, gone in seconds
     glowDecal(T, imp.pos, 480 * s, c.seed, { tau: 2.4, color: [2.0, 0.62, 0.07], alpha: 0.4 }),
   ];
   return { emitters: e, decals,
@@ -435,7 +438,7 @@ function magazineShaw(imp, c) {
   });
   e.push(flash(T, 55 * s, 1.3));
   return { emitters: e,
-    decals: [shockRing(T, imp.pos, 800 * s, c.seed, { alpha: 0.3, width: 12 }), foamRing(T, imp.pos, 95 * s, 28, c.seed, { tau: 1.0, patch: 0.3, alpha: 0.45 }),
+    decals: [shockRing(T, imp.pos, 800 * s, c.seed, { alpha: 0.3, width: 12 }), foamRing(T, imp.pos, 95 * s, 10, c.seed, { tau: 1.0, patch: 0.25, alpha: 0.35 }),
       glowDecal(T, imp.pos, 380 * s, c.seed, { tau: 1.8, color: [3.2, 1.5, 0.35], alpha: 0.55 })],
     light: { color: FLASH_LIGHT, radius: 40 * s, height: 25 * s, power: 9e4 * s * s, t0: T, t1: T + 20, keys: [[T, 1], [T + 2.5, 0.6], [T + 20, 0]], flicker: 0.2,
       flash: { t0: T, power: 9e5 * s * s, tau: 0.22 } } };

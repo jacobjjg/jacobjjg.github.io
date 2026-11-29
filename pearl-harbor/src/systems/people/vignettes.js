@@ -55,7 +55,7 @@ export async function createPopulation(app, o = {}) {
   // the terrain paints the 1941 aprons and runways itself and hides the installations' raised decals (terrain README, ?gnddecals=1
   // keeps them): men then stand on the terrain surface instead of 0.21 m above it
   const terr = app.getSystem ? app.getSystem('terrain') : null;
-  X.pavedLift = terr && (terr._takeOver || (terr._takeOver == null && terr.ground)) ? 0.03 : 0.21;
+  X.pavedLift = terr && (terr.paintsAprons != null ? terr.paintsAprons : (terr._takeOver || (terr._takeOver == null && terr.ground))) ? 0.03 : 0.21;   // terrain.paintsAprons: it paints the 1941 aprons itself
   function ctx(G) { return makeCtx(app, G, { paved: X.paved, blocked: X.blocked, pavedLift: X.pavedLift }); }
   pop.ensureBuilt = (G) => {
     if (G.built) return G;

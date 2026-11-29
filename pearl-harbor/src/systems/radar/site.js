@@ -634,7 +634,8 @@ function fieldTelephone(A, x, y, z, yaw) {
  */
 export const LAYOUT = {
   trailer: { x: 0, z: 0, heading: 78 },            // long axis along the contour, drawbar toward the access track side
-  van: { x: -6.0, z: 13.2, heading: 96 },          // K-30 operating van, 13 m inland of the mast, rear door toward the tent
+  van: { x: -6.0, z: 13.2, heading: 54 },          // K-30 operating van, 13 m inland of the mast, open rear door toward the tent (sa3: was 96,
+                                                   // which turned the doorway 42 deg away from the tent and from the film's op_operators camera)
   power: { x: 13.5, z: 19.5, heading: 262 },       // K-31 power truck, kept away from the operators for the noise
   tent: { x: -17.5, z: 21.5, heading: 62 },        // crew tent, door toward the van
   drums: { x: 19.5, z: 24.5 },

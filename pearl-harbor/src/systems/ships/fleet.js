@@ -117,8 +117,26 @@ function makeForce(kb) {
     if (i >= K.length - 1) { const a = K[K.length - 1]; return out.set(a.x, 0, a.z); }
     const a = K[i], b = K[i + 1], u = (t - a.t) / (b.t - a.t); return out.set(mix(a.x, b.x, u), 0, mix(a.z, b.z, u));
   };
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
-  const centre = (t, out = new THREE.Vector3()) => { lin(t, out).multiplyScalar(0.5); out.addScaledVector(lin(t - W, _a), 0.25); return out.addScaledVector(lin(t + W, _a), 0.25); };
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _r = new THREE.Vector3(), _br = [];
+  // corners rounded by a triangle kernel of half-width A (exact: Simpson on every piece where the legs and the kernel are both
+  // linear).  The result is C2, so the decks under parked aircraft never jerk; A = 1.5 W keeps the old 0.25 / 0.5 / 0.25 taps'
+  // first moment (corner apexes unchanged), and on straight legs it returns the legs exactly.  (Until the sa3 round the taps
+  // themselves were used: C0 only, a 10 m/s velocity step - 25 g on deck - at 05:50:00 and 07:05:00.)
+  const A = 1.5 * W, kern = (s, t) => Math.max(0, 1 - Math.abs(s - t) / A) / A;
+  const centre = (t, out = new THREE.Vector3()) => {
+    const br = _br; br.length = 0; br.push(t - A, t, t + A);
+    for (let i = Math.max(0, seg(ts, t - A) + 1); i < ts.length && ts[i] < t + A; i++) if (ts[i] > t - A && ts[i] !== t) br.push(ts[i]);
+    br.sort((x, y) => x - y);
+    lin(t, _r); let sx = 0, sz = 0;
+    for (let j = 1; j < br.length; j++) {
+      const s0 = br[j - 1], s1 = br[j], h = s1 - s0; if (h <= 0) continue;
+      const sm = 0.5 * (s0 + s1), g0 = kern(s0, t), gm = kern(sm, t), g1 = kern(s1, t);
+      lin(s0, _a); sx += h / 6 * (_a.x - _r.x) * g0; sz += h / 6 * (_a.z - _r.z) * g0;
+      lin(sm, _a); sx += h / 6 * 4 * (_a.x - _r.x) * gm; sz += h / 6 * 4 * (_a.z - _r.z) * gm;
+      lin(s1, _a); sx += h / 6 * (_a.x - _r.x) * g1; sz += h / 6 * (_a.z - _r.z) * g1;
+    }
+    return out.set(_r.x + sx, 0, _r.z + sz);
+  };
   const velocity = (t, out = new THREE.Vector3()) => { centre(t + 1, out); centre(t - 1, _b); return out.sub(_b).multiplyScalar(0.5); };
   const course = (t) => {
     const i = Math.max(0, Math.min(K.length - 1, seg(ts, t + TURN)));
@@ -245,7 +263,8 @@ export async function createFleet(app, o = {}) {
   buildLists(fleet);
   if (o.register !== false && app.registry) {
     for (const e of fleet.ships) app.registry.add(e);
-    for (const p of fleet.places) if (!app.registry.has(p.id)) app.registry.addPlace(p.id, p.name, p.lat, p.lon, 0, { info: p.info || {}, side: p.side || null });
+    // survey reference points (Ford Island's tips, the Kuahua corner, the entrance buoys) stay data: they are not places to label
+    for (const p of fleet.places) if (!p.survey && !app.registry.has(p.id)) app.registry.addPlace(p.id, p.name, p.lat, p.lon, 0, { info: p.info || {}, side: p.side || null });
   }
   return fleet;
 }

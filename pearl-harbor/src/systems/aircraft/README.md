@@ -47,7 +47,7 @@ What is drawn at sim time `t`:
 |---|---|
 | `plan.flights` with `t0 <= t <= t1` and `state(t).phase !== 'gone'` | position / quaternion from the flight's getters at exactly `t` (an aircraft on a carrier deck therefore follows the ship exactly: the plan's attach segment and the ship are evaluated at the same time) |
 | `state(t).load` | the weapon is visible until release (`'torpedo' 'bomb800' 'bomb250' 'bomb60'`, any key of `AIRCRAFT_TYPES[type].loads`) |
-| drop tank | a Japanese `a6m` whose `state(t).load` is empty carries the 330 l tank from the deck until `dropTankLead` (40 s) before its first `attack` phase (found once per plan by scanning `state()` every 15 s); `info.tank === false` suppresses it; a fighter that never attacks keeps it |
+| drop tank | the plan's `state(t).load === 'tank'` (battle/crews.js: every Japanese `a6m` from the deck until `info.tankRelease`, null = kept). Only for a plan without tank state (no `info.tank` / `info.tankRelease`: dev scenes, older plans) the renderer infers it: shown until `dropTankLead` (40 s) before the first `attack` phase found on a 15 s scan |
 | attitude | aircraft nearer than the mid-LOD distance are drawn with `smoothQuaternion()` (seven taps over +-`smooth` s, see below); farther ones and aircraft on a deck use the plan's quaternion as it is |
 | `state(t).gear / flaps / hook / brake` | passed through (0..1) |
 | propeller | `throttle <= 0.01` stopped (blades), idle = `tuning.idleProp` (blades through a faint disc), full power = disc; an aircraft in the air never shows less than 0.5 |
@@ -59,8 +59,10 @@ What is drawn at sim time `t`:
 Markings (`variantFor`): Japanese aircraft take `unit` (or `info.carrier`) as the carrier (`akagi kaga soryu hiryu
 shokaku zuikaku tone chikuma` pick prefix and fuselage bands; an unknown unit falls back to Akagi's bands), `tail`
 as the full tail code when it contains letters (`'AI-311'`) or as the aircraft number; command stripes from
-`info.stripes` (0..3) or `info.command` (`'hikotaicho' | 'buntaicho' | 'shotaicho'`), otherwise 2 for the leader of a
-plan group with more than one member, 1 for a flight other flights name as `leader`, 0 for wingmen. US aircraft:
+`info.stripes` (0..3) or `info.command` (`'hikotaicho'` 3 | `'buntaicho'` 2 | `'shotaicho'` 1). When the plan names its
+leaders (any flight with `info.command`: battle/crews.js gives it to the 29 leaders the dossiers name) nobody else wears
+stripes; only for a plan without command titles are they inferred: 2 for the leader of a plan group with more than one
+member, 1 for a flight other flights name as `leader`, 0 for wingmen. US aircraft:
 `tail` is the number, `info.unitCode` (or a `unit` of at most four characters) the unit text. `info.scheme` selects
 a camouflage scheme. Parked aircraft: `info.tail`, `info.unitCode`, `info.scheme` (a deterministic number otherwise).
 US Navy / Marine side codes are composed by `navyCode(unit, number)` (renderer.js): `6-S` + 4 -> `6-S-4`, `21P` + 7 ->
@@ -89,7 +91,7 @@ sunrise (`env.dayFactor < exhaustDay`) a small flame at each exhaust of a runnin
 
 `TUNING`: `heroRange 1.25`, `shadowAgl 260 m`, `shadowRange 3500 m`, `glintRange 2200 m`, `exhaustRange 700 m`,
 `exhaustDay 0.6`, `idleProp 0.28`, `blobAgl 240 m`, `blobRange 7500 m`, `blobWater 0.5`, `smooth 0.12 s`,
-`dropTankLead 40 s`.
+`dropTankLead 40 s` (fallback rule only), `deckHeroRange 150 m` (aircraft spotted on a flight deck farther than this are drawn at most at the mid level: a full deck at ln_deck was 300 k triangles of hero aircraft; `renderer.add({ maxDetail })` is the per-instance cap, 2 hero / 1 mid / 0 far).
 
 ### Performance (measured, headless software GL on a shared machine)
 Real plan (409 flights, 316 parked), `--q high`, 960 x 540, systems `battle,ships,sky,terrain,aircraft`, 60 updates
@@ -232,8 +234,8 @@ Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc
 - "Destroyed" parked aircraft all take the same kind of wreck (collapsed leg, broken back) with hashed side, angle
   and skew; "burned" ones the burnt-out state from `fate.t` on at once (the fire itself is the fx system's).
 - The under-surface fill light and the blob-shadow darkness are rendering choices, not measurements.
-- Command stripes for flights without `info.stripes` / `info.command` are inferred from the plan's group structure
-  (group leader 2, section leader 1): interpolated, not from the record.
+- Command stripes come from the plan's `info.command` (research: wave1.json group leaders, wave2.md unit table); the
+  stripe count per title (3 / 2 / 1) is this system's convention. Inferred stripes (group structure) only for plans without titles.
 - An unknown Japanese unit (the demo carrier) is drawn with Akagi's single red band; US parked aircraft without
   `info.tail` get a deterministic two-digit number. Both are placeholders for missing plan data, not history.
 - Canopies open on deck and during the take-off run: common practice for carrier launches, applied to every type.

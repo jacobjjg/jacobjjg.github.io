@@ -82,7 +82,7 @@ export class WakeDecals {
             gl_FragDepth = log2(max(1.0001, vFragDepth * uBias.x - uBias.y)) * logDepthBufFC * 0.5;
           #endif
           float kind = vW.w, age = max(vW.z, 0.0), d = vW.y;
-          vec3 albedo = vec3(0.84, 0.88, 0.88); float a = 0.0;
+          vec3 albedo = vec3(0.78, 0.83, 0.83); float a = 0.0;
           if (kind < 0.5) {
             float lat = abs(vW.x), beam = vP.x, L = vP.w;
             float n1 = wn(vG * 0.25 + vP.z * 31.0), n2 = wn(vG * 0.75 + 9.0), n3 = wn(vG * 2.5);
@@ -94,7 +94,8 @@ export class WakeDecals {
             float core = (1.0 - smoothstep(cw * 0.45, cw, lat)) * behind;
             float fresh = exp(-age / 14.0);
             // fresh foam is solid white; as it ages it thins evenly and only gently breaks into streaks (hard thresholds read as dashes from the air)
-            float foam = core * smoothstep(0.46 - 0.34 * fresh, 0.94 - 0.42 * fresh, turb + 0.22 * (1.0 - lat / cw)) * exp(-age / uLife.x);
+            // (fw2: fresh foam no longer saturates into a solid white road behind a destroyer at speed - it stays churned and streaky)
+            float foam = core * smoothstep(0.40 - 0.2 * fresh, 0.88 - 0.24 * fresh, turb + 0.22 * (1.0 - lat / cw)) * exp(-age / uLife.x) * (0.7 + 0.3 * n3);
             float scar = core * 0.17 * exp(-age / uLife.y);
             float aw = 1.0 + 0.03 * d;
             // Kelvin arms: a sharp outer crest with a short inner slope, broken into the feathered cusps of the diverging waves
@@ -107,8 +108,8 @@ export class WakeDecals {
             float hullW = 0.5 * beam * pow(min(bx / 0.22, 1.0), 0.6), o = lat - hullW;      // o: metres outside the waterline
             float bow = smoothstep(0.0, 0.02, bx) * exp(-bx * 5.5) * smoothstep(-1.5, 0.3, o) * (1.0 - smoothstep(0.8 + 3.0 * bx * beam, 2.0 + 7.0 * bx * beam, o)) * (0.55 + 0.45 * n3) * vP.y * uLook.x;
             // stern wash right behind the transom: all white for a ship length at speed
-            float wash = core * exp(-ds / (0.6 * L)) * vP.y * 0.6;
-            a = vP.y * clamp(foam * 0.92 + wash + scar + bow + (arm + arm2) * uLook.y, 0.0, 0.95);
+            float wash = core * exp(-ds / (0.45 * L)) * vP.y * 0.45 * (0.45 + 0.55 * smoothstep(0.3, 0.7, n2 * 0.6 + n3 * 0.4));
+            a = vP.y * clamp(foam * 0.85 + wash + scar + bow + (arm + arm2) * uLook.y, 0.0, 0.88);
             a *= 1.0 - smoothstep(uLife.z * 0.72, uLife.z * 0.96, age);
             albedo = mix(vec3(0.62, 0.74, 0.74), albedo, clamp(foam + wash + bow + arm, 0.0, 1.0));
           } else if (kind < 1.5) {

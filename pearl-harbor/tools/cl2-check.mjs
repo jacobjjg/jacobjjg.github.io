@@ -51,7 +51,7 @@ for (const c of [0.2, 0.25, 0.3, 0.5, 0.7]) {
   const s = clouds(c);
   console.log(`    cover ${c.toFixed(2)}: ${s.count} clouds (${s.perKm2.toFixed(2)} per km2), diameters p10 ${s.p10.toFixed(0)} / median ${s.p50.toFixed(0)} / p90 ${s.p90.toFixed(0)} / max ${s.max.toFixed(0)}, ${s.big} over 1.5 km, ${(s.areaBig * 100).toFixed(1)} % of the area in clouds over 2.5 km`);
   if (c === 0.25) {
-    ok(s.p50 >= 150 && s.p50 <= 800, `cover 0.25: median cloud ${s.p50.toFixed(0)} m (150-800)`);
+    ok(s.p50 >= 120 && s.p50 <= 800, `cover 0.25: median cloud ${s.p50.toFixed(0)} m (120-800; the small ones are fractus)`);
     ok(s.p90 <= 1700, `cover 0.25: 90 % of the clouds are under ${s.p90.toFixed(0)} m (<= 1700)`);
     ok(s.perKm2 > 0.8, `cover 0.25: ${s.perKm2.toFixed(2)} separate clouds per km2 (many small puffs)`);
   }
@@ -89,6 +89,12 @@ const wx = buildWeather(app.height);
 const grow = (t) => WEATHER.growMax * Math.min(Math.max((t - T(WEATHER.growStart)) / (T(WEATHER.growEnd) - T(WEATHER.growStart)), 0), 1);
 console.log('\nKEEP-CLEAR  cover where the sun ray from the site crosses the layer (= share of the time the site is in cloud shadow)');
 for (const k of KEEP_CLEAR) {
+  if (k.points) {
+    const cs = k.points.map((q) => wx.sample(q[0], q[1]).cover);
+    console.log(`  ${k.id.padEnd(16)} camera path cover ${cs.map((c) => c.toFixed(2)).join(' ')}`);
+    ok(Math.max(...cs) <= 0.15, `${k.id}: the film camera's path is in a break of the cloud (cover <= 0.15)`);
+    continue;
+  }
   const row = [];
   let worst = 0;
   for (let t = T(k.from); t <= T(k.to) + 1; t += 600) {

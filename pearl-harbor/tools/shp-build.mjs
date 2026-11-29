@@ -554,12 +554,22 @@ for (const m of KB.submarines.midgets) {
 // ---------------------------------------------------------------------------------------------------------
 // output
 // ---------------------------------------------------------------------------------------------------------
+// harbour landmarks of research/us_ships.json: display name, label rank (ui/constants.js PLACES: 1 major .. 4 never labelled) and
+// whether the point is only a survey reference (kept here for berths and checks, not registered as a place entity)
+const LANDMARK_NAMES = {
+  hospital_point: ['Hospital Point', 2], waipio_point: ['Waipio Point', 3], beckoning_point: ['Beckoning Point', 3], iroquois_point: ['Iroquois Point', 3],
+  bishops_point: ['Bishop\u2019s Point', 3], mcgrew_point: ['McGrew Point', 3], pearl_city_peninsula_tip: ['Pearl City Peninsula', 3], mokunui: ['Mokunui', 4],
+  ford_island_ferry_landing: ['Ford Island ferry landing', 3],
+  ford_island_north_tip: ['Ford Island, north point', 4, true], ford_island_south_tip: ['Ford Island, south point', 4, true],
+  kuahua_sw_corner: ['Kuahua, south-west corner', 4, true], entrance_buoys: ['Entrance channel buoys', 4, true],
+};
 const berths = US.berths.map((b) => { const p = toWorld(b.lat, b.lon); return { id: b.id, x: r1(p.x), z: r1(p.z), headingDeg: b.headingDeg, note: b.note, confidence: b.confidence }; });
 const places = [
-  { id: 'kido_butai_launch_point', name: 'First-wave launch point', lat: KB.launchPointAnalysis.adopted.lat, lon: KB.launchPointAnalysis.adopted.lon, side: 'jp', info: { t: '06:00', errorNm: KB.launchPointAnalysis.adopted.errorNm, confidence: KB.launchPointAnalysis.confidence } },
-  { id: 'kido_butai_recovery_area', name: 'Recovery area', lat: KB.launchOps.recovery.position.lat, lon: KB.launchOps.recovery.position.lon, side: 'jp', info: { radiusNm: KB.launchOps.recovery.position.radiusNm, confidence: 'low' } },
-  { id: 'enterprise_tf8', name: 'USS Enterprise (Task Force 8)', lat: 21.35, lon: -161.82, side: 'us', info: { t: '06:15', note: 'About 215 nm west of Oahu at dawn, returning from Wake; launched 18 SBDs toward Ford Island at about 06:15. Position is an estimate from that distance, not from a log.', basis: 'interpolated', confidence: 'low' } },
-  ...US.landmarks.map((l) => ({ id: l.id, name: l.id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), lat: l.lat, lon: l.lon, info: { note: l.note, confidence: l.confidence } })),
+  { id: 'kido_butai_launch_point', name: 'First-wave launch point', lat: KB.launchPointAnalysis.adopted.lat, lon: KB.launchPointAnalysis.adopted.lon, side: 'jp', info: { t: '06:00', errorNm: KB.launchPointAnalysis.adopted.errorNm, confidence: KB.launchPointAnalysis.confidence, rank: 1 } },
+  { id: 'kido_butai_recovery_area', name: 'Recovery area', lat: KB.launchOps.recovery.position.lat, lon: KB.launchOps.recovery.position.lon, side: 'jp', info: { radiusNm: KB.launchOps.recovery.position.radiusNm, confidence: 'low', rank: 2 } },
+  { id: 'enterprise_tf8', name: 'USS Enterprise (Task Force 8)', lat: 21.35, lon: -161.82, side: 'us', info: { t: '06:15', note: 'About 215 nm west of Oahu at dawn, returning from Wake; launched 18 SBDs toward Ford Island at about 06:15. Position is an estimate from that distance, not from a log.', basis: 'interpolated', confidence: 'low', rank: 2 } },
+  ...US.landmarks.map((l) => { const n = LANDMARK_NAMES[l.id] || [l.id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), 3];
+    return { id: l.id, name: n[0], lat: l.lat, lon: l.lon, ...(n[2] ? { survey: true } : {}), info: { note: l.note, confidence: l.confidence, rank: n[1] } }; }),
 ];
 const fires = [ // burning oil on the water along Battleship Row (not attached to a ship)
   ['oil_arizona_fwd', 'arizona', [-24, 0, -40], 34, '08:07:00', '1941-12-08 12:00:00'], ['oil_arizona_wv', 'west_virginia', [22, 0, -70], 26, '08:15:00', '1941-12-08 06:00:00'], ['oil_tennessee_stern', 'tennessee', [-6, 0, 105], 16, '08:20:00', '13:00:00'],

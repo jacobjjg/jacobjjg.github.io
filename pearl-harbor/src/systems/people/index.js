@@ -188,29 +188,38 @@ export default {
   },
 
   /**
-   * Look-ahead build (documentary playback): in the last 8 s of a shot, build the groups the NEXT shot will show (around
-   * its rig's target entity at its first sim time), one group per frame, so the cut does not stall on a crowd build.
-   * Builds are deterministic, so when one happens never changes what is drawn.
+   * Look-ahead build (documentary playback): while a shot plays, build the groups the NEXT shot will show on its first
+   * frame (app.prefetch: its sim time and camera; groups active then, within figure range of that camera or near its
+   * target), nearest first, one group per frame, so the cut does not stall on a crowd build.  Builds are deterministic, so
+   * when one happens never changes what is drawn.  Without app.prefetch (older core) the director's next shot is used.
    */
   _prebuild(app) {
-    const dir = app.getSystem && app.getSystem('director'), st = dir && dir.state;
-    if (!st || st.mode !== 'doc' || !dir.shots) return;
-    const nx = dir.shots[st.shotIndex + 1];
-    if (!nx || nx.start - st.t > 8) return;
-    if (this._pbShot !== nx.id) { this._pbShot = nx.id; this._pbList = null; try { this._pbList = this._prebuildList(app, nx); } catch (e) { this._pbList = null; } }
+    const pf = app.prefetch;
+    let key = null;
+    if (pf && pf.enabled !== false) { if (!pf.active) return; key = 'pf' + pf.seq; }
+    else {
+      const dir = app.getSystem && app.getSystem('director'), st = dir && dir.state;
+      if (!st || st.mode !== 'doc' || !dir.shots) return;
+      const nx = dir.shots[st.shotIndex + 1];
+      if (!nx || nx.start - st.t > 8) return;
+      key = nx.id;
+    }
+    if (app.time.jumped) return;                      // not on a cut frame
+    if (this._pbShot !== key) { this._pbShot = key; this._pbList = null; try { this._pbList = pf && pf.enabled !== false ? this._prefetchList(pf) : this._prebuildList(app, app.getSystem('director').shots[app.getSystem('director').state.shotIndex + 1]); } catch (e) { this._pbList = null; } }
     const L = this._pbList; if (!L || !L.length) return;
     while (L.length) { const G = L.shift(); if (!G.built) { this.pop.ensureBuilt(G); this.stats.prebuilt = (this.stats.prebuilt || 0) + 1; break; } }   // one group per frame
   },
-  _prebuildList(app, nx) {
-    const spec = nx.rigSpec || {}, tg = spec.target != null ? spec.target : spec.entity;
-    const id = typeof tg === 'string' ? tg : tg && typeof tg.entity === 'string' ? tg.entity : null;
-    const e = id && app.registry.get(id), ts = nx.sim && Number.isFinite(nx.sim.t0) ? nx.sim.t0 : null;
-    if (!e || ts == null) return null;
-    const p = e.getPosition(ts, new THREE.Vector3()), out = [];
-    for (const G of this.pop.groups) { if (G.built || !G.isActive(ts)) continue; const d = G.getCenter(ts, _c).distanceTo(p) - G.radius; if (d < 700) { G._pd = d; out.push(G); } }
+  /** the groups the prefetch camera will consider (same range test as update(), plus anything within 700 m of its target) */
+  _prefetchList(pf) {
+    const ts = pf.t, cp = pf.camPos, fovK = Math.tan(((pf.fov || 35) * DEG) / 2) / Math.tan(17.5 * DEG), maxD = this.lod.far / fovK, out = [];
+    for (const G of this.pop.groups) {
+      if (G.built || !G.isActive(ts)) continue;
+      G.getCenter(ts, _c);
+      const d = Math.max(0, _c.distanceTo(cp) - G.radius), dt = _c.distanceTo(pf.target) - G.radius;
+      if (d <= maxD || dt < 700) { G._pd = Math.min(d, dt) - (G.priority || 0) * 40; out.push(G); }
+    }
     return out.sort((a, b) => a._pd - b._pd);
   },
-
   /** a car of a group at sim time t: piecewise linear along its knots, parked at the last one until the group ends */
   _car(car, t, cp, maxD) {
     const K = car.knots, n = K.length; if (t < K[0][0] || t > car.until) return;

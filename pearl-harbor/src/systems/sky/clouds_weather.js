@@ -27,7 +27,8 @@ export const WEATHER = {
   // growth of the lowland cumulus through the morning: +grow x (1 - cover) on low-cover areas
   // (dossier: Pearl Harbor 0.25 at 07:55 -> 0.5 during the second wave, 08:54-09:45; low confidence)
   growStart: '08:10', growEnd: '08:55', growMax: 0.2,
-  jitter: 0.11,                    // non-periodic cover variation at 2.5-6 km (families of cumulus; hides the tile's repeat)
+  jitter: 0.11,
+  warpFine: 0.12,                  // 5 km component of the lookup warp (x CLOUDS.warp 0.5 = +-0.06 tile = +-600 m)                    // non-periodic cover variation at 2.5-6 km (families of cumulus; hides the tile's repeat)
 };
 
 // Researched areas (research/environment.json weather.oahu.clouds) and where the check samples them.
@@ -58,6 +59,11 @@ export const KEEP_CLEAR = [
   { id: 'kaneohe', at: [19970, -8580], ground: 5, from: '07:45', to: '08:20', r: 1500, depth: 0.82 },
   { id: 'ewa', at: [-8800, 4270], ground: 15, from: '07:55', to: '08:10', r: 1500, depth: 0.7 },
   { id: 'navy_yard', at: [560, 1300], ground: 0, from: '08:55', to: '09:35', r: 1300, depth: 0.9 },
+  // film cameras that fly inside the layer (found by tools/cl2-check-style scan with clouds.insideAt over all 130 shots):
+  // the cover is cut where the camera is, so the shot is framed in a break of the cloud instead of in fog
+  { id: 'cam_ln_sunrise', points: [[10265, -418458], [10310, -418176], [10353, -417880]], r: 2500, depth: 0.9 },
+  { id: 'cam_tr_toto', points: [[-22817, -13805], [-22714, -13508], [-22613, -13210]], r: 1100, depth: 0.9 },
+  { id: 'cam_br_bomb_fall', points: [[726, 258]], r: 400, depth: 0.95 },
 ];
 export const SHADOW_MID_ALT = 1350;     // m: where the cloud-shadow lookup crosses the layer (clouds.js CLOUDS.shadowMidAlt)
 
@@ -116,6 +122,7 @@ export function buildWeather(height, opts = {}) {
   const ridgeOf = (h) => sstep(170, 430, h);
 
   const cover = new Float32Array(N * N), base = new Float32Array(N * N), data = new Uint8Array(N * N * 4);
+  const cutMap = new Float32Array(N * N);                  // keep-clear cut (0..1), filled below
   // the two slow noises (14 km mesoscale cover, 45 km lookup warp) are smooth: evaluate them on a 4x coarser grid
   const NQ = (N >> 2) + 2, mq = new Float32Array(NQ * NQ), aq = new Float32Array(NQ * NQ);
   for (let j = 0; j < NQ; j++) for (let i = 0; i < NQ; i++) {
@@ -130,6 +137,15 @@ export function buildWeather(height, opts = {}) {
     const x = W.x0 + (i * 2 - 0.5) * cell, z = W.z0 + (j * 2 - 0.5) * cell;
     jq[j * NJ + i] = fbm2(x / 5200 + 1.7, z / 5200 + 8.3, 2, 2.3, 0.5, 23);
   }
+  const NW2 = NJ, wq = new Float32Array(NW2 * NW2);
+  for (let j = 0; j < NW2; j++) for (let i = 0; i < NW2; i++) {
+    const x = W.x0 + (i * 2 - 0.5) * cell, z = W.z0 + (j * 2 - 0.5) * cell;
+    wq[j * NW2 + i] = fbm2(x / 6000 + 4.4, z / 6000 + 2.2, 2, 2.1, 0.5, 31);
+  }
+  const q2w = (i, j) => {
+    const fx = (i + 0.5 + 0.5) / 2, fz = (j + 0.5 + 0.5) / 2, ii = Math.min(Math.floor(fx), NW2 - 2), jj = Math.min(Math.floor(fz), NW2 - 2), u = fx - ii, v = fz - jj, o = jj * NW2 + ii;
+    return (wq[o] * (1 - u) + wq[o + 1] * u) * (1 - v) + (wq[o + NW2] * (1 - u) + wq[o + NW2 + 1] * u) * v;
+  };
   const q2 = (i, j) => {
     const fx = (i + 0.5 + 0.5) / 2, fz = (j + 0.5 + 0.5) / 2, ii = Math.min(Math.floor(fx), NJ - 2), jj = Math.min(Math.floor(fz), NJ - 2), u = fx - ii, v = fz - jj, o = jj * NJ + ii;
     return (jq[o] * (1 - u) + jq[o + 1] * u) * (1 - v) + (jq[o + NJ] * (1 - u) + jq[o + NJ + 1] * u) * v;
@@ -141,9 +157,19 @@ export function buildWeather(height, opts = {}) {
   // keep-clear points (shadow space) of the film's ground scenes
   const clearPts = [];
   for (const k of (opts.keepClear || KEEP_CLEAR)) {
+    if (k.points) { for (const q of k.points) clearPts.push([q[0], q[1], k.r, k.depth]); continue; }   // a camera path: cleared where it is
     for (let t = T(k.from); t <= T(k.to) + 1; t += 300) {
       const q = shadowPoint(k.at[0], k.at[1], k.ground, t);
       if (q) clearPts.push([q[0], q[1], k.r, k.depth]);
+    }
+  }
+  for (const p of clearPts) {                               // the strongest cut of the nearby points, within 3 sigma
+    const R = 3 * p[2], ia = Math.max(0, Math.floor((p[0] - R - W.x0) / cell)), ib = Math.min(N - 1, Math.ceil((p[0] + R - W.x0) / cell));
+    const ja = Math.max(0, Math.floor((p[1] - R - W.z0) / cell)), jb = Math.min(N - 1, Math.ceil((p[1] + R - W.z0) / cell));
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) {
+      const dx = W.x0 + (i + 0.5) * cell - p[0], dz = W.z0 + (j + 0.5) * cell - p[1];
+      const v = p[3] * Math.exp(-(dx * dx + dz * dz) / (2 * p[2] * p[2]));
+      if (v > cutMap[j * N + i]) cutMap[j * N + i] = v;
     }
   }
   const CX = -8000, CZ = -13000;                           // middle of the island
@@ -177,14 +203,7 @@ export function buildWeather(height, opts = {}) {
     c *= 1 - 0.92 * Math.exp(-(bx * bx + bz * bz) / (2 * 3000 * 3000));
     c += WEATHER.jitter * (q2(i, j) - 0.5) * 2 * (1 - 0.6 * ridge) * Math.min(1, c / 0.15);
     // keep-clear areas of the film's ground scenes (the strongest cut of the nearby points)
-    if (nearIsland) {
-      let cut = 0;
-      for (const p of clearPts) {
-        const dx = x - p[0], dz = z - p[1], d2 = dx * dx + dz * dz;
-        if (d2 < 9 * p[2] * p[2]) cut = Math.max(cut, p[3] * Math.exp(-d2 / (2 * p[2] * p[2])));
-      }
-      c *= 1 - cut;
-    }
+    c *= 1 - cutMap[o];
     c = clamp(c, 0.03, 0.9);
     let b = 1070 + 130 * north - 170 * windward * (1 - north);
     b = lerp(b, lerp(1000, 800, wKoolau), ridge);
@@ -192,7 +211,9 @@ export function buildWeather(height, opts = {}) {
     data[o * 4] = Math.round(255 * c);
     data[o * 4 + 1] = Math.round(255 * clamp((b - W.baseMin) / W.baseRange, 0, 1));
     data[o * 4 + 2] = Math.round(255 * clamp((ter[o] - 25) / W.terrainScale, 0, 1));
-    data[o * 4 + 3] = Math.round(255 * clamp(q4(aq, i, j), 0, 1));
+    // lookup warp: the 45 km drift of the whole pattern plus a 5 km component of about +-600 m that displaces every repeat
+    // of the 10 km cumulus tile differently (no lattice from the overhead plates); the core shadow uses the same channel
+    data[o * 4 + 3] = Math.round(255 * clamp(0.5 + 0.8 * (q4(aq, i, j) - 0.5) + WEATHER.warpFine * (q2w(i, j) - 0.5) * 2, 0, 1));
   }
 
   const bil = (f, x, z) => {

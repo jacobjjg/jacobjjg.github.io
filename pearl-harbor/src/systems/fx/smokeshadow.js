@@ -36,7 +36,7 @@ export const SMOKE_SHADOW_TUNING = {
   spanMax: 48000,        // m: ... and for a camera high above the island
   spanPerAlt: 3.0,       // m of span per m of camera altitude
   lead: 0.32,            // the map centre: where the view meets the ground, at most this share of the span ahead of the camera
-  quantum: 0.5,          // s: the map is rebuilt for sim time floor(t / quantum) * quantum
+  quantum: 1.0,          // s: the map is rebuilt for sim time floor(t / quantum) * quantum (smoke moves ~5 m/s; a texel is ~100 m)
   gain: 1.0,             // optical depth per unit of projected opaque sprite area (1 = what the particles draw)
   profile: 0.5,          // mean opacity of a puff sprite over its disc (atlas tiles are soft)
   maxTau: 7,             // cap per texel and band
@@ -175,19 +175,21 @@ export class SmokeShadowMap {
       // where its narrow axis spans about 1.5-3 texels (cost per blob bounded), summed up into the full map afterwards.
       if (!(mass > 1e-3)) return;
       const sP0 = sh * inv0, sA0 = Math.sqrt(sh * sh + sv * sv * rl * rl) * inv0;
-      let l = Math.floor(Math.log2(Math.max(1, Math.min(sP0, sA0) / 1.1)));
+      // pyramid level by the blob's mean width (an elongated blob's narrow axis may end up under a texel: slightly softened)
+      let l = Math.floor(Math.log2(Math.max(1, Math.sqrt(sP0 * sA0) / 1.1)));
       if (l > LV.length - 1) l = LV.length - 1;
       const lv = LV[l], n = lv.n, inv = inv0 / (1 << l);
       const qx = (x + rx * y - x0) * inv, qz = (z + rz * y - z0) * inv;
       const sP = Math.max(sP0 / (1 << l), 0.7), sA = Math.max(sA0 / (1 << l), 0.7);
-      const R = Math.min(n, 2.4 * Math.max(sP, sA));
-      if (qx + R < 0 || qz + R < 0 || qx - R > n || qz - R > n) return;
+      // bounding box of the rotated ellipse at 2.4 sigma
+      const Rx = Math.min(n, 2.4 * Math.sqrt(sA * sA * ux * ux + sP * sP * uz * uz)), Rz = Math.min(n, 2.4 * Math.sqrt(sA * sA * uz * uz + sP * sP * ux * ux));
+      if (qx + Rx < 0 || qz + Rz < 0 || qx - Rx > n || qz - Rz > n) return;
       blobs++;
       const peak = mass * T.gain * inv * inv / (2 * Math.PI * sP * sA);
       // band shares (uniform over y +- 1.7 sv)
       const h0 = y - 1.7 * sv, h1 = y + 1.7 * sv, hl = Math.max(h1 - h0, 1e-3);
       const w0 = ov(h0, h1, -1e9, e[0]) / hl, w1 = ov(h0, h1, e[0], e[1]) / hl, w2 = ov(h0, h1, e[1], e[2]) / hl, w3 = ov(h0, h1, e[2], 1e9) / hl;
-      const i0 = Math.max(0, Math.floor(qx - R)), i1 = Math.min(n - 1, Math.ceil(qx + R)), j0 = Math.max(0, Math.floor(qz - R)), j1 = Math.min(n - 1, Math.ceil(qz + R));
+      const i0 = Math.max(0, Math.floor(qx - Rx)), i1 = Math.min(n - 1, Math.ceil(qx + Rx)), j0 = Math.max(0, Math.floor(qz - Rz)), j1 = Math.min(n - 1, Math.ceil(qz + Rz));
       const kp = 0.5 / (sP * sP), ka = 0.5 / (sA * sA);
       texels += (i1 - i0 + 1) * (j1 - j0 + 1);
       if (i0 < lv.bx0) lv.bx0 = i0; if (i1 > lv.bx1) lv.bx1 = i1; if (j0 < lv.by0) lv.by0 = j0; if (j1 > lv.by1) lv.by1 = j1;

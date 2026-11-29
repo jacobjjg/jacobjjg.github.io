@@ -519,20 +519,18 @@ function bakeAtlas(app, groups, leafTex, painted, KA) {
       renderer.render(scene, cam);
     }
   }
-  const big = new Uint8Array(ATLAS_W * SS * ATLAS_H * SS * 4);
   rt.scissorTest = false; rt.viewport.set(0, 0, ATLAS_W * SS, ATLAS_H * SS);
-  renderer.readRenderTargetPixels(rt, 0, 0, ATLAS_W * SS, ATLAS_H * SS, big);
+  const gpu = renderer.capabilities && renderer.capabilities.isWebGL2 && renderer.extensions && renderer.extensions.has('EXT_color_buffer_float') && !(app.params && app.params.str && app.params.str('vegatlas') === 'cpu');
+  let tex = null;
+  if (gpu) { try { tex = resolveAtlasGPU(renderer, rt, SS, painted); } catch (e) { console.warn('[vegetation] GPU atlas resolve failed, using the CPU path', e); tex = null; } }
+  if (!tex) tex = resolveAtlasCPU(renderer, rt, SS, painted);
   renderer.setRenderTarget(prev.rt); renderer.setClearColor(prev.clear, prev.alpha); renderer.autoClear = prev.auto; renderer.shadowMap.autoUpdate = prev.shadowAuto;
   rt.dispose(); mat.dispose();
-  // box filter 2x2 (colour weighted by alpha)
-  const out = new Uint8Array(ATLAS_W * ATLAS_H * 4), BW = ATLAS_W * SS;
-  for (let y = 0; y < ATLAS_H; y++) for (let x = 0; x < ATLAS_W; x++) {
-    let r = 0, g = 0, b = 0, a = 0;
-    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const o = ((y * SS + j) * BW + x * SS + i) * 4, al = big[o + 3]; r += big[o] * al; g += big[o + 1] * al; b += big[o + 2] * al; a += al; }
-    const o = (y * ATLAS_W + x) * 4;
-    if (a > 0) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; out[o + 3] = a / (SS * SS); }
-  }
-  // painted kinds
+  return tex;
+}
+
+/** the painted kinds' tiles (canvas 2D, CPU) written into an atlas-sized RGBA array (v upward) */
+function paintTiles(painted, out) {
   const cv = document.createElement('canvas'); cv.width = TILE; cv.height = TILE;
   const g = cv.getContext('2d', { willReadFrequently: true });
   const blit = (paint, kind, view) => {
@@ -543,6 +541,109 @@ function bakeAtlas(app, groups, leafTex, painted, KA) {
     for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { const s = ((px - 1 - y) * px + x) * 4, o = ((y0 + y) * ATLAS_W + x0 + x) * 4; out[o] = d[s]; out[o + 1] = d[s + 1]; out[o + 2] = d[s + 2]; out[o + 3] = d[s + 3]; }
   };
   for (const [k, P] of Object.entries(painted)) { blit(P.side, +k, 0); blit(P.side, +k, 1); blit(P.top, +k, 2); }
+}
+
+function atlasTexture(tex) {
+  tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 2; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.flipY = false;
+  return tex;
+}
+
+/**
+ * The atlas resolved on the GPU (no read-back): 2x2 alpha-weighted box filter + painted tiles -> per-tile mean colour of
+ * the opaque texels -> transparent texels take the mean -> an sRGB render target with mip-maps whose texture IS the atlas.
+ * Same arithmetic as the CPU path (integer byte maths, truncation where the CPU stores into bytes).
+ */
+function resolveAtlasGPU(renderer, rt, SS, painted) {
+  const paint = new Uint8Array(ATLAS_W * ATLAS_H * 4);
+  paintTiles(painted, paint);
+  const paintTex = new THREE.DataTexture(paint, ATLAS_W, ATLAS_H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  paintTex.minFilter = paintTex.magFilter = THREE.NearestFilter; paintTex.generateMipmaps = false; paintTex.flipY = false; paintTex.needsUpdate = true;
+  let mask = 0; for (const k of Object.keys(painted)) mask |= 1 << +k;
+  const NK = KINDS.length, NT = NK * 3;
+  const base = new THREE.WebGLRenderTarget(ATLAS_W, ATLAS_H, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const means = new THREE.WebGLRenderTarget(NT, 1, { type: THREE.FloatType, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const final = new THREE.WebGLRenderTarget(ATLAS_W, ATLAS_H, { depthBuffer: false, stencilBuffer: false, generateMipmaps: true, colorSpace: THREE.SRGBColorSpace,
+    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: 2 });
+  const TILEOF = /* glsl */`
+    const int NK = ${NK};
+    // atlas texel -> tile index kind * 3 + view, or -1 (layout of tileRect)
+    int tileOf(ivec2 p) {
+      if (p.y < ${TOP}) { int k = p.x / ${TOP}; return k < NK ? k * 3 + 2 : -1; }
+      if (p.y >= ${TOP * 2}) { int row = (p.y - ${TOP * 2}) / ${TILE}, col = p.x / ${TILE}, k = row * 4 + col % 4; if (row < 3 && k < NK) return k * 3 + (col >= 4 ? 1 : 0); }
+      return -1;
+    }`;
+  const VS = /* glsl */`in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+  const pass = (fs, uniforms) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms, vertexShader: VS,
+    fragmentShader: `precision highp float; precision highp int; precision highp sampler2D;
+${TILEOF}
+${fs}` });
+  const mBase = pass(/* glsl */`
+    uniform sampler2D uBig; uniform sampler2D uPaint; uniform int uSS; uniform int uMask; out vec4 o;
+    void main() {
+      ivec2 p = ivec2(gl_FragCoord.xy); int t = tileOf(p);
+      if (t >= 0 && ((uMask >> (t / 3)) & 1) == 1) { o = texelFetch(uPaint, p, 0); return; }
+      vec3 c = vec3(0.0); float a = 0.0;
+      for (int j = 0; j < uSS; j++) for (int i = 0; i < uSS; i++) {
+        vec4 s = floor(texelFetch(uBig, p * uSS + ivec2(i, j), 0) * 255.0 + 0.5);
+        c += s.rgb * s.a; a += s.a;
+      }
+      o = a > 0.0 ? vec4(floor(c / a), floor(a / float(uSS * uSS))) / 255.0 : vec4(0.0);
+    }`, { uBig: { value: rt.texture }, uPaint: { value: paintTex }, uSS: { value: SS }, uMask: { value: mask } });
+  const mMean = pass(/* glsl */`
+    uniform sampler2D uBase; out vec4 o;
+    void main() {
+      int t = int(gl_FragCoord.x), k = t / 3, v = t - k * 3, px = v == 2 ? ${TOP} : ${TILE};
+      ivec2 o0 = v == 2 ? ivec2(k * ${TOP}, 0) : ivec2(((k % 4) + (v == 1 ? 4 : 0)) * ${TILE}, ${TOP * 2} + (k / 4) * ${TILE});
+      vec4 s = vec4(0.0);
+      for (int y = 0; y < px; y++) for (int x = 0; x < px; x++) {
+        vec4 b = floor(texelFetch(uBase, o0 + ivec2(x, y), 0) * 255.0 + 0.5);
+        if (b.a > 128.0) s += vec4(b.rgb, 1.0);
+      }
+      o = s;
+    }`, { uBase: { value: base.texture } });
+  const mFinal = pass(/* glsl */`
+    uniform sampler2D uBase; uniform sampler2D uMeans; out vec4 o;
+    vec3 dec(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+    void main() {
+      ivec2 p = ivec2(gl_FragCoord.xy); int t = tileOf(p);
+      vec4 b = floor(texelFetch(uBase, p, 0) * 255.0 + 0.5);
+      if (t >= 0) {
+        vec4 m = texelFetch(uMeans, ivec2(t, 0), 0);
+        if (m.a > 0.0) {
+          vec3 mc = m.rgb / m.a;
+          if (b.a == 0.0) b.rgb = floor(mc);
+          else if (b.a < 255.0) { float k = b.a / 255.0; b.rgb = floor(b.rgb * k + mc * (1.0 - k)); }
+        }
+      }
+      o = vec4(dec(b.rgb / 255.0), b.a / 255.0);   // the sRGB target encodes back to exactly these bytes
+    }`, { uBase: { value: base.texture }, uMeans: { value: means.texture } });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const quad = new THREE.Mesh(geo, mBase); quad.frustumCulled = false;
+  const scene = new THREE.Scene(); scene.add(quad);
+  const cam = new THREE.Camera();
+  for (const [m, target] of [[mBase, base], [mMean, means], [mFinal, final]]) { quad.material = m; renderer.setRenderTarget(target); renderer.render(scene, cam); }
+  geo.dispose(); mBase.dispose(); mMean.dispose(); mFinal.dispose(); base.dispose(); means.dispose(); paintTex.dispose();
+  const tex = atlasTexture(final.texture);
+  tex.name = 'veg-atlas'; tex.userData.renderTarget = final;
+  return tex;
+}
+
+/** the original CPU resolve (read-back of the supersampled render): fallback without float render targets, or ?vegatlas=cpu */
+function resolveAtlasCPU(renderer, rt, SS, painted) {
+  const big = new Uint8Array(ATLAS_W * SS * ATLAS_H * SS * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, ATLAS_W * SS, ATLAS_H * SS, big);
+  // box filter 2x2 (colour weighted by alpha)
+  const out = new Uint8Array(ATLAS_W * ATLAS_H * 4), BW = ATLAS_W * SS;
+  for (let y = 0; y < ATLAS_H; y++) for (let x = 0; x < ATLAS_W; x++) {
+    let r = 0, g = 0, b = 0, a = 0;
+    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const o = ((y * SS + j) * BW + x * SS + i) * 4, al = big[o + 3]; r += big[o] * al; g += big[o + 1] * al; b += big[o + 2] * al; a += al; }
+    const o = (y * ATLAS_W + x) * 4;
+    if (a > 0) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; out[o + 3] = a / (SS * SS); }
+  }
+  // painted kinds
+  paintTiles(painted, out);
   // colour of fully transparent texels = mean colour of the tile (keeps mip-maps from bleeding black)
   for (let kind = 0; kind < KINDS.length; kind++) for (let view = 0; view < 3; view++) {
     const px = view === 2 ? TOP : TILE, r = tileRect(kind, view), x0 = Math.round(r[0] * ATLAS_W), y0 = Math.round(r[1] * ATLAS_H);
@@ -551,9 +652,8 @@ function bakeAtlas(app, groups, leafTex, painted, KA) {
     if (!n) continue; sr /= n; sg /= n; sb /= n;
     for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { const o = ((y0 + y) * ATLAS_W + x0 + x) * 4; if (out[o + 3] === 0) { out[o] = sr; out[o + 1] = sg; out[o + 2] = sb; } else if (out[o + 3] < 255) { const k = out[o + 3] / 255; out[o] = out[o] * k + sr * (1 - k); out[o + 1] = out[o + 1] * k + sg * (1 - k); out[o + 2] = out[o + 2] * k + sb * (1 - k); } }
   }
-  const tex = new THREE.DataTexture(out, ATLAS_W, ATLAS_H, THREE.RGBAFormat, THREE.UnsignedByteType);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 2; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.flipY = false; tex.needsUpdate = true;
+  const tex = atlasTexture(new THREE.DataTexture(out, ATLAS_W, ATLAS_H, THREE.RGBAFormat, THREE.UnsignedByteType));
+  tex.needsUpdate = true;
   return tex;
 }
 

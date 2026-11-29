@@ -277,9 +277,11 @@ export function flakWindow(ctx, S, w) {
 /** All bursts visible at t (burst time within [t - FLAK_LIFE, t + ahead]) for the given sites; calls cb(burst, S). */
 export function flakVisible(ctx, sites, t, ahead, cb) {
   const w0 = Math.floor((t - FLAK_LIFE - 16) / WIN), w1 = Math.floor((t + ahead) / WIN);
-  for (const S of sites) {
-    if (!S.gun.heavy || t + ahead < S.tOn || t - FLAK_LIFE - 16 > S.tOff) continue;
-    for (let w = w0; w <= w1; w++) {
+  // window-major: every site of one window asks plan.aaAim for the same second, so the plan's one shared scan of the sky is
+  // reused (site-major order rescanned the sky for every site and window: seconds on a cut)
+  for (let w = w0; w <= w1; w++) {
+    for (const S of sites) {
+      if (!S.gun.heavy || t + ahead < S.tOn || t - FLAK_LIFE - 16 > S.tOff) continue;
       const l = flakWindow(ctx, S, w);
       for (let i = 0; i < l.length; i++) if (!l[i].dud && l[i].t > t - FLAK_LIFE && l[i].t <= t + ahead) cb(l[i], S);
     }

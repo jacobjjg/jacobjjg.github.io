@@ -164,6 +164,10 @@ With shadows on, ships are drawn again into the sun shadow map (hero and mid cas
 - **Awnings**: quarterdeck awning on every battleship (rigged below the turret IV barrels) and a forecastle awning from the anchor gear
   to the muzzles of turret I (`BB_AWNING_FWD`), following research/us_ships.md ("rigged on quarterdecks and forecastles"); extent and
   height (2.05 / 2.3 m) are estimates. The ships system strikes them when a ship gets under way.
+- **5-D albedo kept at #45474A (linear ~0.06)** (sa3): a lighter value (published light reflectance nearer 9-10 %) was
+  considered to open the shadow sides; research/environment.json gives only the paint-chip hex (Snyder and Short, medium
+  confidence) and no reflectance figure, so the research value stands (ARCHITECTURE section 10: no changes from memory).
+  `PAINT.DARK_GRAY_5D` in palette.js is the one-line switch if a reflectance source is added to the research.
 - **Paint as drawn** (the brief asked to say what was chosen): Measure 1 - 5-D Dark Gray (#45474A) on hull and upperworks to funnel-top
   level, 5-L Light Gray (#A9AEAF) above - on Nevada, Oklahoma, Pennsylvania, Tennessee, California, Maryland, Utah; **Arizona and West
   Virginia in 5-S Sea Blue** (#566173) with 5-L tops, as research/environment.json sets them (low confidence there: `BB_PAINT` is the
@@ -509,6 +513,67 @@ Per frame: one pose evaluation per ship (a few hundred microseconds in total); v
 amount, a soot level or a flag changes. Tunables at the top of `index.js`: `CULL_PX`, `LINES_RANGE`, `SHUDDER`; in `fleet.js`:
 seaway periods, capsize thresholds, `AA_RATE`; in `tools/shp-build.mjs`: gaps, margins, `CAPSIZE`, `EXTRA_STATE`, `FIRE`, `AA_OVERRIDE`,
 `EXTRA_KNOTS`, `ASSIST`, the dock record.
+
+### Third round (sa3) - cut stalls, draw calls, the Kido Butai track
+
+- **Incremental builds** (kit): a level is built by a generator (`buildLodSteps`: hull shell, decks, bulkheads, appendages, then
+  one step per spec item); `buildLod` runs it to the end, `stepLod(cls, lod, ms)` / `ship.buildAhead(level, ms)` advance it by
+  about `ms` milliseconds (at least one step) and return true once it is ready; `ship.isReady(level)` says whether the class
+  geometry exists. Same code, same order: the geometry is identical to a build at once. The largest single steps are a hull
+  shell (15 - 60 ms on the shared box) and the biggest components (deckhouse / casemate / gun groups, up to ~15 ms).
+- **Build budget in the live loop, cut frames included**: a live frame (`app._live`, not `manual` / `capture`, after the
+  first 4 frames) builds at most `BUILD_BUDGET` = 2 units (hero 2, mid 1; a level whose class geometry a sister or the prefetch already built
+  costs `READY_COST` 0.25: its meshes, and before 08:00 the private buffers that strike the colours, are not free - a live
+  co_row cut made 41 such levels visible in one 979 ms frame on the loaded box before this), biggest ship on screen first; the others keep the level they have (far always exists) and get theirs in the next
+  frames. Tool-stepped frames (screenshots, capture, the warm-up behind the loader) still build everything a frame needs at
+  once, so they are exact. `stats.deferred` counts the ships left waiting.
+- **Prefetch** (`?shipsprefetch=0` switches it off): on frames that built nothing and are not cuts, `PREFETCH_MS` = 4 ms of
+  incremental building for the levels the coming views need - the core's `app.prefetch` hook when it exists (`{ sim, position,
+  fov, quaternion? }` or an array; accepted shapes in `_nextViews`), else the director's pure `evaluate()` at the end of the
+  current shot and at the start, middle and end of the next one (`PREFETCH_AT`), in that order, biggest on screen first, ships
+  outside the view cone skipped; several entries per frame while the slice lasts (a sister's level only needs its meshes).
+  The queue is rebuilt when the shot changes. Live check (`tools/sa3-probe.mjs`, low, loaded box): 30 frames of co_harbor
+  before the cut to co_row left 5 builds + 8 deferred on the cut frame (17 ms), all levels shown two frames later; without
+  the budget the same cut was one 500 - 980 ms frame. With nothing queued, the nearest ship the camera
+  is approaching gets its finer level (the earlier anticipation). Prefetched levels stay hidden until shown, so a frame never
+  depends on whether prefetching ran (proof: identical screenshots with and without it, see the sa3 report).
+- **No hero off screen**: a ship outside the view cone (half diagonal + her angular size + 3 deg) is drawn at most at mid -
+  she may still cast into the frame's shadow map. A long lens had put 32 heroes into br_first_bomb's first frame, of
+  which 7 meshes were on screen (and 197 k shadow-pass triangles).
+- **Shadow casters**: the hero level casts from every surface; the mid level only from `steel` (deck planking lies inside the
+  steel silhouette, cut-out rails and decals are too fine at mid distance) - 3 shadow-pass calls per mid ship became 1. Ships
+  under 70 m cast no shadow beyond 350 m (`SMALL_SHADOW`; `ship.setCastShadow(on)` in the kit).
+- **Far batch** (`?shipsbatch=0` switches it off): the far level of every harbour ship is also an instance of one
+  `THREE.BatchedMesh` (`ships_far_batch`, the shared `far` material, one geometry per class key); a ship shows her far level
+  from the batch while she has the shared material and geometry, and her own far mesh once she has private materials (soot)
+  or geometry (a wreck variant). One draw call with `WEBGL_multi_draw` (Chrome / Edge / Safari); without the extension three
+  issues the draws in a loop (no state changes between them). The Kido Butai keeps its own meshes (moving, 400 km away).
+- **Kido Butai guide C2**: `force.centre(t)` rounded the legs' corners with three delta taps (0.25 / 0.5 / 0.25 at -75, 0,
+  +75 s): continuous but with velocity steps - 10 m/s in one instant at 05:50:00 and 07:05:00, a 25 g jolt for every aircraft
+  standing on a deck (`tools/bt2-jitter.mjs --match akagi --deck`). Now a triangle kernel of half-width 112.5 s, integrated
+  exactly (Simpson per linear piece): same first moment, so the corner apexes at the knot times and the straight legs are
+  unchanged; inside +-112 s of a corner the track lies up to 80 m from the old one; the largest acceleration of the guide is
+  0.018 g (a 24-knot carrier turning). Deck aircraft now peak at the flight kit's own values (< 3 g, in the air).
+
+Measured (`node tools/sa3-cuts.mjs --fast 250`, tier high 1920 x 1080, RASTERIZER_DISCARD, manual mode - so every cut still
+builds what prefetching left undone at once; `--fast 250` grants the previous shot 250 prefetch slices, about 1 s of building,
+less than a viewer's 10 s shot gives it; one run each on a box at load 20 - 33, so read the ms as rough):
+
+| shot (doc s) | ships cut ms before -> after | builds on the cut | ships draw calls main / shadow before -> after | shadow-pass tris |
+|---|---|---|---|---|
+| co_harbor (9) | 74 -> 4 | 5 -> 0 | 124 / 45 -> 44 / 16 | 76 k -> 71 k |
+| co_row (16.5) | 124 -> 14 | 8 -> 2 | 65 / 133 -> 42 / 42 | 145 k -> 123 k |
+| co_arizona_band (26) | 418 -> 149 | 19 -> 5 | 122 / 21 -> 104 / 19 | 110 k -> 110 k |
+| br_first_bomb (626.8) | 930 -> 17 | 52 -> 19 (mid) | 7 / 75 -> 2 / 22 | 219 k -> 61 k |
+| tr_church (597) | 7 -> 1 | 0 | 66 / 30 -> 57 / 24 | |
+| br_cockpit (672.8) | 13 -> 0.5 | 0 | 133 / 79 -> 78 / 30 | 98 k -> 89 k |
+| fs_chain (329.4) | 11 -> 0.7 | 0 | 131 / 77 -> 64 / 23 | |
+| co_black (46.5) | 148 -> 1 | 2 -> 0 | 66 / 134 -> 41 / 40 | 153 k -> 117 k |
+| br_harbor_burning (894.8) | 19 -> 2 | 0 | 135 / 60 -> 61 / 22 | |
+
+Every listed frame is now within the ships budget of 140 calls including shadows (worst 123, co_arizona_band: 85 ships at
+mid). Neutrality: the same frames with `?shipsbatch=0&shipsprefetch=0` (low, 960 x 540): br_cockpit identical, fs_chain
+max 2 levels, co_harbor one pixel off by 21 levels (batched matrices vs object matrices).
 
 ### Checks (tools/ships-check.mjs) - last run: 0 failures, 0 warnings
 

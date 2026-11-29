@@ -28,11 +28,15 @@ const WIND_STEAM = { life: 2.6, size: 0.55, alpha: 0.5, rise: 1.2 };   // wind-i
 // grey-brown haze, not a black plume - alpha is the fx 'funnel' preset's opacity (its own would be 0.3 and reads as a fire)
 const FUNNEL_HAZE = { CV: 0.06, BB: 0.075, CA: 0.06, CL: 0.06 }, FUNNEL_HAZE_DEF = { life: 50, colA: [0.11, 0.105, 0.1], colB: [0.2, 0.195, 0.19], shadow: 0 };
 const FUNNEL_US = { types: ['BB', 'CA', 'CL'], ids: ['monaghan', 'helm', 'ward', 'blue', 'aylwin'], strength: 0.4, def: { alpha: 0.2, life: 90 } };
-const BUILD_BUDGET = 2;               // LOD builds per frame while playing: a hero build costs 2, a mid build 1 (hitch <= one hero build)
+const BUILD_BUDGET = 2;               // LOD builds per live frame (a cut frame too): a hero build costs 2, a mid build 1 (hitch <= one hero build)
+const READY_COST = 0.25;              // a level whose class geometry exists (a sister or a prefetch built it): meshes + private part buffers only
+const PREFETCH_MS = 4;                // ahead-of-time building per frame (ms slices of an incremental build; ?shipsprefetch=0 switches it off)
+const PREFETCH_AT = [[1, 0], [0, 1], [1, 0.5], [1, 1]];   // views built ahead, in priority order: [0 current | 1 next shot, u]
+const SMALL_SHADOW = { length: 70, range: 350 };   // ships shorter than `length` m cast shadows only within `range` m of the camera
 const CULL_PX = 1.6;                  // ships smaller than this on screen are not drawn
 const LINES_RANGE = 1300;             // mooring lines are drawn within this distance (m)
 const SHUDDER = { torpedo: 0.55, bomb: 0.22, magazine: 1.6, crash: 0.12, near_miss: 0.18 }; // peak roll (deg) of the hull shudder
-const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _cam = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _cam = new THREE.Vector3(), _fwd = new THREE.Vector3();
 const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** distance at which pickLod switches from `lod` to the next coarser level (same formula as kit.pickLod) */
@@ -89,7 +93,8 @@ const system = {
     this.getShip = (id) => fleet.getShip(id); this.list = (side) => fleet.list(side); this.berth = (id) => fleet.berth(id); this.catalogue = cat;
     if (P.bool('shipslines', true)) this._buildMoorings(app);
     if (P.bool('shipslights', true)) this._buildLights(app);
-    this._forceLod = P.num('shipslod', null); this._manual = P.has('manual');
+    if (P.bool('shipsbatch', true)) try { this._buildFarBatch(app); } catch (e) { console.warn('[ships] far batch not built', e); this._far = null; }
+    this._forceLod = P.num('shipslod', null); this._manual = !!app.manual || P.has('manual') || P.bool('capture'); this._prefetchOn = P.bool('shipsprefetch', true);
     this.initMs = performance.now() - t0;
     console.info(`[ships] ${this.items.length} ships (${fleet.list('us').length} US, ${fleet.list('jp').length} Japanese) in ${this.initMs.toFixed(0)} ms; catalogue modules: ${cat ? cat.modules.join(', ') : 'off'}; generic stand-ins for ${generic.length}: ${generic.join(' ')}`);
     if (failed.length) console.info('[ships] fallbacks: ' + failed.join(' | '));
@@ -211,6 +216,37 @@ const system = {
   },
 
   /**
+   * Far level of the harbour's ships as ONE BatchedMesh (one draw call with WEBGL_multi_draw; the 90 - 110 far hulls of a
+   * Battleship Row frame were as many calls).  A ship is drawn from the batch while she shows her far level with the shared
+   * material and geometry; one with private materials (soot) or private geometry (a wreck variant) draws her own far mesh.
+   * The Kido Butai (400 km away, moving) keeps its own meshes.  Same geometry, material and transform: the picture is unchanged.
+   */
+  _buildFarBatch(app) {
+    const its = this.items.filter((it) => !it.rec.formation && it.ship.cls && it.ship.cls.lods[2] && it.ship.cls.lods[2].geoms.far);
+    if (its.length < 8) return;
+    const geos = new Map(); let nv = 0, ni = 0;
+    for (const it of its) { const g = it.ship.cls.lods[2].geoms.far; if (!geos.has(g)) { geos.set(g, -1); nv += g.attributes.position.count; ni += g.index.count; } }
+    const mat = this.items[0].ship.materials.far;
+    const bm = new THREE.BatchedMesh(its.length, nv, ni, mat);
+    bm.name = 'ships_far_batch'; bm.castShadow = false; bm.receiveShadow = true; bm.frustumCulled = false; bm.perObjectFrustumCulled = true; bm.sortObjects = false;
+    for (const g of geos.keys()) geos.set(g, bm.addGeometry(g));
+    for (const it of its) { it.farId = bm.addInstance(geos.get(it.ship.cls.lods[2].geoms.far)); bm.setVisibleAt(it.farId, false); it.farOn = false; it.farKey = NaN; }
+    this.group.add(bm);
+    this._far = { mesh: bm, ships: its.length, geometries: geos.size, m: new THREE.Matrix4(), one: new THREE.Vector3(1, 1, 1) };
+  },
+
+  /** draw a ship's far level from the batch (true) or from her own mesh (false); call after her level is chosen */
+  _farShow(it, on, obj) {
+    const F = this._far, bm = F.mesh, ship = it.ship;
+    if (on) {
+      if (ship.lods[2].visible) ship.lods[2].visible = false;
+      const p = obj.position, q = obj.quaternion, key = p.x + p.y * 7.1 + p.z * 13.3 + q.x * 101 + q.y * 211 + q.z * 307 + q.w * 401;
+      if (key !== it.farKey) { it.farKey = key; bm.setMatrixAt(it.farId, F.m.compose(p, q, F.one)); }
+      if (!it.farOn) { it.farOn = true; bm.setVisibleAt(it.farId, true); }
+    } else if (it.farOn) { it.farOn = false; bm.setVisibleAt(it.farId, false); if (ship.lod === 2) ship.lods[2].visible = true; }
+  },
+
+  /**
    * Steam and funnel haze that belong to the ships, drawn by the fx system through its public addEmitter() (stateless,
    * attached to the entity, trailing behind a ship under way):
    *  - the wind-indicator steam jet at the bow of each Japanese carrier's flight deck while she steams into the wind
@@ -244,27 +280,86 @@ const system = {
     if (ids.length) console.info(`[ships] ${ids.length} steam / funnel emitters handed to fx`);
   },
 
+  /** The views the film will need next: the core's app.prefetch hook when present ({ sim, position, fov, quaternion? } or an
+   *  array of them), else the director's pure evaluate() at points of the rest of this shot and of the next one. */
+  _nextViews(app) {
+    const out = this._nv || (this._nv = { key: '', list: [] }), pf = app.prefetch;
+    if (pf && typeof pf === 'object') {
+      const list = [];
+      for (const v of Array.isArray(pf) ? pf : [pf]) {
+        const pos = v && (v.position || (v.camera && v.camera.position)), sim = v && (v.sim ?? v.t);
+        if (!pos || !Number.isFinite(sim)) continue;
+        list.push({ sim, x: pos.x ?? pos[0], y: pos.y ?? pos[1], z: pos.z ?? pos[2], fov: v.fov || (v.camera && v.camera.fov) || 40, q: v.quaternion || (v.camera && v.camera.quaternion) || null });
+      }
+      if (list.length) { const key = 'p' + list.map((v) => `${v.sim.toFixed(1)},${Math.round(v.x)},${Math.round(v.z)}`).join(';'); if (key !== out.key) { out.key = key; out.list = list; } return out; }
+    }
+    const dir = app.getSystem('director');
+    if (!dir || dir.failed || app.time.mode !== 'doc' || !dir.state || !Array.isArray(dir.shots) || typeof dir.evaluate !== 'function') { out.key = ''; out.list = []; return out; }
+    const i = dir.state.shotIndex, key = 'd' + i;
+    if (key === out.key) return out;
+    out.key = key; out.list = [];
+    for (const [k, u] of PREFETCH_AT) {
+      const s = dir.shots[i + k]; if (!s) continue;
+      const ev = dir.evaluate(s.start + Math.max(0.02, Math.min(s.dur - 0.02, u * s.dur)), {});
+      if (!ev || !ev.pose || !ev.pose.position) continue;
+      const P = ev.pose.position;
+      out.list.push({ sim: ev.sim, x: P.x, y: P.y, z: P.z, fov: ev.pose.fov || 40, q: ev.pose.quaternion ? ev.pose.quaternion.clone() : null });
+    }
+    return out;
+  },
+
+  /** ships whose hero / mid level a coming view needs and that is not built yet, in build order (rebuilt when the views change) */
+  _prefetchQueue(app) {
+    const views = this._nextViews(app);
+    if (views.key === this._pqKey) return this._pq;
+    this._pqKey = views.key; const q = this._pq = [];
+    const W = app.renderer.domElement.width || 1280, H = app.renderer.domElement.height || 720, seen = new Set();
+    views.list.forEach((v, vi) => {
+      const tanH = Math.tan(v.fov * DEG / 2), pxPerRad = H / (2 * tanH), cosHalf = Math.cos(Math.atan(tanH * Math.hypot(1, W / H)));
+      const fwd = v.q ? _v.set(0, 0, -1).applyQuaternion(v.q).clone() : null;
+      for (const it of this.items) {
+        const e = it.e; if (!e.isActive(v.sim)) continue;
+        const p = e._pose(v.sim), dx = p.x - v.x, dy = p.y - v.y, dz = p.z - v.z, dist = Math.hypot(dx, dy, dz), px = e.length / Math.max(1, dist) * pxPerRad;
+        if (px < CULL_PX) continue;
+        if (fwd && dist > e.length) { const c = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / dist, m = Math.asin(Math.min(1, e.length * 0.6 / dist)); if (Math.acos(Math.max(-1, Math.min(1, c))) > Math.acos(cosHalf) + m + 0.05) continue; }
+        const lod = Math.max(Math.min(pickLod(dist, { fov: v.fov, length: e.length }), it.minLod), it.heroLod);
+        if (lod >= 2 || it.ship._built[lod] || seen.has(it.e.id + ':' + lod)) continue;
+        seen.add(it.e.id + ':' + lod); q.push({ it, lod, pri: vi * 1e6 - px });   // views in order, biggest on screen first
+      }
+    });
+    q.sort((a, b) => a.pri - b.pri);
+    return q;
+  },
+
   update(app) {
     if (!this.fleet || app.worldVisible === false) return;
     if (!this._fxTried) { this._fxTried = true; this._attachFx(app); }
     const t = app.time.sim, cam = app.camera, st = this.stats;
     _cam.copy(cam.position);
     const fov = cam.fov || 40, pxPerRad = (app.renderer.domElement.height || 720) / (2 * Math.tan(fov * DEG / 2));
+    const halfDiag = Math.atan(Math.tan(fov * DEG / 2) * Math.hypot(1, cam.aspect || 16 / 9)); cam.getWorldDirection(_fwd);
     // a seek or a camera cut: choose LODs afresh (no hysteresis from the previous view) so a frame depends only on t and the camera
     const cut = app.time.jumped || !this._prevCam || this._prevCam.distanceToSquared(_cam) > 2500;
     (this._prevCam || (this._prevCam = new THREE.Vector3())).copy(_cam);
-    const free = cut || app.time.frame < 4 || this._manual; let builds = free ? 1e9 : BUILD_BUDGET;
+    // Builds: tool-stepped frames (screenshots, capture, warm-up behind the loader) build everything a frame needs at once, so
+    // they are exact.  In the live loop a frame - a cut frame too - spends at most BUILD_BUDGET units (biggest ship on screen
+    // first) and the rest show the level they already have until the next frames; the next shot's levels are built ahead of
+    // the cut during the current one (_prefetch), so a cut normally finds them ready.
+    const live = app._live === true && !this._manual && app.time.frame >= 4;
+    let builds = live ? BUILD_BUDGET : 1e9;
     setShipLights(t < BLACKOUT ? 1 : 0);
     if (this._lights) this._lights.visible = t < BLACKOUT && app.env.dayFactor < 0.97;
-    st.visible = 0; st.hidden = 0; st.lods[0] = st.lods[1] = st.lods[2] = 0; st.builds = 0; st.ships = this.items.length;
-    const colours = t >= COLOURS;
+    st.visible = 0; st.hidden = 0; st.lods[0] = st.lods[1] = st.lods[2] = 0; st.builds = 0; st.ships = this.items.length; st.deferred = 0;
+    const colours = t >= COLOURS, vis = this._vis || (this._vis = []), need = this._need || (this._need = []);
+    vis.length = 0; need.length = 0;
     let nearLines = false, warm = null, warmLod = 0, warmK = 1.6;
+    // pass 1: pose, culling, the level each visible ship wants
     for (const it of this.items) {
       const e = it.e, ship = it.ship, obj = ship.object;
-      if (!e.isActive(t)) { if (obj.visible) obj.visible = false; if (it.lines) it.lines.visible = false; st.hidden++; continue; }
+      if (!e.isActive(t)) { if (obj.visible) obj.visible = false; if (it.farOn) this._farShow(it, false); if (it.lines) it.lines.visible = false; st.hidden++; continue; }
       const p = e._pose(t);
       const dist = _v.copy(p.p).sub(_cam).length(), px = e.length / Math.max(1, dist) * pxPerRad;
-      if (px < CULL_PX) { if (obj.visible) obj.visible = false; if (it.lines) it.lines.visible = false; st.hidden++; continue; }
+      if (px < CULL_PX) { if (obj.visible) obj.visible = false; if (it.farOn) this._farShow(it, false); if (it.lines) it.lines.visible = false; st.hidden++; continue; }
       obj.visible = true; st.visible++;
       obj.position.copy(p.p); obj.quaternion.copy(p.q);
       // hull shudder after a documented hit: a damped oscillation in roll (away from the hit side) and a small heave
@@ -279,14 +374,26 @@ const system = {
       if (this._forceLod != null) lod = this._forceLod;
       else if (lod < 0 || cut) lod = pickLod(dist, { fov, length: e.length });
       else { const finer = pickLod(dist * 1.08, { fov, length: e.length }), coarser = pickLod(dist * 0.92, { fov, length: e.length }); if (finer < lod) lod = finer; else if (coarser > lod) lod = coarser; }
+      // a ship outside the view (it can still cast into the frame's shadow map) never needs its hero level: a long lens put
+      // 32 heroes into br_first_bomb's first frame of which 7 meshes were on screen
+      if (lod === 0 && this._forceLod == null && dist > e.length) { const c = (_v.x * _fwd.x + _v.y * _fwd.y + _v.z * _fwd.z) / dist; if (Math.acos(Math.max(-1, Math.min(1, c))) > halfDiag + Math.asin(Math.min(1, e.length * 0.6 / dist)) + 0.05) lod = 1; }
       lod = Math.max(Math.min(lod, it.minLod), it.heroLod);
+      it._want = lod; it._dist = dist; it._px = px; it._p = p; vis.push(it);
+      if (lod !== ship.lod && !ship._built[lod]) need.push(it);
+    }
+    // builds this frame: everything (tool frames) or the biggest ships on screen within the budget (live loop)
+    if (need.length > 1 && live) need.sort((a, b) => b._px - a._px);
+    for (const it of need) { const cost = it.ship.isReady(it._want) ? READY_COST : it._want === 0 ? 2 : 1; if (builds >= cost) { builds -= cost; st.builds++; it.ship.setLod(it._want); } else st.deferred++; }
+    // pass 2: level shown, outfit and damage as functions of t
+    for (const it of vis) {
+      const e = it.e, ship = it.ship, lod = it._want, dist = it._dist, p = it._p;
       if (lod !== ship.lod) {
-        const cost = lod === 0 ? 2 : 1;
         if (ship._built[lod]) ship.setLod(lod);
-        else if (builds >= cost) { builds -= cost; st.builds++; ship.setLod(lod); }
         else if (ship.lod < 0) ship.setLod(ship._built[1] && lod < 2 ? 1 : 2);   // not built yet: show the coarser level this frame
       }
       st.lods[ship.lod]++;
+      // small craft cast no shadow beyond SMALL_SHADOW m (their shadow is a few pixels there; each costs a shadow-pass draw)
+      if (e.length < SMALL_SHADOW.length) { const on = dist < SMALL_SHADOW.range; if (it.cast !== on) { it.cast = on; ship.setCastShadow(on); } }
       // anticipation: the nearest ship whose next finer level is not built yet and that is within 1.6 x its switch distance
       if (ship.lod > it.heroLod && !ship._built[ship.lod - 1] && this._forceLod == null) {
         const k = dist / Math.max(1, switchDistance(ship.lod - 1, fov, e.length));
@@ -304,6 +411,7 @@ const system = {
         for (const f of it.fires) { const b = Math.round(sat(integral(f.keys, t) / 900) * 18) / 18; if (b > 0) { d.push({ burn: Math.min(0.95, b), zone: { z: f.z, half: f.half } }); key += `${b.toFixed(2)},`; } }
         if (key !== it.dKey) { it.dKey = key; ship.setDamage(d.sort((a, b) => b.burn - a.burn).slice(0, 3)); }
       }
+      if (it.farId != null) this._farShow(it, ship.lod === 2 && !ship._ownMaterials && !ship._ownGeom[2], ship.object);
       // colours: the ensign and the jack go up at 08:00 on ships in harbour (ships under way fly the ensign)
       if (it.us && ship.lod < 2) { const want = colours || it.rec.mooring.kind === 'underway', key = want ? (t < it.tMove ? 2 : 1) : 0; if (it.flags !== key) { it.flags = key; if (ship.parts.ensign) ship.parts.ensign.setVisible(want); if (ship.parts.jack) ship.parts.jack.setVisible(colours && t < it.tMove); } }   // the jack flies only while moored or at anchor
       // boats lying at the boat booms: only while the ship lies quietly at her berth (they are drawn at the model waterline)
@@ -313,8 +421,20 @@ const system = {
       if (it.lines) { const on = t < it.linesT && dist < LINES_RANGE; if (it.lines.visible !== on) it.lines.visible = on; }
       if (it.us && dist < LINES_RANGE * 1.6 && it.partT !== -Infinity) nearLines = true;
     }
-    // one anticipatory build on a frame that needed none: the finer level is ready before the camera gets there (no build on the switch frame)
-    if (warm && !free && builds === BUILD_BUDGET) { warm.prebuild([warmLod]); st.builds++; }
+    // ahead of time, on frames that built nothing: the levels the next shot needs (director / app.prefetch), else the finer
+    // level of the nearest ship the camera is approaching - in slices of PREFETCH_MS, so neither the cut nor the switch frame
+    // has to build.  Hidden until shown: what a frame draws never depends on whether this ran (tool frames build what they need).
+    st.ahead = 0;
+    if (!st.builds && !cut && this._prefetchOn && this._forceLod == null) {
+      const q = this._prefetchQueue(app);
+      while (q.length && q[0].it.ship._built[q[0].lod]) q.shift();
+      if (q.length) {
+        // several queue entries per frame while the slice lasts: a sister's level is ready at once and only needs its meshes
+        st.ahead = q.length; const t0 = performance.now();
+        while (q.length) { const r = q[0]; if (r.it.ship._built[r.lod] || r.it.ship.buildAhead(r.lod, Math.max(0.5, PREFETCH_MS - (performance.now() - t0)))) q.shift(); else break; if (performance.now() - t0 >= PREFETCH_MS) break; }
+      }
+      else if (warm) { st.ahead = 1; warm.buildAhead(warmLod, PREFETCH_MS); }
+    }
     if (this._staticLines) this._staticLines.visible = nearLines;
     if (this._buoys) this._buoys.visible = _cam.length() < 30000;
   },
@@ -322,6 +442,7 @@ const system = {
   dispose(app) {
     const fx = app.getSystem('fx'); if (fx && fx.remove) for (const id of this._fxIds || []) fx.remove(id);
     for (const it of this.items) { it.ship.dispose(); if (it.lines) { it.lines.geometry.dispose(); it.lines.removeFromParent(); } }
+    if (this._far) { this._far.mesh.removeFromParent(); this._far.mesh.dispose(); this._far = null; }
     if (this.group) this.group.removeFromParent();
     this.items = []; void app; void keyAt;
   },
