@@ -2,32 +2,127 @@
 // otherwise the Web Speech API (when the viewer has the narration voice switched on).  Never two lines at once.
 //
 // manifest.json:  { "base": "assets/audio/narration/", "files": { "<line id>": "n_001.mp3" | { "file": "n_001.mp3", "gain": 1 } } }
+//
+// Loading (fix of the "no narrator" report): the manifest is read when the system initialises (a plain GET, no HEAD probe),
+// the files of the current and the next lines are fetched ahead of time (bytes before the AudioContext exists, decoded
+// once it does), and a line whose recording is still on its way waits for it and then starts at the right offset instead
+// of falling back to the browser's speech voice.  Web Speech is used only for a line that has no recording or whose
+// recording failed to load.
 import { fitSpeechRate, pickVoice } from './logic.js';
+
+const AHEAD_S = 45;        // fetch the lines starting within this many documentary seconds
+const AHEAD_N = 3;         // ... but at most this many lines ahead of the current one
+const KEEP = 10;           // decoded buffers kept (about 1.5 MB each)
+const DRIFT_S = 0.6;       // a playing line further than this from the picture is restarted at the right offset
+
+/** decodeAudioData in its callback form too (older Safari has no promise form). */
+function decode(ctx, ab) {
+  return new Promise((resolve, reject) => {
+    try { const p = ctx.decodeAudioData(ab, resolve, reject); if (p && typeof p.then === 'function') p.then(resolve, reject); } catch (e) { reject(e); }
+  });
+}
 
 export class Narration {
   constructor(sys) {
     this.sys = sys;
-    this.id = null;            // the line being handled (spoken, playing, or deliberately skipped)
+    this.id = null;            // the line being handled (spoken, playing, waiting for its file, or deliberately skipped)
+    this.narr = null;
+    this.tried = false;        // this line was started, handed to Web Speech, or skipped: do not try again
     this.speaking = false;
-    this.mode = null;          // 'file' | 'tts' | null
+    this.mode = null;          // 'file' | 'tts' | 'wait' | null
     this.manifest = null;
-    this.cache = new Map();    // id -> Promise<AudioBuffer|null>
-    this.src = null;
+    this.manifestState = 'idle';   // 'idle' | 'loading' | 'ok' | 'none'
+    this._manifestP = null;
+    this.bytes = new Map();    // id -> Promise<ArrayBuffer|null>   (fetched, not decoded)
+    this.decoded = new Map();  // id -> AudioBuffer | null (null = failed); absent = not decoded yet
+    this.decoding = new Map(); // id -> Promise
+    this.src = null; this.gain = null; this.utter = null;
+    this._startCtx = 0; this._startAt = 0; this._rate = 1;
     this.lastDoc = null;
+    this._prefetchKey = null;
     this.synth = typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis : null;
     this.voice = undefined;    // undefined = not chosen yet
     if (this.synth && this.synth.addEventListener) this.synth.addEventListener('voiceschanged', () => { this.voice = undefined; });
   }
 
-  /** Look for recorded narration (called once from start(); a missing manifest is normal). */
-  async loadManifest(app) {
-    try {
-      const url = app.asset('assets/audio/narration/manifest.json');
-      const head = await fetch(url, { method: 'HEAD', cache: 'no-cache' });
-      if (!head.ok) return;
-      const m = await (await fetch(url)).json();
-      if (m && m.files && typeof m.files === 'object') this.manifest = { base: m.base || 'assets/audio/narration/', files: m.files };
-    } catch (e) { /* no recorded narration */ }
+  /** Read the list of recorded lines (once; called when the system initialises).  A missing manifest is normal. */
+  loadManifest(app) {
+    if (this._manifestP) return this._manifestP;
+    if (typeof fetch !== 'function') { this.manifestState = 'none'; return (this._manifestP = Promise.resolve(false)); }
+    this.manifestState = 'loading';
+    const url = app.asset('assets/audio/narration/manifest.json');
+    this._manifestP = (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const r = await fetch(url);
+          if (r.status === 404 || r.status === 410) break;            // no recorded narration
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const m = await r.json();
+          if (m && m.files && typeof m.files === 'object') {
+            this.manifest = { base: m.base || 'assets/audio/narration/', files: m.files };
+            this.manifestState = 'ok';
+            this._prefetchKey = null;                                  // fetch the lines around the current time now
+            return true;
+          }
+          break;
+        } catch (e) {
+          if (attempt < 2) await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
+        }
+      }
+      this.manifestState = 'none';
+      return false;
+    })();
+    return this._manifestP;
+  }
+
+  _entry(id) { return this.manifest && id ? this.manifest.files[id] : null; }
+
+  _fetch(id) {
+    if (this.bytes.has(id)) return this.bytes.get(id);
+    const entry = this._entry(id);
+    if (!entry) return null;
+    const file = typeof entry === 'string' ? entry : entry.file;
+    const p = fetch(this.sys.app.asset(this.manifest.base + file))
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .catch(() => null);
+    this.bytes.set(id, p);
+    if (this.bytes.size > KEEP) for (const k of this.bytes.keys()) { if (k !== id && k !== this.id) { this.bytes.delete(k); break; } }
+    return p;
+  }
+
+  /** Decode a line's file (needs the AudioContext).  The result lands in this.decoded. */
+  _decode(id) {
+    const ctx = this.sys.ctx;
+    if (!ctx || this.decoded.has(id) || this.decoding.has(id) || !this._entry(id)) return;
+    const p = Promise.resolve(this._fetch(id))
+      .then((ab) => (ab ? decode(ctx, ab) : null))
+      .then((buf) => buf || null, () => null)
+      .then((buf) => {
+        this.decoding.delete(id); this.bytes.delete(id);          // the bytes were consumed (decodeAudioData detaches them)
+        this.decoded.set(id, buf);
+        if (this.decoded.size > KEEP) for (const k of this.decoded.keys()) { if (k !== id && k !== this.id) { this.decoded.delete(k); break; } }
+      });
+    this.decoding.set(id, p);
+  }
+
+  /**
+   * Fetch (and, once there is an AudioContext, decode) the current line and the next few, so a line starts on its
+   * first syllable.  lines = director.narration (sorted by start).  Cheap: recomputed twice a documentary second.
+   */
+  prefetch(lines, doc) {
+    if (this.manifestState !== 'ok' || !lines || !lines.length) return;
+    const key = `${Math.floor(doc * 2)}|${this.sys.ctx ? 1 : 0}`;
+    if (key === this._prefetchKey) return;
+    this._prefetchKey = key;
+    let lo = 0, hi = lines.length - 1, i = lines.length;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (lines[mid].end > doc) { i = mid; hi = mid - 1; } else lo = mid + 1; }
+    for (let k = i, n = 0; k < lines.length && n < AHEAD_N; k++) {
+      const l = lines[k];
+      if (l.start > doc + AHEAD_S && n > 0) break;
+      if (!this._entry(l.id)) continue;
+      n++;
+      if (this.sys.ctx) this._decode(l.id); else this._fetch(l.id);
+    }
   }
 
   _pickVoice() {
@@ -36,17 +131,6 @@ export class Narration {
     if (!list.length) return null;       // not loaded yet: try again on the next line
     this.voice = pickVoice(list);
     return this.voice;
-  }
-
-  _buffer(id) {
-    const entry = this.manifest && this.manifest.files[id];
-    if (!entry) return null;
-    if (!this.cache.has(id)) {
-      const file = typeof entry === 'string' ? entry : entry.file, app = this.sys.app, ctx = this.sys.ctx;
-      this.cache.set(id, fetch(app.asset(this.manifest.base + file)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((ab) => ctx.decodeAudioData(ab)).catch(() => null));
-      if (this.cache.size > 24) this.cache.delete(this.cache.keys().next().value);
-    }
-    return this.cache.get(id);
   }
 
   /**
@@ -61,39 +145,68 @@ export class Narration {
     const id = narr && enabled && time.mode === 'doc' ? narr.id : null;
     if (id !== this.id || (seeked && id)) {
       this.cancel();
-      this.id = id;
-      if (id) this._begin(narr, time);
+      this.id = id; this.narr = id ? narr : null; this.tried = false;
     }
+    if (this.id && !this.tried) this._tryStart(time);
+    else if (this.src) this._keepInSync(time);
     return this.speaking;
   }
 
-  _begin(narr, time) {
-    const elapsed = Math.max(0, time.doc - narr.start), window = Math.max(0.5, narr.end - narr.start), rate = time.rate || 1, id = narr.id;
-    const pending = this._buffer(id);
-    if (pending) {
-      this.mode = 'file';
-      pending.then((buffer) => {
-        if (this.id !== id) return;                       // the film moved on while decoding
-        if (!buffer) { this.mode = null; this._speak(narr, time, elapsed, window, rate); return; }
-        const sys = this.sys, ctx = sys.ctx, at = Math.max(0, sys.app.time.doc - narr.start);   // stay in sync with the picture
-        if (at > buffer.duration - 0.25) return;
-        const entry = this.manifest.files[id], src = ctx.createBufferSource(), g = ctx.createGain();
-        src.buffer = buffer; src.playbackRate.value = rate;
-        g.gain.value = 0; g.gain.setTargetAtTime((entry && entry.gain) || 1, ctx.currentTime, 0.015);
-        src.connect(g); g.connect(sys.engine.bus.narration);
-        src.onended = () => { if (this.src === src) { this.src = null; this.speaking = false; } try { g.disconnect(); } catch (e) { /* */ } };
-        src.start(ctx.currentTime, at);
-        this.src = src; this.gain = g; this.speaking = true;
-      });
+  _tryStart(time) {
+    const narr = this.narr, id = narr.id, ctx = this.sys.ctx;
+    const at = Math.max(0, time.doc - narr.start), window = Math.max(0.5, narr.end - narr.start), rate = time.rate || 1;
+    // the list of recordings is still loading (a fraction of a second): wait for it rather than speak with another voice
+    if (this.manifestState === 'idle' || this.manifestState === 'loading') { this.mode = 'wait'; return; }
+    const entry = this._entry(id);
+    if (entry) {
+      if (!ctx) { this.mode = 'wait'; return; }                     // the context comes with the viewer's first tap
+      if (!this.decoded.has(id)) { this._decode(id); this.mode = 'wait'; return; }   // on its way: start when it lands
+      const buffer = this.decoded.get(id);
+      if (buffer) {
+        this.tried = true;
+        if (at > buffer.duration - 0.25) { this.mode = null; return; }   // too late for this line: wait for the next
+        this._play(buffer, entry, at, rate);
+        return;
+      }
+      // the file failed to load or decode: fall through to the browser's voice
+    }
+    this.tried = true;
+    this._speak(narr, time, at, window, rate);
+  }
+
+  _play(buffer, entry, at, rate) {
+    const sys = this.sys, ctx = sys.ctx, src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buffer; src.playbackRate.value = rate;
+    g.gain.value = 0; g.gain.setTargetAtTime((entry && entry.gain) || 1, ctx.currentTime, 0.015);
+    src.connect(g); g.connect(sys.engine.bus.narration);
+    src.onended = () => { if (this.src === src) { this.src = null; this.speaking = false; } try { g.disconnect(); } catch (e) { /* */ } };
+    src.start(ctx.currentTime, at);
+    this.src = src; this.gain = g; this.speaking = true; this.mode = 'file';
+    this._startCtx = ctx.currentTime; this._startAt = at; this._rate = rate;
+  }
+
+  /** A playing line follows the picture: a speed change retunes it, a drift (a context the browser held back) restarts it. */
+  _keepInSync(time) {
+    const ctx = this.sys.ctx, narr = this.narr;
+    if (!ctx || !narr || ctx.state !== 'running') return;
+    const rate = time.rate || 1;
+    const heard = this._startAt + (ctx.currentTime - this._startCtx) * this._rate;
+    if (rate !== this._rate) {                                        // re-anchor at the new speed
+      try { this.src.playbackRate.value = rate; } catch (e) { /* */ }
+      this._startAt = heard; this._startCtx = ctx.currentTime; this._rate = rate;
       return;
     }
-    this._speak(narr, time, elapsed, window, rate);
+    const want = time.doc - narr.start;
+    if (Math.abs(heard - want) > DRIFT_S && this.src.buffer && want < this.src.buffer.duration - 0.25) {
+      this._stopSource();
+      this.tried = false;                                             // start again at the right offset next frame
+    }
   }
 
   _speak(narr, time, elapsed, window, rate) {
     const synth = this.synth;
-    if (!synth || typeof SpeechSynthesisUtterance === 'undefined' || !narr.text) return;
-    if (elapsed > Math.min(1.2, window * 0.3)) return;       // do not start a line late (after a seek into its middle)
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined' || !narr.text) { this.mode = null; return; }
+    if (elapsed > Math.min(1.2, window * 0.3)) { this.mode = null; return; }   // do not start a line late (after a seek into its middle)
     const id = narr.id, u = new SpeechSynthesisUtterance(String(narr.text));
     const v = this._pickVoice();
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
@@ -113,10 +226,18 @@ export class Narration {
     // some engines drop a paused utterance: if nothing is speaking any more, forget the line rather than hang "speaking"
     if (this.utter && !this.synth.speaking && !this.synth.pending) { this.utter = null; this.speaking = false; }
   }
+
+  _stopSource() {
+    if (!this.src) return;
+    const s = this.src, g = this.gain, ctx = this.sys.ctx;
+    this.src = null; this.speaking = false;
+    try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.12); } catch (e) { /* */ }
+  }
+
   /** Stop whatever is being said (seek, cut to another line, voice switched off, mode change). */
   cancel() {
-    if (this.src) { const s = this.src, g = this.gain, ctx = this.sys.ctx; this.src = null; try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.12); } catch (e) { /* */ } }
+    this._stopSource();
     if (this.utter || (this.mode === 'tts' && this.synth)) { this.utter = null; try { this.synth.cancel(); } catch (e) { /* */ } }
-    this.id = null; this.mode = null; this.speaking = false;
+    this.id = null; this.narr = null; this.tried = false; this.mode = null; this.speaking = false;
   }
 }

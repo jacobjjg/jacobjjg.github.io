@@ -100,8 +100,16 @@ flute with a pitch scoop, a struck bell tone, a large low drum and a wood tick.
 ## Narration
 
 `assets/audio/narration/manifest.json` (optional): `{ "base": "assets/audio/narration/", "files": { "<line id>": "n_001.mp3" | { "file": "...", "gain": 1 } } }`.
-A listed line is fetched, decoded and played on the narration bus from the offset `time.doc - start` (in sync even when it
-loads late). Otherwise, when the viewer's `voice` setting is on, the line is spoken with the Web Speech API: the best English
+The manifest is read when the system initialises (one GET, no HEAD probe), before the viewer's click. The current line and
+the next two (within 45 documentary seconds) are fetched ahead of time: bytes before the AudioContext exists, decoded once
+it does (10 decoded buffers kept). A listed line plays on the narration bus from the offset `time.doc - start`; while its
+file is still on its way the line waits and then starts at the right offset (it does not fall back to speech). A playing
+line follows the picture: a speed change retunes it, a drift over 0.6 s (a context the browser held back) restarts it at
+the right offset. The narrator does not wait for the effect buffers: `start()` opens the narration bus first
+(`voiceReady`), so lines play while the sounds are still being made.
+
+Only a line with no recording, or whose recording failed to load, is spoken with the Web Speech API (when the viewer's
+`voice` setting is on): the best English
 voice is chosen deterministically (`logic.pickVoice`: preferred names, then en-US / en-GB, ties by name), the rate
 (0.8-1.4) is fitted to the line's window, and a line is not started more than 1.2 s / 30 % late. Pause -> `speechSynthesis.pause()`,
 resume -> `resume()`; a jump of the documentary clock, a mode change or the next line cancels; `cancel()` always precedes
@@ -134,7 +142,10 @@ real context and checks play / pause (suspended) / resume / seek / API / setting
   engines, explosions and the score *sound* right needs ears and probably a round of tuning.
 - The 0.7 s of buffer synthesis at `start()` runs on the main thread (longest single buffer about 90 ms); a Worker would hide it.
 - Web Speech cannot be routed through the graph: its level is only `utterance.volume`, and voices differ per browser / OS.
-  Recorded narration is decoded on demand, so the first syllables of a line can be lost on a slow connection.
+- Browser rules: the context is created in the viewer's click on the opening card. On iOS the session is set to
+  `navigator.audioSession.type = 'playback'` (Safari 17+) so the ring / silent switch does not mute the film; older iOS
+  follows the switch. A context the browser keeps suspended is resumed on the next click / tap / key, and after 1.5 s the
+  HUD says so ("The browser is holding the sound back - click or tap anywhere to turn it on").
 - No occlusion, no cockpit / interior filtering, no reverberation for diegetic sounds (only the built-in returns of the
   magazine explosion and the heavy gun). One-shots are not Doppler-shifted and their delay is fixed when the event happens.
 - Engine timbre varies only by cylinder count (14 / 9 / V-12), rpm, propeller gearing and number of engines.

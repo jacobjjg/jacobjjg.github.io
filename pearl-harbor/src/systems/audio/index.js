@@ -24,6 +24,8 @@ export class AudioSystem {
   constructor() {
     this.id = 'audio';
     this.started = false; this.disabled = false; this.userSuspended = false;
+    this.voiceReady = false;             // the context and the narration bus exist (before the effect buffers are made)
+    this.narration = new Narration(this);
     this.settings = { sound: true, voice: true };
     this.volume = { ...L.DEFAULT_VOLUME };
     this.manualCue = undefined;          // undefined = follow the director
@@ -45,6 +47,8 @@ export class AudioSystem {
     this.AC = g.AudioContext || g.webkitAudioContext || null;
     this.disabled = !this.AC || P.bool('manual') || P.bool('capture') || P.bool('noaudio');
     if (this.disabled) return;
+    // the list of recorded lines is read now, not after the click, so the first line is ready when the film starts
+    if (typeof window !== 'undefined') this.narration.loadManifest(app);
     const on = (ev, fn) => { app.events.on(ev, fn); this._off.push(() => app.events.off(ev, fn)); };
     on('begin', () => this.start());
     on('settings', (s) => this._applySettings(s));
@@ -53,12 +57,19 @@ export class AudioSystem {
     on('seek', () => this._jump(false));
     on('mode', () => { this._jump(false); if (this.narration) this.narration.cancel(); });
     if (typeof window !== 'undefined' && window.addEventListener) {
-      // first user gesture: only in dev mode or without a HUD (the HUD's opening card emits 'begin' itself)
-      const gesture = () => { if (this.started || this.disabled) return; if (app.dev || !app.getSystem('hud')) this.start(); };
+      // first user gesture: only in dev mode or without a HUD (the HUD's opening card emits 'begin' itself).  Later
+      // gestures resume a context the browser holds suspended (Safari after a pause or a tab switch, an iOS interruption,
+      // a resume() refused outside a gesture): that is only allowed inside a gesture.
+      const gesture = () => {
+        if (this.disabled) return;
+        if (!this.started && !this.voiceReady) { if (app.dev || !app.getSystem('hud')) this.start(); return; }
+        if (this.ctx && this._on && this.ctx.state !== 'running' && !(this.engine && this.engine.offline)) this.ctx.resume().catch(() => {});
+      };
       const vis = () => this._sync();
-      window.addEventListener('pointerdown', gesture, true); window.addEventListener('keydown', gesture, true);
+      const GESTURES = ['pointerdown', 'keydown', 'touchend', 'click'];
+      for (const ev of GESTURES) window.addEventListener(ev, gesture, true);
       document.addEventListener('visibilitychange', vis);
-      this._off.push(() => { window.removeEventListener('pointerdown', gesture, true); window.removeEventListener('keydown', gesture, true); document.removeEventListener('visibilitychange', vis); });
+      this._off.push(() => { for (const ev of GESTURES) window.removeEventListener(ev, gesture, true); document.removeEventListener('visibilitychange', vis); });
     }
   }
 
@@ -72,15 +83,18 @@ export class AudioSystem {
     if (this.disabled && !o.ctx) return false;
     this._starting = (async () => {
       try {
+        // iOS: the 'playback' session plays through the ring / silent switch (Web Audio is otherwise muted by it)
+        try { const s = typeof navigator !== 'undefined' ? navigator.audioSession : null; if (s && !o.ctx && s.type !== 'playback') s.type = 'playback'; } catch (e) { /* not supported */ }
         const ctx = (this.ctx = o.ctx || new this.AC({ latencyHint: 'interactive' }));
         const eng = (this.engine = new AudioEngine(ctx));
         if (!eng.offline && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        // the narrator can speak at once: the effect buffers below take a while on a slow device
+        for (const b of L.BUSES) eng.setVolume(b, this.volume[b]);
+        this.voiceReady = true; this._on = null; this._sync();
         await eng.loadBuffers(eng.offline || !!o.sync);
         eng.buildBeds();
         for (const b of L.BUSES) eng.setVolume(b, this.volume[b]);
         this.music = new Music(eng);
-        this.narration = new Narration(this);
-        if (!eng.offline) this.narration.loadManifest(this.app);
         this.started = true; this.state.started = true; this.disabled = false;
         this._on = null; this._evT = null; this._lastSim = null; this._lis.have = false;
         this._sync();
@@ -107,7 +121,7 @@ export class AudioSystem {
 
   // output follows: started, sound setting, film playing, tab visible, not user-suspended
   _sync() {
-    if (!this.started) return;
+    if (!this.started && !this.voiceReady) return;
     const app = this.app, eng = this.engine, hidden = typeof document !== 'undefined' && document.hidden;
     const want = this.settings.sound && !this.userSuspended && !!app.time.playing && !hidden;
     if (want === this._on) return;
@@ -195,15 +209,57 @@ export class AudioSystem {
     this._positioned(m.buffer, _q, m.gain, m.d0, m.rate, 'explosions', 0, age);
   }
 
+  // ---- narration ---------------------------------------------------------------------------------------------------
+  _prefetch(app, time) {
+    if (time.mode !== 'doc') return;
+    const dir = app.getSystem('director');
+    if (dir && dir.narration) this.narration.prefetch(dir.narration, time.doc);
+  }
+  _narrate(app, ds, time) {
+    this._prefetch(app, time);
+    const narr = ds ? ds.narration : null, st = this.state;
+    const speaking = this.narration.update(narr, time, this.settings.voice);
+    if (speaking !== this._ducked) { this._ducked = speaking; this.engine.setDuck(speaking ? 0.42 : 1, speaking ? 0.1 : 0.45); }
+    st.narration = this.narration.id; st.speaking = speaking;
+  }
+  /** Between the click and the end of start(): only the narrator (and the fade / suspend logic) runs. */
+  _voiceOnly(app) {
+    this._sync();
+    if (!this._on) { this._blockedSince = null; return; }
+    this._watchBlocked(app);
+    const time = app.time, dir = app.getSystem('director'), ds = dir && dir.state && time.mode === 'doc' ? dir.state : null;
+    this._narrate(app, ds, time);
+  }
+  /**
+   * Sound should be playing but the browser keeps the context suspended (autoplay rules, an iOS interruption): try again
+   * and, after 1.5 s, tell the viewer that a tap brings the sound back (the gesture handler resumes the context).
+   */
+  _watchBlocked(app) {
+    const ctx = this.ctx;
+    if (!ctx || (this.engine && this.engine.offline) || ctx.state === 'running') { this._blockedSince = null; return; }
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (this._blockedSince == null) { this._blockedSince = now; try { ctx.resume().catch(() => {}); } catch (e) { /* */ } return; }
+    if (now - this._blockedSince > 1500 && (this._blockedToast == null || now - this._blockedToast > 20000)) {
+      this._blockedToast = now;
+      const hud = app.getSystem('hud');
+      if (hud && typeof hud.toast === 'function') hud.toast('The browser is holding the sound back — click or tap anywhere to turn it on', 5);
+    }
+  }
+
   // ---- per frame ------------------------------------------------------------------------------------------------
   update(app) {
-    if (!this.started) return;
+    if (!this.started) {
+      if (this.voiceReady) this._voiceOnly(app);                       // effects still being made: narration only
+      else if (!this.disabled) this._prefetch(app, app.time);           // before the click: fetch the first lines
+      return;
+    }
     const t0 = performance.now();
     this._sync();
     const time = app.time, eng = this.engine, sim = time.sim, st = this.state;
     const dir = app.getSystem('director'), ds = dir && dir.state && time.mode === 'doc' ? dir.state : null;
-    if (!this._on) { this._lastSim = sim; this._evT = sim; return; }
+    if (!this._on) { this._lastSim = sim; this._evT = sim; this._blockedSince = null; return; }
     this._frame++;
+    this._watchBlocked(app);
 
     // ---- listener ----
     const cam = app.camera, lis = this._lis;
@@ -305,10 +361,7 @@ export class AudioSystem {
     st.cue = cue;
 
     // ---- narration + ducking ----
-    const narr = ds ? ds.narration : null;
-    const speaking = this.narration.update(narr, time, this.settings.voice);
-    if (speaking !== this._ducked) { this._ducked = speaking; eng.setDuck(speaking ? 0.42 : 1, speaking ? 0.1 : 0.45); }
-    st.narration = this.narration.id; st.speaking = speaking;
+    this._narrate(app, ds, time);
 
     st.oneShots = eng.oneShots.length; st.voices = eng.voiceCount; st.maxVoices = Math.max(st.maxVoices, st.voices); st.dropped = eng.dropped;
     const ms = performance.now() - t0; st.jsMs += (ms - st.jsMs) * 0.05; if (ms > st.jsMsMax && this._frame > 3) st.jsMsMax = ms;
@@ -383,7 +436,7 @@ export class AudioSystem {
     for (const f of this._off) f(); this._off.length = 0;
     if (this.narration) this.narration.cancel();
     if (this.ctx && !this.engine.offline && this.ctx.close) this.ctx.close().catch(() => {});
-    this.started = false; this.state.started = false; this.ctx = null; this.engine = null;
+    this.started = false; this.voiceReady = false; this.state.started = false; this.ctx = null; this.engine = null;
   }
 }
 
