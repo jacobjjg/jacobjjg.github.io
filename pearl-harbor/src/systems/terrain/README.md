@@ -24,13 +24,13 @@ The film cuts 130 times; every cut is a seek. What a cut needs is built ahead an
 the cut frame in the live loop:
 
 - **Tile builds are resumable** (`tileJob` / `stepTile`: rows until a deadline). Tiles of one size share their index and
-  up-normal buffers. Live loop: the current view's missing LODs (nearest first) within `TUNE.frameMs` (5 ms; `TUNE.cutMs`
+  up-normal buffers. Live loop: the current view's missing LODs (nearest first) within `TUNE.frameMs` (3 ms; `TUNE.cutMs`
   6 ms on a cut frame); a tile whose LOD is not built yet draws the next coarser LOD that is (the coarsest is built at
   init). Tool-stepped frames (`app.manual`: `?manual=1` / `?capture=1`) and the first 4 frames build everything at once.
 - **Prefetch** (`app.prefetch`, docs/PERFORMANCE.md 5a): the LODs the next documentary shot's first camera wants and its two
   mountain-shadow bakes are built in what is left of the budget (3 ms per tool-stepped frame), never on a cut frame.
 - **Merged blocks**: tiles of one LOD in the same 4 x 4 block (`TUNE.block`) are drawn as one mesh (island LOD >= 1, harbor
-  LOD >= 2: `TUNE.mergeLod`), cached by block, LOD and tile set (LRU of `TUNE.mergeCache` = 64). Same vertices, same
+  LOD >= 2: `TUNE.mergeLod`), cached by block, LOD and tile set (LRU of `TUNE.mergeCache` = 64), built tile by tile within the frame budget (resumable, like the tiles). Same vertices, same
   material: the picture is that of the separate tiles; from altitude the whole island is about 16 - 20 draw calls instead
   of 217 - 236. The block meshes are frustum-culled as a whole (more triangles may be submitted, never different pixels).
 - **Mountain shadow, a pure function of sim time**: bake `b` is the horizon march for the sun at sim time `b x 60 s`
@@ -118,7 +118,7 @@ ground and the roads off (A / B).
 
 ## Tunables
 
-- `index.js` `TUNE` (cut round): `frameMs` 5, `cutMs` 6 (live build budget per frame / on a cut frame), `prefetchMs` 3 (per
+- `index.js` `TUNE` (cut round): `frameMs` 3, `cutMs` 6 (live build budget per frame / on a cut frame), `prefetchMs` 3 (per
   tool-stepped frame), `shadowBucket` 60 s, `shadowBlend` 32, `shadowCache` 12, `block` 4, `mergeLod` { island 1, harbor 2 },
   `mergeCache` 64.
 - `index.js`: `ISLAND_LODS`, `HARBOR_LODS`; `uAlbedoGain` (0.86 since lighting round 2; was 0.78); `uGndTune` = (albedo detail, normal detail, 1941 base ground on,
@@ -155,6 +155,7 @@ Not measured: frame time on a real GPU (the shader was only run on SwiftShader).
 | --- | --- | --- |
 | whole-frame draw calls / triangles at medium 960 x 540 (same frames, tool-stepped): co_row --doc 20; tr_landfall 532; tr_routes 568; af_map 913 | 184 / 0.87 M; 238 / 0.48 M; 256 / 0.48 M; 239 / 0.45 M | 130 / 0.87 M; 40 / 0.52 M (earlier tree); 36 / 0.48 M; 35 / 0.45 M |
 | normal maps at init (main thread) | CPU bake 197 ms harbor + 123 ms island | GPU bake 80 + 70 ms (float upload + one pass); 12 of 37.7 M bytes differ by 1 from the CPU bake |
+| live-loop cut frame, `pf-check --only livecut` at high (all 129 cuts, 2 s lead / 16 frames; 10 heavy cuts, 6 s lead / 90 frames) | worst 1859 ms, mean 117 ms; 10 cuts: worst 489, mean 152 ms | worst 82 ms, mean 6.7 ms; 10 cuts: worst 10.6, mean 5.9 ms (2 of 10 drew a coarser LOD somewhere on the cut frame) |
 | mountain shadow on a cut to another time | 180 - 250 ms on the cut frame, every time | live: 0 on the cut frame when prefetched (row slices while the previous shot plays), cached across revisits; tool-stepped: up to two bakes on a first visit |
 
 ## Checks

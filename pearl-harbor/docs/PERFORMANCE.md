@@ -161,7 +161,7 @@ changes. A pure function of documentary time. `?prefetch=0` keeps it inactive (t
 
 | system | what it builds ahead | budget |
 |---|---|---|
-| terrain | tile LODs the next shot's camera wants (nearest first, resumable row slices), its two mountain-shadow bakes | what is left of `TUNE.frameMs` (5 ms) live; `TUNE.prefetchMs` (3 ms) per tool-stepped frame; never on a cut frame |
+| terrain | tile LODs the next shot's camera wants (nearest first, resumable row slices), its two mountain-shadow bakes | what is left of `TUNE.frameMs` (3 ms) live; `TUNE.prefetchMs` (3 ms) per tool-stepped frame; never on a cut frame |
 | vegetation | the cells the next camera surveys (both tiers) | `TUNE.prefetchBudget` (2 ms) on live frames that did nothing else; 2 ms per tool-stepped frame |
 | people | crowd groups active at the next sim time within figure range of the next camera or 700 m of its target | one group per frame, not on a cut frame |
 | weapons (own look-ahead, not changed here) | flak windows of the next shot | its own `lookAhead` |
@@ -171,11 +171,18 @@ changes. A pure function of documentary time. `?prefetch=0` keeps it inactive (t
 proof is `tools/cut-frames.mjs` (same film frames with `?prefetch=0` and on, reached by different seek orders: identical
 bytes).
 
-**Live-loop budgets** (not in tool-stepped frames, not in the first 4 frames): terrain builds within 5 ms per frame (6 ms on
+**Live-loop budgets** (not in tool-stepped frames, not in the first 4 frames): terrain builds within 3 ms per frame (6 ms on
 a cut frame) and draws the next coarser LOD that exists until the wanted one is built (the coarsest LOD of every tile is
 built at init); a mountain-shadow bake not yet in the cache keeps the previous picture up until its row slices are done.
 Vegetation generates the cells within `cutNear` (300 m) on a cut frame and the rest within 3 ms per frame (every 5th frame
 shows what has arrived).
+
+**Measured** (high 1920 x 1080, software GL, machine load 17 - 33 on 4 cores; before = the original files served with
+`--override-dir`, run in parallel with after): all 129 cuts with a 2 s lead in 16 frames: terrain worst cut frame 1859 ->
+82 ms (mean 117.5 -> 6.7), vegetation 694 -> 265 ms (mean 15.9 -> 5.5), people 255 -> 169 ms (mean 7.8 -> 3.3); ten heavy
+cuts with a 6 s lead in 90 frames: terrain 489 -> 10.6 ms (mean 152 -> 5.9), vegetation 276 -> 8.4 (mean 70.9 -> 2.6),
+people 183 -> 6.0 (mean 29.4 -> 1.05). Only one run each could be made at that load (the brief asked for three).
+Tool-stepped cut frames are exact and therefore pay up to two mountain-shadow bakes on a first visit to a minute.
 
 **Measuring**: `tools/pf-check.mjs --only livecut` plays the last 3 s before every cut (45 frames) in the live-loop code paths
 (no `?manual`, the rAF loop stopped and frames driven by the tool) and reports the cut frame per system and the worst lead-in

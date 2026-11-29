@@ -96,6 +96,12 @@ Helpers: `asset(rel)`, `loadJSON(rel)`, `makeUniforms(extra)`, `getSystem(id)`, 
 scene with `app.setView(scene, camera)` and returns with `app.resetView()`; `app.worldVisible` is false meanwhile (world systems
 may skip heavy updates). **The post system must render `app.view.scene` with `app.view.camera`**, never `app.scene` directly.
 Events emitted by core: `progress`, `ready`, `boot-complete`, `mode`, `play`, `pause`, `seek`. Systems may emit their own (document them).
+**`app.prefetch = { enabled, active, shot, index, docT, inSeconds, t, scale, camPos, target, quat, fov, seq }`** describes the
+first frame of the director's next shot (sim time and camera). Core fills it once per shot from the director's pure
+`evaluate(nextShot.start)`; `?prefetch=0` keeps it inactive. Systems may use it to build what the next shot needs while the
+current one plays, within a small per-frame budget (terrain, vegetation and people do; `docs/PERFORMANCE.md` §5a).
+Tool-stepped frames (`app.manual`, `?capture`) must build everything they draw at once, so screenshots stay exact; only live
+frames may spread work over several frames.
 
 ### System interface
 ```js

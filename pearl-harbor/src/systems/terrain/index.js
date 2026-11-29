@@ -27,7 +27,7 @@ const SHADOW_W = 640, SHADOW_H = 512, SB = 8;   // mountain-shadow grid and its 
 
 /** tunables (live loop only: tool-stepped frames build everything they need at once) */
 export const TUNE = {
-  frameMs: 5,          // ms of building per live frame (tiles of the current view, then the sun shadow, merges, prefetch)
+  frameMs: 3,          // ms of building per live frame (tiles of the current view, then the sun shadow, merges, prefetch)
   cutMs: 6,            // ... on a live cut / seek frame (the coarser LOD that exists is drawn until the rest is built)
   prefetchMs: 3,       // ms per tool-stepped frame for the next shot's prefetch
   shadowBucket: 60,    // s of sim time per mountain-shadow bake; the picture blends the two bakes around the time
@@ -178,24 +178,27 @@ function stepTile(app, job, deadline = Infinity) {
 }
 function buildTileGeometry(app, tile, seg, skirt) { return stepTile(app, tileJob(tile, -1, seg, skirt)); }
 
-/** one geometry holding several tiles of one LOD (the same vertices: drawing it is drawing those tiles) */
-function mergeTiles(list) {
+/** one geometry holding several tiles of one LOD (the same vertices: drawing it is drawing those tiles), built tile by tile */
+function mergeJob(list) {
   let nv = 0, ni = 0;
   for (const g of list) { nv += g.attributes.position.count; ni += g.index.count; }
-  const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni);
-  let ov = 0, oi = 0;
-  const box = new THREE.Box3();
-  for (const g of list) {
-    const c = g.attributes.position.count, I = g.index.array;
+  return { list, k: 0, ov: 0, oi: 0, pos: new Float32Array(nv * 3), uv: new Float32Array(nv * 2), idx: new Uint32Array(ni), box: new THREE.Box3() };
+}
+function stepMerge(job, deadline = Infinity) {
+  const { list, pos, uv, idx } = job;
+  while (job.k < list.length) {
+    const g = list[job.k], c = g.attributes.position.count, I = g.index.array, ov = job.ov, oi = job.oi;
     pos.set(g.attributes.position.array, ov * 3); uv.set(g.attributes.uv.array, ov * 2);
     for (let k = 0; k < I.length; k++) idx[oi + k] = I[k] + ov;
-    ov += c; oi += I.length; box.union(g.boundingBox);
+    job.ov += c; job.oi += I.length; job.box.union(g.boundingBox); job.k++;
+    if (job.k < list.length && performance.now() > deadline) return null;   // (time decides only WHEN)
   }
+  const nor = new Float32Array(pos.length);
   for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
   const m = new THREE.BufferGeometry();
   m.setAttribute('position', new THREE.BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); m.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   m.setIndex(new THREE.BufferAttribute(idx, 1));
-  m.boundingBox = box; m.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  m.boundingBox = job.box; m.boundingSphere = job.box.getBoundingSphere(new THREE.Sphere());
   return m;
 }
 
@@ -543,8 +546,17 @@ const terrain = {
     let g = this._merged.get(key);
     if (g) { this._merged.delete(key); this._merged.set(key, g); return g; }
     if (performance.now() > deadline) return null;
-    const list = []; for (const t of b.tiles) if (pick(t)) { const tg = geoOf(t); if (!tg) return null; list.push(tg); }
-    g = mergeTiles(list); this._merged.set(key, g); this.stats.merges++;
+    const jobs = this._mjobs || (this._mjobs = new Map());
+    let J = jobs.get(key);
+    if (!J) {
+      const list = []; for (const t of b.tiles) if (pick(t)) { const tg = geoOf(t); if (!tg) return null; list.push(tg); }
+      J = mergeJob(list); jobs.set(key, J);
+      while (jobs.size > 8) jobs.delete(jobs.keys().next().value);   // abandoned merges (the view moved on)
+    }
+    g = stepMerge(J, deadline);
+    if (!g) return null;
+    jobs.delete(key);
+    this._merged.set(key, g); this.stats.merges++;
     while (this._merged.size > TUNE.mergeCache) { const k0 = this._merged.keys().next().value; const g0 = this._merged.get(k0); this._merged.delete(k0); if (g0 !== g) g0.dispose(); }
     return g;
   },
