@@ -168,8 +168,12 @@ Events: none emitted. Other systems that want the hero timing read `fx.MAGAZINE_
 
 ## Performance
 
-Measured with `dev/scenes/fx_stress.js` (40 fires + 20 concurrent impacts, 1280 x 720): see the figures in the task
-report. Draw calls: 2 (particles, decals) + 4 pooled lights (no draw calls). Triangles: 2 per particle.
+Assembled film, full plan (measured on the shared software machine): 09:05 harbor wide at `high` 9.7 k particles, 141
+emitters, 313 decals, CPU median 0.2-0.4 ms per frame (p90 0.4-0.5 ms; a frame that creates the groups of new impacts
+1-5 ms, the first frame after a seek 5-15 ms); Hickam flight line 08:10 at `high` 21.6 k particles (the maximum seen;
+pool 60 k), Arizona 08:06:10 13.8 k. At `medium` the same views use 6.7 k / 11.6 k / 10.8 k.
+Draw calls: 2 (particles, decals) + 4 pooled lights (no draw calls). Triangles: 2 per particle.
+Streamers cost `16 x segs` particles each: Arizona 36 x 48 = 1 728, Shaw 72 x 48 = 3 456, a bomb hit 10 x 32 = 320.
 Nothing is allocated per frame by this system (plan queries allocate inside the plan, at most 4 per sim second).
 Pool: 60 000 particles x `quality.particles` (18 000 at low, 96 000 cap at ultra). Emitter rows: 1024.
 The emitter table (393 KB) is re-uploaded every frame.

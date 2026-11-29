@@ -109,7 +109,18 @@ Data in: `plan.ordnance` (kinds `torpedo bomb800 bomb250 bomb60 depth_charge she
 whose entity is not registered yet waits for it), `plan.flights` (targets, firing aircraft). No plan, the demo plan
 and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also checked every frame).
 
-## Performance (measured, headless software GL machine, `dev/scenes/acw_perf.js`: 400 flights, 150 AA sites, 16 hulls, 40 torpedoes, 30 strafes)
+## Performance in the assembled film (measured, full plan: 352 flights, 449 AA sites, 09:05 harbor wide, `high`, 300 frames of 1/30 s, shared software machine)
+- median **0.3-0.4 ms** per frame, p90 0.4-0.7 ms once the windows are memoised; draw calls 4; 2048 tracer records, 1328 puff
+  billboards (332 bursts x 4 lobes), 17 wake ribbons / 5 k triangles.
+- Generation is spread out: the tracer chunk after next (449 sites, then the aircraft) and the next flak window (target
+  snapshot 40 flights a frame, then the heavy sites) are produced over `tuning.prewarmFrames` (24) frames BEFORE their
+  second - pure memoisation, the records are the same as when everything is generated at once, which is what still
+  happens after a seek or a cut. Before this a second boundary cost up to 139 ms on this machine (23 ms typical); now
+  0.4-1.6 ms on most boundaries and 3-11 ms on some 4-second window boundaries (puff buffer rebuild; the machine is
+  noisy, the same pass run twice differs by 5x in the tail).
+- `airChunk` asks `flight.state(t).firing` at four instants of a chunk before generating that flight's 16 rounds.
+
+## Performance of the primitives (measured earlier, `dev/scenes/acw_perf.js`: 400 flights, 150 AA sites, 16 hulls, 40 torpedoes, 30 strafes)
 - steady state **0.24 ms** per frame (ordnance matrices + 62 wake ribbons / 6.5 k triangles); budget 1.5 ms
 - forced full rebuild of both GPU buffers with all six tracer chunks regenerated: 3.1 ms. In normal play one tracer
   chunk is generated per sim second and the puff buffer is rebuilt every 4 s, so the spike is a fraction of that;
