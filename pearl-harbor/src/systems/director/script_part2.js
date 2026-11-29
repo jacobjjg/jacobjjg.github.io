@@ -145,7 +145,7 @@ const row = chapter('row', [
   {
     id: 'br_az_close', dur: 11, sim: ['08:06:10', '08:06:21'],
     rig: orbit({ entity: 'arizona', offset: [0, 30, -30] }, [600, 660], [58, 64], [6, 9], 34, { handheld: 0.5 }),
-    say: [[4.5, 'Arizona\'s forward magazines have exploded.']],
+    say: [{ at: 4.5, text: 'Arizona\'s forward magazines have exploded.', dur: 3.0 }],
   },
   {
     id: 'br_az_high', dur: 12.5, sim: ['08:06:30', '08:07:40'], music: 'elegy',
@@ -403,7 +403,7 @@ const second = chapter('second', [
     sim: { keys: [[0, { impact: SHAW_BLAST, offset: -4 }], [4, { impact: SHAW_BLAST, offset: 0 }], [10, { impact: SHAW_BLAST, offset: 2.2 }], [13.5, { impact: SHAW_BLAST, offset: 5.7 }]], unit: 's', interp: 'linear' },
     rig: orbit({ entity: 'shaw', offset: [0, 20, 0] }, [760, 800], [20, 22], [3, 3.5], 30, { shake: 0.8 }),
     caption: { place: 'USS Shaw', time: 'auto:s', at: 0, dur: 4 },
-    say: [[0.4, '09:30.'], [7.5, 'Her forward magazines explode.']],
+    say: [[0.4, '09:30.'], { at: 7.5, text: 'Her forward magazines explode.', dur: 2.3 }],
   },
   {
     id: 'sw_end', dur: 10.5, sim: ['09:40:00', '09:50:00'], music: 'elegy',
@@ -494,7 +494,7 @@ const aftermath = chapter('aftermath', [
     map: { view: 'simultaneous_ops' },
     transitionIn: { dissolve: 1.2 },
     say: [
-      'Pearl Harbor is one blow among many. Within about sixteen hours Japan strikes Malaya, Thailand, Hong Kong, Guam, the Philippines, Wake and Midway.',
+      { text: 'Pearl Harbor is one blow among many. Within about sixteen hours Japan strikes Malaya, Thailand, Hong Kong, Guam, the Philippines, Wake and Midway.', dur: 10.4 },
       'The landing in Malaya began before the first bomb fell on Oahu.',
     ],
   },

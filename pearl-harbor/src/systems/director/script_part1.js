@@ -84,7 +84,7 @@ const road = chapter('road', [
     id: 'rd_embargo', dur: 23.5, sim: { at: '07:00' }, clock: false,
     map: { view: 'japan_expansion', layers: { territory: { all: true, strength: 0.8 } }, camera: [[0, 24, 124, 2.05, 0], [1, 8, 118, 1.75, 0]] },
     say: [
-      'President Roosevelt freezes Japanese assets. By August, no American oil is reaching Japan.',
+      { text: 'President Roosevelt freezes Japanese assets. By August, no American oil is reaching Japan.', dur: 6.3 },
       'Japan imports about nine-tenths of its oil. Its reserves will last two years at most.',
       'Its leaders see two choices: give up China, or seize the oilfields of the Netherlands East Indies, and fight whoever stands in the way.',
     ],
@@ -101,7 +101,7 @@ const road = chapter('road', [
     map: { view: 'pacific_overview', show: ['kido_butai_track'], camera: [[0, 35, 138, 1.15, 0], [0.45, 36, 160, 2.2, 0], [1, 32, 184, 2.5, 0]], layers: { territory: false } },
     transitionIn: { dissolve: 1.2 },
     say: [
-      'Admiral Isoroku Yamamoto, who commands Japan\'s Combined Fleet, opposes war with the United States.',
+      { text: 'Admiral Isoroku Yamamoto, who commands Japan\'s Combined Fleet, opposes war with the United States.', dur: 6.4 },
       'If it must come, he argues, the American fleet must be crippled on the first day.',
       'His plan: six aircraft carriers, a secret crossing of the North Pacific, and an attack from the air at dawn.',
     ],
@@ -129,7 +129,7 @@ const kido = chapter('kido', [
     transitionIn: { fade: 1.5 }, title: TITLE,
     say: [
       [3.6, 'The twenty-sixth of November, Tokyo time. The strike force, the Kido Butai, leaves Hitokappu Bay in the Kuril Islands.'],
-      'Six carriers, two battleships, three cruisers and nine destroyers, with tankers to fuel them.',
+      { text: 'Six carriers, two battleships, three cruisers and nine destroyers, with tankers to fuel them.', dur: 6.3 },
       'The force keeps radio silence, and crosses thirty-five hundred miles of empty ocean.',
       'In Washington the talks go on. The fleet can still be recalled.',
     ],
