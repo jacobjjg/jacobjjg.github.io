@@ -15,7 +15,9 @@
 //   --eval "js"        async function body run in the page before the camera is set and before rendering; args (app, ph, THREE); a returned value is printed as evalResult
 //   --after "js"       same, but run after the shot's frames were rendered with its camera (use it to read per-view stats); printed as afterResult
 //   --timeout SEC (default 300)   --quiet
-// Exit code 1 if the page reported errors.  Software rendering is slow: expect seconds per frame.
+// Exit code 1 if the page reported errors (a missed HEAD probe of an optional file is listed as a warning with its
+// URL and does not count).  A relative "out" in a --shots file resolves against that file's folder.
+// Software rendering is slow: expect seconds per frame.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,7 +77,15 @@ const consoleErrors = [];
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); else if (m.type() === 'warning' && !o.quiet) consoleErrors.push('[warn] ' + m.text()); });
 page.on('pageerror', (e) => consoleErrors.push('[pageerror] ' + (e.stack || e.message)));
 page.on('requestfailed', (r) => consoleErrors.push(`[requestfailed] ${r.url()} ${r.failure()?.errorText || ''}`));
-page.on('response', (r) => { if (r.status() >= 400 && r.request().method() !== 'HEAD') consoleErrors.push(`[http ${r.status()}] ${r.url()}`); });
+// A HEAD request that misses is an optional-file probe (a system not written yet, no narration manifest): it is
+// listed with its URL as a warning and does not fail the run.  Any other 4xx/5xx does.
+const probeMisses = [];
+let hardHttp = 0;
+page.on('response', (r) => {
+  if (r.status() < 400) return;
+  if (r.request().method() === 'HEAD') probeMisses.push(`[warn] [probe ${r.status()}] ${r.url().replace(/^https?:\/\/[^/]+/, '')} (optional file not present)`);
+  else { hardHttp++; consoleErrors.push(`[http ${r.status()}] ${r.url()}`); }
+});
 
 let failed = false;
 const report = { url, shots: [] };
@@ -102,7 +112,8 @@ try {
       if (s.after) r.afterResult = await (0, eval)(`(async (app, ph, THREE) => { ${s.after} })`)(app, ph, ph.THREE);
       return r;
     }, { s, cam, look });
-    const out = path.resolve(s.out || 'shot.png');
+    // A relative `out` in a --shots file is resolved against that file's folder, not the current directory.
+    const out = path.resolve(o.shots ? path.dirname(path.resolve(o.shots)) : '.', s.out || 'shot.png');
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await page.screenshot({ path: out, timeout });
     report.shots.push({ out, time: info.time, camera: info.camera, stats: info.stats, ...(info.evalResult !== undefined ? { evalResult: info.evalResult } : {}), ...(info.afterResult !== undefined ? { afterResult: info.afterResult } : {}) });
@@ -113,7 +124,9 @@ try {
   report.fatal = String(e && e.stack || e);
   try { report.errors = await page.evaluate(() => window.__ph ? window.__ph.errors.slice() : []); } catch (_) { /* ignore */ }
 }
-report.console = [...new Set(consoleErrors)].slice(0, 60);
+const isResource404 = (l) => /^Failed to load resource/.test(l);
+const lines = (probeMisses.length && !hardHttp) ? consoleErrors.filter((l) => !isResource404(l)) : consoleErrors;
+report.console = [...new Set([...lines, ...probeMisses])].slice(0, 60);
 await browser.close();
 server.close();
 console.log(JSON.stringify(report, null, 1));

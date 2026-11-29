@@ -45,6 +45,12 @@ directory, `data/` files you own, and `dev/scenes/<yours>*.js`. Never run git co
   `object.rotation.y = -headingDeg * DEG` points a model along a heading; `quatFromForward(dir, bank)` (math.js) for flight attitude.
 - Terrain rasters cover `RECT_ISLAND` (x −40960..40960, z −45568..19968) and `RECT_HARBOR` (x −8192..8192, z −5120..11264).
   `app.height.at(x, z)` (metres, negative under water), `app.height.isWater(x, z)`, `.depth`, `.normal`, `.raster(name)`, `.texture(name)`.
+- **`app.height` is the 1941 field**: the present-day rasters plus `assets/geo/harbor1941.json` (water and land polygons from the
+  research: wartime and post-war piers removed, quay lines and dry-dock basins restored), burned in by `HeightField.applyCorrections()`
+  right after load, in the browser and in node (`createNodeApp({ corrections: false })` gives the present-day field for QA).
+  `app.height.corrections` holds the parsed file. Data baked against the field must be re-baked in this order when the polygons or
+  the research change: `tools/h41-build.mjs` → `tools/ins-check.mjs --write` → `tools/shp-build.mjs` (then the people and map bakers).
+  Commit `harbor1941.json`, `data/installations.json` and `data/ships.json` together.
 - Sea level is y = 0. Sea surface waves are small in the harbor; ships float at y = 0.
 
 ### Floating origin
@@ -99,7 +105,7 @@ export default {
 };
 ```
 Init order = manifest order. Update order = `order` (director 0, controls 5, battle 10, ships 12, sky 20, clouds 22, terrain 30,
-ocean 32, installations 34, aircraft 40, people 44, radar 46, weapons 48, fx 50, map 60, audio 70, hud 80, post 90). Systems with
+ocean 32, installations 34, vegetation 36, aircraft 40, people 44, radar 46, weapons 48, fx 50, map 60, audio 70, hud 80, post 90). Systems with
 order < 10 own time and camera; core then updates `time.dSim/jumped`, the floating origin and the sun/moon ephemeris before the rest run.
 A system must tolerate other systems being absent (`app.getSystem('x')` may be null, `app.plan` may be null) — dev sandboxes load subsets.
 
@@ -141,6 +147,12 @@ Whole-frame budget at `high`: ≤ 450 draw calls, ≤ 3 M triangles, ≤ 80 k pa
   0.2–0.4, foliage 0.05–0.15, concrete 0.4–0.5, sea foam 0.8). Emissive fire/flash values may exceed 1 (bloom picks them up).
 - Shadows: one sun shadow map fitted around the camera's focus by the sky system. Set `castShadow` on ships, aircraft, buildings;
   `receiveShadow` on terrain, decks, ground structures. Particles neither cast nor receive.
+- **Clouds** (`src/systems/sky/clouds.js`, system id `clouds`) are a ray-marched volume composited into the scene with their own
+  depth. Their shadow on the world is exposed to custom shaders as the GLSL function `phCloudShadow(vFogViewPos)` (needs
+  `app.makeUniforms()`, `FRAG_PARS` and `fog: true`); built-in materials receive it through the lighting chunk. See the sky README
+  for `clouds.weatherAt(x, z, t)` and the layer queries cameras use to stay out of cloud.
+- **Dry docks**: `ocean.setDryRects([...])` shuts the sea out of a rectangle and `ocean.dryLevelAt(x, z, t)` returns the water level
+  inside one (null outside) - effects and weapons must ask before drawing a splash (Dry Dock 1 is dry until about 09:20).
 
 ## 6. Entities  (`app.registry`, see `src/core/util.js`)
 
@@ -174,7 +186,7 @@ Flight   = { id, kind:'aircraft', side, type:'a6m'|'b5n'|'d3a'|'e13a'|'p40'|'p36
              fate: { t, kind:'recovered'|'shot_down'|'crashed'|'landed'|'ditched', pos:[x,y,z] } }
 Ordnance = { id, kind:'torpedo'|'bomb800'|'bomb250'|'bomb60'|'depth_charge'|'shell', by, t0 /*release*/, tw /*water entry, torpedoes*/, t1 /*impact*/,
              p0:[x,y,z], v0:[x,y,z], p1:[x,y,z], targetId, result:'hit'|'near_miss'|'miss'|'dud', getPosition(t,out), getQuaternion(t,out) }
-Impact   = { id, t, kind:'torpedo_hit'|'bomb_hit'|'bomb_water'|'bomb_ground'|'magazine_explosion'|'aircraft_crash'|'depth_charge'|'shell_splash',
+Impact   = { id, t, kind:'torpedo_hit'|'bomb_hit'|'bomb_water'|'bomb_ground'|'magazine_explosion'|'aircraft_crash'|'depth_charge'|'shell_splash'|'ramming',
              pos:[x,y,z], targetId, surface:'ship'|'water'|'ground'|'building', size /* 1 = 250 kg bomb; 800 kg ≈ 2; torpedo ≈ 2.5; magazine ≈ 40 */, ordnanceId, note }
 Fire     = { id, t0, t1, attach: entityId|null, local:[x,y,z] /* model space if attached */, pos:[x,y,z] /* global if not */, kind:'ship'|'oil'|'aircraft'|'building'|'fuel',
              radius /* m */, intensity: [[t, 0..1], ...] /* keyframes */, smoke: 0..1 /* blackness */, plume /* typical rise height m */ }
@@ -183,6 +195,17 @@ AASite   = { id, attach: entityId|null, local|pos, caliber:'5in'|'3in'|'1.1in'|'
 ```
 Consumers: aircraft (draws flights + parked), weapons (ordnance in flight, torpedo runs, tracers, flak, splashes, wakes),
 fx (explosions for impacts, fires and smoke), ships (hit shudder), people, audio, hud/minimap, director.
+
+Added by the integration round (all additive; see `src/systems/battle/README.md` for the full shapes):
+- Impact kind `'ramming'` (a hull collision: `hit_monaghan_1`, 08:43:05) - no explosion and no aircraft; consumers must treat an
+  unknown kind as "draw nothing" rather than as an explosion. Impacts may carry `style: 'arizona' | 'shaw' | 'secondary'`.
+- Flight `type` includes `'b17e'` (the eight arriving B-17Es) besides `'b17d'`; four second-wave flights have `role: 'abort'`
+  (`wave` null, `info.wave` 2) and never leave the deck. Flights may carry `events` (e.g. `{ t, type: 'flare' }`).
+- `plan.claimParked(id, by, t)` is the one mechanism by which a wave destroys a parked aircraft; the ground builder alone sets fates.
+- `plan.losses` (every lost aircraft: cause, time, site, attacker or nearest guns), `plan.aaTimeline`, `plan.hitsReport`,
+  `plan.usair.meetings`, `plan.wave1.encounters`, and `plan.aaAim(site, t)` - a stateless query for the aircraft an AA site is
+  tracking (depends only on `floor(t)`), meant for aiming flak and tracers at real aircraft.
+- Validation: `tools/plan-check.mjs` (0 errors required), `tools/plan-report.mjs` (totals against the research).
 
 ## 8. Director ↔ HUD ↔ audio
 
