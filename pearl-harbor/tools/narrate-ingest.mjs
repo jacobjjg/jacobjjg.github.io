@@ -7,7 +7,7 @@
 //                                 the line, flow, session and generation are read from the url and from the pending
 //                                 entry `narrate-plan.mjs --started` wrote - the form used in the full run
 //   node tools/narrate-ingest.mjs --audition OUT.mp3 <audio file | --url URL> --text "the script text" [--spoken "the text sent"]
-//                                 [--flow F --generation G] [--slot S --fit] [--dry]
+//                                 [--flow F --generation G] [--voice-id V --voice-name "..."] [--slot S --fit] [--dry]
 //                                 a sample: not a line, not in the manifest; noted in state.json "auditions" (the spend
 //                                 is on record) unless --dry
 //
@@ -31,10 +31,12 @@ import path from 'node:path';
 import { ROOT, DIR, SCRATCH, P, flag, val, positional, round, die, run, probeSeconds, probeStream, fileSha, readJSON,
   loadVoice, loadLines, loadState, saveState, loadManifest, saveManifest, linkLine, spokenWords, writtenWords, textHash } from './narrate-lib.mjs';
 
-const VALUE_KEYS = ['url', 'flow', 'generation', 'session', 'node', 'audition', 'text', 'spoken', 'slot'];
+const VALUE_KEYS = ['url', 'flow', 'generation', 'session', 'node', 'audition', 'text', 'spoken', 'slot', 'voice-id', 'voice-name'];
 const pos = positional(VALUE_KEYS);
 const audition = val('audition');
 const voice = loadVoice(), A = voice.audio;
+// an audition may try another voice than the one in voice.json: --voice-id / --voice-name label the record (lines always use voice.json)
+const who = audition ? { id: val('voice-id') || voice.voiceId, name: val('voice-name') || (val('voice-id') ? null : voice.voiceName) } : { id: voice.voiceId, name: voice.voiceName };
 let lineId = audition ? null : pos.shift();
 let source = pos.shift() || null;
 if (!audition && !lineId && !val('url')) die('usage: narrate-ingest.mjs <lineId> <file | --url URL> --flow F --generation G   (see the header of this file)');
@@ -172,7 +174,7 @@ if (inTP + gain <= A.truePeak) {
   chain = [...pre, `${ln}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`];
 } else {
   norm = 'limited';         // the peaks would pass the ceiling: the same gain, then a fast limiter just under it; the gain is trimmed until the loudness is on target
-  const lim = `alimiter=level_in=1:level_out=1:limit=${(10 ** ((A.truePeak - 0.4) / 20)).toFixed(4)}:attack=2:release=40:level=0`;
+  const lim = `alimiter=level_in=1:level_out=1:limit=${(10 ** ((A.truePeak - 0.7) / 20)).toFixed(4)}:attack=2:release=40:level=0`;
   for (let it = 0; it < 3; it++) {
     chain = [...pre, `volume=${gain.toFixed(2)}dB`, lim];
     const err = A.lufs - parseFloat(measure(chain).input_i);
@@ -202,7 +204,7 @@ const words = await spokenWords(text), written = writtenWords(text);
 fs.copyFileSync(tmp, file); fs.unlinkSync(tmp); fs.unlinkSync(wav);
 
 const take = {
-  textHash: textHash(text), spoken: line ? line.spoken : (val('spoken') || text), voiceId: voice.voiceId, model: voice.model, settings: voice.settings || null,
+  textHash: textHash(text), spoken: line ? line.spoken : (val('spoken') || text), voiceId: who.id, model: voice.model, settings: voice.settings || null,
   flowId: ids.flow || null, nodeId: ids.node || null, sessionId: ids.session || null, generationId: ids.generation || null,
   file: path.basename(file), seconds, speech, natural: round(natural, 3), lufs: round(lufs, 1), peak: round(peak, 1), norm,
   pauseCut: round(pauseCut, 2), tempo: round(tempo, 4), maxPause: round(maxPause, 2),
@@ -214,13 +216,13 @@ const take = {
 // ---- 6. the ledger ------------------------------------------------------------------------------------------------------------
 if (audition) {
   const pauseSum = pauses.reduce((a, [p, q]) => a + (q - p), 0) * 0.01;
-  const rec = { ...take, text, written, writtenWordsPerSecond: round(written / ((s1 - s0) / SR), 2), pauses: pauses.map(([a, b]) => round((b - a) * 0.01, 2)).filter((p) => p >= 0.12),
+  const rec = { ...take, voiceName: who.name, text, written, writtenWordsPerSecond: round(written / ((s1 - s0) / SR), 2), pauses: pauses.map(([a, b]) => round((b - a) * 0.01, 2)).filter((p) => p >= 0.12),
     wordsPerSecondWithoutPauses: round(words / ((s1 - s0) / SR - pauseSum), 2), chars: (val('spoken') || text).length, slot, file: path.resolve(file) };
   fs.writeFileSync(file.replace(/\.mp3$/, '.json'), JSON.stringify(rec, null, 1) + '\n');
   if (!flag('dry')) {
     const s = loadState();
     if (rec.generationId) s.auditions = s.auditions.filter((a) => a.generationId !== rec.generationId);      // the same sample processed again is still one spend
-    s.auditions.push({ textHash: rec.textHash, text, spoken: rec.spoken, chars: rec.chars, voiceId: voice.voiceId, model: voice.model, flowId: rec.flowId, nodeId: rec.nodeId, sessionId: rec.sessionId, generationId: rec.generationId, seconds, speech, wordsPerSecond: rec.wordsPerSecond, at: rec.at });
+    s.auditions.push({ textHash: rec.textHash, text, spoken: rec.spoken, chars: rec.chars, voiceId: who.id, voiceName: who.name, file: path.basename(file), model: voice.model, flowId: rec.flowId, nodeId: rec.nodeId, sessionId: rec.sessionId, generationId: rec.generationId, seconds, speech, wordsPerSecond: rec.wordsPerSecond, at: rec.at });
     saveState(s);
   }
   console.log(JSON.stringify(rec, null, 1));

@@ -142,6 +142,8 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   wake along the triangle edges, softened only by interpolation.
 - Torpedo tracks are straight segments between eleven samples of the ordnance path, masked on land but not clipped by
   ships (the track of a miss runs on to `p1`).
+- A pre-warmed tracer chunk is culled around the camera position of the frames in which it was generated (up to a
+  second before it is shown); a gun exactly at the 7 km tracer range may differ from the same frame reached by a seek.
 - AA guns pick the nearest target only; fire is not distributed, guns have no arcs or masking, and nothing they fire
   ever hits (losses come from the plan; the plan's shoot-down times are not synchronised with a burst).
 - The aircraft-gun muzzle positions are generic (two lanes 1.9 m from the centreline) for every type.

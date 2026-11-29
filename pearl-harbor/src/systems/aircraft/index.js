@@ -218,11 +218,24 @@ const system = {
       const o = this._o || (this._o = { type: '', position: _p, quaternion: _q, variant: null, load: null, gear: 0, prop: 1, wreck: 0, flaps: 0, brake: 0, canopy: 0, hook: 0, crew: undefined, beach: false });
       // ---- flights -----------------------------------------------------------------------------------
       const act = plan.activeFlights ? plan.activeFlights(t) : plan.flights;
+      // camera basis for an early frustum test: an aircraft far away and out of view needs neither its attitude nor its
+      // state (the most expensive getters of formation members); nearer than 4 km everything is processed, because a
+      // low aircraft just outside the frame can still throw its shadow into it
+      const cq = app.camera.quaternion, qx = cq.x, qy = cq.y, qz = cq.z, qw = cq.w;
+      const rx = 1 - 2 * (qy * qy + qz * qz), ry = 2 * (qx * qy + qz * qw), rz = 2 * (qx * qz - qy * qw);
+      const ux = 2 * (qx * qy - qz * qw), uy = 1 - 2 * (qx * qx + qz * qz), uz = 2 * (qy * qz + qx * qw);
+      const bx = 2 * (qx * qz + qy * qw), by = 2 * (qy * qz - qx * qw), bz = 1 - 2 * (qx * qx + qy * qy);
+      const tanY = Math.tan((app.camera.fov * Math.PI) / 360) / (app.camera.zoom || 1), tanX = tanY * app.camera.aspect;
+      const secX = Math.hypot(1, tanX), secY = Math.hypot(1, tanY), KEEP2 = 4000 * 4000;
       for (let i = 0; i < act.length; i++) {
         const f = act[i], rec = this._recs.get(f);
         if (!rec || t < f.t0 || t > f.t1) continue;
         f.getPosition(t, _p);
         const dx = _p.x - cam.x, dy = _p.y - cam.y, dz = _p.z - cam.z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > KEEP2) {
+          const R = AIRCRAFT_TYPES[rec.type].span, depth = -(dx * bx + dy * by + dz * bz);
+          if (depth < -R || Math.abs(dx * rx + dy * ry + dz * rz) > depth * tanX + R * secX || Math.abs(dx * ux + dy * uy + dz * uz) > depth * tanY + R * secY) continue;
+        }
         const hd = AIRCRAFT_TYPES[rec.type].span * heroK;
         if (d2 < hd * hd) { near.push({ rec, d2, parked: null }); continue; }
         this._addFlight(app, rec, t, d2, o, true);

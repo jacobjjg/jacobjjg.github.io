@@ -91,12 +91,33 @@ sunrise (`env.dayFactor < exhaustDay`) a small flame at each exhaust of a runnin
 `exhaustDay 0.6`, `idleProp 0.28`, `blobAgl 240 m`, `blobRange 7500 m`, `blobWater 0.5`, `smooth 0.12 s`,
 `dropTankLead 40 s`.
 
-### Performance (measured, headless software GL, `dev/scenes/acw_perf.js`)
-400 flights + 400 parked: **1.14 ms** per update (system + renderer; budget 2.5 ms) with the fixture's cheap
-analytic getters; the real flight kit costs about 1.2 microseconds per aircraft for position + quaternion + state
-(`tools/plan-check.mjs`), i.e. about 0.5 ms more for 400 flights. Draw calls: one per (type, LOD) bucket in view +
-1 hero glazing per type + 1 propeller discs + 1 specks + 1 glints; the renderer merges LODs to stay within its
-`maxDrawCalls` (40). In that scene: 4-9 buckets.
+### Performance (measured, headless software GL on a shared machine)
+Real plan (409 flights, 316 parked), `--q high`, 960 x 540, systems `battle,ships,sky,terrain,aircraft`, 60 updates
+timed after 8 warm-up updates (average / minimum; the machine ran at a load of about 11 on 4 cores, so the minimum is
+the uncontended figure and the average includes pre-emption):
+
+| sim time, camera | update ms avg / min | flights / parked processed | draw calls (+ shadow casters) |
+|---|---|---|---|
+| 07:57 harbor wide (1,900 m up) | 1.88 / 0.6 | 396 / 316 | 2 (+0): 329 specks, 29 blobs |
+| 07:57 low over the loch | 2.62 / 0.7 | 396 / 316 | 6 (+0): 27 far, 219 specks, 140 blobs |
+| 08:10 harbor wide | 1.66 / 0.5 | 393 / 316 | 2 |
+| 09:05 harbor wide / low | 0.81 / 0.4, 1.02 / 0.5 | 391 / 316 | 2, 3 |
+| 05:55 decks full, 700 m / 160 m from Akagi | 0.31 / 0.1, 0.38 / 0.1 | 199 / 0 | 4, 5 (+2) |
+| 06:15 (first wave airborne, forming up) | 0.25 / 0.1 | 202 / 0 | 0 in view |
+| 07:50 low over Wheeler's line | 3.26 / 0.6 | 397 / 316 | 4 (+1) |
+
+(measured before the early frustum test for far flights was added, which removes the attitude / state getters of
+out-of-view aircraft). Of the update, the renderer's own `end()` is 0.03-0.25 ms; most of the rest is the plan's getters
+(position 0.1-0.3 ms, attitude 0.15-0.55 ms, state 0.05-0.3 ms for all active flights, formation members being the
+dearest). Draw calls: one per (type, LOD) bucket in view + 1 hero glazing per type + 1 propeller discs + 1 specks
+(the renderer merges LODs to stay within `maxDrawCalls` 40) + 1 glints + 1 blob shadows; the shadow pass adds one per
+hero / mid bucket of a type with an aircraft near the ground. All of a plan's types are built at bind time (about
+0.3 s once) so that a type's first appearance does not cost a 20-60 ms hitch.
+Synthetic stress (`dev/scenes/acw_perf.js`, 400 flights + 400 parked): 1.14 ms per update in the previous pass.
+
+Draw order of the transparent parts: blob shadows -90 (after the ocean at -100), hero glazing -5, specks 1 (they write
+depth, so the cloud composite and smoke sort against them like against geometry), propeller discs 955 and glints 956
+(after smoke at 900 and the cloud composite at 860 / 950, which writes its own depth).
 
 ## AircraftRenderer (`renderer.js`)
 
@@ -188,6 +209,10 @@ Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc
 - The exhaust-flame positions come from one anchor per engine bank (mirrored); multi-engine types without exhaust
   anchors (B-17, PBY) use a point under each engine. The flames were only checked with the daylight override
   (`tuning.exhaustDay = 5`), not in a real pre-dawn launch (the demo plan launches at 07:50).
+- A propeller disc in front of smoke that lies between it and the camera is drawn over the smoke (discs are drawn
+  after the smoke so that they are right against cloud); the disc is faint, the error small.
+- Flights farther than 4 km that are outside the view frustum are skipped before their attitude and state are
+  evaluated: their blob shadow is not drawn even if it would fall inside the frame.
 - Hero ordering sorts only the candidates inside the hero distance; mid / far capacity overflows fall back to the next
   LOD or a speck in plan order.
 - A `landed` aircraft stays for the rest of the day; a `recovered` carrier aircraft disappears at `t1` (struck below).

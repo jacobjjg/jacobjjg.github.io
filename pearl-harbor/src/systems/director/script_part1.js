@@ -279,7 +279,7 @@ const launch = chapter('launch', [
   },
   {
     id: 'ln_formup', dur: 9, sim: { from: '06:19:40' },
-    rig: chase(FUCHIDA, [70, 48], [14, 9], [-22, 14], { lookAhead: 120, lag: 0.9, bank: 0.3, fov: 40 }),
+    rig: chase(FUCHIDA, [46, 32], [5, 3], [-12, 9], { lookAhead: 40, lookUp: -13, lag: 0.9, bank: 0.3, fov: 40 }),
     caption: { place: 'First wave', time: 'auto' }, labels: [FUCHIDA],
     say: 'Commander Mitsuo Fuchida leads them. At 06:20, formed up behind him, they turn south for Oahu.',
   },
@@ -311,21 +311,21 @@ const RADAR_ALL = { radar: { rings: true, lobe: true, plots: true, bearing: true
 const opana = chapter('opana', [
   {
     id: 'op_site', dur: 11.5, sim: { from: '06:58:00' }, music: 'tension',
-    rig: orbit({ entity: 'opana_radar', world: [0, 4, 0] }, [170, 95], [205, 172], [9, 6], 34),
+    rig: orbit({ entity: 'opana_radar', world: [0, 2, 0] }, [120, 62], [205, 178], [9, 6], 34),
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Opana, north shore of Oahu', time: 'auto', at: 3.6 }, labels: ['opana_radar'],
     say: [[3.6, 'Near the northern tip of Oahu the Army has a mobile radar set, on a hill called Opana.']],
   },
   {
     id: 'op_operators', dur: 8.5, sim: { from: '07:00:20' },
-    rig: vig('opana_radar_detection', [34, 24], [140, 164], [10, 8], 32),
+    rig: orbit({ entity: 'opana_radar', world: [0, 0, 0] }, [58, 44], [216, 236], [8, 6], 32),
     caption: { place: 'SCR-270 radar, Opana', time: 'auto' },
     say: 'Its watch ends at seven. Privates Joseph Lockard and George Elliott keep the set running, for practice.',
   },
   {
     id: 'op_echo', dur: 10.8, sim: ['07:01:52', '07:02:28'],
     rig: orbit({ entity: 'opana_radar', world: [0, 9, 0] }, [46, 38], [196, 214], [-6, -2], 40),
-    overlay: { scope: { visible: true, board: false, anchor: 'br', x: 0.03, y: 0.2, size: 0.46 } },
+    overlay: { scope: { visible: true, board: false, anchor: 'tr', x: 0.03, y: 0.15, size: 0.42 } },
     caption: { place: 'Opana', time: 'auto:s' },
     say: [[1.0, '07:02. An echo larger than either man has ever seen: 132 miles out, three degrees east of north.']],
   },
@@ -357,7 +357,7 @@ const opana = chapter('opana', [
   {
     id: 'op_plot', dur: 8, sim: ['07:15:00', '07:31:00'],
     rig: orbit({ entity: 'opana_radar', world: [0, 5, 0] }, [80, 64], [160, 185], [7, 9], 34),
-    overlay: { scope: { visible: true, board: true, anchor: 'br', x: 0.03, y: 0.2, size: 0.36 } },
+    overlay: { scope: { visible: true, board: true, anchor: 'tr', x: 0.03, y: 0.15, size: 0.34 } },
     caption: { place: 'Opana', time: 'auto' },
     say: [[1.5, 'The operators go on plotting. Ninety-two miles. Sixty-two. Forty-seven.']],
   },
@@ -383,7 +383,7 @@ const opana = chapter('opana', [
 const tora = chapter('tora', [
   {
     id: 'tr_landfall', dur: 11.2, sim: { from: '07:39:42' }, music: 'tension',
-    rig: chase(FUCHIDA, [60, 44], [11, 8], [16, -10], { lookAhead: 400, lag: 0.9, bank: 0.3, fov: 42 }),
+    rig: chase(FUCHIDA, [52, 38], [4, 2.5], [14, -9], { lookAhead: 60, lookUp: -15, lag: 0.9, bank: 0.3, fov: 42 }),
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Off Kahuku Point', time: 'auto', at: 3.6 },
     say: [[3.6, '07:40. The first wave makes its landfall off Kahuku Point, the northern tip of Oahu.']],
@@ -396,7 +396,7 @@ const tora = chapter('tora', [
   },
   {
     id: 'tr_dive_lead', dur: 10.3, sim: { from: '07:41:20' },
-    rig: chase(TAKAHASHI, [40, 30], [7, 5], [-12, 9], { lookAhead: 80, lag: 0.8, bank: 0.35, fov: 42 }),
+    rig: chase(TAKAHASHI, [40, 30], [4, 2.5], [-12, 9], { lookAhead: 60, lookUp: -15, lag: 0.8, bank: 0.35, fov: 42 }),
     caption: { place: 'Dive bombers, carrier Shokaku', time: 'auto' }, labels: [TAKAHASHI],
     say: 'The dive-bomber leader reads two flares as the other signal, surprise lost, and takes his aircraft in ahead of the torpedo planes.',
   },
@@ -414,14 +414,14 @@ const tora = chapter('tora', [
   },
   {
     id: 'tr_toto', dur: 7.8, sim: { from: '07:48:57' },
-    rig: chase(MURATA, [36, 26], [6, 4], [10, -8], { lookAhead: 120, lag: 0.8, bank: 0.35, fov: 44 }),
+    rig: chase(MURATA, [36, 26], [4, 2.5], [10, -8], { lookAhead: 60, lookUp: -15, lag: 0.8, bank: 0.35, fov: 44 }),
     caption: { place: 'Torpedo bombers, carrier Akagi', time: 'auto' }, labels: [MURATA],
     say: [[0.8, '07:49. Fuchida\'s radioman taps out "To, to, to": the order to attack.']],
   },
   {
     id: 'tr_tora', dur: 10.8, sim: { from: '07:52:55' },
-    rig: { type: 'mount', entity: FUCHIDA, pos: [0.1, 1.25, -1.2], lookAt: 'ford_island_nas', level: 0.5, fov: [56, 44], handheld: 0.5 },
-    caption: { place: 'Aboard the lead aircraft', time: 'auto:s' },
+    rig: chase(MURATA, [44, 30], [4, 2.5], [-14, 10], { lookAhead: 70, lookUp: -16, lag: 0.8, bank: 0.35, fov: 46 }),
+    caption: { place: 'Torpedo bombers, south of Oahu', time: 'auto:s' },
     say: [[0.8, '07:53. The harbor is in sight, and nothing is stirring. Fuchida sends the code for surprise achieved: "Tora, tora, tora."']],
   },
   {
@@ -438,7 +438,7 @@ const tora = chapter('tora', [
   },
   {
     id: 'tr_wheeler_dive', dur: 10, sim: { from: '07:50:52' },
-    rig: chase('w1_zuikaku_dive_01', [34, 26], [7, 5], [9, -6], { lookAhead: 60, lag: 0.5, bank: 0.5, frame: 'body', fov: 46 }),
+    rig: chase('w1_zuikaku_dive_01', [34, 26], [2.5, 1.5], [9, -6], { lookAhead: 70, lookUp: -16, lag: 0.5, bank: 0.5, frame: 'body', fov: 46 }),
     caption: { place: 'Over Wheeler Field', time: 'auto:s' },
     say: [[1.0, 'At about 07:51, dive bombers fall on Wheeler Field, in the middle of the island.']],
   },

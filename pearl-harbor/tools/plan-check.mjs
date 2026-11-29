@@ -10,7 +10,6 @@
 //   ... --flight ID             per-second trace of one flight      --dump FILE    JSON of sampled paths for tools/btl-plot.py
 //   ... --pre FILE.mjs          run `export default async (app) => {}` before building instead of the default pre-step
 //                               (tools/w2-pre.mjs: the ships fleet and the installations' places, as in the browser);  --bare  no pre-step
-//   ... --codes a,b             list only problems with these codes         --errors   list errors only
 // Exit code 1 when the plan has errors.
 import fs from 'node:fs';
 import path from 'node:path';

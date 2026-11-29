@@ -19,7 +19,45 @@
    "seconds": 17.032,
    "speech": 16.84,
    "wordsPerSecond": 2.32,
-   "at": "2026-11-29T01:42:44.420Z"
+   "at": "2026-11-29T01:42:44.420Z",
+   "voiceName": "Christian - Warm Documentary Narrator",
+   "file": "audition.mp3"
+  },
+  {
+   "textHash": "ef35cbaec6aa",
+   "text": "Sunday, the seventh of December, 1941. North of Oahu, six carriers of the Kido Butai turn into the wind. 06:20. Commander Mitsuo Fuchida leads 183 aircraft south, toward Kaneohe, Ewa and Pearl Harbor.",
+   "spoken": "Sunday, the seventh of December, 1941. North of Oahu, six carriers of the /ˈkiːdoʊ/ /ˈbuːtaɪ/ turn into the wind. Oh-six twenty. Commander Mitsuo Fuchida leads 183 aircraft south, toward /ˌkɑːneɪˈoʊheɪ/, /ˈɛvə/ and Pearl Harbor.",
+   "chars": 228,
+   "voiceId": "HIGUfNOdjuWQwwapnTRW",
+   "voiceName": "Chuck Miller - Deep, Raspy, American",
+   "file": "audition_deep_A.mp3",
+   "model": "eleven_v4",
+   "flowId": "bwDvLnh1SyWb1OfoAduN",
+   "nodeId": "sU644MrZOGhM4PRZWqvQ",
+   "sessionId": "VcKYyyFYln3nC4EFJhGF",
+   "generationId": "rBbdRPlcvemltSztcDZ4",
+   "seconds": 17.685,
+   "speech": 17.49,
+   "wordsPerSecond": 2.24,
+   "at": "2026-11-29T02:00:22.122Z"
+  },
+  {
+   "textHash": "ef35cbaec6aa",
+   "text": "Sunday, the seventh of December, 1941. North of Oahu, six carriers of the Kido Butai turn into the wind. 06:20. Commander Mitsuo Fuchida leads 183 aircraft south, toward Kaneohe, Ewa and Pearl Harbor.",
+   "spoken": "Sunday, the seventh of December, 1941. North of Oahu, six carriers of the /ˈkiːdoʊ/ /ˈbuːtaɪ/ turn into the wind. Oh-six twenty. Commander Mitsuo Fuchida leads 183 aircraft south, toward /ˌkɑːneɪˈoʊheɪ/, /ˈɛvə/ and Pearl Harbor.",
+   "chars": 228,
+   "voiceId": "9hIc6Q4DjdpE5CcN4R6z",
+   "voiceName": "Fortune-Deep Raspy Narration Storyteller",
+   "file": "audition_deep_B.mp3",
+   "model": "eleven_v4",
+   "flowId": "bwDvLnh1SyWb1OfoAduN",
+   "nodeId": "HTFXGe98RHusOaoiFkvL",
+   "sessionId": "RY3hIf7yKeR1lj2yxKq9",
+   "generationId": "tGubl5FrTaGrPlisYD81",
+   "seconds": 18.965,
+   "speech": 18.77,
+   "wordsPerSecond": 2.08,
+   "at": "2026-11-29T02:00:26.690Z"
   }
  ]
 }

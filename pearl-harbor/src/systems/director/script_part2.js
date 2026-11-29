@@ -18,7 +18,7 @@ const SHAW_BLAST = { target: 'shaw', kind: 'magazine_explosion' };
 const row = chapter('row', [
   {
     id: 'br_first_bomb', dur: 13, sim: { from: '07:54:49' }, music: 'attack',
-    rig: { type: 'tripod', pos: { entity: 'avocet', offset: [0, 15, 0] }, target: TAKAHASHI, lag: 0.4, maxRate: 30, lens: [70, 45], handheld: 0.8 },
+    rig: { type: 'tripod', pos: { entity: 'avocet', offset: [0, 15, 0] }, target: TAKAHASHI, lag: 0.4, maxRate: 30, lens: [300, 120], compose: [0, 0.25], handheld: 0.8 },
     transitionIn: { fade: 1.2 }, title: { chapter: true, at: 0.3, dur: 3.0 },
     caption: { place: 'Ford Island', time: 'auto:s', at: 3.3 },
     say: [[3.4, '07:55. A dive bomber puts the first bomb on the seaplane ramp at the southern end of Ford Island.']],
@@ -31,7 +31,7 @@ const row = chapter('row', [
   },
   {
     id: 'br_west_torp', dur: 9.5, sim: { from: '07:55:43' },
-    rig: chase('w1_soryu_torp_02', [30, 24], [6, 3.5], [8, -6], { lookAhead: 60, lag: 0.7, bank: 0.35, fov: 46 }),
+    rig: chase('w1_soryu_torp_02', [30, 24], [4, 2.5], [8, -6], { lookAhead: 60, lookUp: -15, lag: 0.7, bank: 0.35, fov: 46 }),
     caption: { place: 'North-west of Ford Island', time: 'auto:s' },
     say: 'From the west, torpedo planes sweep in over the berths where the aircraft carriers usually lie.',
   },
@@ -49,7 +49,7 @@ const row = chapter('row', [
   },
   {
     id: 'br_cockpit', dur: 7, sim: 'continue',
-    rig: { type: 'mount', entity: MURATA, pos: [0, 1.15, -2.3], look: [0, -0.08, -1], yaw: [-6, 4], fov: 58, handheld: 0.5 },
+    rig: { type: 'mount', entity: MURATA, pos: [0, 1.15, -2.3], look: [0, -0.12, -1], yaw: [-6, 4], level: 0.85, fov: 58, handheld: 0.5 },
     labels: ['west_virginia', 'oklahoma'],
   },
   {
@@ -89,7 +89,7 @@ const row = chapter('row', [
   },
   {
     id: 'br_kaga_shot', dur: 13.5, sim: { from: '08:01:51' },
-    rig: chase('w1_kaga_torp_05', [34, 28], [7, 5], [-9, 7], { lookAhead: 50, lag: 0.7, bank: 0.35, fov: 44 }),
+    rig: chase('w1_kaga_torp_05', [34, 28], [4, 2.5], [-9, 7], { lookAhead: 60, lookUp: -15, lag: 0.7, bank: 0.35, fov: 44 }),
     caption: { place: 'Southeast Loch', time: 'auto:s' },
     say: [
       'The gunners are awake now. Of Kaga\'s twelve torpedo planes, last in line, five are shot down.',
@@ -232,7 +232,7 @@ const airfields = chapter('airfields', [
   },
   {
     id: 'af_b17', dur: 14, sim: { from: '08:16:02' },
-    rig: chase('us_b17_allen', [70, 52], [12, 7], [-24, 16], { lookAhead: 80, lag: 0.9, bank: 0.3, fov: 42 }),
+    rig: chase('us_b17_allen', [70, 52], [6, 4], [-24, 16], { lookAhead: 90, lookUp: -26, lag: 0.9, bank: 0.3, fov: 42 }),
     caption: { place: 'B-17 Flying Fortress, on approach to Hickam', time: 'auto:s' }, labels: ['us_b17_allen'],
     say: [
       'Into this fly twelve B-17 bombers from California, unarmed and low on fuel.',
@@ -241,7 +241,7 @@ const airfields = chapter('airfields', [
   },
   {
     id: 'af_sbd', dur: 14.5, sim: { from: '08:29:26' },
-    rig: chase('us_sbd_6s4_dickinson', [34, 26], [7, 5], [10, -8], { lookAhead: 50, lag: 0.7, bank: 0.35, fov: 44 }),
+    rig: chase('us_sbd_6s4_dickinson', [34, 26], [4, 2.5], [10, -8], { lookAhead: 60, lookUp: -15, lag: 0.7, bank: 0.35, fov: 44 }),
     caption: { place: 'SBD Dauntless, USS Enterprise', time: 'auto:s' }, labels: ['us_sbd_6s4_dickinson'],
     say: [
       'From the west come eighteen scout bombers of the carrier Enterprise, flying ahead of her to land at Ford Island.',
@@ -296,13 +296,13 @@ const back = chapter('back', [
   },
   {
     id: 'fb_dogfight', dur: 9, sim: { from: '08:45:00' },
-    rig: chase('us_p40_welch', [26, 20], [5, 3.5], [-7, 6], { lookAhead: 80, lag: 0.6, bank: 0.5, fov: 46 }),
+    rig: chase('us_p40_welch', [26, 20], [3, 2], [-7, 6], { lookAhead: 60, lookUp: -13, lag: 0.6, bank: 0.5, fov: 46 }),
     caption: { place: 'Over Ewa', time: 'auto:s' }, labels: ['us_p40_welch'],
     say: 'Over Ewa they attack a formation of dive bombers. They land, rearm, and go up again.',
   },
   {
     id: 'fb_taylor', dur: 9.5, sim: { from: '08:46:56' },
-    rig: chase('us_p40_taylor', [24, 30], [4, 6], [8, -10], { lookAhead: 80, lag: 0.6, bank: 0.5, fov: 46 }),
+    rig: chase('us_p40_taylor', [24, 30], [3, 2], [8, -10], { lookAhead: 60, lookUp: -13, lag: 0.6, bank: 0.5, fov: 46 }),
     labels: ['us_p40_taylor'],
     say: 'They are credited with six aircraft between them. About fourteen Army pilots get into the air this morning.',
   },
@@ -350,7 +350,7 @@ const second = chapter('second', [
   },
   {
     id: 'sw_attack_order', dur: 10, sim: { from: '08:55:30' }, music: 'attack',
-    rig: chase('w2_soryu_dive_01', [52, 38], [9, 6], [14, -10], { lookAhead: 200, lookUp: -40, lag: 0.8, bank: 0.3, fov: 44 }),
+    rig: chase('w2_soryu_dive_01', [44, 32], [4, 2.5], [14, -10], { lookAhead: 70, lookUp: -18, lag: 0.8, bank: 0.3, fov: 44 }),
     caption: { place: 'Second wave, over the Koolau Range', time: 'auto' }, labels: ['w2_soryu_dive_01'],
     say: '08:54. Shimazaki orders the second wave to attack: 167 aircraft, and this time no torpedo planes.',
   },
@@ -364,7 +364,7 @@ const second = chapter('second', [
   },
   {
     id: 'sw_dive_nevada', dur: 12, sim: { from: '09:00:03' },
-    rig: chase('w2_kaga_dive_01', [30, 24], [6, 4], [7, -5], { lookAhead: 60, lag: 0.5, bank: 0.5, frame: 'body', fov: 48 }),
+    rig: chase('w2_kaga_dive_01', [30, 24], [2.5, 1.5], [7, -5], { lookAhead: 70, lookUp: -16, lag: 0.5, bank: 0.5, frame: 'body', fov: 48 }),
     caption: { place: 'Above the channel', time: 'auto:s' }, labels: ['nevada'],
     say: ['They find Nevada in the channel, moving, and alone.', [6.4, 'If she sinks here, she may block the harbor.']],
   },
@@ -420,7 +420,7 @@ const second = chapter('second', [
 const aftermath = chapter('aftermath', [
   {
     id: 'am_return', dur: 11.5, sim: { from: '10:09:18' }, music: 'fleet',
-    rig: chase(MURATA, [60, 40], [12, 7], [-18, 12], { lookAhead: 120, lag: 0.9, bank: 0.3, fov: 42 }),
+    rig: chase(MURATA, [60, 40], [5, 3], [-18, 12], { lookAhead: 80, lookUp: -20, lag: 0.9, bank: 0.3, fov: 42 }),
     transitionIn: { fade: 1.5 }, title: TITLE,
     caption: { place: 'Carrier Akagi, north of Oahu', time: 'auto', at: 3.6 }, labels: ['akagi'], tokyoClock: true,
     say: [[3.6, 'North of Oahu the aircraft land back aboard in a rising sea. Twenty-nine have not returned.']],

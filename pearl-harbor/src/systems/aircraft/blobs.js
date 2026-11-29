@@ -23,7 +23,7 @@ export class BlobShadows {
     g.setAttribute('iF', this.aF);     // xyz half-length vector on the ground (towards the nose), w half chord (m)
     g.instanceCount = 0;
     const mat = new THREE.ShaderMaterial({
-      name: 'aircraft-blob-shadows', fog: false, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      name: 'aircraft-blob-shadows', fog: true /* for phCloudShadow(); the fog itself is not applied */, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: app.makeUniforms({}),
       vertexShader: /* glsl */`${VERT_PARS}
         attribute vec4 iP; attribute vec4 iR; attribute vec4 iF;
@@ -53,6 +53,9 @@ export class BlobShadows {
           d = min( d, box( vM, vec2( 0.0 ), vec2( fw, hl * 0.97 ) ) );
           d = min( d, box( vM, vec2( 0.0, - 0.84 * hl ), vec2( hs * 0.33, hc * 0.42 ) ) );
           float a = ( 1.0 - smoothstep( - soft, soft, d ) ) * vA;
+          #ifdef USE_FOG
+            a *= phCloudShadow( vFogViewPos );          // no sun under a cloud, no aircraft shadow either
+          #endif
           if ( a < 0.004 ) discard;
           gl_FragColor = vec4( 0.0, 0.0, 0.0, a );
           ${FRAG_END_NOFOG}

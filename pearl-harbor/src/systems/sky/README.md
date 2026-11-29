@@ -133,8 +133,8 @@ scene's transparent queue that writes its own logarithmic depth.**
 
 Density = `clamp((shape - 1 + cover x profile(h) + erosion) x edge)`:
 `cover`, base and terrain from the weather map (static, anchored to the island); `shape` from a 12 km tileable volume (Worley
-peaks = separate puffs, closed cells with clear lanes at high cover; equalised so that `cover` is an area fraction) drifting with
-the wind aloft; `profile` 1 at the flat base, narrowing to the top; `erosion` from a 2 km Worley volume that drifts a little faster
+peaks = separate puffs, closed cells with clear lanes at high cover; a Perlin term groups them into families and open patches;
+equalised so that `cover` is an area fraction) drifting with the wind aloft; `profile` 1 at the flat base, narrowing to the top; `erosion` from a 2 km Worley volume that drifts a little faster
 and veered (the edges evolve), which also ruffles the base by a few tens of metres.
 
 Light: a short march toward the key light (sun, or the moon when it is brighter) for self-shadowing; direct light with a
@@ -204,8 +204,8 @@ sharpness), `erode`, `baseRuffle`, `warp` (breaks the tiling with the map's alph
 | ultra | 0.50 | 96 | 6 | same |
 
 Measured here (software GL, so only the CPU side means anything): `clouds.update` 0.1-0.4 ms; +2 draw calls / +2 triangles in the
-scene (colour composite + depth composite) and one off-screen draw (the march); init 0.9-1.5 s in node on the loaded build machine
-at medium and above (the noise volumes; it was 4.3 s in the browser before the generator was optimised), about half at low.
+scene (colour composite + depth composite) and one off-screen draw (the march); init (weather map 0.17 s + noise volumes) 0.7 s at
+low and about 1 s at medium and above in the browser on the loaded build machine.
 
 **GPU cost is an estimate from fill-rate arithmetic, not a measurement** (only SwiftShader was available). Texture fetches per
 ray: 2 per empty-space step (cover map + shape volume), 3 per fine step, +2 per light step on a lit sample.
@@ -243,6 +243,9 @@ node tools/shot.mjs --query "script=demo" --nosys hud,controls,audio --scene dev
 - The depth dither is visible as a fine pattern on an object sitting exactly inside a cloud boundary, and on smoke seen through thin cloud.
 - The 12 km shape tile is broken up by the map's warp and by its mesoscale cover variation; from very high above an even deck a
   faint regularity can still be found.
+- Under a solid deck lit from the horizon (dawn at the launch point) the closed cells of the shape volume read as a rather
+  even "mackerel" pattern, about 2 km apart: the Worley lattice is only jittered, not randomised.
+- Clouds are not in the environment map and are not reflected by the sea (optional item of the brief, not done).
 
 ### Reconstruction notes (interpolated)
 

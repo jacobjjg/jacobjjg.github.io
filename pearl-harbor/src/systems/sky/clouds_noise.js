@@ -112,7 +112,7 @@ export function buildBaseNoise(nx = 128, ny = 24, aspect = 0.1, seed = 1941) {
         }
         // Worley peaks = separate puffs (and, at high cover, closed cells with thin clear lanes between them);
         // the Perlin term varies their size over a few kilometres; the finer Worley octaves carve the flanks.
-        const v = w0 + 0.5 * p;
+        const v = w0 + 0.72 * p;
         raw[o] = v - 0.22 * (1 - w1);
       }
     }

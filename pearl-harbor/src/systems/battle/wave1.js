@@ -263,19 +263,25 @@ function makeEncounters(W, recLog) {
       victim.getPosition(tA, P); victim.getVelocity(tA, V);
       const sp = Math.hypot(V.x, V.z) || 50, ux = V.x / sp, uz = V.z / sp, x = P.x - ux * 300, z = P.z - uz * 300, alt = Math.max(P.y + 25, kit.ground(x, z) + 45);
       let best = null;
+      // not across the mountains: a straight line must clear the ground by 120 m at the height flown; failing that, round Barbers Point by sea
+      const clearLine = (x0, y0, z0, x1, y1, z1) => { for (let q = 0.03; q < 1; q += 0.03) if (kit.ground(x0 + (x1 - x0) * q, z0 + (z1 - z0) * q) + 120 > y0 + (y1 - y0) * q) return false; return true; };
+      const sea = W.xz({ lat: 21.268, lon: -158.142 });
       for (const m of W.pending) {
         if (m.encDone || m.b.t > tA - 22) continue;
-        const c = m.b.c, d = Math.hypot(c.x - x, c.z - z), need = d / (m.b.vMax() * 0.8) + 12 + Math.abs(alt - c.y) / 12;
-        if (need > tA - c.t || d > 60000) continue;
-        // not across the mountains: the straight line to the meeting must clear the ground by 150 m at the height flown
-        let clear = true;
-        for (let q = 0.03; q < 1 && clear; q += 0.03) if (kit.ground(c.x + (x - c.x) * q, c.z + (z - c.z) * q) + 120 > c.y + (alt - c.y) * q) clear = false;
-        if (!clear) continue;
+        const c = m.b.c;
+        let d = Math.hypot(c.x - x, c.z - z), via = null;
+        if (!clearLine(c.x, c.y, c.z, x, alt, z)) {
+          if (!clearLine(c.x, c.y, c.z, sea.x, c.y, sea.z) || !clearLine(sea.x, c.y, sea.z, x, alt, z)) continue;
+          via = sea; d = Math.hypot(c.x - sea.x, c.z - sea.z) + Math.hypot(sea.x - x, sea.z - z);
+        }
+        const need = d / (m.b.vMax() * 0.8) + 12 + Math.abs(alt - c.y) / 12 + (via ? 15 : 0);
+        if (need > tA - c.t || d > 65000) continue;
         const sc = d + (need * 1.6 > tA - c.t ? 1e6 : 0);       // prefer a fighter that gets there without a rush
-        if (!best || sc < best.sc) best = { m, d, sc };
+        if (!best || sc < best.sc) best = { m, d, sc, via };
       }
       if (!best) return null;
       const m = best.m, b = m.b;
+      if (best.via) b.goto([best.via.x, b.c.y, best.via.z], { alt: b.c.y, speed: b.vMax() * 0.85 });
       b.goto([x, alt, z], { t: tA, alt, heading: Math.atan2(ux, -uz) * 180 / Math.PI, endSpeed: Math.min(b.vMax(alt) * 0.9, sp + 12) });      // arrives overtaking, not at the mean speed of the leg
       b.phase('attack', tA - 6);
       b.pursue(victim, { until: tHit + 0.6, range: o.range || 150, minAGL: 28 });

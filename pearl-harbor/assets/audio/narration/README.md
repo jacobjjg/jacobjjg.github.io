@@ -130,6 +130,24 @@ The timing of each phrase is what the words should take, so nothing was spelled 
 listened to it**: the build machine has no audio output and no speech recogniser. Whether the IPA names and
 "oh-six twenty" sound right needs ears before the full run.
 
+### Second round: deeper, raspier (same day)
+
+The listener asked for a deeper, raspier voice. Two more auditions of the same text, same model, 228 credits each
+(`state.json` `auditions`): **A** Chuck Miller - Deep, Raspy, American (`HIGUfNOdjuWQwwapnTRW`, generation
+`rBbdRPlcvemltSztcDZ4`) and **B** Fortune-Deep Raspy Narration Storyteller (`9hIc6Q4DjdpE5CcN4R6z`, generation
+`tGubl5FrTaGrPlisYD81`). `voice.json` was left alone until one is chosen.
+
+| | median pitch | pace, all in | between pauses | clip |
+|---|---|---|---|---|
+| Christian (first audition) | 115 Hz | 2.32 words/s | 2.69 | 17.0 s |
+| A Chuck Miller | 111 Hz | 2.24 words/s | 2.76 | 17.7 s |
+| B Fortune | 124 Hz | 2.08 words/s | 2.69 | 19.0 s |
+
+Worth knowing before another round: the library preview clips of these voices measure 82-94 Hz, but `eleven_v4` read
+all three 20-50 % higher. The voice alone does not set the register with this model. Levers not yet tried: the model's
+own voice-quality tags (`[deep voice]`, `[raspy]`), a higher `similarity` setting, another model
+(`eleven_multilingual_v2`, `eleven_v3`), or lowering the pitch in ingest (free; 2 semitones takes A to 99 Hz).
+
 ## Limits
 
 - Lines are generated one by one; the model does not hear the previous line, so tone and pace can differ a little from

@@ -39,9 +39,11 @@ export function buildDefence(app, plan, kit, D, G) {
 // ---- Honolulu ---------------------------------------------------------------------------------------------------------
 export function buildHonolulu(app, plan, kit, D, G) {
   const H = D.honolulu, size = H.size || 0.3;
+  // the city, not the cruiser: the ships system registers USS Honolulu under the id 'honolulu' and replaces the installations' place of that name
+  const city = ['honolulu_city', 'honolulu'].find((id) => { const e = app.registry ? app.registry.get(id) : null; return e && e.kind !== 'ship' && !(e.length > 0); }) || null;
   const add = (id, x, z, t, surface, note, fire, name, basis) => {
     const y = kit.ground(x, z);
-    const imp = plan.addImpact({ id: `hon_${id}`, t, kind: 'bomb_ground', pos: [x, y, z], surface, size, targetId: kit.hasEntity('honolulu') ? 'honolulu' : null, note: `American anti-aircraft shell: ${note}` });
+    const imp = plan.addImpact({ id: `hon_${id}`, t, kind: 'bomb_ground', pos: [x, y, z], surface, size, targetId: city, note: `American anti-aircraft shell: ${note}` });
     if (fire) plan.addFire({ id: `hon_fire_${id}`, kind: 'building', pos: [x, y + 2, z], t0: t + 20, t1: t + 20 + fire.minutes * 60, radius: fire.radius, smoke: 0.7, plume: 40 + 6 * fire.radius, note: `${name}: fire started by an American anti-aircraft shell` });
     if (imp) G.honolulu.push({ id: imp.id, name, t, pos: imp.pos, basis });
   };
