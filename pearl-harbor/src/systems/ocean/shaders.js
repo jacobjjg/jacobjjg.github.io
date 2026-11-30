@@ -422,7 +422,7 @@ void main() {
   float streak = phNoise2(vec2(dot(g, wv) / 140.0, dot(g, uOcWind.xy) / 2600.0) + 31.7) - 0.5;   // windrows
   float broad = phNoise2(g / 5200.0 + uOcWind.xy * (uTime * 0.0006)) - 0.5;
   gust *= 1.0 + (1.0 - gustAmt) * (0.5 * broad + 0.35 * streak + 0.22 * gr.z + 0.12 * gr.y);
-  float calm = 1.0 - 0.94 * oil;
+  float calm = 1.0 - 0.55 * oil;          // sh7b: oil damps the capillary ripples, not the wind waves (r7: 0.94 left a dead, speckled sheet)
   float wn = mix(1.0, uOcRegion.w, north);
   vec4 Rr = vec4(
     gust * mix(0.25, 1.0, sqrt(e)) * calm,
@@ -487,7 +487,7 @@ void main() {
   }
 
   vec3 N = normalize(vec3(slope.x, max(1.0 - jac, 0.25), slope.y));
-  float micro = mix(uOcFoamParams.z, uOcDetailInfo.w, clamp(Rr.x, 0.0, 1.0)) * (1.0 - 0.85 * oil);
+  float micro = mix(uOcFoamParams.z, uOcDetailInfo.w, clamp(Rr.x, 0.0, 1.0)) * (1.0 - 0.6 * oil);
   mss += micro;
   float sigmaS = sqrt(mss);
 
@@ -628,11 +628,16 @@ void main() {
 #endif
   refl *= uOcTune.x;
   // thin-film sheen where the oil is thin
-  float sheen = 4.0 * oil * (1.0 - oil);
+  // sh7b: only the thin fringe of a slick shows interference colours (the body of a bunker-oil slick is a thick brown-black film),
+  // and the bands are filtered by the pixel footprint: r7's 0.6 m / 3 m colour noise aliased into grainy purple-blue speckle
+  // over every 260 m patch once the ships system fed the patches (br_utah_over, br_oil).  Where the bands are sub-pixel their
+  // colours average out to no tint at all, so the sheen fades rather than flickering.
+  float sheen = smoothstep(0.0, 0.1, oil) * (1.0 - smoothstep(0.16, 0.4, oil));
   if (sheen > 0.01) {
-    float thick = 2.2 + 3.0 * phNoise2(g * 0.35) + 1.5 * phNoise2(g * 1.7 + 7.0);
+    float wB = 1.0 - smoothstep(0.35, 1.0, fMaj * 0.1), wF = 1.0 - smoothstep(0.35, 1.0, fMaj * 0.4);
+    float thick = 2.2 + 3.0 * mix(0.5, phNoise2(g * 0.1 + 3.1), wB) + 1.0 * mix(0.5, phNoise2(g * 0.4 + 7.0), wF);
     vec3 iri = 0.5 + 0.5 * cos(6.2831853 * (thick * (0.6 + 0.4 * cosV) + vec3(0.0, 0.33, 0.67)));
-    refl *= mix(vec3(1.0), 0.55 + 0.9 * iri, 0.55 * sheen);
+    refl *= mix(vec3(1.0), 0.6 + 0.8 * iri, 0.45 * sheen * wB);
   }
   float s2 = max(0.5 * mss, 1.5e-4);
   vec3 spec = vec3(0.0);

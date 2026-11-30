@@ -34,7 +34,10 @@ export const TUNE = {
 };
 
 const NK = KINDS.length;
-const ign = /* glsl */`float vegIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
+const ign = /* glsl */`float vegIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+// r7 (g2-18): mip-level alpha scaling - a minified alpha-tested sprite loses coverage (its mip-mapped alpha falls under the
+// test), so distant crowns turn see-through and the bright sky sparkles through them; scale alpha up with the mip level
+float vegMipA(float a, vec2 uv, vec2 size) { vec2 d = fwidth(uv) * size; return a * (1.0 + 0.3 * max(0.0, log2(max(max(d.x, d.y), 1e-6)))); }`;
 
 // ---- shared GLSL ---------------------------------------------------------------------------------------------------
 const VERT_COMMON = /* glsl */`
@@ -106,7 +109,7 @@ void main() {
   vec3 wpos = basePos + p;
   float dist = distance(uCamPos, basePos + vec3(0.0, iPos.w * 0.5, 0.0));
   float near = iLod.x * uLodScale.x;
-  vFade = smoothstep(near * 0.88, near, dist);
+  vFade = smoothstep(near * 0.94, near, dist);   // r7: band 0.88 -> 0.94 of the near range (g2-18)
   vec4 mvPosition = viewMatrix * vec4(wpos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   if (vFade > 0.999) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -125,7 +128,7 @@ ${ign}
 uniform sampler2D uLeaf; varying vec2 vUv; varying float vFade;
 void main() {
   if (vegIgn(gl_FragCoord.xy) < vFade) discard;
-  if (vUv.x >= 0.0 && texture2D(uLeaf, vUv).a < 0.4) discard;
+  if (vUv.x >= 0.0 && vegMipA(texture2D(uLeaf, vUv).a, vUv, vec2(512.0, 256.0)) < 0.4) discard;
   ${FRAG_BEGIN}
   gl_FragColor = vec4(1.0);
 }` : /* glsl */`
@@ -139,6 +142,7 @@ void main() {
   vec3 albedo; float leaf = 0.0; float alpha = 1.0;
   if (vUv.x >= 0.0) {
     vec4 t = texture2D(uLeaf, vUv);
+    t.a = vegMipA(t.a, vUv, vec2(512.0, 256.0));
     #ifdef ALPHA_TO_COVERAGE
       alpha = clamp((t.a - 0.4) / max(fwidth(t.a), 0.0001) + 0.5, 0.0, 1.0);
       if (alpha < 0.02) discard;
@@ -155,7 +159,9 @@ void main() {
   #if defined( USE_FOG ) && defined( PH_CLOUD_SHADOW )
     sh *= phCloudShadow(vFogViewPos);
   #endif
-  vec3 col = vegShade(albedo, normalize(vN), leaf, sh, normalize(vWp - uCamPos));
+  vec3 nn = dot(vN, vN) > 1e-8 ? normalize(vN) : vec3(0.0, 1.0, 0.0);      // r7: a zero normal gave NaN sparkle (g2-18)
+  vec3 col = vegShade(albedo, nn, leaf, sh, normalize(vWp - uCamPos));
+  col = max(col, vec3(0.0)); if (any(isnan(col)) || any(isinf(col))) col = albedo * phAmbient(vec3(0.0, 1.0, 0.0));
   gl_FragColor = vec4(col, alpha);
   ${FRAG_END}
 }`;
@@ -195,7 +201,7 @@ void main() {
   float dist = distance(uCamPos, basePos + vec3(0.0, H * 0.5, 0.0));
   float near = iLod.x * uLodScale.x, far = iLod.y * uLodScale.y;
   // plants without a full model step out of the lens when the camera is on top of them (crossed planes at arm's length)
-  float nearFade = near > 0.5 ? smoothstep(near * 0.88, near, dist) : smoothstep(1.6, 4.5, dist);
+  float nearFade = near > 0.5 ? smoothstep(near * 0.94, near, dist) : smoothstep(1.6, 4.5, dist);
   float vis = 1.0 - smoothstep(far * 0.86, far, dist);
   float sinE = (uCamPos.y - (basePos.y + cy)) / max(dist, 1.0);
   vis *= aCard > 1.5 ? smoothstep(0.12, 0.34, sinE) : 1.0 - smoothstep(0.52, 0.74, sinE);
@@ -229,6 +235,7 @@ void main() {
   if (d >= vFx.x) discard;
   if (fract(d * 5.37 + 0.31) >= vFx.y) discard;
   vec4 t = texture2D(uAtlas, vUv);
+  t.a = vegMipA(t.a, vUv, vec2(2048.0, 1024.0));
   float alpha = 1.0;
   #ifdef ALPHA_TO_COVERAGE
     alpha = clamp((t.a - 0.36) / max(fwidth(t.a), 0.0001) + 0.5, 0.0, 1.0);
@@ -276,7 +283,7 @@ void main() {
   float near = iLod.x * uLodScale.x, far = iLod.y * uLodScale.y;
   float vis = 1.0 - smoothstep(far * 0.86, far, dist);
   // where the real shadow map covers a full model the sun part of the fake is not drawn
-  float isModel = near > 0.5 ? 1.0 - smoothstep(near * 0.88, near, dist) : 0.0;
+  float isModel = near > 0.5 ? 1.0 - smoothstep(near * 0.94, near, dist) : 0.0;
   float inMap = uShadowCov.w * (1.0 - smoothstep(uShadowCov.z * 0.78, uShadowCov.z * 0.94, distance(basePos.xz, uShadowCov.xy)));
   vS = vec4(a, c, vis, 1.0 - isModel * inMap);
   vP = vec4(R, L, KB.x, KB.y);

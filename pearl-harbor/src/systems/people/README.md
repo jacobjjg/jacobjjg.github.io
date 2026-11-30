@@ -295,3 +295,15 @@ groups in that frame.
   patch on the water is foreshortened to under a pixel from the film's low cameras. In br_oil (doc 880.8) only one swimmer is
   within 200 m of the camera (now a white speck); the others in frame are 480-750 m away near the fire, so the line still needs
   a closer framing (director).
+
+## Round 7 (gr7)
+
+- **Hero detail** (`PH_HERO` material for the hero LOD, medium and up; `low` keeps the shared material; no extra draw call):
+  clothing and face painted in the fragment shader from the rest-pose position (so it rides the limbs): belts with a brass
+  buckle on tucked-in dress (dungarees, khaki, Marines, Army, civilians, evening), the undress jumper's V-neck over the white
+  undershirt, the lower edge of its collar flap and its waistband (whites, bandsmen), breast pockets with flaps and a button
+  placket on khaki and chambray shirts, rolled-up dungaree cuffs, cloth folds on trousers, brows / eye sockets and a mouth line.
+- **Helmets later in the morning**: every man of a ship's gun crew (`manStations`) changes his white hat for the grey M1917
+  steel helmet 3-12 minutes (hashed per man, without touching the group's random stream: positions and timings unchanged)
+  after he closes up at the gun (`p.helmetT`, evaluated in `evalPerson`: a pure function of sim time). Interpolated: the
+  dossier does not time when helmets reached the guns.

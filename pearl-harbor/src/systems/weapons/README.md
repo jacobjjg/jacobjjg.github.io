@@ -259,3 +259,48 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   chunk (hashed slots). Note: the browser plan's AA site locals for New Orleans (kit anchors: z -17.9, -9.5, 0, 8.1 port side)
   differ from the node plan's (catalogue anchors.aa: z -35.8, -11.9, 11.9) - node probes (tools/fw6b-aa.mjs, fw6b-flashes.mjs)
   give the right TIMES but not the browser positions.
+
+### Wakes, round 7 (sh7, `wakes.js` only)
+- **A ship that has only just got under way** (g5-08: Akagi gathering way from rest at 10:08:20, 3.5-4.1 kn in am_return) had no
+  track sample clear of her hull, so `buildShipWake` returned no ribbon at all. The ribbon is now extended astern along her heading
+  (to 0.6 L or 40 m behind the stern) when fewer than three points exist.
+- **Screw wash when gathering way**: the gain of speed over the last 12 s (two `getVelocity` samples - stateless) gives a boost
+  0..1 (fading out above 9 kn), carried in the ship ribbon's kind channel (0..0.4); the shader adds a churned boil astern
+  (`exp(-ds / max(0.3 L, 40))`) independent of the speed-scaled foam.
+- **Low speeds respond sooner**: `strength(v)` = max(the old curve, (1 - exp(-(v - 0.25) / 3.6)) / 0.96): 0.2 at 2 kn, 0.4 at 4 kn;
+  12 kn and above unchanged.
+- **Kind 3 (`KIND.HULL`)**: `buildHullFoam(D, e, t, { strength, oily, width })` - the hull-contact band the ships system draws with
+  its own `WakeDecals` instance (lapping foam, or a dark slick round wrecks and burning ships). `ribbon(..., latOff)` takes the
+  lateral offset of that band. The weapons system's own wake mesh is unchanged in cost.
+
+## Round 7 (ac7): bombs, gun smoke, converging streams
+
+- **Bomb models (g3-13).** The falling bombs were one generic ogive with two crossed plates. `draw.js` adds two shapes to the
+  merged ordnance geometry (`SHAPE.AP` 16, `SHAPE.GP` 32; `index.js BOMB_SHAPE` maps `bomb800` -> AP, `bomb250` / `bomb60` -> GP;
+  any other kind keeps `SHAPE.BOMB`):
+  - Type 99 No. 80 Mk 5 (`bomb800`): a converted 40 / 41 cm AP shell - blunt capped ogive, long parallel body, boat-tailed base,
+    a sheet-metal tail cone with four plain fins (span 1.24 x the body diameter).
+  - Type 98 No. 25 land bomb / Type 97 No. 6 (`bomb250`, `bomb60`): pointed ogive, short body, long tapering tail cone, four
+    fins braced by an open strut ring (1.4 x diameter), a pale band behind the nose.
+  `TUNING.bombs` now uses the dimensions of the bombs the aircraft carry (aircraft `planekit_parts.js ORD`: 2.43 x 0.41, 1.8 x
+  0.30, 1.0 x 0.20 m), so a bomb no longer grows at release (was 2.83 / 1.81 / 1.08 m long). 1,276 triangles per ordnance
+  instance (was 476; the mask collapses the unused shapes); a few bombs are in flight at once.
+- **Heavy-gun muzzle smoke (g4-12).** Every heavy round that draws a muzzle flash (drawn bursts and the r6b flash-only rounds,
+  near the camera only) also writes a smoke record (`logic.COLOR.SMOKE` 5, `logic.GUN_SMOKE = { life 4.2 s, size 1.5 x
+  gun.flash, out 6.5 m along the line of fire }`): a lumpy brown-grey puff, lit by sun and sky (`GLSL_LIGHTING`), that swells
+  in about 0.35 s, rises 1.6 m/s, drifts with `uWind` and thins out. Drawn by the tracer material (alpha-blended through its
+  premultiplied output), no new draw call; records are flash-like (zero velocity), so the day thinning of `Streaks.fill` does
+  not touch them. Not fogged (the tracer material has no fog; the puffs exist only near the camera).
+- **Converging light-AA streams (g5-04, g3-19).** `logic.TRACER_CONVERGE = { shareLead: true, burstErr: 0.4 }`: the share of
+  lead held in a 2.5 s burst is hashed on the TARGET flight (and the burst index), not on the gun, so every gun tracking one
+  aircraft (`plan.aaAim`) aims at the same point behind it; the burst's own aim error is 0.4 (was 0.8) of the gun's cone.
+  The streams of several guns now meet near the aircraft instead of spreading 100 m+ along its path. Where the aircraft is
+  out of the picture (sw_nevada_aground: guns under the letterbox, target off the top right) the streams still look nearly
+  parallel - that is perspective, not aiming.
+
+### Reconstruction notes (r7)
+- Bomb shapes from published drawings of the Type 99 No. 80 Mk 5 and Type 98 No. 25 (proportions only; no dimensioned drawing
+  in research/). The No. 25's strut ring and the pale nose band, and the colours (dark grey shell, grey sheet-metal tail),
+  are interpolated; Japanese bomb colour bands are not in the dossiers.
+- Gun smoke: 5-inch / 25 and 3-inch / 50 guns fired smokeless powder; a brief brown-grey puff at the muzzle is assumed. Size,
+  colour and life are by eye.

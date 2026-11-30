@@ -347,7 +347,9 @@ void main() {
     vec3 vv = mat3(modelViewMatrix) * vh;
     float sv2 = length(vv.xy);
     float halfLen = TRAIL_OVERLAP * sv2 * trailDt;     // r6: 1.05 -> 1.7: neighbours overlap, the arc reads as one line
-    if (halfLen > 0.6 * sz && sv2 > 1e-3) { vec2 ax = vv.xy / sv2; cs = vec2(ax.y, -ax.x); ext.y = max(sz, halfLen); }
+    // r7: aligned along the flight at any spacing (grown puffs closer than their size were drawn round: beads), and never
+    // shorter than 1.7 x their width so the tube sections overlap
+    if (sv2 > 1e-3) { vec2 ax = vv.xy / sv2; cs = vec2(ax.y, -ax.x); ext.y = max(sz * 1.7, halfLen); }
   }
   if (frag) ext.x *= 0.22 + 0.78 * tumble;
   vec2 c = position.xy * ext;
@@ -400,6 +402,7 @@ uniform vec3 uKeyDir;
 // keeps part of the directional shading (x) and of the texture's crevice AO (y), and replaces only a share of the lit shading
 // (z for spray / steam, w for the smoke trails of streamer debris, which are smoke, not water)
 #define SPRAY_FORM vec4(0.55, 0.6, 0.6, 0.4)
+#define TRAIL_TUBE 0.65  // r7: share of a streamer trail puff's alpha taken from a smooth tube profile (0 = the puff tile as before)
 
 // black-body-ish ramp of a hydrocarbon flame, scene-referred (sunlit white is about 1)
 vec3 flameRamp(float h) {
@@ -435,6 +438,13 @@ void main() {
   float er = 0.3 * vLit.y * vLit.y;
   float prof = max(1.0 - dot(vUv, vUv), 0.0);
   float a = clamp((tx.a - er) / (1.0 - er), 0.0, 1.0) * mix(1.0, min(1.0, prof * sqrt(prof) * 1.6), vLit.y);
+  // r7 (g5-05): a streamer's trail puff (vFl.x = -1) is drawn as a soft TUBE section along its stretched axis instead of the
+  // lumpy puff silhouette, so neighbours merge into one smoke trail rather than a chain of round beads
+  if (vFl.x < -0.5 && vTile.w < 0.5) {
+    float tx2 = 1.0 - smoothstep(0.0, 1.0, abs(vUv.x)), ty2 = 1.0 - smoothstep(0.15, 1.0, abs(vUv.y));
+    float tube = tx2 * (0.6 + 0.4 * tx2) * ty2;
+    a = mix(a, tube * (0.5 + 0.5 * tx.a), TRAIL_TUBE);
+  }
   a *= vRot.z * ff * ff * (3.0 - 2.0 * ff);
   if (a < 0.003) discard;
   vec3 col;

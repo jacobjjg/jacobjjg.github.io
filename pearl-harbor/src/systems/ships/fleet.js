@@ -185,6 +185,8 @@ function makeEntity(fleet, rec) {
     let pitch = -trim, roll = list;
     if (sea) { // seaway: two beating sines per axis; beam seas roll the ship, head seas pitch it
       const rel = (sea.swellFromDeg - heading) * DEG, kr = 0.25 + 0.75 * Math.abs(Math.sin(rel)), kp = 0.3 + 0.7 * Math.abs(Math.cos(rel));
+      // r7 note (g2-05): raising this envelope's floor (tried: 0.5) moves the deck-launched flight paths of the battle plan
+      // (plan-check proximity error w1_hiryu_level_08/09 at 06:07:45) - the seaway stays as it was
       const g1 = 0.62 + 0.38 * Math.sin(t * 0.071 + ph), g2 = 0.62 + 0.38 * Math.sin(t * 0.053 + ph * 1.7);
       roll += sea.rollDeg * kr * g1 * Math.sin((t * 2 * Math.PI) / rollT + ph * 3);
       pitch += sea.pitchDeg * kp * g2 * Math.sin((t * 2 * Math.PI) / pitchT + ph * 5);

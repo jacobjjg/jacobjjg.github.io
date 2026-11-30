@@ -163,6 +163,7 @@ export const GND_SURFACE = /* glsl */`
 
   // ---- the bases: concrete, asphalt and unpaved surfaces from the mask atlas --------------------------------
   vec3 msk = vec3(0.0);
+  float hqR = 0.0, hqG = 0.0, hqB = 0.0; vec2 hqJ = vec2(0.0);
   if (uGndTune.z > 0.5) for (int i = 0; i < 8; i++) {
     vec4 r = uPatchRect[i];
     if (terrG.x > r.x && terrG.x < r.z && terrG.z > r.y && terrG.z < r.w) {
@@ -206,8 +207,56 @@ export const GND_SURFACE = /* glsl */`
       conc = mix(conc, vec3(0.07, 0.066, 0.06), seam * 0.7);
       col = mix(col, conc, cR);
       rough = mix(rough, 0.80, cR); bump = mix(bump, 0.07, cR);
+      hqJ = jp;
+    }
+    hqR = cR; hqG = cG; hqB = cB;
+  }
+#ifdef GND_HQ
+  // ---- r7: close-range ground detail (high / ultra only; fades out by ~150 m and wherever a pixel covers more than ~10 cm) --
+  float hqF = (1.0 - smoothstep(60.0, 150.0, terrDist)) * land;
+  if (hqF > 0.003) {
+    vec2 gp = terrG.xz, gl = terrG.xz - floor(terrG.xz / 64.0) * 64.0;     // gl: local metres for the fine noise (float precision)
+    float fine = clamp(0.12 / pix, 0.0, 1.0), mid = clamp(0.5 / pix, 0.0, 1.0);
+    float n1 = phNoise2(gp * 1.7), n2 = phNoise2(gl * 7.3 + 13.1), n3 = phNoise2(gl * 23.0 + 5.7);
+    // concrete aprons and hardstands: oil and grease blots on some slabs, rubber streaks, recessed tie-down rings at slab corners
+    if (hqR > 0.01) {
+      vec2 sc = floor(hqJ), sf = fract(hqJ) - 0.5;
+      float hs = phHash12(sc + 3.7), hs2 = phHash12(sc + 11.3);
+      vec2 bc = (vec2(hs, hs2) - 0.5) * 0.5;
+      float blot = (1.0 - smoothstep(0.08, 0.34, length((sf - bc) * vec2(1.0, 1.5)) + 0.18 * (n2 - 0.5) + 0.08 * (n3 - 0.5))) * step(0.62, hs);
+      float drip = (1.0 - smoothstep(0.0, 0.07, length(sf - bc - vec2(0.06, -0.1)) + 0.05 * n3)) * step(0.4, hs2) * fine;
+      float rub = smoothstep(0.55, 0.9, n1) * (1.0 - smoothstep(0.03, 0.09, abs(fract(hqJ.y * 2.0 + 0.5 * n1) - 0.5) * 0.5)) * step(0.7, hs2) * mid * 0.5;
+      vec2 cd = (0.5 - abs(sf)) * 7.62;                                                 // metres to the nearest slab edges
+      float ring = (1.0 - smoothstep(0.05, 0.09 + pix * 0.5, abs(length(cd) - 0.16))) * step(0.5, phHash12(floor(hqJ + 0.5) + 1.9)) * fine;
+      float oil = clamp(blot * 0.55 + drip * 0.6 + rub, 0.0, 0.8) * hqR * hqF;
+      col = mix(col, col * vec3(0.30, 0.29, 0.27), oil);
+      rough = mix(rough, 0.5, oil * 0.8);
+      col = mix(col, vec3(0.06, 0.058, 0.054), ring * 0.8 * hqR * hqF);
+      col *= 1.0 + (n3 - 0.5) * 0.10 * fine * hqR * hqF;                               // aggregate showing through the trowelled skin
+    }
+    // asphalt: fine aggregate
+    col *= 1.0 + (n3 - 0.5) * 0.16 * fine * hqG * hqF;
+    // crushed coral / dirt: pebbles, wheel-polished patches
+    float peb = smoothstep(0.62, 0.8, n3) * fine;
+    col = mix(col, col * 1.35 + 0.02, peb * 0.45 * hqB * hqF);
+    col = mix(col, col * 0.78, smoothstep(0.55, 0.85, n2) * 0.35 * hqB * hqF);
+    // grass and turf: blades, clover and dry stalks at the scale of a few centimetres, worn earth showing through
+    float paved = max(max(hqR, hqG), hqB);
+    float turf = max(smoothstep(-0.02, 0.06, (col.g - col.r) / (col.g + col.r + 0.02)), isBase * (1.0 - smoothstep(0.3, 0.45, gndLum(col))));   // green ground or a base's mown turf (khaki on the coral fill)
+    float grass = turf * (1.0 - paved) * hqF;
+    if (grass > 0.003) {
+      float blade = phNoise2(vec2(gl.x * 31.0, gl.y * 9.0) + n2 * 2.0), blade2 = phNoise2(vec2(gl.x * 11.0, gl.y * 37.0) - n1 * 2.0);
+      float bl = mix(blade, blade2, 0.5);
+      vec3 gcol = col * (0.78 + 0.44 * bl);
+      gcol = mix(gcol, gcol * vec3(1.25, 1.12, 0.62), smoothstep(0.6, 0.85, n2) * 0.35);       // dry, straw-coloured stalks
+      gcol = mix(gcol, gcol * vec3(0.82, 1.08, 0.86), smoothstep(0.65, 0.9, n1) * 0.4);        // clover / lusher patches
+      gcol = mix(gcol, unp * 0.85, smoothstep(0.78, 0.95, n1 * 0.6 + n2 * 0.4) * 0.5);           // worn spots: earth shows
+      col = mix(col, gcol, grass * fine);
+      bump = mix(bump, 0.8, grass * fine);
+      dg += vec2(blade - 0.5, blade2 - 0.5) * 0.35 * grass * fine;
     }
   }
+#endif
 
   // ---- cross-country roads and the railway: exact segments from the grid ------------------------------------
   if (uGndTune.w > 0.5 && terrDist < 16000.0 && land > 0.5) {

@@ -279,6 +279,23 @@ export class ShipModel {
     return this;
   }
 
+  /**
+   * r7: fire light on the ship's plating (medium and above; nothing at low): up to MAX_BURN_ZONES zones
+   * [{ z, half, y (top of the flames, model m), intensity 0..1 }].  Uniform writes only (no buffers); an empty list clears.
+   * The first non-empty call gives the ship private materials (same programs), like setDamage.
+   */
+  setFireGlow(list) {
+    list = (list || []).filter((x) => x && x.intensity > 0.01).slice(0, MAX_BURN_ZONES);
+    if (!list.length && !this._ownMaterials) return this;
+    if (!this._ownMaterials) {
+      this.materials = cloneShipMaterials(); this._ownMaterials = true;
+      for (const g of this.lods) for (const m of g.children) if (this.materials[m.name] && m.name !== 'lines') m.material = this.materials[m.name];
+    }
+    const u = this.materials.glow && this.materials.glow.value; if (!u) return this;
+    for (let i = 0; i < MAX_BURN_ZONES; i++) { const x = list[i]; if (x) u[i].set(x.z, Math.max(1, x.half), Math.min(1, x.intensity), x.y); else u[i].set(0, 1, 0, 0); }
+    return this;
+  }
+
   /** apply a named variant from spec.variants (amount 0..1 blends the part transforms: collapse animation as f(t)). null = intact. */
   setVariant(name, amount = 1) {
     const v = name ? (this.spec.variants || {})[name] : null;

@@ -265,3 +265,36 @@ Visibility groups (`VIS`): `GEAR`, `BLADES` (static blades, hidden when the disc
   schemes was roughness 0.55 (frames 0.5); a torpedo plane seen from behind and above toward the low morning sun reflected the
   bright sky near the sun at a grazing angle and its upper wing read white (br_west_torp 647.67 / 650.05). Now dark olive-grey
   with a soft sheen. The long greenhouse canopy still mirrors the sky (glass).
+
+## Round 7 (ac7): detail and far aircraft
+
+- **Far aircraft (g2-11).** Aircraft beyond the far-LOD size were drawn (`specks`), but at 2-8 km in the pre-dawn launch a
+  sub-pixel dark cross took the full height fog and vanished into the sky. Now: the speck's minimum half size is 1.0 px
+  (was 0.8), and a speck seen against the sky (view ray above the horizon) takes only `SPECK_SKY_FOG` (0.62, exported by
+  `planekit_shader.js`) of the fog, so a formation reads as dark points against the sky; against ground or sea the fog
+  is unchanged. Cost: none (same draw call, a few ALU ops).
+- **Position lights before sunrise.** Every aircraft in the air (not on deck, not crashing) within `navRange` (12 km)
+  shows a red port and a blue-green starboard wing-tip lamp and a white tail lamp while `env.dayFactor < navDay` (0.42),
+  fading in below it (`TUNING.navDay / navRange / navSize / navMinPx / navGain / navFloor / navExt`). A far lamp is drawn
+  at least `navMinPx` (2.2) pixels in radius with its intensity falling with the square of the enlargement, never below
+  `navFloor` (0.16) of its near value, and dimmed by `exp(-d / navExt)`. They are glints (additive, the existing draw
+  call; the glint buffer is now 1024). Off by day: no cost in the attack (dayFactor > 0.42 from about 06:20).
+- **Exhaust staining.** Single-engine types (`meta.engines === 1`) get soot / lead streaks from their exhaust stubs back
+  along the lower fuselage sides (`planekit_shader.js uExh`: aft of the first stub the hero build records, on the fuselage sides in a band from just below the stub to about 0.5 m above it, widening aft;
+  `renderer.js EXHAUST_STAIN` 0.8 = strength, 0 = off): widening and fading over about 2 m aft, streaky, matte. Shader
+  only, every tier.
+- **Glazing from inside (g2-17).** The hero canopy glass is `DoubleSide`, so its frames and tint are seen from inside the
+  cockpit. The film's `ln_kgmb` mount (director) sits above and ahead of the B5N2's windscreen (pos [0.1, 1.25, -1.2]; the
+  pilot sits at z -0.45, Fuchida at z 0.85), so nothing of the canopy or the crew is in that view; a camera at about
+  [0.12, 1.08, 1.05] (Fuchida's seat) shows the pilot's head and the frames (checked with a still, see the r7 report).
+
+### Reconstruction notes (r7)
+- Position lights: the dossiers do not say whether the first wave formed up with navigation lights on. Lit position lights
+  for a night / twilight form-up of a large formation are assumed (common practice); red port / blue-green starboard /
+  white tail and their intensity are this system's choice (IJN aircraft are often described with a blue starboard lamp;
+  low confidence). They are switched off by `dayFactor` alone, not by a recorded order.
+- Exhaust stains: radial-engined aircraft in service carried exhaust staining; these were months-old aircraft, so the
+  stain is moderate. Its shape and strength are interpolated, not taken from a photograph of a particular aircraft.
+- r7 measured (SwiftShader, full app, 960x540): ln_stream 382 at high 38 -> 39 draw calls, 0.312 M triangles unchanged,
+  aircraft update 1.6 -> 2.7 ms (about 180 flights write three lamps each); at low 24 calls / 0.112 M before and after.
+  Stateless: doc 1235.5 and 1020.3 rendered twice after other seeks at medium - 0 differing pixels.

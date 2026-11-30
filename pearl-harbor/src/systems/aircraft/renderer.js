@@ -37,8 +37,15 @@ function typeShared(id) {
   typeRT.set(id, t);
   return t;
 }
+/** r7: strength of the exhaust staining on single-engine types (0 = off). */
+export const EXHAUST_STAIN = 0.8;
 function typeMaterials(app, id) {
   const t = typeShared(id);
+  if (!t.mats && t.meta.engines === 1 && !t.info.exh) {
+    // r7: exhaust staining of single-engine types from the first stub the hero model records (planekit_shader uExh)
+    const ex = (buildType(id, 2).anchors.exhausts || []).find((e) => Math.abs(e[0]) > 0.05);
+    if (ex) t.info.exh = [Math.abs(ex[0]), ex[1], ex[2], EXHAUST_STAIN];
+  }
   if (!t.mats) t.mats = makeTypeMaterials(app, buildType(id, 0), t.info);     // the joint table is identical at every level of detail
   return t.mats;
 }

@@ -202,6 +202,7 @@ uniform vec3 uInsig[4];
 uniform vec3 uBurn[4];
 uniform vec4 uWreck;
 uniform vec3 uPanel;
+uniform vec4 uExh;
 uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 uniform vec3 uAmbientGround;
@@ -386,6 +387,20 @@ void phPaint( out vec3 albedo, out float rough, out float metal ) {
     rough = clamp( rough + ( n1 - 0.5 ) * 0.25 * sp.y, 0.05, 1.0 );
   }
 
+  // r7: exhaust staining - soot and lead streaks from the stubs of a radial back along the lower fuselage sides (single-engine
+  // types; uExh = one stub in model space, w = strength); widening and fading aft, streaky, matte
+  if ( uExh.w > 0.0 && ( part == ${PART.FUSE} || part == ${PART.ANTIGLARE} ) ) {
+    // a band over the lower fuselage side from just below the stub to about half a metre above it, widening aft, on the
+    // sides only (the narrow height band of the first version lay on the curve of the belly and was not seen from the side)
+    float dz = rp.z - uExh.z, dzp = max( dz, 0.0 );
+    float sideN = smoothstep( 0.5, 0.9, abs( rp.x ) / max( abs( uExh.x ), 0.2 ) );
+    float band = 1.0 - smoothstep( 0.18 + 0.06 * dzp, 0.42 + 0.1 * dzp, abs( rp.y - ( uExh.y + 0.14 + 0.05 * dzp ) ) );
+    float st = smoothstep( -0.05, 0.25, dz ) * exp( - dzp / 2.4 ) * sideN * band;
+    st *= 0.55 + 0.9 * phNoise3( vec3( rp.x * 2.0, rp.y * 18.0, rp.z * 1.2 ) + seed );
+    st = clamp( st * uExh.w, 0.0, 1.0 );
+    albedo = mix( albedo, albedo * vec3( 0.36, 0.34, 0.33 ), st ); rough = mix( rough, 0.92, st * 0.7 ); metal *= 1.0 - st * 0.6;
+  }
+
   // ---- panel and control-surface lines -------------------------------------------------------------------
   float sx = max( phLine( vA.z, 1.0 ), phLine( vA.w, 1.0 ) );
   float wk = max( phLine( vA.z, 2.0 ), phLine( vA.w, 2.0 ) );
@@ -523,13 +538,14 @@ export function makeTypeMaterials(app, built, info) {
     uWreck2: { value: new THREE.Vector2(w.halfSpan ?? 6, w.halfTrack ?? 1.5) },
     uGround: { value: new THREE.Vector3(Math.cos(th), -Math.sin(th), g.y) },
     uPanel: { value: new THREE.Vector3(...(info.panel || [0.6, 0.42, 0.52])) },
+    uExh: { value: new THREE.Vector4(...(info.exh || [0, 0, 0, 0])) },   // r7: exhaust stain source (model space, strength)
   };
   delete u._bound;
   const body = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
   body.userData.u = u;
   body.onBeforeCompile = onCompileBody;
   body.name = 'aircraft';
-  const glass = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0, side: THREE.FrontSide, transparent: true, depthWrite: false });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0, side: THREE.DoubleSide, transparent: true, depthWrite: false });   // r7: DoubleSide - frames and glass seen from inside the cockpit (g2-17)
   glass.userData.u = u;
   glass.defines = { PH_GLASS: 1 };
   glass.onBeforeCompile = onCompileBody;
@@ -603,6 +619,8 @@ export function makePropDiscMaterial(app) {
 // distant formation still banks and turns correctly.  One draw call.
 //   iPos (xyz relative to the mesh, alpha)   iRight (half-span vector, unused)   iFwd (half-length vector, unused)   iCol (rgb)
 // ---------------------------------------------------------------------------------------------------------------
+/** r7: share of the height fog a far speck takes when it is seen against the sky (1 = full fog, as before). */
+export const SPECK_SKY_FOG = 0.62;
 export function makeSpeckMaterial(app) {
   return new THREE.ShaderMaterial({
     name: 'aircraft-speck', fog: true, transparent: true, depthWrite: true, side: THREE.DoubleSide,   // depth is written so that the cloud composite and smoke sort against specks like against geometry;     // the screen-space basis is mirrored when seen from below
@@ -619,7 +637,7 @@ export function makeSpeckMaterial(app) {
         vec2 hr = uResolution * 0.5;
         vec2 dR = ( pr.xy / pr.w - pc.xy / pc.w ) * hr, dF = ( pf.xy / pf.w - pc.xy / pc.w ) * hr;   // pixels
         float lR = length( dR ), lF = length( dF );
-        const float MINH = 0.8;
+        const float MINH = 1.0;   // r7: 0.8 -> 1.0 px half size
         vec2 uR = lR > 1e-3 ? dR / lR : ( lF > 1e-3 ? vec2( - dF.y, dF.x ) / lF : vec2( 1.0, 0.0 ) );
         vec2 uF = lF > 1e-3 ? dF / lF : vec2( - uR.y, uR.x );
         // keep the two bars from collapsing onto one another
@@ -646,7 +664,17 @@ export function makeSpeckMaterial(app) {
         if ( a < 0.12 ) discard;
         vec3 col = vCol.rgb * ( phIrradiance( vec3( 0.0, 1.0, 0.0 ) ) * 0.6 + phAmbient( vec3( 1.0, 0.0, 0.0 ) ) * 0.4 );
         gl_FragColor = vec4( col, a );
-        ${FRAG_END}
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #ifdef USE_FOG
+        {
+          // r7 (g2-11): a speck seen against the sky keeps SPECK_SKY_FOG of its silhouette through the haze (an aircraft at 5-8 km
+          // reads as a dark point against a bright sky, which the full height fog washed out); against the ground or the sea the fog is unchanged
+          vec4 phF = phFog( vFogViewPos );
+          vec3 dW = normalize( vFogViewPos ) * mat3( viewMatrix );
+          gl_FragColor.rgb = mix( gl_FragColor.rgb, phF.rgb, phF.a * mix( 1.0, ${SPECK_SKY_FOG.toFixed(3)}, smoothstep( -0.03, 0.04, dW.y ) ) );
+        }
+        #endif
       }`,
   });
 }

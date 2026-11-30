@@ -703,3 +703,89 @@ builds every model spec headless (stub canvas) and compares model length with th
 - **Exposed bottom at the waterline (g3-02).** `phsFilm` (kit_materials.js): the last ~0.7 m of an exposed underwater body above
   the sea (same `expo` mask as r6) is awash - near-black and glossy (roughness 0.14), so it mirrors the sky like the sea and the
   hull's waterline edge has less contrast. The geometric edge itself still aliases at medium (no MSAA): that needs an AA pass (post).
+
+## Round 7 (sh7) - detail and quality pass
+
+All additive; no entity id, event time, track or data file changed.
+
+- **Hero level further out at the higher tiers** (`index.js HERO_BIAS` = { low 1, medium 1, high 1.6, ultra 2.0 }): the hero / mid
+  decision uses `distance / HERO_BIAS[tier]` (mid / far unchanged, so the far batch and the draw-call count of distant ships do not
+  move). At high a carrier or battleship shows her portholes, galleries, rails, boats and rigging out to about 770 m (35 deg lens,
+  180 m hull) instead of 480 m; kb_akagi / am_return showed Akagi as a plain mid-LOD box at 600-900 m. Low and medium unchanged.
+- **Hull-contact band** (`HULL_FOAM`, medium and above; `?shipsfoam=0` off): one extra draw call - a `weapons/wakes.js WakeDecals`
+  instance owned by this system, kind 3 ribbons (`buildHullFoam`) round the waterline of every ship within 1.8 km that is at least
+  60 px long: a broken band of lapping foam (harbour strength 0.42, open sea 0.85, 2.2 / 5 m wide) where the sea meets the hull, and
+  a dark oil slick instead (twice as wide) round wrecks, capsized hulls and ships whose fire is burning. It rides the ocean's
+  waves (the ocean's displacement hook). Ships in the dry dock, on a cradle or carried by another hull get none.
+- **Oil on the water** (`OIL`, medium and above; `?shipsoil=0` off): the ships system now feeds `ocean.setOilPatches()` every frame
+  (nobody did before: the ocean's oil shading was never used). Sources: every US ship without a track that settles, lists or
+  capsizes, from her first state key with sink >= 0.5 m or |list| >= 4 deg (Oklahoma 07:59, Utah 07:58, West Virginia 08:00,
+  California 08:05, Arizona 08:10 ...), and the three burning-oil fires (`data/ships.json fires`). Radius r0 20 m + 7.5 m x
+  sqrt(seconds), capped at 260 m or 0.95 x the hull length (fires: 3.2 x their radius); strength 0.62 (fires 0.8), faded in over
+  90 s; the 16 nearest the camera. A pure function of t. The slick stays (photographs of the afternoon and of 8 December).
+- **Upturned bottoms** (g3-02, `kit_materials.js`, the `expo` mask of r6): every bottom plate (7.3 x 2.4 m) has its own tone
+  (+-17 %) and one in six is rust-scaled, and the flat keel strip along the centreline is darker - a plated patchwork that reads
+  where the 10 cm seams fade under a pixel.
+- **Fire light on burning plating** (`kit.js ShipModel.setFireGlow([{ z, half, y, intensity }])`, `kit_materials.js` define
+  `PHS_GLOW`, uniform `uGlow[3]`; medium and above, `?shipsglow=0` off): while a ship's fire burns (`data/ships.json` fire
+  intensity keys, quantised to 1/16) the surfaces turned toward the flames take their light (round 7b: directional firelight,
+  replacing r7's ember patches, see below; `GLOW_GAIN` 0.55 in index.js). Uniform writes only; low compiles none of it.
+- **Exposed bottoms desaturated**: the dried anti-fouling of an upturned hull is mixed 42 % toward grey and darkened (x 0.78) -
+  in the low sun r6's colour still rendered a saturated barn red (br_okla_over, br_utah_over).
+- **Seaway (g2-05) NOT changed**: raising the floor of the roll / pitch beating envelope (0.24 -> 0.5, so Akagi pitched +-1.5-1.9
+  deg through ln_deck instead of +-1.2) was tried and reverted: the battle plan launches aircraft from the deck pose, and the
+  changed motion moved the first-wave flight paths (plan-check: w1_hiryu_level_08 / 09 4.2 m apart at 06:07:45). A larger seaway
+  needs the battle builder to launch from an unpitched deck, or a re-check of the formation spacing.
+
+### Round 7b (sh7b) - fixes after the skeptic's review
+- **Fire light rewritten** (regression fix, `kit_materials.js` `PHS_GLOW`): r7's thresholded "ember" value noise drew a hard-edged,
+  blocky orange-and-black rectangle on the OUTSIDE wall of floating dock YFD-2 and on Shaw's bow (sw_shaw_burns). The glow is now
+  firelight: a line source along the fire zone on the centreline, 2 m below the top of the flames (`uGlow.w`); each surface is lit
+  by Lambert (`dot(N, L)`, from a new model-space normal varying `vShipN`) with a smooth 1 / (1 + d^2 / R^2) fall-off (R = 5 m +
+  0.45 x the zone's half length) and a slow, low-frequency flicker; no thresholds. Surfaces that face away from the fire (a hull
+  side, the outside of a dock wall) get nothing; the inside of a dock wall, a bridge front, a deckhouse face toward the fire glow.
+  The emissive term is reflected light (x (0.18 + 2.4 x albedo)), not a self-lit block. Railings / lattice (detail, double sided)
+  use |N.L|. API, uniforms, `GLOW_GAIN`, tiers and `?shipsglow=0` unchanged; still medium and above only.
+- **Plating at high / ultra** (`PHS_PLATES`, steel material only; `?shipsplates=0` off; low and medium compile none of it): on
+  side-facing plating above the boot-top - strake seams every 2.3 m and butts every 7.6 m staggered strake by strake, each plate
+  its own shade (+-5 %, paint touch-ups), and thin weep / rust runs below deck drains. Lines are anti-aliased against the pixel
+  footprint (`fwidth`) and fade before the plate grid reaches the pixel scale, so nothing shimmers at a distance; the plate tones
+  remain and break up a plain hull side at 500-900 m (Akagi in kb_akagi / am_return). No geometry, no draw calls.
+- **Oil sheen** (ocean shaders, regression fix, see the ocean README).
+- **Capsized Oklahoma / Utah (g3-02) - investigated, geometry not changed**: the hero hull already carries the blister, 0.9 m
+  bilge keels (0.8 m Utah), the shafts, screws and rudders of each class (Nevada class 2 shafts, Utah 4: `classes/us_battleships.js`).
+  At the documented roll (Oklahoma -151 deg with 5.5 m of hull above water, Utah -165 deg / 4 m) the exposed band is the starboard
+  bilge and the plating either side of it: the starboard bilge keel stands at the top (+4.7 m) and reads only as a faint line, the
+  screws sit at the waterline (Oklahoma: centre about -0.2 m) and the rudder is 0.3-5 m under water, so close looks at both ends
+  (`sh7b/after/diag_okla_end1.png`, `end2`) show a plain rounded end. Making screws or a rudder stand clear would mean rolling the
+  wrecks further than the record supports, so nothing was invented; the remaining flatness is lighting / AA (post) and the plate
+  patchwork of r7.
+- Cost (sh7b, full application, 960 x 540, A/B against a copy of the tree with only kit_materials.js and ocean/shaders.js reverted):
+  draw calls and triangles identical at every tier and frame (low 84 / 462 k, 84 / 647 k, 20 / 84 k; medium 129 / 875 k, 124 /
+  985 k, 36 / 174 k; high 136 / 1.277 M, 102 / 1.223 M, 36 / 0.271 M). Low compiles none of it: the ship programs at low are
+  preprocessor-identical (glow and plates are behind `#ifdef`), and the ocean's oil branch is not taken (no patches at low).
+  Frame ms on the shared software-GL box are noise-dominated; see the hand-over report r7_shipsb.json for the runs.
+- Tool: `tools/sh7b-capsize.mjs id HH:MM:SS` - world height of the keel, bilges, bilge keel, screws and rudder of a rolled hull
+  (Oklahoma 08:20: list -151 deg, starboard bilge +5.2 m, bilge keel +4.7 m, outer starboard screw +2.1 m above the sea).
+
+### Cost (round 7, full application, 960 x 540, SwiftShader on a shared box - frame ms are noisy)
+- low (br_az_hit 817.8 / br_okla_over 860.8 / am_return 1255.05): draw calls and triangles identical before and after (84 / 462 k,
+  84 / 647 k, 20 / 84 k; +264 triangles at am_return = Akagi's wake, which now exists); frame ms before 21.1 & 40.8 / 23.8 & 35.1 /
+  5.8 & 7.2, after 29.9 & 29.5 / 30.9 & 42.5 / 8.6 & 5.2 (two runs each: within the run-to-run spread). Nothing of round 7 except
+  the wake fix and the exposed-bottom shading runs at low.
+- medium: 125 -> 126, 120 -> 121, 34 -> 35 calls (+1: hull band), +6.4 k / +0.4 k triangles; frame ms 36.1 -> 20.9, 39.8 -> 33.5,
+  10.0 -> 4.7 (noise dominates).
+- high: 127 -> 133, 121 -> 122, 34 -> 35 calls; 1.196 -> 1.241 M, 1.453 -> 1.460 M, 0.270 -> 0.271 M triangles (HERO_BIAS: more
+  hero levels at br_az_hit). Ships update on a tool-stepped first frame 4.9 -> 16.5 ms at br_az_hit (more hero builds at once;
+  the live loop staggers builds, BUILD_BUDGET) and 4.6 ms on a re-render of br_okla_over.
+- Tools: `tools/sh7-probe.mjs id t0 t1 step` (ship state table), `tools/sh7-wake.mjs t ids` (which ships get a wake ribbon, strength,
+  boost).
+
+### Reconstruction notes (round 7)
+- sh7b plating: strake height 2.3 m and plate length 7.6 m are typical of riveted / welded warship plating of the period, not
+  measured for each class; the per-plate tone spread (+-5 %) and the weep runs are judged by eye from harbour photographs of
+  1941 (basis: interpolated). Firelight colour and fall-off by eye.
+- Oil: start times follow the state keys, not a source on when each ship began to leak; spread rate, size and the slick's darkness
+  are judged by eye from the photographs of the burning row (basis: interpolated). The slick does not drift with wind or tide.
+- The hull-contact band uses an approximate plan form from length and beam (fine entrance from 0.38 L forward, fuller run aft), not
+  the kit hull's waterline.

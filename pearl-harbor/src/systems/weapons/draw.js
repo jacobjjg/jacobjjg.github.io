@@ -8,8 +8,8 @@ import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END, FRAG_END_NOFOG, G
 // ---------------------------------------------------------------------------------------------------------------
 // Ordnance models (model frame: nose -Z).  One merged geometry; a per-instance bit mask selects the shape.
 // ---------------------------------------------------------------------------------------------------------------
-export const SHAPE = { TORPEDO: 1, TORPEDO_FINS: 2, BOMB: 4, DRUM: 8 };
-export const ORD_COLORS = { torpedo: 0x2b2d30, warhead: 0x1b1c1e, steel: 0x6a6e72, wood: 0xb39a6c, bomb: 0x5f6468, drum: 0x3c4042 };
+export const SHAPE = { TORPEDO: 1, TORPEDO_FINS: 2, BOMB: 4, DRUM: 8, AP: 16, GP: 32 };   // r7: AP = Type 99 No. 80 Mk 5, GP = Type 98 No. 25 / Type 97 No. 6
+export const ORD_COLORS = { torpedo: 0x2b2d30, warhead: 0x1b1c1e, steel: 0x6a6e72, wood: 0xb39a6c, bomb: 0x5f6468, drum: 0x3c4042, apShell: 0x4a4e50, apCap: 0x5b5d5c, tin: 0x6d7173, gp: 0x575c5e, band: 0x8a7a4a };
 
 function tag(g, shape, color) {
   const n = g.getAttribute('position').count, c = new THREE.Color(color);
@@ -20,6 +20,27 @@ function tag(g, shape, color) {
   return g;
 }
 const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), seg).rotateX(-Math.PI / 2);   // +Y of the profile -> nose (-Z)
+
+/** r7: lathe from [radius, z] pairs in the final model frame (nose -Z first); same winding as `lathe` with rising profile y. */
+const latheZ = (pts, seg) => lathe(pts.map((p) => [p[0], -p[1]]).reverse(), seg);
+/** r7: a thin fin in the plane through the bomb axis at roll angle `a`; pts [[radius, z], ...] (unit bomb), t thickness. */
+function finPlate(pts, t, a) {
+  const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 1 });
+  g.translate(0, 0, -t / 2);                 // shape x = radius, shape y = bomb z, extrusion = thickness
+  const m = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);   // (x, y, z) -> (x, z, y): shape y onto the bomb axis
+  g.applyMatrix4(m);
+  g.rotateZ(a);
+  return g.index ? g.toNonIndexed() : g;
+}
+/** r7: an open strut ring around the fins (outer radius r0, inner r1, from z0 to z1 along the unit bomb). */
+function ringBand(r0, r1, z0, z1, seg) {
+  const g = new THREE.CylinderGeometry(r0, r0, z1 - z0, seg, 1, true).rotateX(Math.PI / 2).translate(0, 0, (z0 + z1) / 2);
+  const h = new THREE.CylinderGeometry(r1, r1, z1 - z0, seg, 1, true).rotateX(Math.PI / 2).translate(0, 0, (z0 + z1) / 2);
+  const ix = h.index.array; for (let i = 0; i < ix.length; i += 3) { const k = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = k; }   // inner face points inward
+  const nm = h.getAttribute('normal'); for (let i = 0; i < nm.count; i++) nm.setXYZ(i, -nm.getX(i), -nm.getY(i), -nm.getZ(i));
+  return mergeGeometries([g.toNonIndexed(), h.toNonIndexed()], false);
+}
 
 function ordnanceGeometry() {
   const parts = [];
@@ -37,9 +58,23 @@ function ordnanceGeometry() {
   parts.push(tag(lathe([[0, -0.5], [0.1, -0.47], [0.3, -0.2], [0.5, -0.02], [0.5, 0.2], [0.42, 0.34], [0.26, 0.45], [0, 0.5]], 10), SHAPE.BOMB, ORD_COLORS.bomb));
   parts.push(tag(new THREE.BoxGeometry(1.0, 0.03, 0.26).translate(0, 0, 0.36), SHAPE.BOMB, ORD_COLORS.bomb));
   parts.push(tag(new THREE.BoxGeometry(0.03, 1.0, 0.26).translate(0, 0, 0.36), SHAPE.BOMB, ORD_COLORS.bomb));
+  // r7 (g3-13): the two Japanese bombs of the raid, unit length / unit diameter like the generic bomb (scaled per kind).
+  // Type 99 No. 80 Mk 5 AP (converted 40 / 41 cm shell): blunt capped ogive, long parallel shell body, boat-tailed base, a
+  // separate sheet-metal tail cone with four plain fins.
+  parts.push(tag(latheZ([[0, -0.5], [0.13, -0.497], [0.27, -0.475], [0.4, -0.43], [0.48, -0.37], [0.5, -0.31]], 14), SHAPE.AP, ORD_COLORS.apCap));
+  parts.push(tag(latheZ([[0.5, -0.31], [0.5, 0.12], [0.47, 0.17], [0.4, 0.2], [0.36, 0.2]], 14), SHAPE.AP, ORD_COLORS.apShell));
+  parts.push(tag(latheZ([[0.36, 0.2], [0.3, 0.3], [0.2, 0.42], [0.12, 0.5], [0, 0.5]], 10), SHAPE.AP, ORD_COLORS.tin));
+  for (let i = 0; i < 4; i++) parts.push(tag(finPlate([[0.18, 0.25], [0.62, 0.36], [0.62, 0.5], [0.1, 0.5]], 0.018, (i * Math.PI) / 2 + Math.PI / 4), SHAPE.AP, ORD_COLORS.tin));
+  // Type 98 No. 25 land bomb (and the small Type 97 No. 6): pointed ogive, short body, long tapering tail cone, four fins
+  // braced by a cylindrical strut ring; a pale band behind the nose
+  parts.push(tag(latheZ([[0, -0.5], [0.12, -0.47], [0.3, -0.37], [0.44, -0.25], [0.5, -0.14]], 14), SHAPE.GP, ORD_COLORS.gp));
+  parts.push(tag(latheZ([[0.5, -0.14], [0.5, -0.1]], 14), SHAPE.GP, ORD_COLORS.band));
+  parts.push(tag(latheZ([[0.5, -0.1], [0.5, 0.06], [0.44, 0.18], [0.3, 0.32], [0.17, 0.45], [0.13, 0.5], [0, 0.5]], 14), SHAPE.GP, ORD_COLORS.gp));
+  for (let i = 0; i < 4; i++) parts.push(tag(finPlate([[0.22, 0.26], [0.7, 0.32], [0.7, 0.5], [0.13, 0.5]], 0.02, (i * Math.PI) / 2 + Math.PI / 4), SHAPE.GP, ORD_COLORS.gp));
+  parts.push(tag(ringBand(0.7, 0.66, 0.37, 0.47, 16), SHAPE.GP, ORD_COLORS.gp));
   // depth charge ("ash can"): unit drum, axis along X
   parts.push(tag(new THREE.CylinderGeometry(0.5, 0.5, 1, 12).rotateZ(Math.PI / 2), SHAPE.DRUM, ORD_COLORS.drum));
-  return mergeGeometries(parts.map((g) => (g.index ? g : g)), false);
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)), false);   // r7: non-indexed (the fins are extrusions)
 }
 
 /** r5: day-time thinning of the far tracer field and the near-camera exclusion (Streaks.fill). */
@@ -69,7 +104,7 @@ export class OrdnanceMesh {
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.visible = false; this.mesh.name = 'weapons-ordnance';
     this.n = 0;
     this._m = new THREE.Matrix4(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3();
-    this.triangles = geo.index.count / 3;
+    this.triangles = (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
   }
   begin(anchor) { this.n = 0; this.mesh.position.copy(anchor); }
   /** p global, q orientation, mask SHAPE bits, sx/sy/sz scale */
@@ -133,13 +168,14 @@ export class Streaks {
         attribute vec4 iB;   // velocity (m/s; zero = flash), life (s)
         attribute vec4 iC;   // drag k, colour index, width (m), flash size (m)
         uniform float uNow, uPix, uShutter, uDayFactor, uMinPx;
+        uniform vec3 uWind;
         uniform vec3 uCol[5];
         uniform vec4 uLook;
         varying vec2 vUv; varying vec3 vCol; varying float vFlash;
         void main() {
           float age = uNow - iA.w;
           vUv = position.xy;
-          vec3 col = uCol[int(iC.y + 0.5)];
+          vec3 col = uCol[int(min(iC.y, 4.0) + 0.5)];
           float sp = length(iB.xyz);
           vec4 mvPosition;
           if (age < 0.0 || age > iB.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec3(0.0); vFlash = 0.0; return; }
@@ -165,6 +201,15 @@ export class Streaks {
             float burn = smoothstep(0.0, 0.04, age) * (1.0 - smoothstep(iB.w * 0.75, iB.w, age));
             vCol = col * burn * min(1.0, iC.z / w * 4.0) * mix(uLook.y, uLook.x, uDayFactor) * (1.0 + 0.8 * bst);
             vFlash = -min(1.0, iC.z * 1.6 / w);                    // <= 0: tracer; magnitude = how well the streak is resolved (the white core needs pixels)
+          } else if (iC.y > 4.5) {
+            // r7 (g4-12): heavy-gun muzzle smoke - swells fast, rises a little, drifts with the wind and thins out
+            float u = age / iB.w;
+            vec3 c = iA.xyz + uWind * (age * 0.8) + vec3(0.0, 1.6 * age, 0.0);
+            mvPosition = modelViewMatrix * vec4(c, 1.0);
+            float rad = iC.w * (0.3 + 0.7 * (1.0 - exp(-age / 0.35))) * (1.0 + 0.12 * age);
+            mvPosition.xy += position.xy * rad;
+            vCol = vec3(u, fract(iA.w * 17.31 + iA.x * 0.13), 0.0);
+            vFlash = 2.0;
           } else {
             mvPosition = modelViewMatrix * vec4(iA.xyz, 1.0);
             float f = 1.0 - age / iB.w;
@@ -175,12 +220,29 @@ export class Streaks {
           gl_Position = projectionMatrix * mvPosition;
           ${VERT_END}
         }`,
-      fragmentShader: /* glsl */`${FRAG_PARS}
+      fragmentShader: /* glsl */`${FRAG_PARS} ${GLSL_LIGHTING}
         uniform vec4 uLook;
         varying vec2 vUv; varying vec3 vCol; varying float vFlash;
+        float sh21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float svn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(sh21(i), sh21(i + vec2(1.0, 0.0)), f.x), mix(sh21(i + vec2(0.0, 1.0)), sh21(i + vec2(1.0, 1.0)), f.x), f.y); }
         void main() {
           ${FRAG_BEGIN}
           float a; vec3 c = vCol; float cover = 0.0;
+          if (vFlash > 1.5) {
+            // r7: gun smoke (alpha blended through the premultiplied output): a lumpy brown-grey puff lit by sun and sky
+            float u = vCol.x, sd = vCol.y * 40.0, r = length(vUv);
+            float n = svn(vUv * 2.4 + sd) * 0.6 + svn(vUv * 5.3 - sd) * 0.4;
+            float edge = 1.0 - smoothstep(0.35 + 0.25 * u, 1.0, r + (n - 0.5) * 0.55);
+            a = min(1.0, edge * (1.0 - smoothstep(0.3, 1.0, u)) * smoothstep(0.0, 0.008, u) * (0.5 + 0.45 * n) * 1.15);
+            vec3 nV = normalize(vec3(vUv + (n - 0.5) * 0.6, sqrt(max(0.05, 1.0 - r * r))));
+            vec3 nW = normalize(nV * mat3(viewMatrix));
+            vec3 alb = mix(vec3(0.24, 0.215, 0.19), vec3(0.42, 0.41, 0.39), smoothstep(0.0, 0.6, u));
+            c = alb * phIrradianceWrap(nW, 0.5);
+            gl_FragColor = vec4(c * a, a);
+            ${FRAG_END_NOFOG}
+            return;
+          }
           if (vFlash > 0.5) { float r2 = dot(vUv, vUv); a = exp(-r2 * 6.0) * (1.0 - smoothstep(0.6, 1.0, r2)); }
           else {
             // a burning tracer on film: a short bright head with a white-hot core, and an exposure trail that fades to nothing behind it

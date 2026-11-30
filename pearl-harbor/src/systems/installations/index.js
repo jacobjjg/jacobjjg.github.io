@@ -16,12 +16,15 @@
 // roofless sooted shell whenever app.time.sim >= impact.t (vertex attribute compared with uSimTime in the shader).
 import * as THREE from 'three';
 import { SIM_EPOCH } from '../../core/timeutil.js';
-import { makeTextureArray, makeMaterial, MeshBuilder, addObject } from './buildkit.js';
+import { makeTextureArray, makeMaterial, MeshBuilder, addObject, addPoles } from './buildkit.js';
 import { inRect, SOLID, DECAL } from './layout.js';
 import { buildNet, gateOpenAt } from './net.js';      // r6: the anti-torpedo net and its gate (g1-05)
 
 const FAR = 42000;        // sites further than this from the camera are not drawn
 const DETAIL = 2600;      // bollards, flags, vehicles
+// r7: close-range detail mesh (trusses, door leaves, ventilators, ladders, poles, wreckage): not built on 'low'; drawn within
+// this distance (m) of the site's nearest edge.  No shadow-pass draw (castShadow false).
+const FINE = { low: 0, medium: 800, high: 1700, ultra: 2400 };
 
 const sys = {
   id: 'installations',
@@ -47,22 +50,32 @@ const sys = {
     // runways and aprons: the terrain paints them into its 1941 ground (terrain.ground); the draped decal meshes are built
     // only when that is missing (a dev sandbox without the terrain system) or asked for with ?gnddecals=1
     const terrain = app.getSystem('terrain');
+    this._fineR = FINE[app.quality.tier] ?? FINE.high;
     const decals = !(terrain && terrain.ground && terrain.ground.layout) || !!(app.params && app.params.bool && app.params.bool('gnddecals'));
     this.decals = decals;
     let tris = 0;
     for (const s of order) {
       const objects = data.objects.filter((o) => o.site === s.id);
-      const B = { main: new MeshBuilder(), detail: new MeshBuilder(), decal: new MeshBuilder(), sx: s.x, sz: s.z, height: app.height };
+      const B = { main: new MeshBuilder(), detail: new MeshBuilder(), decal: new MeshBuilder(), fine: this._fineR > 0 ? new MeshBuilder() : null, sx: s.x, sz: s.z, height: app.height, terrain };
       const ranges = new Map();
-      for (const o of objects) { if (!decals && DECAL.has(o.type)) continue; const r = addObject(B, o); if (r && r[1] > r[0] && SOLID.has(o.type)) ranges.set(o.id, r); }
+      for (const o of objects) { if (!decals && DECAL.has(o.type)) continue; const r = addObject(B, o); if (r && (r[1] > r[0] || r[3] > r[2]) && SOLID.has(o.type)) ranges.set(o.id, r); }
+      // r7: power poles along the site's streets (fine mesh, medium and up)
+      const streets = B.fine && terrain && terrain.ground && terrain.ground.layout && terrain.ground.layout.streets;
+      const POLE_CLEAR = { runway: 60, field: 60, apron: 8, pier: 5, quay: 5, ramp: 8, drydock: 20, tank: 16 };
+      const surf = terrain && terrain.surfaceAt ? (x, z) => terrain.surfaceAt(x, z) : () => null;
+      if (streets) addPoles(B, streets.filter((st) => st.site === s.id), (x, z) => { const sf = surf(x, z); if (sf === 'concrete' || sf === 'asphalt' || sf === 'rail') return true;
+        if ((data.parkingRows || []).some((r) => inRect(x, z, { x: r.x, z: r.z, h: r.headingDeg, L: r.length + 24, W: 44 }, 0))) return true;
+        return objects.some((o) => (POLE_CLEAR[o.type] != null && inRect(x, z, o, POLE_CLEAR[o.type])) || (SOLID.has(o.type) && inRect(x, z, o, 2.5))); });
       const group = new THREE.Group(); group.name = `ins:${s.id}`; group.position.set(s.x, 0, s.z);
       const mk = (mb, mat, name) => { if (!mb.nv) return null; const m = new THREE.Mesh(mb.build(), mat); m.name = `ins:${s.id}:${name}`; tris += mb.idx.length / 3; group.add(m); return m; };
       const main = mk(B.main, mats.main, 'main'), decal = mk(B.decal, mats.decal, 'decal'), detail = mk(B.detail, mats.detail, 'detail');
+      const fine = B.fine ? mk(B.fine, mats.detail, 'fine') : null;
+      if (fine) { fine.receiveShadow = true; fine.visible = false; }
       if (main) { main.castShadow = true; main.receiveShadow = true; }
       if (decal) { decal.receiveShadow = true; decal.renderOrder = -1; }
       if (detail) { detail.receiveShadow = true; }
       root.add(group);
-      this.sites.set(s.id, { ...s, group, main, decal, detail, objects, ranges });
+      this.sites.set(s.id, { ...s, group, main, decal, detail, fine, objects, ranges });
     }
     // place entities
     for (const p of data.places) if (!p.aliasOf && !app.registry.has(p.id)) app.registry.addPoint(p.id, p.name, p.x, p.y, p.z, { radius: p.radius, info: { text: p.info, lat: p.lat, lon: p.lon, rank: p.rank || 3 } });
@@ -91,15 +104,18 @@ const sys = {
       }
     }
     for (const s of this.sites.values()) {
-      if (!s.main) continue;
-      const attr = s.main.geometry.getAttribute('aDmg'); let dirty = false;
-      for (const [id, r] of s.ranges) {
-        const t = hits.has(id) ? hits.get(id) - SIM_EPOCH : 1e9;
-        if (attr.getX(r[0]) === t) continue;
-        for (let i = r[0]; i < r[1]; i++) attr.setX(i, t);
-        dirty = true;
+      for (const [mesh, a, b] of [[s.main, 0, 1], [s.fine, 2, 3]]) {
+        if (!mesh) continue;
+        const attr = mesh.geometry.getAttribute('aDmg'); let dirty = false;
+        for (const [id, r] of s.ranges) {
+          if (!(r[b] > r[a])) continue;
+          const t = hits.has(id) ? hits.get(id) - SIM_EPOCH : 1e9;
+          if (attr.getX(r[a]) === t) continue;
+          for (let i = r[a]; i < r[b]; i++) attr.setX(i, t);
+          dirty = true;
+        }
+        if (dirty) attr.needsUpdate = true;
       }
-      if (dirty) attr.needsUpdate = true;
     }
     this._hits = hits;
   },
@@ -119,6 +135,7 @@ const sys = {
       const d = Math.hypot(cam.x - s.x, cam.z - s.z) - s.radius;
       s.group.visible = d < FAR && cam.y < 60000;
       if (s.detail) s.detail.visible = d < DETAIL && cam.y < DETAIL + 1500;
+      if (s.fine) s.fine.visible = d < this._fineR && cam.y < this._fineR + 400;
     }
   },
 

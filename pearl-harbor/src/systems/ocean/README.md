@@ -81,3 +81,19 @@ moonlit nights), cloud shadow (2), shadow map (1), cloud mirror (4, only where t
 
 Water colours are appearance estimates from the environment dossier (`research/environment.json`, `weather.harbor.water`), turned
 into albedos by eye; the shoal and reef tints and the mottle are interpolated (`"basis": "interpolated"`).
+
+## Round 7 (sh7)
+
+- **Whitecaps in the launch area** (`SEA.whitecapNorth` 1.3 -> 1.2, `config.js`): the crest threshold north of the transition is lower, so the
+  Kido Butai's sea shows about 4 % whitecap cover instead of about 3 % (research/environment.json launchPoint: "rough (about
+  Douglas 5) on a long heavy swell", wind 20-25 kn; kido_butai.md 5.1). The harbour and the sea round Oahu are unchanged.
+- **Oil**: `setOilPatches()` is now fed every frame by the ships system (see the ships README, round 7): leaking wrecks and the
+  burning-oil fires darken, calm and sheen the water round Battleship Row from about 08:00. The shading itself is the round-1 code.
+- **Oil shading fixed (sh7b, regression of r7)**: once the ships system fed real patches (up to 260 m), the round-1 thin-film sheen
+  (interference colours from 0.6 m and 3 m noise, over the whole slick since `4 oil (1 - oil)` peaks at the patch strength 0.62)
+  aliased into grainy purple-blue speckle, and the calming (`1 - 0.94 oil`) left a dead sheet without ripples (br_utah_over,
+  br_oil, sw_past_arizona). Now: interference colours only on the thin fringe of a slick (oil 0..0.4, peak near 0.1), bands of
+  10 m and 2.5 m that are filtered by the pixel footprint (`fMaj`) and fade to no tint where sub-pixel; the oil damps the
+  ripples by 55 % (was 94 %) and the micro-roughness by 60 % (was 85 %). The body of a slick stays the dark brown oil body with a
+  glossier (F0 0.04) reflection.
+- The hull-contact foam / slick ring (ships system) and the wakes (weapons/wakes.js) ride this surface through `GLSL_OCEAN_DISPLACE`.

@@ -141,6 +141,28 @@ function sharedGrid(n) {
   return g;
 }
 
+/**
+ * r7 (g3-11): a tile that the shoreline crosses gets its own index buffer in which every quad cut by sea level is split
+ * along the diagonal that does not touch the odd corner (one wet corner among three dry ones, or the reverse).  The sea
+ * then cuts that corner off in one straight line; with the shared grid's fixed diagonal a shore running against it was
+ * drawn as a regular saw-tooth of 8 m (32 m on the island raster) teeth.  A pure function of the heights.
+ */
+const SEA_CUT = 0.0;
+function shoreIndex(n, pos, shared) {
+  const idx = shared.array.slice();
+  let k = 0;
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++, k += 6) {
+    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+    const wa = pos[a * 3 + 1] > SEA_CUT, wb = pos[b * 3 + 1] > SEA_CUT, wc = pos[c * 3 + 1] > SEA_CUT, wd = pos[d * 3 + 1] > SEA_CUT;
+    const nd = wa + wb + wc + wd;
+    if (nd !== 1 && nd !== 3) continue;
+    const odd = nd === 1 ? (wb || wc) : (!wb || !wc);          // the odd corner lies on the default b-c diagonal
+    if (!odd) continue;
+    idx[k] = a; idx[k + 1] = c; idx[k + 2] = d; idx[k + 3] = a; idx[k + 4] = d; idx[k + 5] = b;
+  }
+  return new THREE.BufferAttribute(idx, 1);
+}
+
 /** a tile geometry build that can be spread over frames: stepTile(job, deadline) fills rows until the deadline */
 function tileJob(tile, lod, seg, skirt) {
   const n = seg + 3;   // one extra ring on each side = the skirt
@@ -167,7 +189,7 @@ function stepTile(app, job, deadline = Infinity) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', sh.normal);
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setIndex(sh.index);
+  g.setIndex(minY < SEA_CUT && maxY > SEA_CUT ? shoreIndex(n, pos, sh.index) : sh.index);
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, cy = (minY + maxY) / 2 - skirt / 2;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.hypot((x1 - x0) / 2, (z1 - z0) / 2, (maxY - minY) / 2 + skirt));
   g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, minY - skirt, z0), new THREE.Vector3(x1, maxY, z1));
@@ -256,7 +278,10 @@ function makeMaterial(app, region, shared) {
     sh.uniforms.uBuiltTex = { value: region.builtTex };
     patchTerrainShader(sh);
   };
-  m.customProgramCacheKey = () => 'terrain-ground41';     // one program for both tile sets
+  // r7: close-range ground detail (oil blots, tie-down rings, aggregate, grass blades) on the high / ultra tiers only
+  const hq = app.quality.tier === 'high' || app.quality.tier === 'ultra';
+  if (hq) m.defines = { ...(m.defines || {}), GND_HQ: '' };
+  m.customProgramCacheKey = () => 'terrain-ground41' + (hq ? '-hq' : '');     // one program for both tile sets
   return m;
 }
 

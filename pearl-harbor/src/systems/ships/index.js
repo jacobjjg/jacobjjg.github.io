@@ -20,6 +20,7 @@ import { createFleet, keyAt } from './fleet.js';
 import { loadCatalogue, resolveSpec } from './fleet_catalogue.js';
 import { genericSpec, bareSpec } from './fleet_generic.js';
 import { VERT_PARS, VERT_END, FRAG_PARS, FRAG_BEGIN, FRAG_END_NOFOG } from '../../core/atmosphere.js';
+import { WakeDecals, buildHullFoam } from '../weapons/wakes.js';
 
 const COLOURS = T('08:00');           // morning colours: ensign and jack hoisted
 // r5 (g1-17): the ships at sea before sunrise steamed darkened (Ward at general quarters hunting a submarine, Condor sweeping, Antares
@@ -42,8 +43,21 @@ const SMALL_SHADOW = { length: 70, range: 350 };   // ships shorter than `length
 const CULL_PX = 1.6;                  // ships smaller than this on screen are not drawn
 const LINES_RANGE = 1300;             // mooring lines are drawn within this distance (m)
 const AWNING_LIST_MAX = 30;           // r6: awnings are struck (hidden) on a ship listing further than this (deg)
+// r7: the hero level (portholes, galleries, rails, boats, rigging) is shown this much further away at the higher tiers - a carrier
+// filling half the frame at 850 m (kb_akagi) was a plain mid-LOD box; low / medium unchanged (phones)
+export const HERO_BIAS = { low: 1, medium: 1, high: 1.6, ultra: 2.0 };
+// r7: hull-contact band (lapping foam where the sea meets a hull; a dark oil slick round wrecks and burning ships): one extra
+// draw call at medium and above (none at low), ships within HULL_FOAM.range m that are at least HULL_FOAM.px pixels long
+export const HULL_FOAM = { tiers: { medium: 1, high: 1, ultra: 1 }, range: 1800, px: 60, harbor: 0.42, sea: 0.85, width: [2.2, 5.0], maxShips: 40 };
+// r7: oil on the water (ocean.setOilPatches, up to 16 nearest the camera; none at low): bunker oil leaking from every ship that
+// settles, lists or capsizes (from her first state key with sink >= 0.5 m or |list| >= 4 deg) and under the burning-oil fires;
+// the slick spreads as sqrt(time) up to `maxR` and stays (photographs of 7-8 December: the whole row in black oil)
+export const OIL = { tiers: { medium: 16, high: 16, ultra: 16 }, r0: 20, spread: 7.5, maxR: [260, 0.95], strength: 0.62, fireStrength: 0.8, fade: 90 };
+const GLOW_GAIN = 0.55;                // r7: peak strength of the fire light on a burning ship's plating (kit setFireGlow)
 const SHUDDER = { torpedo: 0.55, bomb: 0.22, magazine: 1.6, crash: 0.12, near_miss: 0.18 }; // peak roll (deg) of the hull shudder
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _cam = new THREE.Vector3(), _fwd = new THREE.Vector3();
+/** pickLod with the tier's hero bias: the hero / mid decision uses dist / heroBias, mid / far is unchanged */
+const pickLodT = (dist, fov, length, hb) => { const l = pickLod(dist, { fov, length }); return l === 1 && hb > 1 && pickLod(dist / hb, { fov, length }) === 0 ? 0 : l; };
 const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** distance at which pickLod switches from `lod` to the next coarser level (same formula as kit.pickLod) */
@@ -87,7 +101,7 @@ const system = {
       ship.object.visible = false; group.add(ship.object);
       e.model = ship.object; e.ship = ship; fleet.setAnchors(e.id, ship.anchors);
       const variants = (rec.variants || []).filter((v) => ship.spec.variants && ship.spec.variants[v.name]).map((v) => ({ t: T(v.t), dur: v.dur || 10, name: v.name }));
-      const fires = (rec.fires || []).map((f) => ({ z: f.local[2], half: Math.max(8, f.radius * 1.7), keys: f.intensity.map((k) => [T(k[0]), k[1]]) }));
+      const fires = (rec.fires || []).map((f) => ({ z: f.local[2], y: f.local[1] || 0, half: Math.max(8, f.radius * 1.7), keys: f.intensity.map((k) => [T(k[0]), k[1]]) }));
       const hits = (rec.hits || []).map((h, i) => ({ id: `hit_${e.id}_${i + 1}`, t: T(h.t), amp: (SHUDDER[h.kind] || 0.15) * Math.min(1.6, Math.sqrt(h.size || 1)) * Math.min(1.5, 180 / e.length), side: h.local[0] < 0 ? -1 : 1, mag: h.kind === 'magazine' && h.size >= 30 })).sort((a, b) => a.t - b.t);
       // the moment she first moves (awnings are struck, boats cast off): -Infinity for ships under way from the start
       let tMove = Infinity;
@@ -102,6 +116,23 @@ const system = {
     if (P.bool('shipslines', true)) this._buildMoorings(app);
     if (P.bool('shipslights', true)) this._buildLights(app);
     if (P.bool('shipsbatch', true)) try { this._buildFarBatch(app); } catch (e) { console.warn('[ships] far batch not built', e); this._far = null; }
+    if (HULL_FOAM.tiers[app.quality && app.quality.tier] && P.bool('shipsfoam', true)) try {
+      const oc = app.getSystem('ocean');
+      this._hull = new WakeDecals(app, { maxVerts: HULL_FOAM.maxShips * 41 * 3, ocean: oc && oc.GLSL_OCEAN_DISPLACE ? oc : null });
+      this._hull.mesh.name = 'ships-hull-foam'; this._hull.mesh.renderOrder = 869; app.world.add(this._hull.mesh);
+    } catch (e) { console.warn('[ships] hull foam not built', e); this._hull = null; }
+    // r7: oil slick sources (stateless: start time from the researched state keys / fire records)
+    this._oilMax = P.bool('shipsoil', true) ? (OIL.tiers[app.quality && app.quality.tier] || 0) : 0;
+    this._oilSrc = [];
+    if (this._oilMax && app.getSystem('ocean') && app.getSystem('ocean').setOilPatches) {
+      for (const it of this.items) {
+        const r = it.rec; if (r.side !== 'us' || (r.track && r.track.length > 1) || r.attach || (r.mooring && r.mooring.dock)) continue;
+        const k = (r.state || []).find((q) => (q.sinkM || 0) >= 0.5 || Math.abs(q.listDeg || 0) >= 4);
+        if (k) this._oilSrc.push({ e: it.e, t0: T(k.t), maxR: Math.min(OIL.maxR[0], OIL.maxR[1] * it.e.length), s: OIL.strength });
+      }
+      for (const f of fleet.fires) if (f.kind === 'oil' && f.pos) this._oilSrc.push({ pos: f.pos, t0: T(f.t0), maxR: Math.max(60, f.radius * 3.2), s: OIL.fireStrength });
+    } else this._oilMax = 0;
+    this._glowOn = (app.quality && app.quality.tier) !== 'low' && P.bool('shipsglow', true);
     this._forceLod = P.num('shipslod', null); this._manual = !!app.manual || P.has('manual') || P.bool('capture'); this._prefetchOn = P.bool('shipsprefetch', true);
     this.initMs = performance.now() - t0;
     console.info(`[ships] ${this.items.length} ships (${fleet.list('us').length} US, ${fleet.list('jp').length} Japanese) in ${this.initMs.toFixed(0)} ms; catalogue modules: ${cat ? cat.modules.join(', ') : 'off'}; generic stand-ins for ${generic.length}: ${generic.join(' ')}`);
@@ -421,7 +452,7 @@ const system = {
     if (!this.fleet || app.worldVisible === false) return;
     if (!this._fxTried) { this._fxTried = true; this._attachFx(app); }
     if (app.plan && app.plan !== this._rxPlan) this._bindPlanReactions(app, app.plan);
-    const t = app.time.sim, cam = app.camera, st = this.stats;
+    const t = app.time.sim, cam = app.camera, st = this.stats, hb = HERO_BIAS[app.quality && app.quality.tier] || 1;
     _cam.copy(cam.position);
     const fov = cam.fov || 40, pxPerRad = (app.renderer.domElement.height || 720) / (2 * Math.tan(fov * DEG / 2));
     const halfDiag = Math.atan(Math.tan(fov * DEG / 2) * Math.hypot(1, cam.aspect || 16 / 9)); cam.getWorldDirection(_fwd);
@@ -461,8 +492,8 @@ const system = {
       // level of detail, with hysteresis
       let lod = ship.lod;
       if (this._forceLod != null) lod = this._forceLod;
-      else if (lod < 0 || cut) lod = pickLod(dist, { fov, length: e.length });
-      else { const finer = pickLod(dist * 1.08, { fov, length: e.length }), coarser = pickLod(dist * 0.92, { fov, length: e.length }); if (finer < lod) lod = finer; else if (coarser > lod) lod = coarser; }
+      else if (lod < 0 || cut) lod = pickLodT(dist, fov, e.length, hb);
+      else { const finer = pickLodT(dist * 1.08, fov, e.length, hb), coarser = pickLodT(dist * 0.92, fov, e.length, hb); if (finer < lod) lod = finer; else if (coarser > lod) lod = coarser; }
       // a ship outside the view (it can still cast into the frame's shadow map) never needs its hero level: a long lens put
       // 32 heroes into br_first_bomb's first frame of which 7 meshes were on screen
       if (lod === 0 && this._forceLod == null && dist > e.length) { const c = (_v.x * _fwd.x + _v.y * _fwd.y + _v.z * _fwd.z) / dist; if (Math.acos(Math.max(-1, Math.min(1, c))) > halfDiag + Math.asin(Math.min(1, e.length * 0.6 / dist)) + 0.05) lod = 1; }
@@ -500,6 +531,12 @@ const system = {
         for (const f of it.fires) { const b = Math.round(sat(integral(f.keys, t) / 900) * 18) / 18; if (b > 0) { d.push({ burn: Math.min(0.95, b), zone: { z: f.z, half: f.half } }); key += `${b.toFixed(2)},`; } }
         if (key !== it.dKey) { it.dKey = key; ship.setDamage(d.sort((a, b) => b.burn - a.burn).slice(0, 3)); }
       }
+      // r7: fire light on the plating while a fire burns (uniforms only; medium and above - the materials ignore it at low)
+      if (it.fires.length && this._glowOn && ship.lod < 2) {
+        let key = ''; const gl = it._gl || (it._gl = []); gl.length = 0;
+        for (const f of it.fires) { const v = Math.round(sat(keyAt(f.keys, t)) * 16) / 16; if (v > 0) { gl.push({ z: f.z, half: f.half * 1.15, y: f.y + 3, intensity: v * GLOW_GAIN }); key += v + ','; } }
+        if (key !== it.gKey) { it.gKey = key; ship.setFireGlow(gl.sort((a, b) => b.intensity - a.intensity)); }
+      }
       if (it.farId != null) this._farShow(it, ship.lod === 2 && !ship._ownMaterials && !ship._ownGeom[2], ship.object);
       // colours: the ensign and the jack go up at 08:00 on ships in harbour (ships under way fly the ensign)
       if (it.us && ship.lod < 2) { const want = colours || it.rec.mooring.kind === 'underway', key = want ? (t < it.tMove ? 2 : 1) : 0; if (it.flags !== key) { it.flags = key; if (ship.parts.ensign) ship.parts.ensign.setVisible(want); if (ship.parts.jack) ship.parts.jack.setVisible(colours && t < it.tMove); } }   // the jack flies only while moored or at anchor
@@ -525,8 +562,48 @@ const system = {
       }
       else if (warm) { st.ahead = 1; warm.buildAhead(warmLod, PREFETCH_MS); }
     }
+    if (this._hull) this._hullFoam(app, t, vis);
+    if (this._oilMax) this._oilPatches(app, t);
     if (this._staticLines) this._staticLines.visible = nearLines;
     if (this._buoys) this._buoys.visible = _cam.length() < 30000;
+  },
+
+  /** r7: oil slicks on the water (a pure function of t; the nearest OIL.tiers[tier] to the camera) */
+  _oilPatches(app, t) {
+    const ocean = app.getSystem('ocean'), out = this._oilOut || (this._oilOut = []);
+    out.length = 0;
+    if (_cam.length() < 40000) for (const o of this._oilSrc) {
+      const dt = t - o.t0; if (dt <= 0) continue;
+      let x, z; if (o.e) { const p = o.e._pose(t); x = p.p.x; z = p.p.z; } else { x = o.pos[0]; z = o.pos[2]; }
+      const radius = Math.min(o.maxR, OIL.r0 + OIL.spread * Math.sqrt(dt));
+      out.push({ x, z, radius, strength: o.s * sat(dt / OIL.fade), d: Math.hypot(x - _cam.x, z - _cam.z) - radius });
+    }
+    if (out.length > this._oilMax) { out.sort((a, b) => a.d - b.d); out.length = this._oilMax; }
+    ocean.setOilPatches(out);
+    this.stats.oil = out.length;
+  },
+
+  /** r7: the hull-contact band of the near ships (pure function of t and the camera; rebuilt every frame like the wakes) */
+  _hullFoam(app, t, vis) {
+    const D = this._hull, H = HULL_FOAM, ocean = app.getSystem('ocean');
+    D.begin(Math.round(_cam.x / 1024) * 1024, Math.round(_cam.z / 1024) * 1024);
+    let n = 0;
+    for (const it of vis) {
+      if (n >= H.maxShips || it._dist > H.range || it._px < H.px) continue;
+      const e = it.e, rec = it.rec;
+      if (rec.attach || (rec.mooring && rec.mooring.dock) || (rec.y || 0) > 0.5 || !(e.length > 12)) continue;
+      const p = it._p;
+      if (ocean && ocean.dryLevelAt && ocean.dryLevelAt(p.p.x, p.p.z, t) != null) continue;
+      const sea = !!rec.seaway;
+      // oil: a wreck on the bottom, a capsized hull, a ship whose fire is burning now
+      let fire = 0; for (const f of it.fires) fire = Math.max(fire, keyAt(f.keys, t) || 0);
+      const st = e.state(t), wreck = st.afloat === false || st.capsized > 0.5 ? 1 : 0;
+      const oily = Math.min(0.9, Math.max(wreck * 0.85, fire * 0.7));
+      const w = Math.min(sea ? H.width[1] : H.width[0], 0.04 * e.length + 0.6) * (oily > 0.3 ? 2.2 : 1);
+      if (buildHullFoam(D, e, t, { seed: (n * 0.137) % 1, strength: sea ? H.sea : H.harbor, oily, width: w })) n++;
+    }
+    D.end();
+    this.stats.hullFoam = n;
   },
 
   dispose(app) {
@@ -534,6 +611,7 @@ const system = {
     for (const it of this.items) { it.ship.dispose(); if (it.lines) { it.lines.geometry.dispose(); it.lines.removeFromParent(); } }
     if (this._far) { this._far.mesh.removeFromParent(); this._far.mesh.dispose(); this._far = null; }
     if (this.group) this.group.removeFromParent();
+    if (this._hull) { this._hull.dispose(); this._hull = null; }
     this.items = []; void app; void keyAt;
   },
 };

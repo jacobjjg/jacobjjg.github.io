@@ -32,6 +32,16 @@ export const TUNING = {
   blobWater: 0.5,         // opacity factor of blob shadows on water (a shadow only removes the sun's part of the light)
   smooth: 0.12,           // s: half width of the attitude smoothing window for aircraft at mid / hero distance (0 = off, see smooth.js)
   dropTankLead: 40,       // s before a Zero's first attack phase at which its drop tank is gone
+  // r7 (g2-11): position lights of aircraft in the air before sunrise (glints.js), so a formation forming up in the twilight
+  // reads at 2-10 km where the aircraft themselves are sub-pixel silhouettes.  Drawn at least navMinPx pixels across; the
+  // light per lamp falls with the square of the enlargement but never below navFloor of its near value.
+  navDay: 0.42,           // env.dayFactor at which position lights are no longer drawn (they fade in below it)
+  navRange: 12000,        // m from the camera
+  navSize: 0.3,           // m: radius of the glow of one lamp seen from close by
+  navMinPx: 2.2,          // px: smallest drawn radius of a lamp
+  navGain: 3.2,           // HDR intensity of a lamp seen from close by
+  navFloor: 0.16,         // share of navGain kept however far the lamp is (an enlarged far lamp keeps reading as a point of light)
+  navExt: 16000,          // m: e-folding distance of the lamps' extinction in the haze
 };
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _a = new THREE.Vector3();
@@ -99,7 +109,7 @@ const system = {
     if (this.renderer) this.renderer.dispose();
     if (this.glints) this.glints.dispose();
     this.renderer = new AircraftRenderer(app, { capacityPerType: this._caps, maxAircraft: Math.max(1024, total + 64), shadows: 'near' });
-    this.glints = new Glints(app, 512);
+    this.glints = new Glints(app, 1024);   // r7: 512 -> 1024 (position lights of a whole wave forming up)
     app.world.add(this.glints.mesh);
     if (this.blobs) this.blobs.dispose();
     this.blobs = new BlobShadows(app, Math.max(768, total + 64));
@@ -232,6 +242,7 @@ const system = {
       const bx = 2 * (qx * qz + qy * qw), by = 2 * (qy * qz - qx * qw), bz = 1 - 2 * (qx * qx + qy * qy);
       const tanY = Math.tan((app.camera.fov * Math.PI) / 360) / (app.camera.zoom || 1), tanX = tanY * app.camera.aspect;
       const secX = Math.hypot(1, tanX), secY = Math.hypot(1, tanY), KEEP2 = 4000 * 4000;
+      this._pxW = (2 * tanY) / resY;                          // metres per pixel at 1 m (position lights' smallest size)
       for (let i = 0; i < act.length; i++) {
         const f = act[i], rec = this._recs.get(f);
         if (!rec || t < f.t0 || t > f.t1) continue;
@@ -397,6 +408,8 @@ const system = {
     const firing = s.firing && d2 < TU.glintRange * TU.glintRange;
     const night = 1 - app.env.dayFactor / TU.exhaustDay;
     const exhaust = night > 0 && prop > 0.1 && d2 < TU.exhaustRange * TU.exhaustRange;
+    const nav = TU.navDay > 0 && !ground && s.phase !== 'crashing' && d2 < TU.navRange * TU.navRange ? 1 - app.env.dayFactor / TU.navDay : 0;
+    if (nav > 0) this._navLights(rec, _p, _q, Math.sqrt(d2), Math.min(1, nav * 1.6));
     if (!firing && !exhaust) return;
     this._anchors(rec);
     const G = this.glints;
@@ -420,6 +433,19 @@ const system = {
         G.add(_a, 0.12 + 0.1 * prop, (1.25 - 0.35 * prop) * I, (0.5 + 0.15 * prop) * I, (0.22 + 0.5 * prop) * I, 0);
       }
     }
+  },
+
+  /** r7: red (port) / blue-green (starboard) wing-tip lamps and a white tail lamp of an aircraft in the air before sunrise. */
+  _navLights(rec, p, q, dist, nav) {
+    const m = AIRCRAFT_TYPES[rec.type], TU = this.tuning, G = this.glints;
+    const size = Math.max(TU.navSize, (this._pxW || 0.001) * dist * TU.navMinPx);
+    const k = TU.navSize / size;
+    const I = nav * TU.navGain * Math.max(k * k, TU.navFloor) * Math.exp(-dist / TU.navExt);
+    if (I < 0.01) return;
+    const hs = m.span * 0.49;
+    _a.set(-hs, 0.05, 0.1).applyQuaternion(q).add(p); G.add(_a, size, 1.0 * I, 0.07 * I, 0.03 * I, 0);
+    _a.set(hs, 0.05, 0.1).applyQuaternion(q).add(p); G.add(_a, size, 0.08 * I, 0.75 * I, 0.7 * I, 0);
+    _a.set(0, m.height * 0.45, m.length * 0.49).applyQuaternion(q).add(p); G.add(_a, size * 0.8, 0.55 * I, 0.5 * I, 0.42 * I, 0);
   },
 
   dispose(app) {

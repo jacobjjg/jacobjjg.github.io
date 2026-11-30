@@ -54,6 +54,10 @@ export const LOOK = {
   // Diffuse sky light relative to the pure clear-sky model.  > 1 stands in for what the model leaves out on a
   // trade-wind morning: sunlit cumulus all round the horizon and the bright sea reflecting into the air.
   skyGain: 1.25,
+  // Round 7 (g2-20): the visible high sky (dome only, not the light) is desaturated by `amount` in nautical twilight - from
+  // sun elevation `from` (none) to `full`, back to none between `fade` and `to` (sunrise) - so the zenith seen through gaps
+  // in the pre-dawn deck reads as dawn, not as a midday blue.  The horizon glow band keeps its colour.
+  twilightSkyDesat: { amount: 0.5, from: -14, full: -9.5, fade: -5, to: -1 },
   // Full moon / sun illuminance ratio (the phase law is applied on top).
   moonRel: 2.42e-6,
   moonBoost: 1.0,                   // artistic multiplier on moonlight (1 = physical)

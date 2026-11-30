@@ -12,6 +12,8 @@ scene ──► HDR target (RGBA16F, MSAA = quality.msaa, depth; the scene's log
             exposure (app.env.exposure) · + bloom · lens vignette · flash · ACES filmic (identical to
             THREE.ACESFilmicToneMapping) · sRGB encode · documentary grade · newsreel emulation ·
             film grain · letterbox / pillarbox mattes · fade · triangular dither
+      ──► FXAA (round 7; medium / high / ultra): the composite renders into an 8-bit target (luma in alpha, taken before
+            the grain), one more full-screen pass anti-aliases the graded picture onto the canvas. Low: no target, no pass.
 ```
 
 | file | what |
@@ -31,10 +33,11 @@ or when `app.quality.post === false`, `app.renderFn` stays `null` and core rende
 | `override` | `null` or `{ fade, letterbox, look, lookAmount, flash }` - replaces the director's values (tests, explore-mode effects) |
 | `scale` / `setScale(s, keepAdaptive = false)` | internal resolution of the HDR target relative to the drawing buffer (0.25..1). Setting it by hand turns adaptation off |
 | `adaptive` | adaptive resolution on / off (always off in `?manual=1` / `?capture=1`) |
-| `getState()` | `{ enabled, bloom, samples, scale, fps, fade, letterbox, news, flash, passes, adaptive }` |
+| `getState()` | `{ enabled, bloom, samples, scale, fps, fade, letterbox, news, flash, passes, adaptive, aa }` (`aa`: `'fxaa5'` / `'fxaa8'` / `'fxaa10'` or `'none'`, round 7) |
 | `render(app)` | what `app.renderFn` calls |
 
-URL parameters: `nopost=1`, `bloom=0|1` (override the tier), `scale=0.75` (fixed internal scale, no adaptation).
+URL parameters: `nopost=1`, `bloom=0|1` (override the tier), `scale=0.75` (fixed internal scale, no adaptation),
+`fxaa=0|1` (round 7: force the FXAA pass off / on whatever the tier). Module exports: `TUNING`, `FXAA_TIERS`.
 
 ### Director contract (all optional, read every frame from `app.getSystem('director').state` in doc mode)
 
@@ -68,6 +71,9 @@ Applied after ACES, on sRGB-encoded values. Deliberately small: the picture shou
 | `shadowSaturation` | 1.0 (off) | saturation of the deepest tones (display luminance 0.02 -> 0.3 ramps it back to 1). Tried at 0.65: it also greyed the open sea, which sits at the same display level as a dark hull in shade |
 | `nightShadowSaturation` | 0.7 | round 4: `shadowSaturation` x mix(1, this, `env.nightGrade`) - the deepest tones lose colour first by night (mesopic vision); day frames untouched. The navy of the sea under the launch deck at 05:58 was still saturated after the overcast light |
 | `toe` / `toeKnee` | 0.3 / 0.3 | round 4: display-space toe lift for dim displays - display luminance l x (1 + toe (1 - l / knee)^2) below the knee (black stays at `lift`, mid grey and above unchanged, monotonic for toe < 3, hue kept); scaled by 1 - 0.6 x `env.nightGrade`. The shadow side of a 5-D sphere at 07:55 (lit-probe, 960x540 medium): (20,25,30) -> (23,28,34), its underside 16 -> 19, 18 % grey and lit sides unchanged. 0 = round 3 |
+| `stock` | 1.0 | round 7: period colour stock - a luminance-preserving channel response after the 16 mm Kodachrome of the day's colour record: reds / oranges keep their saturation, foliage greens lean olive, sea and sky blues deepen slightly toward cyan. Rows of the matrix sum to 1 and the result is renormalised to the input luminance, so greys, exposure and `tools/lit-check.mjs` do not move; off under the newsreel look. 0 = the round-6 grade |
+| `fxaa` | null | round 7: null = by tier (`FXAA_TIERS` low 0, medium 5, high 8, ultra 10 edge-search steps per side), true / false = forced |
+| `fxaaContrast` / `fxaaRelative` / `fxaaSubpix` | 0.0312 / 0.125 / 0.75 | FXAA thresholds on display luma (an edge is processed above max(contrast, relative x brightest neighbour)) and the sub-pixel blend |
 | `vignette` | 0.2 | corner darkening, applied to scene light |
 | `grain` | 0.02 | amplitude at mid grey; strongest in mid-tones; 1 grain = 1 px at 1080p |
 | `dither` | 1.0 | triangular dither in 8-bit LSBs |
@@ -105,6 +111,18 @@ Day value of the lift 1.5 (round 1: 1.0): a 6 % dark grey paint in shade (-4.2 s
 instead of 17-21, mid grey and everything brighter unchanged. Night is graded the way day-for-night was printed: lifted toe
 (S 3), raised exposure, desaturated (0.55), the moonlight tinted blue by the sky system (`LOOK.moonTint`).
 
+## Anti-aliasing (round 7)
+
+The HDR target is multisampled (`quality.msaa`: medium 2, high / ultra 4), but the resolve averages **scene-linear** radiance:
+a dark mast, hull or wing against a bright sky, cloud or sun glitter resolves to a mid value that the tone curve maps back near
+white, so the edge prints as a staircase again (the capsized hulls of g3-02, masts and rigging, aircraft against cloud). FXAA
+runs after the grade on display-referred values, where that does not happen. It is purely spatial (no history, no jitter), so
+a seek and playback draw the same frame (THE STATELESS RULE). The luma it searches on is written to the alpha of the 8-bit
+target before the grain is added, so it follows the picture and not the noise; the matte and fade are applied to it.
+Cost: one 8-bit full-resolution target (8.3 MB at 1080p) and one pass of 5 taps per pixel plus, on edge pixels only, 4 more
+and 2 x the search length (medium 5, high 8, ultra 10). At 'low' nothing changes (phone budget). No sharpening is applied:
+without a temporal filter a sharpen of the FXAA result would shimmer on rigging and sea glitter.
+
 ## Adaptive resolution
 
 Only the internal HDR target is scaled (0.6 .. 1.0 of the drawing buffer); the canvas, the HUD and the bloom pyramid keep
@@ -117,6 +135,9 @@ after every change; frames longer than 99 ms and hidden tabs are ignored. Simula
 ## Performance
 
 - Draw calls: 1 (composite) + 9 for bloom = 10 full-screen triangles; measured +10 calls, +10 triangles in `app.stats`.
+  Round 7: + 1 for FXAA at medium / high / ultra. Measured (full film frames doc 450.2 / 1065.6 / 1229.8, 1280x720,
+  software GL with a readPixels after each frame, round-6 vs round-7 code in one session): low 0.91 / 1.02 / 1.00 (no pass
+  added), medium 1.09 / 0.98 / 1.00, high 1.05 / 1.07 / 0.96 of the round-6 frame time, sky, clouds and post changes together.
 - Fragment load: 1.0 full-resolution pass (composite: 1 scene fetch + 1 bloom fetch, 5 scene fetches with the newsreel on)
   + about 0.67 of a pass for the whole bloom pyramid (13-tap at 1/4 area and below, 9-tap up) = **1.7 full-screen-pass
   equivalents** against the budget of 6.
@@ -144,6 +165,10 @@ node tools/shot.mjs --sys sky,ocean,terrain,post --t 07:55 --cam "-600,80,400,18
 - Transparent canvas / alpha output is not supported (alpha is forced to 1).
 
 ## Reconstruction notes
+
+The period colour stock (round 7) is a hand-set approximation of how 1940s reversal colour film (16 mm Kodachrome, the stock of
+the colour footage and photographs of the day) renders hues, not a measured characteristic curve: it changes hue and
+saturation only, never luminance (`"basis": "interpolated"`).
 
 The newsreel look is an emulation, not a measurement: the spectral weights approximate a 1940s panchromatic negative, and the
 grain, flicker, weave, dust and scratch amounts were set by eye against period newsreel footage as remembered, not sampled

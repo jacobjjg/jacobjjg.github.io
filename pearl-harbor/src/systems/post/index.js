@@ -48,6 +48,11 @@ export const TUNING = {
   // the knee (black stays at `lift`, mid grey and everything above the knee do not move; monotonic for toe < 3); at night it
   // is scaled by 1 - 0.6 x app.env.nightGrade (the night print is already flat).  0 = off (round 3).
   toe: 0.3, toeKnee: 0.3,
+  // period colour stock (round 7): a luminance-preserving channel response after the 1940s reversal stocks the colour
+  // record of the day was shot on (16 mm Kodachrome): reds and oranges keep their saturation, foliage greens lean olive,
+  // sea and sky blues deepen slightly toward cyan.  Neutral greys and every luminance are unchanged (rows sum to 1, then
+  // renormalised), so the lighting calibration (tools/lit-check.mjs) does not move.  0 = the round-6 grade.
+  stock: 1.0,
   vignette: 0.2,          // corner darkening (0..1), applied to scene light before tone mapping
   grain: 0.02,            // film grain amplitude at mid grey (sRGB units); 0 = off
   dither: 1.0,            // triangular dither in 8-bit LSBs
@@ -56,7 +61,15 @@ export const TUNING = {
   newsFps: 18,            // cadence of flicker / weave / dust
   // adaptive resolution
   targetFps: 55, minScale: 0.6, scaleStep: 0.1,
+  // anti-aliasing (round 7): FXAA on the graded picture.  fxaa: null = by tier (FXAA_TIERS), true / false = forced
+  // (URL ?fxaa=0|1).  Thresholds in display luma: an edge is processed when its local contrast exceeds
+  // max(fxaaContrast, fxaaRelative x the brightest neighbour); fxaaSubpix: strength of the sub-pixel blend (1 = full,
+  // softens texture detail; 0.75 the usual compromise).  Steps of the edge search per side: FXAA_TIERS[tier].
+  fxaa: null, fxaaContrast: 0.0312, fxaaRelative: 0.125, fxaaSubpix: 0.75,
 };
+
+// FXAA by tier: low stays as it was (no pass: the phone budget); medium a short edge search; high / ultra a longer one.
+export const FXAA_TIERS = { low: 0, medium: 5, high: 8, ultra: 10 };
 
 const FS_VERT = /* glsl */`
 varying vec2 vUv;
@@ -130,6 +143,8 @@ uniform vec4 uGradeB;        // split, vignette, grain, dither
 uniform vec4 uGradeC;        // x: cool share of the split (shadows), y: saturation of the deepest tones, z: toe lift, w: toe knee
 uniform vec4 uNewsA;         // grain, flicker, weave, contrast
 uniform vec4 uNewsB;         // dust, scratch, vignette, -
+uniform float uAAOut;
+uniform float uStock;        // period colour stock amount (tuning.stock)        // 1 = write the FXAA luma to alpha (the composite renders to the LDR target), 0 = alpha 1
 varying vec2 vUv;
 
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -181,6 +196,12 @@ void main() {
     float lt = clamp(dot(col, vec3(0.2627, 0.6780, 0.0593)) / uGradeC.w, 0.0, 1.0);
     col *= 1.0 + uGradeC.z * (1.0 - lt) * (1.0 - lt);
   }
+  if (uStock > 0.0) {                                                   // period colour stock (round 7), luminance kept
+    vec3 k = vec3(dot(col, vec3(1.08, -0.05, -0.03)), dot(col, vec3(0.035, 0.95, 0.015)), dot(col, vec3(-0.02, 0.06, 0.96)));
+    k = max(k, vec3(0.0));
+    k *= dot(col, vec3(0.2627, 0.6780, 0.0593)) / max(dot(k, vec3(0.2627, 0.6780, 0.0593)), 1e-4);
+    col = mix(col, k, uStock * (1.0 - news));
+  }
   vec3 warm = vec3(1.0, 0.25, -0.9), cool = vec3(-0.85, 0.0, 1.0);
   // highlights lean warm, shadows lean cool; the shadow tint fades out again toward pure black so blacks stay neutral
   col += uGradeB.x * (warm * smoothstep(0.45, 1.0, l) + cool * uGradeC.x * (1.0 - smoothstep(0.05, 0.45, l)) * smoothstep(0.0, 0.07, l)) * (1.0 - news);
@@ -225,6 +246,8 @@ void main() {
     col = mix(col, mono, news);
   }
 
+  // luma for the FXAA pass (round 7), taken BEFORE the grain so the edge search follows the picture, not the noise
+  float aaL = dot(clamp(col, 0.0, 1.0), vec3(0.299, 0.587, 0.114));
   // ---- film grain (seeded per frame; strongest in the mid-tones) ----
   float gs = mix(uGrainScale, uGrainScale * 1.9, news);
   vec2 gp = floor(gl_FragCoord.xy / gs) + vec2(uSeed * 17.0, uSeed * 29.0);
@@ -251,10 +274,65 @@ void main() {
   col *= matte;
 
   col *= 1.0 - uFade;
+  aaL *= matte * (1.0 - uFade);
   // triangular dither (2 LSB peak to peak) against banding in dawn gradients and fades
   vec2 dp = gl_FragCoord.xy + vec2(uSeed * 3.0, uSeed * 7.0);
   col += (h12(dp) + h12(dp + 59.3) - 1.0) * (uGradeB.w / 255.0);
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), mix(1.0, aaL, uAAOut));       // alpha: luma for FXAA (the canvas has no alpha; ignored there)
+}`;
+
+// FXAA (round 7): spatial anti-aliasing on the graded, display-referred picture, after the tone curve, so a dark mast
+// against a bright sky is smoothed in display space (the MSAA resolve of the HDR target averages scene-linear values,
+// and an edge against a bright sky or sea glitter tone-maps back to a staircase).  Edge search after Lottes' FXAA 3.11
+// (the variant of three's addons/shaders/FXAAShader.js, by Jasper Flick); luma comes precomputed in alpha, without grain.
+// Purely spatial: no history, so seek and playback draw the same frame (THE STATELESS RULE).
+const FXAA_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc; uniform vec2 uTexel;
+uniform vec3 uAA;           // x: absolute contrast threshold, y: relative threshold, z: sub-pixel blending
+varying vec2 vUv;
+float L(vec2 uv) { return texture2D(tSrc, uv).a; }
+void main() {
+  vec2 t = uTexel, uv = vUv;
+  vec4 cM = texture2D(tSrc, uv);
+  float m = cM.a, n = L(uv + vec2(0.0, t.y)), e = L(uv + vec2(t.x, 0.0)), s = L(uv - vec2(0.0, t.y)), w = L(uv - vec2(t.x, 0.0));
+  float hi = max(max(max(max(n, e), s), w), m), lo = min(min(min(min(n, e), s), w), m), con = hi - lo;
+  if (con < max(uAA.x, uAA.y * hi)) { gl_FragColor = vec4(cM.rgb, 1.0); return; }
+  float ne = L(uv + t), nw = L(uv + vec2(-t.x, t.y)), se = L(uv + vec2(t.x, -t.y)), sw = L(uv - t);
+  // sub-pixel blend: how much the pixel differs from its 3 x 3 neighbourhood
+  float f = (2.0 * (n + e + s + w) + ne + nw + se + sw) / 12.0;
+  f = smoothstep(0.0, 1.0, clamp(abs(f - m) / con, 0.0, 1.0));
+  float pixelBlend = f * f * uAA.z;
+  // edge orientation
+  float hor = abs(n + s - 2.0 * m) * 2.0 + abs(ne + se - 2.0 * e) + abs(nw + sw - 2.0 * w);
+  float ver = abs(e + w - 2.0 * m) * 2.0 + abs(ne + nw - 2.0 * n) + abs(se + sw - 2.0 * s);
+  bool isH = hor >= ver;
+  float pL = isH ? n : e, nL = isH ? s : w;
+  float pG = abs(pL - m), nG = abs(nL - m);
+  float stepLen = isH ? t.y : t.x, opp = pL, grad = pG;
+  if (pG < nG) { stepLen = -stepLen; opp = nL; grad = nG; }
+  // walk along the edge both ways until its luminance changes
+  vec2 uvE = uv + (isH ? vec2(0.0, stepLen * 0.5) : vec2(stepLen * 0.5, 0.0));
+  vec2 es = isH ? vec2(t.x, 0.0) : vec2(0.0, t.y);
+  float eL = 0.5 * (m + opp), gT = grad * 0.25;
+  vec2 puv = uvE + es, nuv = uvE - es;
+  float pD = L(puv) - eL, nD = L(nuv) - eL;
+  bool pEnd = abs(pD) >= gT, nEnd = abs(nD) >= gT;
+  for (int i = 1; i < FXAA_STEPS; i++) {
+    float k = i < 2 ? 1.5 : (i < FXAA_STEPS - 1 ? 2.0 : 4.0);
+    if (!pEnd) { puv += es * k; pD = L(puv) - eL; pEnd = abs(pD) >= gT; }
+    if (!nEnd) { nuv -= es * k; nD = L(nuv) - eL; nEnd = abs(nD) >= gT; }
+    if (pEnd && nEnd) break;
+  }
+  if (!pEnd) puv += es * 8.0;
+  if (!nEnd) nuv -= es * 8.0;
+  float pDist = isH ? puv.x - uv.x : puv.y - uv.y, nDist = isH ? uv.x - nuv.x : uv.y - nuv.y;
+  float sd = min(pDist, nDist);
+  bool dSign = pDist <= nDist ? pD >= 0.0 : nD >= 0.0;
+  float edgeBlend = dSign == (m - eL >= 0.0) ? 0.0 : 0.5 - sd / (pDist + nDist);
+  float b = max(pixelBlend, edgeBlend);
+  uv += isH ? vec2(0.0, stepLen * b) : vec2(stepLen * b, 0.0);
+  gl_FragColor = vec4(texture2D(tSrc, uv).rgb, 1.0);
 }`;
 
 function rtOptions(samples, depth) {
@@ -315,7 +393,12 @@ export default {
         uExposure: { value: 1 }, uBloom: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uLetterbox: { value: 0 }, uNews: { value: 0 },
         uSeed: { value: 0 }, uFilm: { value: 0 }, uGrainScale: { value: 1 }, uTone: { value: new THREE.Vector3(0, TONE.pivot, 1) },
         uGradeA: { value: new THREE.Vector4() }, uGradeB: { value: new THREE.Vector4() }, uGradeC: { value: new THREE.Vector4(1, 1, 0, 0) }, uNewsA: { value: new THREE.Vector4() }, uNewsB: { value: new THREE.Vector4() },
+        uAAOut: { value: 0 }, uStock: { value: 0 },
       }, this.bloomOn ? { USE_BLOOM: 1 } : {});
+      // FXAA (round 7): the composite renders into an 8-bit target (sRGB-encoded, luma in alpha), the FXAA pass to the canvas
+      this.fxaaParam = P.has('fxaa') ? P.bool('fxaa') : null;
+      this.mAA = {};                 // FXAA materials by edge-search length (compiled on first use: a live tier change may switch)
+      this.ldrRT = null;
 
       this._alloc();
       // prove the HDR target is renderable on this GPU before taking over the frame
@@ -356,6 +439,22 @@ export default {
     this.mOut.uniforms.uOutRes.value.set(W, H);
     this.mOut.uniforms.uSceneTexel.value.set(1 / w, 1 / h);
     this.mOut.uniforms.uGrainScale.value = Math.max(1, H / 1080);
+    if (this.ldrRT && (this.ldrRT.width !== W || this.ldrRT.height !== H)) this.ldrRT.setSize(W, H);
+  },
+
+  /** FXAA edge-search length for this frame (0 = off): tuning.fxaa / ?fxaa= override the tier table. */
+  _aaSteps(app) {
+    const tier = (app.quality && app.quality.tier) || 'medium';
+    const byTier = FXAA_TIERS[tier] != null ? FXAA_TIERS[tier] : FXAA_TIERS.medium;
+    const force = this.tuning.fxaa != null ? this.tuning.fxaa : this.fxaaParam;
+    if (force === false) return 0;
+    if (force === true) return byTier || FXAA_TIERS.medium;
+    return byTier;
+  },
+
+  _aaMaterial(steps) {
+    if (!this.mAA[steps]) this.mAA[steps] = pass(FXAA_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uAA: { value: new THREE.Vector3() } }, { FXAA_STEPS: steps });
+    return this.mAA[steps];
   },
 
   resize(app) { if (this._ok) this._alloc(); },
@@ -472,11 +571,32 @@ export default {
     u.uGradeC.value.set(T.splitShadow, T.shadowSaturation * (1 + (nss - 1) * night), Math.max(0, T.toe || 0) * (1 - 0.6 * night), Math.max(0.05, T.toeKnee || 0.3));
     st.nightGrade = night;
     u.uGradeB.value.set(T.split, T.vignette, T.grain, T.dither);
+    u.uStock.value = Math.max(0, +T.stock || 0);
     u.uNewsA.value.set(T.newsGrain, T.newsFlicker, T.newsWeave, T.newsContrast);
     u.uNewsB.value.set(T.newsDust, T.newsScratch, T.newsVignette, 0);
     q.material = this.mOut;
-    r.setRenderTarget(null);
-    r.render(q, cam);
+    const aaSteps = this._aaSteps(app);
+    if (aaSteps > 0) {
+      if (!this.ldrRT) {
+        this.ldrRT = new THREE.WebGLRenderTarget(this.outW, this.outH, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false, samples: 0, colorSpace: THREE.NoColorSpace });
+      }
+      u.uAAOut.value = 1;
+      r.setRenderTarget(this.ldrRT);
+      r.render(q, cam);
+      const m = this._aaMaterial(aaSteps);
+      m.uniforms.tSrc.value = this.ldrRT.texture;
+      m.uniforms.uTexel.value.set(1 / this.ldrRT.width, 1 / this.ldrRT.height);
+      m.uniforms.uAA.value.set(T.fxaaContrast, T.fxaaRelative, T.fxaaSubpix);
+      q.material = m;
+      r.setRenderTarget(null);
+      r.render(q, cam);
+    } else {
+      u.uAAOut.value = 0;
+      r.setRenderTarget(null);
+      r.render(q, cam);
+    }
+    st.aa = aaSteps > 0 ? `fxaa${aaSteps}` : 'none';
 
     st.scale = this.scale; st.fps = this._ad.fps; st.fade = fade; st.letterbox = letterbox; st.news = this._news; st.flash = flash; st.enabled = true;
   },
@@ -486,8 +606,9 @@ export default {
 
   dispose(app) {
     if (app && this._renderBound && app.renderFn === this._renderBound) app.renderFn = null;
-    for (const t of [this.sceneRT, ...(this.down || []), ...(this.up || [])]) if (t) t.dispose();
-    for (const m of [this.mPre, this.mDown, this.mUp, this.mOut]) if (m) m.dispose();
+    for (const t of [this.sceneRT, this.ldrRT, ...(this.down || []), ...(this.up || [])]) if (t) t.dispose();
+    for (const m of [this.mPre, this.mDown, this.mUp, this.mOut, ...Object.values(this.mAA || {})]) if (m) m.dispose();
+    this.ldrRT = null; this.mAA = {};
     if (this.quad) this.quad.geometry.dispose();
     this.sceneRT = null; this.down = null; this.up = null; this._ok = false;
   },

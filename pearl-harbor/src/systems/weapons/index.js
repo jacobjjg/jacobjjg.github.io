@@ -13,6 +13,8 @@ import * as L from './logic.js';
 import { OrdnanceMesh, Streaks, Puffs, SHAPE, PUFF, STREAK_COLORS, STREAK_TUNING, PUFF_TUNING, ORD_COLORS } from './draw.js';
 import { WakeDecals, buildShipWake, buildTorpedoTrack, WAKE_TUNING } from './wakes.js';
 import { hashString } from '../../core/math.js';
+/** r7 (g3-13): ordnance kind -> drawn shape (Type 99 No. 80 Mk 5 AP; Type 98 No. 25 / Type 97 No. 6 land bombs). */
+const BOMB_SHAPE = { bomb800: SHAPE.AP, bomb250: SHAPE.GP, bomb60: SHAPE.GP };
 const _view = { m: new THREE.Matrix4(), ox: 0, oy: 0, oz: 0, ym: 1 }, _viewInv = new THREE.Matrix4(), _one = new THREE.Vector3(1, 1, 1);   // r6b
 
 export const TUNING = {
@@ -25,7 +27,7 @@ export const TUNING = {
   shutter: 0.045,          // s of travel a tracer streak shows (film exposure; r5: 0.03 -> 0.045, longer streaks with the thinned far field)
   tracerChunksBack: 4,     // s of tracer history kept alive (longest burn time)
   wakeSamples: 30, wakeStep: 6,   // a wake remembers samples * step seconds of travel
-  bombs: { bomb800: [0.41, 2.83], bomb250: [0.30, 1.81], bomb60: [0.20, 1.08] },   // diameter, length (m)
+  bombs: { bomb800: [0.41, 2.43], bomb250: [0.30, 1.8], bomb60: [0.20, 1.0] },   // diameter, length (m); r7: the carried bombs' dimensions (aircraft planekit_parts ORD), so nothing changes size at release
   depthCharge: [0.45, 0.70],
   entrySplash: 7,          // m: torpedo entry splash size
   tubeBoil: 2.2,           // m: r5 - the boil of a torpedo leaving a submerged tube (midget submarines)
@@ -138,7 +140,7 @@ const system = {
       o.getQuaternion(t, _q);
       if (o.kind === 'torpedo') om.add(_p, _q, SHAPE.TORPEDO | (o.tw == null || t < o.tw ? SHAPE.TORPEDO_FINS : 0));
       else if (o.kind === 'depth_charge') om.add(_p, _q, SHAPE.DRUM, TU.depthCharge[1], TU.depthCharge[0], TU.depthCharge[0]);
-      else { const d = TU.bombs[o.kind] || TU.bombs.bomb250; om.add(_p, _q, SHAPE.BOMB, d[0], d[0], d[1]); }
+      else { const d = TU.bombs[o.kind] || TU.bombs.bomb250; om.add(_p, _q, BOMB_SHAPE[o.kind] || SHAPE.BOMB, d[0], d[0], d[1]); }   // r7: Japanese bomb shapes
     };
     if (plan && plan.ordnance) { const act = plan.ordnanceActive ? plan.ordnanceActive(t) : plan.ordnance; for (let i = 0; i < act.length; i++) drawOrd(act[i]); }
     for (const o of this.extra.ordnance) drawOrd(o);

@@ -317,17 +317,18 @@ live multiplier, 0.25..1).
 `glowGain`, `cloudAltKm`, `epoch`, `detailDrift` / `detailVeer`, `minStep` (30 m), `lightStep` (32 m), `coarseStep`,
 `slabSamples`, `farStart` / `farEnd` (far-layer footprint), `shadowStrength`, `shadowMidAlt`, `shadowFade`, `shadowTauMax`,
 `shadowMinElevation` / `shadowFullElevation`, `shadowDistance`, `overview` (round 5: `from` / `to` m above the tops, `keep`,
-`shadowKeep`), and `tiers`. `FIELD` (field generator), `PROFILE` (vertical
+`shadowKeep`), and `tiers`. Round 7: `occludeMin` (0.4, cloud opacity from which the depth pass writes), `erodeFine` / `fineDist`
+(0.45 / 3000 m, the third erosion octave), `tiers[*].lightErode` and `tiers[*].octaves`, `maxDistance` 300 km. `FIELD` (field generator), `PROFILE` (vertical
 profile), `WEATHER` (map extent, encodings, tops, `growStart` / `growEnd` / `growMax`, `jitter`, `warpFine`) are baked at init.
 
 ### Quality tiers and cost
 
-| tier | march target | steps (budget) | light steps (growth) | erosion volume |
-|---|---|---|---|---|
-| low | 0.25 x drawing buffer (1/16 of the pixels) | 40 | 3 (x2.6) | 48^3 |
-| medium | 0.32 | 48 | 4 (x2.3) | 64^3 |
-| high | 0.40 | 56 | 4 (x2.3) | 64^3 |
-| ultra | 0.50 | 80 | 5 (x2.0) | 64^3 |
+| tier | march target | steps (budget) | light steps (growth) | erosion volume | light steps with erosion (r7) | erosion octaves (r7) |
+|---|---|---|---|---|---|---|
+| low | 0.25 x drawing buffer (1/16 of the pixels) | 40 | 3 (x2.6) | 48^3 | 0 | 2 |
+| medium | 0.32 | 48 | 4 (x2.3) | 64^3 | 0 | 2 |
+| high | 0.40 | 52 | 4 (x2.3) | 64^3 | 1 | 3 (third within 3 km) |
+| ultra | 0.50 | 80 | 5 (x2.0) | 64^3 | 2 | 3 (third within 3 km) |
 
 All tiers share the cumulus field (1024^2 RG8 + mips, 2.8 MB), the shadow tile (256^2 RGBA8 + mips, 0.35 MB) and the
 weather map (1024^2 RGBA8, 4 MB: it now spans 512 km and includes the launch area).
@@ -371,6 +372,55 @@ node tools/shot.mjs --nosys hud,controls,audio --doc 568 --q medium --out plate.
 # in --shots files:  "eval": "app.getSystem('clouds').enabled = false"   |   "return app.getSystem('clouds').debug()"
 ```
 
+### Round 7 (detail and quality pass)
+
+- **Box-like edges, square billows, stair steps, comb-like streaked tops on near cumulus (g2-19: op_echo, fb_takeoff, af_sbd,
+  tr_dive_lead).** Found by A/B frames (full-resolution march, erosion off, warp off, field mip 0). Five causes, all fixed:
+  (a) **The 3-D warp folded the field.** The +-110 m warp of the 2-D lookup was read from the 31 m erosion texels: a warp whose
+  gradient exceeds 1 folds the field into thin vertical slivers - the comb / barcode tops. At high / ultra (`tiers[*].warpLF`)
+  the warp now comes from its own 4x coarser lookup (500 m - 2 km bulges, +-110 m) plus +-25 m of the fine one; at low / medium
+  (one fetch, no extra cost) the fine warp's amplitude is `warp3dNear` (45 m). (b) **Steps sliced the cloud.** The step growth
+  toward the end of the budget was a function of the LOOP INDEX, so neighbouring rays that had taken one more empty-space step
+  marched with different step lengths: terraces and blocks. It is now a function of the distance along the segment.
+  (c) **Flat-cut tops.** The strongest cells of a deck ran into the layer's top and were cut flat by the fade (mesas from above,
+  boxes from the side). Over the top 30 % of the layer the threshold now rises by `topRound` (0.09) x cover: domes. Shader only:
+  it only removes cloud, so `insideAt`, the shadow tile, `tools/f5-cloudscan.mjs` and the keep-clear areas stay valid (scan
+  re-run: clean). (d) and (e) below.
+  (d) The erosion volume (31 m texels, its fine octave 8 m) was read on the world axes: trilinear interpolation of a thresholded
+  volume creases along its texel planes, and from a level camera those are the screen's verticals and horizontals, so billows
+  printed as squares and edges as stairs. It is now read in a rotated frame (`ER1`), its finer octaves in another (`ER2`):
+  the creases run at odd angles and no two octaves share them. The statistics and the drift are unchanged; `insideAt` (no
+  erosion) is unchanged. (e) The empty-space skip read one bilinear tap of the field's max mip at the START of the step and
+  ignored the +-110 m 3-D warp of the lookup, so warped cloud outside it could be skipped in boxes (vertical prisms on the mip
+  grid). The test is now conservative: four point fetches (`fieldMax`) of the max mip whose 2 x 2 block covers the step's
+  horizontal reach, the warp and the lean of the tops, at the step's middle.
+- **Vertical streaks on sunlit flanks.** The light march read the 2-D field without the sample's warp, so a flank's
+  self-shadow came from a cloud up to 110 m away and the field's columns printed as streaks. The light march now uses the
+  sample's warp offset (free), and at high (1 step) / ultra (2) its first steps add the erosion volume (cauliflower
+  self-shadowing; `tiers[*].lightErode`).
+- **Finer edges at high / ultra.** A third erosion octave, 4x finer again (about 8 m billows), on the boundary of clouds
+  within `fineDist` (3 km) at share `erodeFine` (0.45): aircraft close-ups against cloud (`tiers[*].octaves`).
+- **Smoke stipple through the deck (g5-12, sw_attack_order).** The cloud depth pass wrote depth where opacity > a per-pixel
+  ordered dither, so smoke behind thin cloud printed a dot screen. It now writes the middle of the cloud's depth where the
+  opacity exceeds `occludeMin` (0.4): no pattern; smoke behind cloud thinner than that is drawn over it.
+- **Band of dawn sky between the deck and the sea (g2-20, ln_stream).** The march cut rays at a FLAT sea (`y0 / -b`), so
+  rays between the true (curved) sea horizon and eye level ended before reaching the deck, 120-200 km out, and the dawn glow
+  of the sky dome showed as a 1-4 px orange line along the horizon. The sea is now curved like the layer (the ray meets it
+  only below the sea horizon) and `maxDistance` is 300 km (was 190) so a grazing ray from a few hundred metres up still crosses
+  the deck.
+- **Pre-dawn gaps (g2-20, ln_first).** `LOOK.twilightSkyDesat` (sky system): in nautical twilight the visible high sky (the dome
+  only; light and environment map unchanged) is desaturated by 0.5 (luminance kept, from sun elevation -14 deg, full at -9.5,
+  gone again between -5 and -1), so the zenith seen through gaps in the pre-dawn deck reads as dawn rather than a midday blue.
+  The horizon glow band (below about 15 deg) keeps its colour. `dome.js` uses the free `uNight.w`.
+
+- **Cost (round 7).** Low / medium: no extra fetch per sample (the warp's amplitude changes, the skip test reads four point
+  texels instead of one trilinear tap). High / ultra: + one 3-D fetch per fine sample (the coarse warp), + one on the first
+  1 / 2 light steps, + one on boundary samples within 3 km (third octave). Full-frame time, round-6 vs round-7 code in one
+  session (software GL, sky + clouds + post together): low 0.91 / 1.02 / 1.00, medium 1.09 / 0.98 / 1.00, high 1.05 / 1.07 / 0.96 at doc 450.2 /
+  1065.6 / 1229.8; draw calls and triangles unchanged (post's FXAA adds one call at medium and above).
+- **Not changed:** the march resolution (0.25 / 0.32 / 0.40 / 0.50), the cloud field, the weather map and everything the
+  node checks read; `tools/cld-check.mjs`, `cl2-check.mjs` and `f5-cloudscan.mjs` pass unchanged.
+
 ### Limitations
 
 - No temporal filter by design; at `low` the layer is soft (a 4-pixel march texel). At 1080p `high` the flanks of the nearest
@@ -384,14 +434,19 @@ node tools/shot.mjs --nosys hud,controls,audio --doc 568 --q medium --out plate.
   shadow mask (ocean system), not the rendered volume.
 - The shadow mask uses the layer's column density at mid height without the erosion and the lean of the tops: shadow edges are
   soft and match the clouds to within about 50-100 m; at a very low sun the shadows are approximate, and they are faded out.
-- Only the first passage of a ray through the layer is marched; nothing is marched beyond 190 km horizontally.
+- Only the first passage of a ray through the layer is marched; nothing is marched beyond 300 km horizontally (round 7; was 190).
 - The field is periodic (10 km); its repeat is broken by the map's cover jitter and lookup warp, not removed: a regular pattern
   can still be found by a careful eye from straight above a uniform deck.
 - The far layer (footprint over 320-750 m) is a smooth mean: from 250-300 km up the cumulus read as a translucent mottled veil,
   not as individual puffs.
-- The depth dither is visible as a fine pattern on an object sitting exactly inside a cloud boundary, and on smoke seen through
-  thin cloud. A smoke column crossing the layer is sorted against the cloud as a whole (before or behind), not interleaved.
+- The depth dither is visible as a fine pattern on an opaque object sitting exactly inside a cloud boundary. Transparent
+  effects (smoke, flak) are cut by the cloud at opacity `occludeMin` (round 7, no stipple): smoke behind a thinner cloud is drawn
+  over it at full strength, and a smoke column crossing the layer is sorted against the cloud as a whole, not interleaved.
 - A director dissolve that renders the outgoing shot from a second camera inside one frame gets the cloud of the incoming camera.
+- Round 7: seen from just below the base (af_sbd), the sides of a cumulus near its flat base are still straight vertical
+  silhouettes (the 2-D field is extruded; the erosion is weakest near the base), and distant bases read as flat slabs.
+- Round 7: under a deck at dawn the farthest row of the sea mirrors the clear-sky horizon glow (ocean shader): a faint 1-px line
+  at the sea horizon in ln_stream.
 
 ### Reconstruction notes (interpolated)
 

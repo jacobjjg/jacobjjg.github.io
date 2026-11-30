@@ -184,7 +184,7 @@ export function evalPerson(p, t, G, O) {
   }
   O.frame = s.f0 === s.f1 ? F : null; O.up = upright;
   O.x = x; O.y = y; O.z = z; O.cA = cA; O.pA = pA; O.cB = cB; O.pB = pB; O.blend = blend; O.seg = s; O.water = cl.water;
-  O.hat = cl.hatOff || t >= p.hatOffT ? 0 : p.hat;
+  O.hat = cl.hatOff || t >= p.hatOffT ? 0 : (p.helmetT != null && t >= p.helmetT ? HAT.helmet : p.hat);
   O.prop = s.prop >= 0 ? s.prop : p.prop >= 0 ? p.prop : (cl.prop ? PROP[cl.prop] : 0);
   O.oil = t >= p.oilT ? p.oil : 0;
   return true;
@@ -472,7 +472,11 @@ export function manStations(C, o) {
       const tl = C.man({ t: start ? o.t0 : o.t, pos: start || post, frame: 1, dress: o.dress ? (typeof o.dress === 'string' ? o.dress : C.pick(o.dress)) : 'dungarees', face });
       if (start) { tl.hold(C.pick(o.before || [['idle', 1]]), o.t + C.rnd() * (o.spread != null ? o.spread : 25)); runOnDeck(C, tl, post); }
       tl.hold(k === 0 ? 'gunner' : (g.caliber === '.50' || g.caliber === '.30' ? 'kneel' : 'loader'), o.until, k === 0 ? face : face + (a > 0 ? -60 : 60));
-      tl.p.role = 'gun'; out.push(tl);
+      tl.p.role = 'gun';
+      // r7: steel helmets come up to the guns a few minutes after the crews close up (3-12 min, hashed per man without
+      // drawing from the group's random stream, so nobody else's choreography moves)
+      { const h = Math.abs(Math.sin((out.length + 1) * 12.9898 + (g.pos[2] || 0) * 0.7311) * 43758.5453) % 1; tl.p.helmetT = o.t + 180 + 540 * h; }
+      out.push(tl);
     }
   }
   return out;

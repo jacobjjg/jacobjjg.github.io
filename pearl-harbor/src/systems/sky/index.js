@@ -200,6 +200,8 @@ const sky = {
     du.uStarA.value.set(KB * L.starFlux * L.starGain / (pixelAngle * pixelAngle), sigma, L.starTwinkle, time.visual);
     du.uNight.value.x = L.milkyWay * (1 - THREE.MathUtils.smoothstep(st.sunElevation, -17, -12));     // not before the end of nautical twilight
     du.uNight.value.y = L.sunGlare; du.uNight.value.z = (L.sunGlareRadius * DEG) ** 2;
+    const tsd = L.twilightSkyDesat;      // round 7: twilight desaturation of the high sky (dome only)
+    du.uNight.value.w = tsd ? tsd.amount * THREE.MathUtils.smoothstep(st.sunElevation, tsd.from, tsd.full) * (1 - THREE.MathUtils.smoothstep(st.sunElevation, tsd.fade, tsd.to)) : 0;
 
     // 6. lights
     const useMoon = lum3(st.moonColor) > lum3(st.sunColor);

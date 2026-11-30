@@ -71,7 +71,8 @@ uniform vec4 uDiscGeom;     // x: cos(sun radius), y: sin(sun radius), z: sin(mo
 uniform vec3 uMoonNorth;    // unit, tangent to the sky at the moon, toward celestial north
 uniform vec3 uGalPole;      // galactic frame in world space
 uniform vec3 uGalCentre;
-uniform vec4 uNight;        // x: Milky Way gain (0 = off), y: lens glare around the sun (fraction of the disc radiance), z: glare core radius squared (rad^2)
+uniform vec4 uNight;        // x: Milky Way gain (0 = off), y: lens glare around the sun (fraction of the disc radiance), z: glare core radius squared (rad^2),
+                            // w: twilight desaturation of the high sky (round 7, LOOK.twilightSkyDesat)
 uniform float uCamH;
 varying vec3 vDir;
 varying vec3 vStar;
@@ -106,6 +107,9 @@ float moonAlbedo(vec2 p) {
 void main() {
   vec3 d = normalize(vDir);
   vec3 col = phSkyRadiance(d);
+  // round 7 (g2-20): in nautical twilight the high sky seen through gaps in the deck read as a saturated daylight blue; it
+  // is printed greyer (luminance kept).  The horizon glow band (below ~15 deg) keeps its colour; lighting is not touched.
+  if (uNight.w > 0.0) col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.0 - uNight.w * smoothstep(0.05, 0.3, d.y));
   if (d.y > 0.0) {                       // above eye level (the flat scene's horizon); below it the sky is just the fog colour
     // ---- sun ----
     float cs = dot(d, uSkySunDir);

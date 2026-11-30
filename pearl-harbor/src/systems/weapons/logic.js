@@ -47,6 +47,10 @@ export const FLAK_ERR = { along: [40, 0.035], lateral: [18, 0.014], vertical: [1
  */
 /** r6b: share of a heavy gun's plan rate that draws a muzzle flash without a drawn burst (aaChunk; near the camera only). */
 export const FLASH_SHARE = 0.5;
+/** r7: light-AA streams on plan.aaAim's aircraft converge: shareLead = one lead share per target and burst for every gun;
+ *  burstErr = the burst's aim error in units of the gun's cone (0.8 before r7). */
+export const TRACER_CONVERGE = { shareLead: true, burstErr: 0.4 };
+const hashStr = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 100003; };
 export const FLAK_TUNING = { rateScale: 0.08, minTargetAlt: 150, minBurstAlt: 180, minBurstVar: 120, salvoShare: 0.7, lobes: 4 };
 /**
  * Aiming at the aircraft the plan says a site is tracking (plan.aaAim): the gunners of 7 December under-led their targets,
@@ -295,9 +299,13 @@ export function flakVisible(ctx, sites, t, ahead, cb) {
 //   x, y, z (global muzzle), tFire, vx, vy, vz (m/s; all 0 = a muzzle flash), life (s), drag k, colour index, width (m), flash size (m)
 // ---------------------------------------------------------------------------------------------------------------
 export const REC = 12;
-export const COLOR = { US: 0, US_HEAVY: 1, JP: 2, FLASH: 3, SHELL: 4 };
+export const COLOR = { US: 0, US_HEAVY: 1, JP: 2, FLASH: 3, SHELL: 4, SMOKE: 5 };   // r7: SMOKE = a heavy gun's muzzle smoke puff (a flash-like record, alpha blended)
 const round = (out, x, y, z, t, vx, vy, vz, life, k, color, width) => { out.push(x, y, z, t, vx, vy, vz, life, k, color, width, 0); };
 const flash = (out, x, y, z, t, life, size) => { out.push(x, y, z, t, 0, 0, 0, life, 0, COLOR.FLASH, 0, size); };
+/** r7 (g4-12): the muzzle smoke of a heavy AA round - a brown-grey puff thrown out along the line of fire with the flash, swelling and
+ *  drifting down-wind for `life` s.  `size` = final radius / gun.flash; `out` = how far along the line of fire (m) it starts. */
+export const GUN_SMOKE = { life: 4.2, size: 1.5, out: 6.5 };
+const smoke = (out, x, y, z, t, life, size) => { out.push(x, y, z, t, 0, 0, 0, life, 0, COLOR.SMOKE, 0, size); };
 
 /** ctx.cull = { x, y, z, r2 } limits generation to sources near the camera (optional). */
 const inRange = (c, x, y, z) => !c || (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) + (z - c.z) * (z - c.z) <= c.r2;
@@ -312,8 +320,9 @@ export function aaChunk(ctx, S, c, out) {
     // r5: the flash is drawn 4.5 m out along the line of fire (ahead of the barrel, clear of the mount and its shield) and lasts
     // 0.16 s - at the mount centre it was hidden by the mount in a daylight close-up (fb_forgy)
     for (const b of flakWindow(ctx, S, w)) if (b.tFire >= c && b.tFire < c + CHUNK && inRange(ctx.cull, b.mx, b.my, b.mz)) {
-      let fx = b.x - b.mx, fy = b.y - b.my, fz = b.z - b.mz; const fl = Math.hypot(fx, fy, fz) || 1; fx *= 4.5 / fl; fy *= 4.5 / fl; fz *= 4.5 / fl;
-      flash(out, b.mx + fx, b.my + fy, b.mz + fz, b.tFire, 0.16, gun.flash);
+      let fx = b.x - b.mx, fy = b.y - b.my, fz = b.z - b.mz; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+      flash(out, b.mx + fx * 4.5, b.my + fy * 4.5, b.mz + fz * 4.5, b.tFire, 0.16, gun.flash);
+      if (GUN_SMOKE.life > 0) smoke(out, b.mx + fx * GUN_SMOKE.out, b.my + fy * GUN_SMOKE.out, b.mz + fz * GUN_SMOKE.out, b.tFire, GUN_SMOKE.life, gun.flash * GUN_SMOKE.size);
     }
     // r6b (g4-12): only FLAK_TUNING.rateScale (8 %) of the plan's heavy rounds become a drawn burst, so a 5-inch mount flashed
     // about once a minute and fb_forgy's 15 s close-up of New Orleans' guns showed none. The other rounds are fired too (their
@@ -333,8 +342,9 @@ export function aaChunk(ctx, S, c, out) {
             aimF.getPosition(tFire, _a);
             let fx = _a.x - px, fy = _a.y - py, fz = _a.z - pz; const fl = Math.hypot(fx, fy, fz) || 1;
             if (fl > gun.range) continue;
-            fx *= 4.5 / fl; fy *= 4.5 / fl; fz *= 4.5 / fl;
-            flash(out, px + fx, py + fy, pz + fz, tFire, 0.16, gun.flash);
+            fx /= fl; fy /= fl; fz /= fl;
+            flash(out, px + fx * 4.5, py + fy * 4.5, pz + fz * 4.5, tFire, 0.16, gun.flash);
+            if (GUN_SMOKE.life > 0) smoke(out, px + fx * GUN_SMOKE.out, py + fy * GUN_SMOKE.out, pz + fz * GUN_SMOKE.out, tFire, GUN_SMOKE.life, gun.flash * GUN_SMOKE.size);
           }
         }
       }
@@ -352,9 +362,13 @@ export function aaChunk(ctx, S, c, out) {
     if (hash3(S.seed, bi, 77) > 0.25 + 0.7 * act) return;           // guns fire in bursts with pauses
     const rate = gun.tracer > 0 ? gun.tracer * clamp(S.rate / gun.nominal, 0.4, 3) : Math.max(0.5, S.rate);
     const n = Math.max(1, Math.round(rate * CHUNK)), prob = 0.35 + 0.65 * act;
-    const lr = aimMix(c, 'lead'), lead = lr[0] + (lr[1] - lr[0]) * hash3(S.seed, bi, 5);
-    const cone = Math.tan((gun.cone * Math.PI) / 180);
-    const ox = gauss(S.seed, bi, 11) * cone * 0.8, oy = gauss(S.seed, bi, 12) * cone * 0.8;
+    // r7 (g5-04 / g3-19): the share of lead held in a burst is hashed on the TARGET and the 2.5 s burst index, so every gun
+    // tracking one aircraft aims at the same point behind it and the streams converge there (it was hashed per gun: the aim
+    // points spread 100 m and more along the flight path and the streams drew parallel); the burst's own aim error is smaller
+    const ts = aimF.__aimSeed != null ? aimF.__aimSeed : (aimF.__aimSeed = hashStr(aimF.id || 'aim'));
+    const lr = aimMix(c, 'lead'), lead = lr[0] + (lr[1] - lr[0]) * (TRACER_CONVERGE.shareLead ? hash3(ts, bi, 5) : hash3(S.seed, bi, 5));
+    const cone = Math.tan((gun.cone * Math.PI) / 180), be = TRACER_CONVERGE.burstErr;
+    const ox = gauss(S.seed, bi, 11) * cone * be, oy = gauss(S.seed, bi, 12) * cone * be;
     const px = p.x, py = p.y, pz = p.z, ci = Math.round(c / CHUNK);
     for (let s = 0; s < n; s++) {
       if (hash3(S.seed, ci, s) > prob) continue;

@@ -235,3 +235,34 @@ Everything below is recorded per object in `basis` / `src`.
   (04:58 - 08:46, research/chronology.md), in line otherwise (`gateOpenAt(t)`). Built once when the ships system has registered
   the gate vessel (3 draw calls when near, about 9 k triangles); hidden beyond 9 km. Reconstruction: the net's real line is not
   recovered (research/geography.md, low confidence); float size and spacing interpolated. Probe: tools/fw6-net.mjs.
+
+## Round 7 (gr7): close-range detail and real damage
+
+- **Fine mesh** (`site.fine`, one more merged mesh per site on the `detail` material): built on `medium` and up only (`FINE` in
+  index.js: not built on `low`; drawn within 800 m (medium) / 1,700 m (high) / 2,400 m (ultra) of the site's nearest edge, camera
+  below that height + 400 m); `receiveShadow`, no shadow-pass draw. It holds:
+  - gabled hangars (`hangar`): pitched steel roof trusses every ~6.5 m and purlins under the roof, door leaves (steel mullions
+    proud of the glazing, a door track along the head, the kick panel's top rail), a ridge cap and roof ventilators every 10 m,
+    end-wall pilasters; the doors themselves now have a 2.2 m steel kick panel under the glazing (main mesh, all tiers);
+  - Hickam's arched double hangars (`hangar2`): arched steel ribs, tie rods and purlins in each bay, a ridge cap;
+  - fuel tanks: a stair winding up the shell with its handrail, a handrail round the roof edge, the gauge hatch;
+  - lattice water tanks (`tower` style `watertank`): balcony with railing and a ladder up the leg;
+  - power / telephone poles with crossarms and two sagging wires, every ~42 m on one side of the terrain's inferred base streets
+    (`terrain.ground.layout.streets`), 2.5 m off the street edge; skipped on concrete / asphalt / rail (`terrain.surfaceAt`), near
+    runways (60 m), aprons (8 m), parking rows, piers, quays, ramps, dry docks, tanks and buildings (`addPoles` in buildkit.js).
+- **Damage** (stateless, all tiers): the vertex attribute `aDmg.y` is now a surface role - 0 wall, 1 roof, 2 wreckage (drawn
+  only once the building has burnt), 3 inner structure (trusses: charred, not removed), 4 floor. A burnt roof is torn by a
+  3-octave value noise in world space: ragged holes that open at the hit (52 % threshold) and widen over 150 s (to 43 %), with
+  charred rims; the remaining sheeting darkens over 400 s. Walls keep their soot streaks; the trusses, ribs and wreckage
+  (fallen roof sheets, fallen chords leaning on the floor - 18-22 pieces, hashed per building) show through the holes; every
+  hangar has a floor slab (2 triangles, main mesh) that turns to ash and soot. Replaces the round-5 pattern of 2.6 m square
+  holes ("scattered black squares", fin6 tr_wheeler_dive).
+- **Kaneohe's unfinished hangar** (`frame: 1`) is built member by member in the main mesh (columns on every bay line, pitched
+  trusses, purlins, eave girders, end-wall bracing; about 2.5 k triangles) instead of alpha-tested lattice planes, which minified
+  into a black speckled blob (tr_kaneohe).
+- `addObject` now returns `[main0, main1, fine0, fine1]`; `_applyPlan` writes the burn-out time into both meshes.
+
+Reconstruction notes (r7): truss spacing and form, door-leaf widths, ventilator rows, tank stairs, the water-tank balcony and the
+pole lines are generic period practice, not from the research (no plans or photographs of these details are in research/);
+the poles follow the terrain's interpolated streets. Not added for lack of evidence: fences, hangar numbers / signage, extra
+vehicles. Limitations: wreckage and trusses cast no shadow; a burnt roof's shadow is still cast whole.

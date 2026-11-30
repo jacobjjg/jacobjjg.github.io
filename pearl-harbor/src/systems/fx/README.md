@@ -414,3 +414,14 @@ The emitter table (393 KB) is re-uploaded every frame.
   of round puffs, and the black crown over the fireball is above the frame in sw_shaw_explodes.
   A soot crown emitter and wisp-tile trails were tried and removed (the crown is above the frame in sw_shaw_explodes, sorted in
   front it covered the fireball; wisp tiles broke the trails into flakes). Streamers accept `tile0` / `tiles` / `roll` options.
+
+## Round 7 (ac7): Shaw
+
+- **Streamer trails (g5-05).** A streamer's trail puff (the shader's `vFl.x = -1` marker) is drawn as a soft tube section along
+  the head's flight instead of the lumpy puff silhouette (`particles.js TRAIL_TUBE` 0.65 = share of the alpha taken from the tube
+  profile), it is always aligned along the flight and at least 1.7 x as long as it is wide, so neighbouring puffs merge into one
+  trail (grown puffs closer than their size were drawn round: the chains of white beads at +2 s). Shaw's trails are thinner
+  (size 3.0 -> 2.4 m, growth 9 -> 6.5 m) and greyer (trail colour = structOld / steam 0.55, was 0.7).
+- **Shaw's fireball (g5-05).** The one 58 m ball read as a round orange disc; it is now four fireballs - a main ball (48 m, 70
+  puffs) and three lobes at fixed offsets (30 m low along the dock, 26 m high on the other side, a 22 m rising jet), 144 puffs as
+  before, the same keys, burn and colours - an irregular, lumpy mass.

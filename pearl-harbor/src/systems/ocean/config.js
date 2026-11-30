@@ -33,7 +33,7 @@ export const SEA = {
   enclosedLo: 0.32, enclosedHi: 0.5,   // openness below Lo = fully enclosed, above Hi = open coast
   // Whitecaps: crest-steepness threshold of the wind sea (dimensionless, sum of k*a*cos(phase)).
   whitecapThreshold: 0.185,   // about 2.7 sigma of the trade-wind sea: roughly 1 % coverage where wave groups peak
-  whitecapNorth: 1.3,         // threshold multiplier in the heavy northern sea (keeps coverage near 3 %)
+  whitecapNorth: 1.2,         // threshold multiplier in the heavy northern sea (r7: 1.3 -> 1.2, about 4 % coverage: "rough, Douglas 5", 25 kn of wind - research/environment.json launchPoint)
   whitecapSoft: 0.035,
 };
 

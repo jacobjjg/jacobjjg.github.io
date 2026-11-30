@@ -257,3 +257,16 @@ Nothing here is surveyed: there is no 1941 tree map of Oahu in the research. Wha
 - Shrubs, scrub, banana and cane have no full model: within a few metres they are visibly crossed planes.
 - Checked on the headless software renderer only (`low`, `medium`, `high`); GPU frame times are not measured.
 - Wind sway, the dithered cross-fades and the lazy generation were checked in still frames only, not in motion.
+
+## Round 7 (gr7)
+
+- **Sky sparkle through minified crowns** (g2-18): `vegMipA` scales a sprite's alpha with its mip level (x (1 + 0.3 x level))
+  before the alpha test / alpha-to-coverage, for model leaves, their depth pass and the impostor cards: distant crowns keep their
+  coverage instead of opening pixel-sized holes onto the bright sky (the "white specks").
+- **Cross-fade band** model <-> card narrowed from 0.88-1.0 to 0.94-1.0 of the near range (cards, models and the ground-shadow
+  hand-over alike), so far fewer trees are caught mid-dither in a still. The dither itself is unchanged (interleaved gradient
+  noise, complementary thresholds).
+- **NaN guard**: a model fragment with a zero interpolated normal (degenerate leaf / twig faces) normalised to NaN and rendered
+  as a white or black speck; the normal now falls back to up and a non-finite colour to the ambient term.
+- Finding (g2-18, partial): with the cards hidden the remaining pale points on Opana's eucalyptus belong to the full models -
+  sunlit twig tubes poking through the leaf clumps under the low morning sun, not dither; the cards are clean.

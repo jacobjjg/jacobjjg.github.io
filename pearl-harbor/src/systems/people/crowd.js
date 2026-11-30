@@ -203,6 +203,9 @@ uniform float uFat;
 attribute vec3 aInfo;
 attribute vec4 iPos; attribute vec4 iQuat; attribute vec4 iAnim; attribute vec4 iMisc; attribute vec4 iAux;
 varying vec3 vNormal; varying vec3 vColor; varying float vSub;
+#ifdef PH_HERO
+varying vec3 vRest; varying vec3 vInfo;
+#endif
 const vec3 HAT_R[7] = vec3[7](${HAT_R.map(glVec3).join(',')});
 const vec3 HAT_H[7] = vec3[7](${HAT_H.map(glVec3).join(',')});
 const vec4 PROP_DIM[${NP * NSUB}] = vec4[${NP * NSUB}](${GL_PROP_DIM});
@@ -238,6 +241,9 @@ void main() {
     pk = prop * ${NSUB} + int(aInfo.z + 0.5);
     rest = position * PROP_DIM[pk].xyz + PROP_OFF[pk]; mode = PROP_DIM[pk].w;
   }
+  #ifdef PH_HERO
+  vRest = rest; vInfo = vec3(float(part), float(dress), float(hat));
+  #endif
   vec4 qa, ta; boneAt(iAnim.x, iAnim.y, bone, qa, ta);
   vec3 p = mode < 0.5 ? qrot(qa, rest * ta.w) + ta.xyz : rest * ta.w + (mode < 1.5 ? ta.xyz : vec3(0.0));
   vec3 n = mode < 0.5 ? qrot(qa, nrm) : nrm;
@@ -280,13 +286,51 @@ const FRAG = /* glsl */`
 ${FRAG_PARS}
 ${SHADOW_FRAG_PARS}
 varying vec3 vNormal; varying vec3 vColor; varying float vSub;
+#ifdef PH_HERO
+varying vec3 vRest; varying vec3 vInfo;
+// r7: hero-range clothing and face detail painted from the rest-pose position (it rides the limbs): belts and buckles, the
+// undress jumper's V-neck and collar flap, shirt pockets and button plackets, rolled dungaree cuffs, cloth folds, brows and mouth.
+vec3 heroDetail(vec3 c) {
+  int part = int(vInfo.x + 0.5), dress = int(vInfo.y + 0.5);
+  vec3 r = vRest; float ax = abs(r.x); bool front = r.z < -0.02;
+  bool tucked = dress == ${DRESS.dungarees.id} || dress == ${DRESS.navy_khaki.id} || dress == ${DRESS.army_khaki.id} || dress == ${DRESS.marine_khaki.id} || dress == ${DRESS.army_helmet.id} || dress == ${DRESS.civilian_m.id} || dress == ${DRESS.evening.id};
+  bool jumper = dress == ${DRESS.navy_whites.id} || dress == ${DRESS.band.id};
+  bool khaki = dress == ${DRESS.navy_khaki.id} || dress == ${DRESS.army_khaki.id} || dress == ${DRESS.marine_khaki.id} || dress == ${DRESS.army_helmet.id};
+  if (part == 2 || part == 1) {
+    if (tucked && r.y > 0.965 && r.y < 1.03) {                                                    // belt, brass (Navy, Army) buckle in front
+      c = (khaki && dress != ${DRESS.navy_khaki.id}) ? vec3(0.09, 0.075, 0.045) : vec3(0.035, 0.03, 0.025);
+      if (front && ax < 0.03) c = vec3(0.42, 0.33, 0.12);
+    }
+    if (part == 1 && jumper) {
+      if (front && r.y > 1.3 && ax < (r.y - 1.3) * 0.62) c = mix(c, vec3(0.86, 0.84, 0.8), 0.5) * 0.92;   // V-neck over the undershirt
+      if (!front && r.y > 1.25 && ax < 0.16 && abs(r.y - 1.255) < 0.012) c *= 0.7;                      // lower edge of the collar flap
+      if (abs(r.y - 1.07) < 0.03) c *= 0.88;                                                              // the jumper's waistband
+    }
+    if (part == 1 && (khaki || dress == ${DRESS.dungarees.id})) {
+      if (front && ax > 0.05 && ax < 0.13 && r.y > 1.22 && r.y < 1.34) c *= (r.y > 1.31 ? 0.78 : 0.9);  // breast pockets and flaps
+      if (front && ax < 0.008 && r.y < 1.42) c *= 0.8;                                                     // button placket
+    }
+  }
+  if (part == 8 && dress == ${DRESS.dungarees.id} && r.y < 0.14) c = mix(c, vec3(0.42, 0.5, 0.6), 0.55);      // rolled-up cuffs show the lighter inside
+  if (part == 2 || part == 8) c *= 1.0 - 0.07 * smoothstep(0.6, 1.0, sin(r.y * 58.0 + r.x * 21.0));          // cloth folds
+  if (part == 0 && r.y > 1.55 && front) {
+    if (abs(r.y - 1.672) < 0.011 && ax < 0.06) c *= 0.55;                                                 // brows / eye sockets
+    if (abs(r.y - 1.592) < 0.006 && ax < 0.025) c *= 0.62;                                                // mouth
+  }
+  return c;
+}
+#endif
 void main() {
   if (vSub < 0.0) discard;
   ${FRAG_BEGIN}
   vec3 n = normalize(vNormal);
   const float w = 0.22;
   float sN = max((dot(n, uSunDir) + w) / (1.0 + w), 0.0), mN = max((dot(n, uMoonDir) + w) / (1.0 + w), 0.0);
-  vec3 col = vColor * ((uSunColor * sN + uMoonColor * mN) * phDirect() + phAmbient(n));
+  vec3 alb = vColor;
+  #ifdef PH_HERO
+  alb = heroDetail(alb);
+  #endif
+  vec3 col = alb * ((uSunColor * sN + uMoonColor * mN) * phDirect() + phAmbient(n));
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_END}
 }`;
@@ -457,13 +501,13 @@ export function createCrowd(app, o = {}) {
   const dress = new Float32Array(ND * 12), flags = new Float32Array(ND * 4);
   DRESS_LIST.forEach((n, i) => { const d = DRESS_COLORS[n]; for (let k = 0; k < 4; k++) dress.set(lin(d[k]), i * 12 + k * 3); flags.set(d.slice(4, 8), i * 4); });
   const lit = (u) => Object.assign(app.makeUniforms(u), THREE.UniformsUtils.clone(THREE.UniformsLib.lights));      // lights: true -> the renderer feeds the key light's shadow map
-  const mkMat = (fat) => new THREE.ShaderMaterial({ name: 'ph-crowd', uniforms: lit({ uPose: { value: tex }, uDress: { value: dress }, uDressFlags: { value: flags }, uFat: { value: fat } }), vertexShader: VERT, fragmentShader: FRAG, fog: true, lights: true, side: THREE.DoubleSide });
-  const mat = mkMat(0), matFar = mkMat(1);
+  const mkMat = (fat, hero = false) => new THREE.ShaderMaterial({ name: 'ph-crowd', defines: hero ? { PH_HERO: 1 } : {}, uniforms: lit({ uPose: { value: tex }, uDress: { value: dress }, uDressFlags: { value: flags }, uFat: { value: fat } }), vertexShader: VERT, fragmentShader: FRAG, fog: true, lights: true, side: THREE.DoubleSide });
+  const mat = mkMat(0), matFar = mkMat(1), matHero = app.quality.tier === 'low' ? mat : mkMat(0, true);    // r7: hero detail from medium up
   const root = new THREE.Group(); root.name = 'people';
   const levels = [0, 1, 2].map((lv) => {
     const g = buildFigureGeometry(lv), L = { g, n: 0, cap: caps[lv], tris: g.userData.triangles };
     L.pos = inst(g, 'iPos', L.cap); L.quat = inst(g, 'iQuat', L.cap); L.anim = inst(g, 'iAnim', L.cap); L.misc = inst(g, 'iMisc', L.cap); L.aux = inst(g, 'iAux', L.cap);
-    L.mesh = new THREE.Mesh(g, lv === 2 ? matFar : mat); L.mesh.frustumCulled = false; L.mesh.receiveShadow = true; L.mesh.name = 'people-lod' + lv; g.instanceCount = 0; root.add(L.mesh);
+    L.mesh = new THREE.Mesh(g, lv === 2 ? matFar : lv === 0 ? matHero : mat); L.mesh.frustumCulled = false; L.mesh.receiveShadow = true; L.mesh.name = 'people-lod' + lv; g.instanceCount = 0; root.add(L.mesh);
     return L;
   });
   // decals

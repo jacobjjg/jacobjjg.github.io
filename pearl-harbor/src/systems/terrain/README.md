@@ -213,3 +213,16 @@ node tools/gnd-shots.mjs OUTDIR tag [views] > shots.json && node tools/shot.mjs 
 - **Towns**: the fabric is procedural (88 x 132 m blocks turned 33 deg, 22 m lots, roof colours per the dossier: red-oxide,
   green, bare iron, white); its extent is the research's `urban_1941` polygon plus discs round the listed towns and mills.
 - **Cane and pineapple**: block size, the share of cut blocks and row spacing are generic (as before).
+
+## Round 7 (gr7)
+
+- **Close-range ground detail** (`#define GND_HQ`, compiled in on `high` / `ultra` only: program key `terrain-ground41-hq`; low and
+  medium run the unchanged shader). Within ~150 m (faded 60-150 m, and per pixel by its ground footprint so nothing finer than a
+  pixel is drawn): on concrete slabs oil and grease blots on about a third of the slabs, drips, rubber streaks, recessed
+  tie-down rings at half the slab corners, aggregate showing through; asphalt aggregate; pebbles and wheel-polished patches on
+  crushed coral / dirt; on grass and the bases' mown turf blades, straw-coloured dry stalks, clover patches and worn spots with
+  a matching micro-normal. Fine noise uses metres local to a 64 m cell (float precision far from the origin). Interpolated.
+- **Shore tiles** (g3-11): a tile that sea level crosses gets its own index buffer whose quads cut by the waterline are split
+  along the diagonal that avoids the odd corner (`shoreIndex`): the mesh is still exactly `app.height`. Finding: the remaining
+  saw-tooth of br_loch_run is not the terrain - rendered with the ocean system off, the terrain's shore is smooth; the teeth are
+  where the ocean surface (its waves / shore fade sampled from the 8 m height texture) meets the gentle bank (ocean request).

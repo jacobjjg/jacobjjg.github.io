@@ -112,7 +112,7 @@ export function makeMaterial(app, tex, kind) {
       .replace('#include <common>', '#include <common>\nattribute float aL;\nattribute vec2 aDmg;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aL; vInsUv = uv; vDmg = aDmg; vInsW = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uInsTex;\nuniform float uSimTime;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;\nfloat insHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uInsTex;\nuniform float uSimTime;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;\nfloat insHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat insVN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(insHash(i), insHash(i + vec2(1.0, 0.0)), f.x), mix(insHash(i + vec2(0.0, 1.0)), insHash(i + vec2(1.0, 1.0)), f.x), f.y); }')
       .replace('#include <map_fragment>', `
         float insLayer = floor(vL + 0.5);
         vec4 insT = texture(uInsTex, vec3(vInsUv, insLayer));
@@ -121,13 +121,31 @@ export function makeMaterial(app, tex, kind) {
         diffuseColor.rgb *= insT.rgb;
         float insRough = insLatt ? 0.7 : insT.a;
         float insBurnt = step(vDmg.x, uSimTime);
+        // r7: vDmg.y = surface role: 0 wall, 1 roof, 2 wreckage (drawn only once burnt), 3 inner structure (trusses), 4 floor
+        if (vDmg.y > 1.5 && vDmg.y < 2.5 && insBurnt < 0.5) discard;
         if (insBurnt > 0.5) {
-          vec2 cell = floor(vInsW.xz / 2.6);
-          float hole = insHash(cell) * 0.6 + insHash(floor(vInsW.xz / 9.0)) * 0.4;
-          if (vDmg.y > 0.5 && hole > 0.2) discard;                                  // roof gone except a few rafters / sheets
-          float streak = insHash(vec2(floor(vInsW.x / 1.1) + floor(vInsW.z / 1.1), floor(vInsW.y / 4.0)));
-          float soot = vDmg.y > 0.5 ? 0.08 : 0.16 + 0.42 * streak * insHash(floor(vInsW.xz / 6.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.012, 0.011, 0.01), vDmg.y > 0.5 ? 0.6 : 0.25);
+          float age = uSimTime - vDmg.x;
+          vec2 wq = vInsW.xz + vec2(vInsW.y * 0.37, -vInsW.y * 0.29);
+          float tear = insVN(wq / 8.5) * 0.55 + insVN(wq / 2.9 + 7.3) * 0.3 + insVN(wq / 0.85 + 3.1) * 0.15;
+          float soot;
+          if (vDmg.y > 0.5 && vDmg.y < 1.5) {
+            // torn roof: ragged holes that open with the blast and widen as the fire eats the sheeting (a pure function of age)
+            float thr = mix(0.52, 0.43, smoothstep(0.0, 150.0, age));
+            if (tear > thr) discard;
+            float rim = smoothstep(thr - 0.12, thr, tear);
+            soot = mix(mix(0.75, 0.3, smoothstep(0.0, 400.0, age)), 0.03, rim) * (0.6 + 0.4 * insVN(wq / 1.7));
+            diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.012, 0.011, 0.01), 0.15 + 0.7 * rim);
+          } else if (vDmg.y > 1.5 && vDmg.y < 3.5) {
+            soot = 0.10 + 0.22 * insVN(wq / 1.3 + vInsW.y);                                       // charred, rust-streaked steel and wreckage
+            diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.05, 0.03, 0.02), 0.45);
+          } else if (vDmg.y > 3.5) {
+            soot = 0.06 + 0.3 * smoothstep(0.35, 0.75, tear);                                       // the floor under the fire: ash and soot
+            diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.02, 0.018, 0.016), 0.5);
+          } else {
+            float streak = insHash(vec2(floor(vInsW.x / 1.1) + floor(vInsW.z / 1.1), floor(vInsW.y / 4.0)));
+            soot = 0.16 + 0.42 * streak * insVN(vInsW.xz / 6.0 + vInsW.y * 0.2);
+            diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.012, 0.011, 0.01), 0.25);
+          }
           insRough = 0.95;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = insRough;')
@@ -277,23 +295,130 @@ const roofCol = (o, d = 'dark') => 'roof_' + (o.roof || d);
 const wallLayer = (o) => (o.col === 'corr' || o.col === 'lightgrey' || o.col === 'palegrey' || o.col === 'wood' ? L.CORR : L.PLAIN);
 function plinth(m, F, o, x0, x1, z0, z1) { const dy = o.y0 - o.y; if (dy < -0.05) m.walls(F, x0, x1, z0, z1, dy, 0, L.PLAIN, 'concrete'); }
 
+// ---- r7: close-range detail -------------------------------------------------------------------------------
+// B.fine (built on the medium tier and up, drawn only near the camera: index.js FINE) holds roof trusses, door leaves,
+// ventilators, ladders, poles and the wreckage that appears when a building burns out.  Surface roles (MeshBuilder.roof):
+// 0 wall, 1 roof (torn away when burnt), 2 wreckage (drawn only once burnt), 3 inner structure (charred when burnt), 4 floor.
+/** a hangar's concrete floor slab (inside, seen only through a burnt roof): 2 triangles in the main mesh */
+function hangarFloor(m, F, l, w) { m.roof = 4; m.top(F, -l + 0.3, l - 0.3, -w + 0.3, w - 0.3, 0.06, L.PAVE, 'concrete'); m.roof = 0; }
+/** a pitched steel roof truss in the plane z = zc, spanning xa..xb (eaves yE, ridge yR at the middle) */
+function trussZ(f, F, xa, xb, zc, yE, yR, wd = 0.26, col = 'darksteel') {
+  const xm = (xa + xb) / 2, d = 0.45, top = (x) => yE + (yR - yE) * (1 - Math.abs(x - xm) / (xm - xa)) - d, yb = yE - 0.3;
+  f.beam(F, [xa, yb, zc], [xm, top(xm), zc], wd, L.PLAIN, col); f.beam(F, [xm, top(xm), zc], [xb, yb, zc], wd, L.PLAIN, col);
+  f.beam(F, [xa, yb, zc], [xb, yb, zc], wd * 0.85, L.PLAIN, col);
+  for (const k of [0.25, 0.5, 0.75]) { const x = xa + (xb - xa) * k; f.beam(F, [x, yb, zc], [x, top(x), zc], wd * 0.6, L.PLAIN, col); }
+  for (const [k0, k1] of [[0.25, 0.125], [0.5, 0.375], [0.5, 0.625], [0.75, 0.875]]) { const x0 = xa + (xb - xa) * k0, x1 = xa + (xb - xa) * k1; f.beam(F, [x0, yb, zc], [x1, top(x1), zc], wd * 0.5, L.PLAIN, col); }
+}
+/** wreckage of a burnt-out hangar (role 2: drawn only after the hit): fallen roof sheets and sagging truss members on the floor */
+function wreckage(f, F, l, w, yE, seed, count = 22) {
+  f.roof = 2;
+  for (let i = 0; i < count; i++) {
+    const cx = (hash(seed, i, 1) - 0.5) * 2 * (l - 3), cz = (hash(seed, i, 2) - 0.5) * 2 * (w - 3), a = hash(seed, i, 3) * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+    if (i % 3 === 2) {     // a truss chord fallen at one end, the other still hanging from the wall line
+      const len = 8 + 10 * hash(seed, i, 4), h1 = hash(seed, i, 5) < 0.5 ? 0.4 : yE * (0.3 + 0.5 * hash(seed, i, 6));
+      f.beam(F, [cx, 0.35, cz], [cx + ca * len, h1, cz + sa * len], 0.3, L.PLAIN, 'darksteel'); continue;
+    }
+    const lu = 2.5 + 2 * hash(seed, i, 7), lv = 1.0 + 0.6 * hash(seed, i, 8), tilt = (hash(seed, i, 9) - 0.3) * 1.1, y0 = 0.12 + 0.3 * hash(seed, i, 10);
+    const P = (u, v) => [cx + ca * u - sa * v, y0 + Math.max(0, u + lu / 2) * Math.sin(tilt) * 0.5 + v * 0.15, cz + sa * u + ca * v];
+    f.poly(F, [P(-lu / 2, -lv / 2), P(-lu / 2, lv / 2), P(lu / 2, lv / 2), P(lu / 2, -lv / 2)], L.CORR, 'roof_corr');
+  }
+  f.roof = 0;
+}
+/** trusses, purlins, door leaves, ridge ventilators and end pilasters of a gabled hangar; wreckage for when it burns */
+function hangarFine(B, o, F, l, w, n, yE, yR, yD) {
+  const f = B.fine, seed = hashStr(o.id), bay = o.L / n;
+  f.roof = 3;
+  for (let k = 0; k < n; k++) { const xa = -l + k * bay, xb = xa + bay, xm = (xa + xb) / 2;
+    const nt = Math.max(2, Math.round(o.W / 6.5));
+    for (let i = 0; i <= nt; i++) trussZ(f, F, xa + 0.3, xb - 0.3, -w + 0.6 + (o.W - 1.2) * i / nt, yE, yR);
+    for (const s of [0.2, 0.45, 0.7]) for (const side of [-1, 1]) { const x = xm + side * (xm - xa) * s, y = yR - (yR - yE) * s - 0.5; f.beam(F, [x, y, -w + 0.3], [x, y, w - 0.3], 0.18, L.PLAIN, 'darksteel'); }
+  }
+  f.roof = 0;
+  // door leaves: steel mullions 0.15 m proud of the glazing, a door track along the head, the kick panel's top rail
+  for (let k = 0; k < n; k++) { const xa = -l + k * bay + 1.5, xb = -l + (k + 1) * bay - 1.5, nl = Math.max(3, Math.round((xb - xa) / 5.5));
+    for (const s of [-1, 1]) { const z0 = s * w, z1 = s * (w + 0.16);
+      for (let i = 0; i <= nl; i++) { const x = xa + (xb - xa) * i / nl; f.box(F, x - 0.14, x + 0.14, 0, yD, Math.min(z0, z1), Math.max(z0, z1), L.PLAIN, 'steel'); }
+      f.box(F, xa - 0.4, xb + 0.4, yD - 0.35, yD + 0.25, Math.min(z0, s * (w + 0.35)), Math.max(z0, s * (w + 0.35)), L.PLAIN, 'darksteel');
+      f.box(F, xa, xb, 2.15, 2.3, Math.min(z0, z1), Math.max(z0, z1), L.PLAIN, 'steel'); } }
+  // ridge cap and ventilators (period steel hangars carried rows of roof ventilators; count and spacing interpolated)
+  for (let k = 0; k < n; k++) { const xm = -l + (k + 0.5) * bay;
+    f.box(F, xm - 0.35, xm + 0.35, yR - 0.05, yR + 0.12, -w - 0.3, w + 0.3, L.PLAIN, 'roof_dark');
+    f.roof = 1;
+    for (let z = -w + 5; z <= w - 5; z += 10) { f.box(F, xm - 0.55, xm + 0.55, yR, yR + 1.1, z - 0.55, z + 0.55, L.CORR, 'steel'); f.box(F, xm - 0.85, xm + 0.85, yR + 1.1, yR + 1.3, z - 0.85, z + 0.85, L.PLAIN, 'darksteel'); }
+    f.roof = 0; }
+  // end-wall pilasters and downpipes
+  for (const s of [-1, 1]) { const x0 = s * l, x1 = s * (l + 0.25), nz = Math.max(3, Math.round(o.W / 7));
+    for (let i = 0; i <= nz; i++) { const z = -w + o.W * i / nz; f.box(F, Math.min(x0, x1), Math.max(x0, x1), 0, yE, z - 0.2, z + 0.2, L.PLAIN, 'steel'); } }
+  wreckage(f, F, l, w, yE, seed);
+}
+/** Kaneohe's third hangar, an unfinished steel skeleton: columns, pitched trusses, purlins and eave girders (main mesh) */
+function hangarFrame(B, o, F, l, w, n, yE, yR) {
+  const m = B.main, bay = o.L / n, nz = Math.max(3, Math.round(o.W / 7.5));
+  for (let k = 0; k <= n; k++) { const x = -l + k * bay;
+    for (let i = 0; i <= nz; i++) { const z = -w + o.W * i / nz; m.beam(F, [x, 0, z], [x, yE, z], 0.45, L.PLAIN, 'steel'); }
+    m.beam(F, [x, yE - 0.3, -w], [x, yE - 0.3, w], 0.5, L.PLAIN, 'steel'); }
+  for (let k = 0; k < n; k++) { const xa = -l + k * bay, xb = xa + bay, xm = (xa + xb) / 2;
+    for (let i = 0; i <= nz; i++) trussZ(m, F, xa, xb, -w + o.W * i / nz, yE + 0.45, yR + 0.45, 0.3, 'steel');
+    for (const s of [0, 0.33, 0.66]) for (const side of [-1, 1]) { const x = xm + side * (xm - xa) * s, y = yR - (yR - yE) * s; m.beam(F, [x, y, -w], [x, y, w], 0.2, L.PLAIN, 'steel'); }
+    for (const s of [-1, 1]) m.beam(F, [xa, yE * 0.5, s * w], [xb, yE * 0.5, s * w], 0.25, L.PLAIN, 'steel'); }
+  for (const s of [-1, 1]) for (let i = 0; i < nz; i++) { const z0 = -w + o.W * i / nz, z1 = z0 + o.W / nz; m.beam(F, [s * l, 0.3, z0], [s * l, yE - 0.4, z1], 0.18, L.PLAIN, 'steel'); }   // end-wall bracing
+}
+/** the arched Hickam hangar's inside: arched steel ribs and purlins in each bay, wreckage for when it burns */
+function archFine(B, o, F, xa, xb, w, yE, yR, seed) {
+  const f = B.fine, seg = 8, nr = Math.max(3, Math.round(o.W / 6.5)), X = (i) => xa + (xb - xa) * i / seg, Y = (i) => yE + (yR - yE) * Math.sin(Math.PI * i / seg) ** 0.8 - 0.55;
+  f.roof = 3;
+  for (let r = 0; r <= nr; r++) { const z = -w + 0.6 + (o.W - 1.2) * r / nr; for (let i = 0; i < seg; i++) f.beam(F, [X(i), Y(i), z], [X(i + 1), Y(i + 1), z], 0.4, L.PLAIN, 'darksteel'); f.beam(F, [xa, yE - 0.6, z], [xb, yE - 0.6, z], 0.2, L.PLAIN, 'darksteel'); }
+  for (const i of [1, 3, 5, 7]) f.beam(F, [X(i), Y(i) - 0.1, -w + 0.3], [X(i), Y(i) - 0.1, w - 0.3], 0.2, L.PLAIN, 'darksteel');
+  f.roof = 0;
+  f.box(F, (xa + xb) / 2 - 0.35, (xa + xb) / 2 + 0.35, yR - 0.08, yR + 0.1, -w - 0.2, w + 0.2, L.PLAIN, 'roof_dark');
+  wreckage(f, { ...F, ox: F.ox + F.ax * (xa + xb) / 2, oz: F.oz + F.az * (xa + xb) / 2 }, (xb - xa) / 2, w, yE, seed, 18);
+}
+
+/**
+ * Power and telephone poles along a site's streets (the terrain's inferred base streets, terrain.ground.layout.streets):
+ * creosoted timber poles every ~42 m on one side of the street, 2.5 m off its edge, a crossarm and two wires to the next
+ * pole.  Poles that would stand on a building, in water or on paving are skipped.  Fine mesh only.  (Interpolated.)
+ */
+export function addPoles(B, streets, blocked) {
+  const f = B.fine; if (!f) return 0;
+  const F = { ox: -B.sx, oy: 0, oz: -B.sz, ax: 1, az: 0, bx: 0, bz: 1 }, H = B.height; let n = 0;
+  for (const st of streets) {
+    const dx = st.b[0] - st.a[0], dz = st.b[1] - st.a[1], len = Math.hypot(dx, dz); if (len < 30) continue;
+    const ux = dx / len, uz = dz / len, side = hash(Math.round(st.a[0]), Math.round(st.a[1]), 5) < 0.5 ? -1 : 1, off = st.w / 2 + 2.5;
+    const nx = -uz * side, nz = ux * side, k = Math.max(1, Math.round(len / 42)), top = [];
+    for (let i = 0; i <= k; i++) {
+      const x = st.a[0] + dx * i / k + nx * off, z = st.a[1] + dz * i / k + nz * off;
+      if (H.isWater(x, z) || blocked(x, z)) { top.push(null); continue; }
+      const y = H.at(x, z), hp = 8.6 + 0.6 * hash(Math.round(x), Math.round(z), 7);
+      f.beam(F, [x, y - 0.3, z], [x, y + hp, z], 0.26, L.PLAIN, 'timber', 0.2);
+      const cy = y + hp - 0.55; f.beam(F, [x - ux * 0.05 - nx * 1.0, cy, z - uz * 0.05 - nz * 1.0], [x - ux * 0.05 + nx * 1.0, cy, z - uz * 0.05 + nz * 1.0], 0.12, L.PLAIN, 'timber');
+      top.push([x, cy + 0.1, z]); n++;
+    }
+    for (let i = 0; i + 1 < top.length; i++) { const p = top[i], q = top[i + 1]; if (!p || !q) continue;
+      for (const s of [-0.85, 0.85]) { const sag = -0.45; const m = [(p[0] + q[0]) / 2 + nx * s, (p[1] + q[1]) / 2 + sag, (p[2] + q[2]) / 2 + nz * s];
+        f.beam(F, [p[0] + nx * s, p[1], p[2] + nz * s], m, 0.045, L.PLAIN, 'black'); f.beam(F, m, [q[0] + nx * s, q[1], q[2] + nz * s], 0.045, L.PLAIN, 'black'); } }
+  }
+  return n;
+}
+
 const PROTO = {
   hangar(B, o) { // row of gabled bays, ridges across the line, full-width glazed doors front and back
-    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, n = o.bays || Math.max(1, Math.round(o.L / 45)), yE = o.H * 0.64, yR = o.H, wl = o.frame ? L.LATT : L.CORR, col = o.frame ? 'steel' : o.col || 'palegrey';
+    const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, n = o.bays || Math.max(1, Math.round(o.L / 45)), yE = o.H * 0.64, yR = o.H, wl = L.CORR, col = o.col || 'palegrey';
     plinth(m, F, o, -l, l, -w, w);
-    if (o.frame) m.uvs = 1 / 7;
+    if (o.frame) { hangarFrame(B, o, F, l, w, n, yE, yR); return; }     // r7: Kaneohe's unfinished hangar is a steel skeleton, built member by member
     const yD = yE * 0.9;
     for (let k = 0; k < n; k++) { const xa = -l + k * o.L / n, xb = xa + o.L / n;
-      if (o.frame) { m.wall(F, xa, w, xb, w, 0, yE, L.LATT, col); m.wall(F, xb, -w, xa, -w, 0, yE, L.LATT, col); }
-      else { m.wall(F, xa + 1.5, w, xb - 1.5, w, 0, yD, L.GLAZ, 'glass'); m.wall(F, xb - 1.5, -w, xa + 1.5, -w, 0, yD, L.GLAZ, 'glass');
-        m.wall(F, xa, w, xa + 1.5, w, 0, yD, wl, col); m.wall(F, xb - 1.5, w, xb, w, 0, yD, wl, col); m.wall(F, xa, w, xb, w, yD, yE, wl, col);
-        m.wall(F, xa + 1.5, -w, xa, -w, 0, yD, wl, col); m.wall(F, xb, -w, xb - 1.5, -w, 0, yD, wl, col); m.wall(F, xb, -w, xa, -w, yD, yE, wl, col); }
-      m.gableZ(F, xa, xb, -w, w, yE, yR, o.frame ? L.LATT : L.ROOF, o.frame ? 'steel' : 'roof_corr', wl, col);
+      // r7: door leaves - a steel kick panel under the glazing (the GLAZ layer is the panes)
+      m.wall(F, xa + 1.5, w, xb - 1.5, w, 0, 2.2, wl, col); m.wall(F, xb - 1.5, -w, xa + 1.5, -w, 0, 2.2, wl, col);
+      m.wall(F, xa + 1.5, w, xb - 1.5, w, 2.2, yD, L.GLAZ, 'glass'); m.wall(F, xb - 1.5, -w, xa + 1.5, -w, 2.2, yD, L.GLAZ, 'glass');
+      m.wall(F, xa, w, xa + 1.5, w, 0, yD, wl, col); m.wall(F, xb - 1.5, w, xb, w, 0, yD, wl, col); m.wall(F, xa, w, xb, w, yD, yE, wl, col);
+      m.wall(F, xa + 1.5, -w, xa, -w, 0, yD, wl, col); m.wall(F, xb, -w, xb - 1.5, -w, 0, yD, wl, col); m.wall(F, xb, -w, xa, -w, yD, yE, wl, col);
+      m.gableZ(F, xa, xb, -w, w, yE, yR, L.ROOF, 'roof_corr', wl, col);
     }
     for (const s of [-1, 1]) { const A = s > 0 ? [l, w, l, -w] : [-l, -w, -l, w];
-      if (o.frame) { m.wall(F, ...A, 0, yE, L.LATT, col); continue; }
       m.wall(F, ...A, 0, yE * 0.3, wl, col); m.wall(F, ...A, yE * 0.3, yE * 0.78, L.GLAZ, 'glass'); m.wall(F, ...A, yE * 0.78, yE, wl, col); }
-    m.uvs = 1;
+    hangarFloor(m, F, l, w);
+    if (B.fine) hangarFine(B, o, F, l, w, n, yE, yR, yD);
   },
   hangar2(B, o) { // Hickam double hangar: two arched bays, a three-storey office spine between them, lean-tos at the ends
     const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, yE = o.H * 0.55, yR = o.H, col = o.col || 'cream', sp = 7, lt = 5;
@@ -307,8 +432,10 @@ const PROTO = {
       const xo = s > 0 ? [l - lt, l] : [-l, -l + lt];
       m.box(F, xo[0], xo[1], 0, yE * 0.7, -w, w, L.WIN, col, L.ROOF, 'roof_flat');
       m.wall(F, s > 0 ? xb : xa, s > 0 ? w : -w, s > 0 ? xb : xa, s > 0 ? -w : w, yE * 0.7, yE, L.PLAIN, col);
+      if (B.fine) archFine(B, o, F, xa, xb, w, yE, yR, hashStr(o.id) + s);
     }
     m.box(F, -sp, sp, 0, yE + 2.5, -w - 1.5, w + 1.5, L.WIN, col, L.ROOF, 'roof_flat');
+    hangarFloor(m, F, l, w);
   },
   shed(B, o) { // gabled shed, ridge along the length
     const m = B.main, F = m.frame(o, B.sx, B.sz), l = o.L / 2, w = o.W / 2, yE = o.H * 0.7, wl = wallLayer({ col: o.col || 'corr' }), col = o.col || 'corr';
@@ -359,12 +486,28 @@ const PROTO = {
     const col = camo ? (i) => (hash(id, Math.floor((i + hash(id, 3) * 7) / 4), 9) < 0.55 ? a : b) : () => o.col || 'tankgrey';
     m.ring(F, 0, 0, r, o.y0 - o.y, r, o.H, seg, L.PLAIN, col);
     m.ring(F, 0, 0, r, o.H, 0.6, o.H + r * 0.13, seg, L.ROOF, camo ? (i) => (hash(id, Math.floor((i + 3) / 5), 11) < 0.5 ? a : b) : () => 'roof_corr');
+    if (B.fine) { // r7: the stair that winds up the shell to the roof, a handrail round the roof edge, the gauge hatch
+      const f = B.fine, a0 = hash(id, 21) * Math.PI * 2, turn = Math.PI * 0.9, ns = 12;
+      for (let i = 0; i < ns; i++) { const a = a0 + turn * i / ns, b = a0 + turn * (i + 1) / ns, ra = r + 0.75;
+        const y1 = o.H * i / ns, y2 = o.H * (i + 1) / ns;
+        f.beam(F, [Math.cos(a) * ra, y1, Math.sin(a) * ra], [Math.cos(b) * ra, y2, Math.sin(b) * ra], 0.7, L.PLAIN, 'darksteel', 0.7);
+        f.beam(F, [Math.cos(a) * (ra + 0.4), y1 + 1.0, Math.sin(a) * (ra + 0.4)], [Math.cos(b) * (ra + 0.4), y2 + 1.0, Math.sin(b) * (ra + 0.4)], 0.06, L.PLAIN, 'steel'); }
+      const nr = 18; for (let i = 0; i < nr; i++) { const a = i / nr * Math.PI * 2, b = (i + 1) / nr * Math.PI * 2, rr = r - 0.3, yy = o.H + 1.0;
+        f.beam(F, [Math.cos(a) * rr, yy, Math.sin(a) * rr], [Math.cos(b) * rr, yy, Math.sin(b) * rr], 0.06, L.PLAIN, 'steel'); f.beam(F, [Math.cos(a) * rr, o.H, Math.sin(a) * rr], [Math.cos(a) * rr, yy, Math.sin(a) * rr], 0.05, L.PLAIN, 'steel'); }
+      f.box(F, -0.7, 0.7, o.H + r * 0.13, o.H + r * 0.13 + 0.6, -0.7, 0.7, L.PLAIN, 'steel');
+    }
     if (o.berm) { const y0 = o.y0 - o.y, e = bermColour(o.y); m.ring(F, 0, 0, r + 13, y0, r + 9, 2.4, 20, L.EARTH, e); m.ring(F, 0, 0, r + 9, 2.4, r + 7.5, 2.4, 20, L.EARTH, e); m.ring(F, 0, 0, r + 7.5, 2.4, r + 4.5, y0, 20, L.EARTH, e); }
   },
   tower(B, o) {
     const m = B.main, F = m.frame(o, B.sx, B.sz), H = o.H, r = o.L / 2, col = o.col || 'cream', y0 = (o.y0 ?? o.y) - o.y;
     switch (o.style) {
-      case 'watertank': m.beam(F, [0, y0, 0], [0, H * 0.74, 0], o.L * 0.95, L.LATT, 'steel', o.L * 0.7); m.ring(F, 0, 0, r * 0.95, H * 0.74, r * 0.95, H * 0.93, 14, L.PLAIN, 'tankgrey'); m.ring(F, 0, 0, r * 0.95, H * 0.93, 0.3, H, 14, L.ROOF, 'roof_corr'); m.disc(F, 0, 0, r * 0.95, H * 0.74, 14, L.PLAIN, 'steel'); break;
+      case 'watertank': m.beam(F, [0, y0, 0], [0, H * 0.74, 0], o.L * 0.95, L.LATT, 'steel', o.L * 0.7); m.ring(F, 0, 0, r * 0.95, H * 0.74, r * 0.95, H * 0.93, 14, L.PLAIN, 'tankgrey'); m.ring(F, 0, 0, r * 0.95, H * 0.93, 0.3, H, 14, L.ROOF, 'roof_corr'); m.disc(F, 0, 0, r * 0.95, H * 0.74, 14, L.PLAIN, 'steel');
+        if (B.fine) { const f = B.fine, rb = r * 0.95 + 0.9, yb = H * 0.74;                                   // r7: balcony, railing and ladder
+          f.ring(F, 0, 0, rb, yb - 0.15, rb, yb, 16, L.PLAIN, 'darksteel');
+          for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, b = (i + 1) / 16 * Math.PI * 2; f.beam(F, [Math.cos(a) * rb, yb + 1.05, Math.sin(a) * rb], [Math.cos(b) * rb, yb + 1.05, Math.sin(b) * rb], 0.06, L.PLAIN, 'steel'); f.beam(F, [Math.cos(a) * rb, yb, Math.sin(a) * rb], [Math.cos(a) * rb, yb + 1.05, Math.sin(a) * rb], 0.05, L.PLAIN, 'steel'); }
+          const lx = o.L * 0.36; for (const s of [-0.22, 0.22]) f.beam(F, [lx, y0, s], [lx * 0.98, yb, s], 0.06, L.PLAIN, 'steel');
+          for (let y = y0 + 0.4; y < yb; y += 0.9) f.beam(F, [lx, y, -0.22], [lx, y, 0.22], 0.04, L.PLAIN, 'steel'); }
+        break;
       case 'hickam': m.ring(F, 0, 0, r, y0, r * 0.92, H * 0.2, 8, L.PLAIN, col); m.ring(F, 0, 0, r * 0.86, H * 0.2, r * 0.8, H * 0.74, 8, L.PLAIN, col); m.ring(F, 0, 0, r * 0.95, H * 0.74, r * 0.95, H * 0.88, 8, L.WIN, col); m.ring(F, 0, 0, r * 0.95, H * 0.88, r * 0.55, H * 0.94, 8, L.PLAIN, col); m.ring(F, 0, 0, r * 0.5, H * 0.94, 0.4, H, 8, L.ROOF, 'roof_redbrown'); break;
       case 'cyl': m.ring(F, 0, 0, r, y0, r, H, 14, L.PLAIN, col); m.disc(F, 0, 0, r, H, 14, L.ROOF, 'roof_flat'); break;
       case 'aloha': m.walls(F, -r, r, -r, r, y0, H * 0.7, L.WIN, col); m.box(F, -r * 0.85, r * 0.85, H * 0.7, H * 0.84, -r * 0.85, r * 0.85, L.PLAIN, col); m.ring(F, 0, 0, r * 0.6, H * 0.84, r * 0.6, H * 0.92, 10, L.PLAIN, col); m.ring(F, 0, 0, r * 0.62, H * 0.92, 0.3, H, 10, L.ROOF, 'roof_green'); m.beam(F, [0, H, 0], [0, H + 9, 0], 0.4, L.PLAIN, 'white'); break;
@@ -469,12 +612,12 @@ function drape(B, o) {
   }
 }
 
-/** Append one layout object to the site builders; returns the vertex range it occupies in the main mesh. */
+/** Append one layout object to the site builders; returns the vertex ranges it occupies in the main and fine meshes [m0, m1, f0, f1]. */
 export function addObject(B, o) {
-  const v0 = B.main.nv;
+  const v0 = B.main.nv, f0 = B.fine ? B.fine.nv : 0;
   if (o.type === 'apron' || o.type === 'runway' || o.type === 'field') drape(B, o);
   else if (PROTO[o.type]) PROTO[o.type](B, o);
   else return null;
-  return [v0, B.main.nv];
+  return [v0, B.main.nv, f0, B.fine ? B.fine.nv : 0];
 }
 export const PROTOTYPES = Object.keys(PROTO);
