@@ -97,22 +97,42 @@ export function makeTextureArray(anisotropy = 4) {
 // ---------------------------------------------------------------------------------------------------------
 // Materials
 // ---------------------------------------------------------------------------------------------------------
-/** kind: 'main' | 'detail' | 'decal' */
-export function makeMaterial(app, tex, kind) {
+/**
+ * kind: 'main' | 'detail' | 'decal' | 'fine'.
+ * 'fine' (gr7b) thins every part of the close-range detail mesh toward its pivot (aPiv) in the vertex shader, so nothing
+ * pops or sparkles: k = smoothstep(px.x, px.y, projected part width in pixels) x (1 - smoothstep(r.x, r.y, distance)).
+ * A part narrower than px.x on screen, or further than r.y, collapses to degenerate triangles (no fragments).
+ * opts = { r: [fadeStart, fadeEnd] metres, px: [lo, hi] pixels }.
+ */
+export function makeMaterial(app, tex, kind, opts = null) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: kind === 'decal' ? THREE.FrontSide : THREE.DoubleSide });
   mat.shadowSide = THREE.BackSide;
   // 1.0 like terrain and ships: with three's IBL the environment map is also the diffuse sky light, so 0.55 (set before the
   // sky's ambient was fixed at the source) left building shade darker than every other material under the same sky (sa3)
   mat.envMapIntensity = 1.0;
   const uSim = app.uniforms.uSimTime;
+  const fine = kind === 'fine', uFineR = { value: new THREE.Vector2(...((opts && opts.r) || [600, 800])) }, uFinePx = { value: new THREE.Vector2(...((opts && opts.px) || [0.45, 1.1])) };
+  if (fine) mat.defines = { INS_FINE: '' };
+  mat.userData.fineUniforms = fine ? { uFineR, uFinePx } : null;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uInsTex = { value: tex };
     sh.uniforms.uSimTime = uSim;
+    if (fine) { sh.uniforms.uFineR = uFineR; sh.uniforms.uFinePx = uFinePx; sh.uniforms.uResolution = app.uniforms.uResolution; }
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aL;\nattribute vec2 aDmg;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aL; vInsUv = uv; vDmg = aDmg; vInsW = (modelMatrix * vec4(position, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute float aL;\nattribute vec2 aDmg;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;\nvarying vec2 vInsNxz;\n#ifdef INS_FINE\nattribute vec3 aPiv;\nuniform vec2 uFineR;\nuniform vec2 uFinePx;\nuniform vec2 uResolution;\n#endif')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef INS_FINE
+        {   // gr7b: thin the part toward its pivot when it is sub-pixel or near the end of the fine range (no popping, no sparkle)
+          vec3 insPivW = (modelMatrix * vec4(aPiv, 1.0)).xyz;
+          float insD = max(distance(insPivW, cameraPosition), 1.0);
+          float insPx = length(position - aPiv) * projectionMatrix[1][1] * uResolution.y / insD;
+          float insK = smoothstep(uFinePx.x, uFinePx.y, insPx) * (1.0 - smoothstep(uFineR.x, uFineR.y, insD));
+          transformed = aPiv + (position - aPiv) * insK;
+        }
+#endif
+        vL = aL; vInsUv = uv; vDmg = aDmg; vInsW = (modelMatrix * vec4(transformed, 1.0)).xyz; vInsNxz = normalize(mat3(modelMatrix) * objectNormal).xz;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uInsTex;\nuniform float uSimTime;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;\nfloat insHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat insVN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(insHash(i), insHash(i + vec2(1.0, 0.0)), f.x), mix(insHash(i + vec2(0.0, 1.0)), insHash(i + vec2(1.0, 1.0)), f.x), f.y); }')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uInsTex;\nuniform float uSimTime;\nvarying float vL;\nvarying vec2 vInsUv;\nvarying vec2 vDmg;\nvarying vec3 vInsW;\nvarying vec2 vInsNxz;\nfloat insHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat insVN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(insHash(i), insHash(i + vec2(1.0, 0.0)), f.x), mix(insHash(i + vec2(0.0, 1.0)), insHash(i + vec2(1.0, 1.0)), f.x), f.y); }')
       .replace('#include <map_fragment>', `
         float insLayer = floor(vL + 0.5);
         vec4 insT = texture(uInsTex, vec3(vInsUv, insLayer));
@@ -142,8 +162,11 @@ export function makeMaterial(app, tex, kind) {
             soot = 0.06 + 0.3 * smoothstep(0.35, 0.75, tear);                                       // the floor under the fire: ash and soot
             diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.02, 0.018, 0.016), 0.5);
           } else {
-            float streak = insHash(vec2(floor(vInsW.x / 1.1) + floor(vInsW.z / 1.1), floor(vInsW.y / 4.0)));
-            soot = 0.16 + 0.42 * streak * insVN(vInsW.xz / 6.0 + vInsW.y * 0.2);
+            // gr7b: soot runs up a burnt wall in soft vertical streaks (was 1.1 x 4 m hashed blocks that read as a low-res texture
+            // close up); the along-wall coordinate follows the face's world normal (vInsNxz), two value-noise taps, no derivatives
+            float insH = mod(abs(vInsNxz.x) > abs(vInsNxz.y) ? vInsW.z : vInsW.x, 2048.0);    // along the wall (the face's world normal)
+            float streak = insVN(vec2(insH / 2.2, vInsW.y / 9.0)) * 0.55 + insVN(vec2(insH / 6.5 + 4.1, vInsW.y / 20.0)) * 0.45;
+            soot = 0.13 + 0.32 * smoothstep(0.2, 0.85, streak);
             diffuseColor.rgb = mix(diffuseColor.rgb * soot, vec3(0.012, 0.011, 0.01), 0.25);
           }
           insRough = 0.95;
@@ -161,10 +184,14 @@ export function makeMaterial(app, tex, kind) {
 // Mesh builder: quads / triangles in a local right-handed frame (u along the heading, y up, v to the right)
 // ---------------------------------------------------------------------------------------------------------
 export class MeshBuilder {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.l = []; this.d = []; this.idx = []; this.nv = 0; this.roof = 0; this.uvs = 1; }
+  /** opts.pivots (gr7b, the fine mesh): every vertex also records a pivot (aPiv) - the point it collapses toward when the
+   *  fine material thins a part away with distance / screen size: a beam's axis, a box's long axis, a face's centroid. */
+  constructor(opts = null) { this.p = []; this.n = []; this.uv = []; this.c = []; this.l = []; this.d = []; this.idx = []; this.nv = 0; this.roof = 0; this.uvs = 1;
+    this.pv = opts && opts.pivots ? [] : null; this._pq = null; }
   frame(o, sx, sz, y) { const [ax, az] = dirOf(o.h || 0), [bx, bz] = rightOf(o.h || 0); return { ox: o.x - sx, oy: y == null ? o.y : y, oz: o.z - sz, ax, az, bx, bz }; }
-  _v(F, q, nrm, u, v, layer, col) {
+  _v(F, q, nrm, u, v, layer, col, pq = null) {
     this.p.push(F.ox + F.ax * q[0] + F.bx * q[2], F.oy + q[1], F.oz + F.az * q[0] + F.bz * q[2]);
+    if (this.pv) { const P = pq || q; this.pv.push(F.ox + F.ax * P[0] + F.bx * P[2], F.oy + P[1], F.oz + F.az * P[0] + F.bz * P[2]); }
     this.n.push(F.ax * nrm[0] + F.bx * nrm[2], nrm[1], F.az * nrm[0] + F.bz * nrm[2]);
     this.uv.push(u * this.uvs / TILE[layer][0], v * this.uvs / TILE[layer][1]); this.c.push(col[0], col[1], col[2]); this.l.push(layer); this.d.push(NEVER, this.roof);
     return this.nv++;
@@ -187,7 +214,8 @@ export class MeshBuilder {
         uvs = pts.map((q) => [q[0] * hx + q[2] * hz, q[0] * ex + q[1] * ey + q[2] * ez]); }
     }
     const i0 = this.nv;
-    for (let i = 0; i < pts.length; i++) this._v(F, pts[i], nrms ? nrms[i] : [nx, ny, nz], uvs[i][0], uvs[i][1], layer, col);
+    let cen = null; if (this.pv && !this._pq) { cen = [0, 0, 0]; for (const q of pts) { cen[0] += q[0] / pts.length; cen[1] += q[1] / pts.length; cen[2] += q[2] / pts.length; } }
+    for (let i = 0; i < pts.length; i++) this._v(F, pts[i], nrms ? nrms[i] : [nx, ny, nz], uvs[i][0], uvs[i][1], layer, col, this.pv ? (this._pq ? this._pq(pts[i]) : cen) : null);
     for (let i = 1; i < pts.length - 1; i++) this.idx.push(i0, i0 + i, i0 + i + 1);
   }
   /** vertical wall from (x0,z0) to (x1,z1); outward normal = (-(z1-z0), 0, x1-x0) */
@@ -201,7 +229,13 @@ export class MeshBuilder {
     this.wall(F, x1, z0, x0, z0, y0, y1, layer, col, vOff); this.wall(F, x0, z0, x0, z1, y0, y1, layer, col, vOff);
   }
   top(F, x0, x1, z0, z1, y, layer, col) { this.poly(F, [[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]], layer, col); }
-  box(F, x0, x1, y0, y1, z0, z1, layer, col, topLayer = layer, topCol = col) { this.walls(F, x0, x1, z0, z1, y0, y1, layer, col); this.top(F, x0, x1, z0, z1, y1, topLayer, topCol); }
+  box(F, x0, x1, y0, y1, z0, z1, layer, col, topLayer = layer, topCol = col) {
+    const pq0 = this._pq;
+    if (this.pv && !pq0) { const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], e = [x1 - x0, y1 - y0, z1 - z0], a = e[0] >= e[1] && e[0] >= e[2] ? 0 : e[1] >= e[2] ? 1 : 2;
+      this._pq = (q) => { const r = c.slice(); r[a] = q[a]; return r; }; }      // pivot: the point on the box's long axis
+    this.walls(F, x0, x1, z0, z1, y0, y1, layer, col); this.top(F, x0, x1, z0, z1, y1, topLayer, topCol);
+    this._pq = pq0;
+  }
   /** gable roof, ridge along x */
   gableX(F, x0, x1, z0, z1, yE, yR, layer, col, endLayer, endCol) {
     const zm = (z0 + z1) / 2;
@@ -274,13 +308,17 @@ export class MeshBuilder {
     const t = [s[1] * d[2] - s[2] * d[1], s[2] * d[0] - s[0] * d[2], s[0] * d[1] - s[1] * d[0]];
     const cor = (p, hw, i) => { const a = [[1, 1], [-1, 1], [-1, -1], [1, -1]][i & 3]; return [p[0] + (s[0] * a[0] + t[0] * a[1]) * hw, p[1] + (s[1] * a[0] + t[1] * a[1]) * hw, p[2] + (s[2] * a[0] + t[2] * a[1]) * hw]; };
     const rep = layer === LAYER.LATT ? Math.max(1, Math.round(len / ((w + w1) / 2))) : len;
+    const pq0 = this._pq;
+    if (this.pv) this._pq = (q) => { const k = Math.max(0, Math.min(1, ((q[0] - p0[0]) * d[0] + (q[1] - p0[1]) * d[1] + (q[2] - p0[2]) * d[2]) / len)); return [p0[0] + d[0] * len * k, p0[1] + d[1] * len * k, p0[2] + d[2] * len * k]; };   // pivot: on the axis
     for (let i = 0; i < 4; i++) this.poly(F, [cor(p0, w / 2, i + 1), cor(p0, w / 2, i), cor(p1, w1 / 2, i), cor(p1, w1 / 2, i + 1)], layer, col, layer === LAYER.LATT ? [[0, 1], [0, 0], [rep, 0], [rep, 1]] : [[0, w], [0, 0], [len, 0], [len, w]]);
+    this._pq = pq0;
   }
   build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aL', new THREE.Float32BufferAttribute(this.l, 1)); g.setAttribute('aDmg', new THREE.Float32BufferAttribute(this.d, 2));
+    if (this.pv) g.setAttribute('aPiv', new THREE.Float32BufferAttribute(this.pv, 3));
     g.setIndex(this.nv > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
@@ -348,7 +386,7 @@ function hangarFine(B, o, F, l, w, n, yE, yR, yD) {
     f.roof = 0; }
   // end-wall pilasters and downpipes
   for (const s of [-1, 1]) { const x0 = s * l, x1 = s * (l + 0.25), nz = Math.max(3, Math.round(o.W / 7));
-    for (let i = 0; i <= nz; i++) { const z = -w + o.W * i / nz; f.box(F, Math.min(x0, x1), Math.max(x0, x1), 0, yE, z - 0.2, z + 0.2, L.PLAIN, 'steel'); } }
+    for (let i = 0; i <= nz; i++) { const z = -w + o.W * i / nz; f.box(F, Math.min(x0, x1), Math.max(x0, x1), 0, yE - 0.25, z - 0.2, z + 0.2, L.PLAIN, 'steel'); } }   // gr7b: stop under the eave line (tops poked above it, br_ramp)
   wreckage(f, F, l, w, yE, seed);
 }
 /** Kaneohe's third hangar, an unfinished steel skeleton: columns, pitched trusses, purlins and eave girders (main mesh) */
@@ -380,7 +418,8 @@ function archFine(B, o, F, xa, xb, w, yE, yR, seed) {
  * pole.  Poles that would stand on a building, in water or on paving are skipped.  Fine mesh only.  (Interpolated.)
  */
 export function addPoles(B, streets, blocked) {
-  const f = B.fine; if (!f) return 0;
+  if (!B.fine) return 0;
+  const fAt = (x, z) => (B.fineAt ? B.fineAt(x, z) : B.fine);    // gr7b: the fine mesh is split into cells; a pole goes to its own cell
   const F = { ox: -B.sx, oy: 0, oz: -B.sz, ax: 1, az: 0, bx: 0, bz: 1 }, H = B.height; let n = 0;
   for (const st of streets) {
     const dx = st.b[0] - st.a[0], dz = st.b[1] - st.a[1], len = Math.hypot(dx, dz); if (len < 30) continue;
@@ -389,12 +428,12 @@ export function addPoles(B, streets, blocked) {
     for (let i = 0; i <= k; i++) {
       const x = st.a[0] + dx * i / k + nx * off, z = st.a[1] + dz * i / k + nz * off;
       if (H.isWater(x, z) || blocked(x, z)) { top.push(null); continue; }
-      const y = H.at(x, z), hp = 8.6 + 0.6 * hash(Math.round(x), Math.round(z), 7);
+      const y = H.at(x, z), hp = 8.6 + 0.6 * hash(Math.round(x), Math.round(z), 7), f = fAt(x, z);
       f.beam(F, [x, y - 0.3, z], [x, y + hp, z], 0.26, L.PLAIN, 'timber', 0.2);
       const cy = y + hp - 0.55; f.beam(F, [x - ux * 0.05 - nx * 1.0, cy, z - uz * 0.05 - nz * 1.0], [x - ux * 0.05 + nx * 1.0, cy, z - uz * 0.05 + nz * 1.0], 0.12, L.PLAIN, 'timber');
       top.push([x, cy + 0.1, z]); n++;
     }
-    for (let i = 0; i + 1 < top.length; i++) { const p = top[i], q = top[i + 1]; if (!p || !q) continue;
+    for (let i = 0; i + 1 < top.length; i++) { const p = top[i], q = top[i + 1]; if (!p || !q) continue; const f = fAt(p[0], p[2]);
       for (const s of [-0.85, 0.85]) { const sag = -0.45; const m = [(p[0] + q[0]) / 2 + nx * s, (p[1] + q[1]) / 2 + sag, (p[2] + q[2]) / 2 + nz * s];
         f.beam(F, [p[0] + nx * s, p[1], p[2] + nz * s], m, 0.045, L.PLAIN, 'black'); f.beam(F, m, [q[0] + nx * s, q[1], q[2] + nz * s], 0.045, L.PLAIN, 'black'); } }
   }

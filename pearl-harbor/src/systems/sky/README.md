@@ -318,7 +318,9 @@ live multiplier, 0.25..1).
 `slabSamples`, `farStart` / `farEnd` (far-layer footprint), `shadowStrength`, `shadowMidAlt`, `shadowFade`, `shadowTauMax`,
 `shadowMinElevation` / `shadowFullElevation`, `shadowDistance`, `overview` (round 5: `from` / `to` m above the tops, `keep`,
 `shadowKeep`), and `tiers`. Round 7: `occludeMin` (0.4, cloud opacity from which the depth pass writes), `erodeFine` / `fineDist`
-(0.45 / 3000 m, the third erosion octave), `tiers[*].lightErode` and `tiers[*].octaves`, `maxDistance` 300 km. `FIELD` (field generator), `PROFILE` (vertical
+(0.45 / 3000 m, the third erosion octave), `tiers[*].lightErode` and `tiers[*].octaves`, `maxDistance` 300 km. Round 7b:
+`budgetRamp` (0.3, share of the step budget after which steps also lengthen with the loop index) and `farStep` ([3000, 6000] m,
+fine-step length over which the far layer takes over). `FIELD` (field generator), `PROFILE` (vertical
 profile), `WEATHER` (map extent, encodings, tops, `growStart` / `growEnd` / `growMax`, `jitter`, `warpFine`) are baked at init.
 
 ### Quality tiers and cost
@@ -413,6 +415,25 @@ node tools/shot.mjs --nosys hud,controls,audio --doc 568 --q medium --out plate.
   gone again between -5 and -1), so the zenith seen through gaps in the pre-dawn deck reads as dawn rather than a midday blue.
   The horizon glow band (below about 15 deg) keeps its colour. `dome.js` uses the free `uNight.w`.
 
+- **Round 7b (fixes of three regressions the round-7 review found).** All three came from (b) above, found by A/B evals
+  (single reverts of every round-7 change, then leave-one-in) and a debug output of the rays that end the loop with
+  `t < t1` and transmittance left: (1) **Flat salmon planes between the domes** (ln_sunrise 400-404, high; faint at medium):
+  with the step growth a function of distance only, rays that grazed over dome tops into a valley ran out of `MARCH_STEPS`
+  before reaching the cloud below, and the fogged sea showed through. (2) **A vertical blue slit through the near cloud**
+  (af_sbd 996.25): the same budget exhaustion on rays that spend many short steps inside a near cloud. Fix: steps also grow
+  with the loop index, but only after `budgetRamp` (0.3) of the budget is spent: `fat = 1 + 3 max(f^2, g^2)`, f = distance
+  share of the segment, g = (i / N - 0.3) / 0.7. Near cumulus are resolved in the first 30 % of the budget, so the terraces
+  stay fixed (fb_takeoff 1065.6 and tr_dive_lead 553 at high are within 250 pixels of the round-7 frames). (3) **Single-texel
+  specks above the sea horizon** (ln_stream 380.47, medium / low): rays 120-200 km out that crossed the whole deck with
+  transmittance left - holes. Two causes: the empty-space margin `mh` used `rd.y`, not the slope of the CURVED ray
+  (`b + 2 a t`, plus `a ds^2`), so a long coarse step could jump from below the base to above the top; and fine steps several
+  km long point-sampled the 1 km puffs, so a ray could land every sample in a gap. The margin now follows the curved ray, and
+  the far layer (mean opacity, smooth) also takes over where the fine step is longer than `farStep` (3 -> 6 km). The
+  maxDistance (300 km), the curved sea, `topRound`, the skip bound, the warps and the light march are unchanged (each was
+  shown not to cause these). Cost: one smoothstep per sample, no extra fetch; long grazing rays now end in the cheaper far
+  layer. Full-frame time, round-7 vs round-7b shader in one session, interleaved, 1280x720 software GL, doc 450.2 / 1065.6 /
+  1229.8: low 0.77 (noisy) / 1.00 / 1.01, medium 1.06 / 0.97 / 1.02, high 1.01 / 0.98 / 0.97; draw calls and triangles
+  unchanged. Frames re-rendered after other seeks are identical (stateless).
 - **Cost (round 7).** Low / medium: no extra fetch per sample (the warp's amplitude changes, the skip test reads four point
   texels instead of one trilinear tap). High / ultra: + one 3-D fetch per fine sample (the coarse warp), + one on the first
   1 / 2 light steps, + one on boundary samples within 3 km (third octave). Full-frame time, round-6 vs round-7 code in one

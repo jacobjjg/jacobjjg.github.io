@@ -112,6 +112,7 @@ function streamers(T, n, v0, v1, o = {}) {
     colA: o.colA || lin5(COLOR.structYoung, COLOR.oilYoung, 0.5), colB: o.colB || COLOR.structOld, colTau: 2, alpha: o.alpha != null ? o.alpha : 0.5,
     emis: o.emis || [3.2, 1.1, 0.2], emisTau: o.emisTau || 0.25, fadeIn: 0.04, fadeOut: 0.8, erode: 0.6,
     tile0: o.tile0 != null ? o.tile0 : TILE.PUFF, tiles: o.tiles || TILE.PUFFS, roll: o.roll != null ? o.roll : 1.5, shadow: 0.5, floorY: o.floorY, sortBias: o.sortBias || 0, lod: 0,
+    keys: o.keys || null,    // r7b: intensity at a trail puff's birth (emission, size 0.6-1, alpha): a fragment's trail thins as it burns out
   };
 }
 function sparks(T, n, v0, v1, o = {}) {
@@ -451,8 +452,11 @@ function magazineShaw(imp, c) {
   // r7 (g5-05): the one ball read as a round orange disc; the photograph shows an irregular, lumpy mass. It is now a main ball and
   // three lobes thrown out at hashed-free fixed offsets (one low along the dock, one high, one rising jet), 144 puffs in all
   const fbo = { burn: 1.3, life: 10, riseTau: 5, drag: 1.9, emis: [9, 3.6, 0.55], colA: mix3(COLOR.oilYoung, COLOR.powderYoung, 0.35), colB: COLOR.oilOld, floorY: 0, betaH: 0.18, cone: 1.5 };
-  const fbKeys = [[T - 0.01, 1], [T + 1.5, 0.8], [T + 4, 0.2], [T + 7, 0.04]];
-  for (const [r, n, off, dl, rise, cone] of [[48, 70, [0, 0, 0], 0.22, 75, 1.5], [30, 30, [30 * s, 6 * s, -14 * s], 0.3, 60, 1.3], [26, 24, [-26 * s, 16 * s, 16 * s], 0.36, 85, 1.2], [22, 20, [6 * s, 34 * s, 4 * s], 0.26, 140, 0.6]]) {
+  // r7b (g5-05): still a round orange mass at +2 s - the main ball is smaller (48 -> 40 m), two more lobes spread it along and
+  // across the dock (the photograph's mass is wider than high and ragged), and it reddens and goes over to smoke sooner
+  const fbKeys = [[T - 0.01, 1], [T + 1.2, 0.75], [T + 3.2, 0.17], [T + 6, 0.03]];
+  for (const [r, n, off, dl, rise, cone] of [[40, 48, [0, 0, 0], 0.22, 75, 1.5], [30, 26, [34 * s, 4 * s, -14 * s], 0.3, 60, 1.3], [26, 20, [-30 * s, 14 * s, 16 * s], 0.36, 85, 1.2],
+    [22, 18, [6 * s, 36 * s, 4 * s], 0.26, 140, 0.6], [20, 14, [-14 * s, 6 * s, -36 * s], 0.32, 50, 1.4], [18, 12, [20 * s, 24 * s, 30 * s], 0.4, 95, 1.0]]) {
     const fb = fireball(T, r * s, { ...fbo, count: n, delay: dl, rise: rise * s, cone });
     fb.offset = off; fb.keys = fbKeys;
     e.push(fb);
@@ -471,9 +475,12 @@ function magazineShaw(imp, c) {
   // r5: FEWER, LONGER, curving fragments (20 x 96 overlapping trail puffs, wider and slower) - 72 thin streamers and 176 streaked sparks
   // read as a sparkler of straight needles, then as strings of beads
   // r6: evenly spaced, overlapping trail puffs with less meander, none inside the fireball (the trails read as strings of beads)
-  e.push(streamers(T, 20, 42 * s, 160 * s, { segs: 6, flight: 7.0, trailLife: 12, head: 2.0 * s, size: 2.4 * s, grow: 6.5 * s, growTau: 2.5,   // r7: 3.0 / 9 -> 2.4 / 6.5 (tube trails, see particles TRAIL_TUBE)
-    drag: 0.42, cone: 1.25, coneMin: 0.25, radius: 8 * s, turb: 0.12, skip: 50 * s,
-    emis: [8, 4.4, 1.2], emisTau: 0.8, colA: trail, colB: trail, alpha: 0.9, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));   // fs3: the trails glow for under a second, then read as pale smoke (were laser-bright lines)
+  // r7b (g5-05): the trails read as fat bright fingers with glowing round tips at +5 s - more, THINNER trails (20 x 96 puffs ->
+  // 28 x 64, fewer particles in all), smaller burning heads, the trail glow cools faster, and a trail laid after the first
+  // seconds is thinner, fainter and cooler (intensity keys: the fragment burns out)
+  e.push(streamers(T, 28, 42 * s, 160 * s, { segs: 4, flight: 7.0, trailLife: 12, head: 1.1 * s, size: 1.5 * s, grow: 3.6 * s, growTau: 3.0,   // r7: 3.0 / 9 -> 2.4 / 6.5; r7b -> 1.5 / 3.6
+    drag: 0.42, cone: 1.25, coneMin: 0.25, radius: 8 * s, turb: 0.12, skip: 50 * s, keys: [[T, 1], [T + 1.5, 0.8], [T + 3.5, 0.32], [T + 6, 0.12]],
+    emis: [8, 4.4, 1.2], emisTau: 0.5, colA: trail, colB: trail, alpha: 0.9, floorY: 0, delay: 0.12, speedPow: 0.85, sortBias: 40 }));   // fs3: the trails glow for under a second, then read as pale smoke (were laser-bright lines)
   e.push(sparks(T, 28, 50 * s, 160 * s, { life: 1.6, drag: 0.8, size: 0.4 * s, streak: 0.007, radius: 8 * s, floorY: 0, cone: 1.4, emis: [13, 7, 1.8] }));
   e.push(sparks(T, 36, 20 * s, 95 * s, { life: 9, drag: 0.55, size: 0.36 * s, streak: 0.009, emis: [8, 2.8, 0.45], emisTau: 5, radius: 9 * s, floorY: 0, cone: 1.3, delay: 0.4 }));
   e.push(chunks(T, 64, 25 * s, 120 * s, { size: 0.55 * s, life: 9, drag: 0.2, radius: 8 * s, floorY: 0, cone: 1.3 }));

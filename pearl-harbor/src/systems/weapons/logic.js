@@ -304,7 +304,7 @@ const round = (out, x, y, z, t, vx, vy, vz, life, k, color, width) => { out.push
 const flash = (out, x, y, z, t, life, size) => { out.push(x, y, z, t, 0, 0, 0, life, 0, COLOR.FLASH, 0, size); };
 /** r7 (g4-12): the muzzle smoke of a heavy AA round - a brown-grey puff thrown out along the line of fire with the flash, swelling and
  *  drifting down-wind for `life` s.  `size` = final radius / gun.flash; `out` = how far along the line of fire (m) it starts. */
-export const GUN_SMOKE = { life: 4.2, size: 1.5, out: 6.5 };
+export const GUN_SMOKE = { life: 3.4, size: 1.1, out: 6.5 };   // r7b: 4.2 s / 1.5 -> 3.4 s / 1.1 (a 5-inch puff 6 m, swelling to ~8.5 m; smokeless powder clears fast)
 const smoke = (out, x, y, z, t, life, size) => { out.push(x, y, z, t, 0, 0, 0, life, 0, COLOR.SMOKE, 0, size); };
 
 /** ctx.cull = { x, y, z, r2 } limits generation to sources near the camera (optional). */
@@ -394,9 +394,12 @@ export function aaChunk(ctx, S, c, out) {
   if (hash3(S.seed, bi, 77) > 0.25 + 0.7 * act) return;             // guns fire in bursts with pauses
   const rate = gun.tracer > 0 ? gun.tracer * clamp(S.rate / gun.nominal, 0.4, 3) : Math.max(0.5, S.rate);
   const n = Math.max(1, Math.round(rate * CHUNK)), prob = 0.35 + 0.65 * act;
-  const lead = 0.3 + 0.8 * hash3(S.seed, bi, 5);                    // share of the correct lead held in this burst
-  const cone = Math.tan((gun.cone * Math.PI) / 180);
-  const ox = gauss(S.seed, bi, 11) * cone * 0.8, oy = gauss(S.seed, bi, 12) * cone * 0.8;   // aim error of the burst
+  // r7b: as on the plan.aaAim path, the lead share is hashed on the TARGET (shared by every gun on it) and the burst error is
+  // TRACER_CONVERGE.burstErr cones (it was per gun and 0.8: the fallback's streams drew parallel)
+  const tf = snap.flights[j], ts = tf.__aimSeed != null ? tf.__aimSeed : (tf.__aimSeed = hashStr(tf.id || 'aim'));
+  const lead = 0.3 + 0.8 * (TRACER_CONVERGE.shareLead ? hash3(ts, bi, 5) : hash3(S.seed, bi, 5));   // share of the correct lead held in this burst
+  const cone = Math.tan((gun.cone * Math.PI) / 180), be = TRACER_CONVERGE.shareLead ? TRACER_CONVERGE.burstErr : 0.8;
+  const ox = gauss(S.seed, bi, 11) * cone * be, oy = gauss(S.seed, bi, 12) * cone * be;   // aim error of the burst
   const px = p.x, py = p.y, pz = p.z;
   const ci = Math.round(c / CHUNK);
   for (let s = 0; s < n; s++) {

@@ -131,6 +131,12 @@ particles, crowd, foliage, clouds) for systems to read each frame. Picture conte
 capture modes bypass it. See `docs/PERFORMANCE.md`.
 Whole-frame budget at `high`: ≤ 450 draw calls, ≤ 3 M triangles, ≤ 80 k particles on screen. Use `InstancedMesh`, merged geometry
 (`BufferGeometryUtils.mergeGeometries`), shared materials, LODs and frustum/distance culling. Per-system budgets are in the task briefs.
+Round 7 (the detail pass) kept `low` byte-for-byte in draw calls and triangles and put new detail behind `medium`+ or `high`+
+or behind distance (each system README has the tier table): ships `HERO_BIAS` (hero LOD reach x1.6 high / x2 ultra), shader plating
+`PHS_PLATES` (high+), fire light on plating, hull foam band and oil slicks (medium+); installations' per-site `fine` meshes
+(trusses, door leaves, ventilators, poles and wires; medium+, culled in 900 m cells and thinned to nothing below about a pixel);
+terrain `GND_HQ` apron / turf detail (high+); people `PH_HERO` close LOD (medium+); clouds' third erosion octave and light-march
+erosion (high+); post FXAA (medium+, none at low). Debug switches: `?shipsplates=0`, `?shipsfoam=0`, `?shipsoil=0`, `?shipsglow=0`, `?fxaa=0|1`.
 
 ## 5. Light, atmosphere, colour
 
@@ -171,6 +177,13 @@ Whole-frame budget at `high`: ≤ 450 draw calls, ≤ 3 M triangles, ≤ 80 k pa
   what the oil-smoke pall takes out of the sun (`src/systems/fx/smokeshadow.js`, rebuilt once per sim second and on every cut);
   `phCloudShadowOnly()` is the cloud alone, `phSmokeShadowAt(p)` / `phSmokeShadowAbove(p, gap)` the smoke alone. Without fx the
   strength is 0 and the lookups return 1.
+- **Anti-aliasing and grade (round 7)**: post runs FXAA on the graded, display-referred picture (luma in alpha, before the
+  grain) at `medium` (5 search steps), `high` (8) and `ultra` (10); `low` has no pass. It is spatial only, so the stateless rule
+  holds. `post.tuning.stock` (1) is a luminance-preserving period colour stock (hue / saturation only; `lit-check` unaffected).
+  `post.getState().aa` reports the active AA. Systems should not add their own edge AA.
+- **Oil on the water (round 7)**: the ships system now drives `ocean.setOilPatches` every frame at `medium`+ from leaking,
+  capsized and sunk ships and the oil fires (up to 16 nearest the camera; spread is a function of the time since the leak
+  began, so it is stateless); each call replaces the list, so the ships system is its only caller.
 - **Dry docks**: `ocean.setDryRects([...])` shuts the sea out of a rectangle and `ocean.dryLevelAt(x, z, t)` returns the water level
   inside one (null outside) - effects and weapons must ask before drawing a splash (Dry Dock 1 is dry until about 09:20).
 

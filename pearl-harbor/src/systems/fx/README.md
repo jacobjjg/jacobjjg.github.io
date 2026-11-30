@@ -425,3 +425,23 @@ The emitter table (393 KB) is re-uploaded every frame.
 - **Shaw's fireball (g5-05).** The one 58 m ball read as a round orange disc; it is now four fireballs - a main ball (48 m, 70
   puffs) and three lobes at fixed offsets (30 m low along the dock, 26 m high on the other side, a 22 m rising jet), 144 puffs as
   before, the same keys, burn and colours - an irregular, lumpy mass.
+
+## Round 7b (ac7b): Shaw
+
+- **Trails (g5-05, r7 left them as fat bright fingers with round glowing tips at +5 s and beaded at low).** Shaw now throws 28
+  streamers of 64 puffs (was 20 x 96: 1,792 particles, was 1,920), trail size 1.5 m growing 3.6 m over 3 s (was 2.4 / 6.5 / 2.5),
+  burning heads 1.1 m (was 2.0), trail glow `emisTau` 0.5 s (was 0.8), and intensity keys on the streamer (1 -> 0.8 at +1.5 s ->
+  0.32 at +3.5 s -> 0.12 at +6 s): a trail puff laid late is smaller, fainter and cooler, so each trail tapers as its fragment
+  burns out. `streamers()` accepts `keys`. In the fragment shader a trail puff takes `TRAIL_SMOOTH` (0.75) of its shading normal
+  and crevice texture from a smooth cylinder across its axis (each puff's own lumps drew the sections as beads at every tier;
+  inside a branch taken by trail fragments only), and `TRAIL_TUBE` 0.65 -> 0.8. The decisive fix: `STREAMER_COHERE` (1.0) - a
+  trail puff takes its point in the source sphere and its rise from its STREAMER (`rS = rnd3(streamer, 94, seed)`), not from
+  its own hash: every puff of a trail drew its own point within the 8 m source radius, so a thin trail was scattered metres off
+  its path into separate dashes / beads. Now head and trail share one path and the trails read as continuous thin arcs, as in
+  the photograph. Applies to every streamer (Arizona, bomb hits).
+- **Fireball (g5-05).** Main ball 48 -> 40 m (48 puffs), five lobes (was three: + a 20 m lobe low across the dock, + an 18 m
+  lobe up on the far side), 138 puffs (was 144, so the fill cost of the screen-filling ball does not grow); intensity keys 1 -> 0.75 at +1.2 s -> 0.17 at +3.2 s -> 0.03 at +6 s (was
+  0.8 / +1.5, 0.2 / +4, 0.04 / +7): wider than high and ragged, and it goes over to smoke sooner.
+- Reconstruction notes: the trail taper and the fireball lobes are matched by eye to the photograph taken from Ford Island;
+  fragment count and sizes are not documented.
+

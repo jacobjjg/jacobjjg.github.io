@@ -266,3 +266,32 @@ Reconstruction notes (r7): truss spacing and form, door-leaf widths, ventilator 
 pole lines are generic period practice, not from the research (no plans or photographs of these details are in research/);
 the poles follow the terrain's interpolated streets. Not added for lack of evidence: fences, hangar numbers / signage, extra
 vehicles. Limitations: wreckage and trusses cast no shadow; a burnt roof's shadow is still cast whole.
+
+## Round 7b (gr7b): fine mesh in cells, fade instead of pop, burnt-wall soot
+
+- **Fine cells.** The fine mesh of a site is split into `FINE_CELL` (900 m) cells on the site's anchor grid, one mesh each
+  (`ins:<site>:fine:<i>,<j>`), on their own material `mats.fine`. `site.fine` is now a `THREE.Group` holding them (or null on
+  `low`), and `site.fineCells = [{ key, mesh, box }]` (box: world-space Box3). A cell is drawn while the camera is within the
+  tier's fine radius (`FINE`: 800 / 1,700 / 2,400 m) of its bounding box. Before, a whole site's fine mesh switched on within
+  800 m of the site's *edge* - with site radii of 1.3-2.6 km that drew the Navy Yard's and Hickam's fine meshes at the Naval
+  Hospital (am_hospital, +2 draw calls at medium, found with a per-draw tally of `renderer.renderBufferDirect`).
+  An object goes to the cell of its centre; a pole and its wires to the cell of the pole. `addObject` ranges carry `.cell`.
+- **No popping, no sparkle.** `makeMaterial(app, tex, 'fine', { r, px })` thins every part toward its pivot in the vertex shader
+  (`MeshBuilder({ pivots: true })` writes `aPiv`: a beam's axis, a box's long axis, a face's centroid):
+  `k = smoothstep(px.x, px.y, projected width in px) * (1 - smoothstep(r.x, r.y, distance))`, vertex = pivot + (vertex - pivot) * k.
+  So members fade out over the last 28 % of the fine radius (`FINE_FADE` 0.72) instead of switching on at once on a fly-in, and a
+  member narrower than `FINE_PX` on screen (medium 0.45-1.1 px, high / ultra 0.25-0.75 px) collapses to degenerate triangles
+  instead of aliasing into a dotted, flickering line (wires, thin truss members at distance). Collapsed parts produce no fragments.
+  Tunables: `FINE`, `FINE_CELL`, `FINE_FADE`, `FINE_PX` in index.js.
+- **Burnt walls**: the soot on a burnt-out wall is now soft vertical streaks (two value-noise taps, run along the wall's
+  dominant horizontal axis, picked from the face's world normal `vInsNxz`; no derivatives, so `low` pays no more), instead of 1.1 m x 4 m hashed blocks that read as a blocky low-resolution texture close up
+  (cam_wheeler_ground, 7 m above the ground at 08:20).
+- **Poles** are kept out of people vignettes' staging areas (data/vignettes.json): within 0.8 x the vignette radius (at most
+  120 m) of its frame object (or anchor), and within 45 m of every staging point given relative to an object (`{ obj, dx, dz }`
+  in the directives). A pole and its wires stood on the Naval Hospital lawn among the casualties (am_hospital).
+- Limitations: cell edges are a grid, so a hangar row can span two cells (two draws when both are near); the size fade depends on
+  the drawing-buffer height and the lens, so a member visible in a 1080p frame can be absent in a 540p one (by design).
+- Cost (gr7b, 960x540, same frames, frozen copy of the tree as the baseline): `low` unchanged (no fine mesh; calls and triangles
+  identical; the soot change has no derivatives and one tap fewer). `medium`: am_hospital 60 -> 61 calls, 592 k -> 564 k triangles
+  (the Hickam fine mesh no longer draws there); other film frames +0 / +1 call and -1 % to -2 % triangles. `high`: +0 to +4 calls
+  (more, smaller cells), 1-3 % fewer triangles; worst seen cam_hickam_tower 79 calls / 1.44 M.

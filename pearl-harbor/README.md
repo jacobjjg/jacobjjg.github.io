@@ -177,61 +177,71 @@ class and a frame-time governor adjusts resolution and tier live (`docs/PERFORMA
 
 ## Verification status and known limitations
 
-What was checked in the closing round (29 November 2026, on a shared 4-core machine with software WebGL):
+What was checked in the closing pass of round 7 (the detail round; 30 November 2026, on a shared 4-core machine with
+software WebGL):
 
 - every node check listed above passes: 27 `*-check` tools plus `fq1-check --timing --motion`, `fq2-timing --all`,
   `fq2-motion` and `narrate-check --problems` (158 ok, 0 over, 0 missing, 0 stale); `plan-check` 0 errors (237 warnings),
-  `script-check` 0 errors (5 warnings, all by design), its 24 fps cloud scan clean; `fq1-check --motion` flagged a 98-degree
-  one-frame roll in `tr_wheeler_dive` (the view passed through the nadir), fixed in the script (the overpass is now a fast but continuous turn of
-  about 8 degrees a frame for 0.6 s; not watched in motion);
-- the assembled application with all 19 systems loads and renders with no page error and no failed system at `high`
-  (1280x720, six film times: Battleship Row at 07:48, the Opana echo, the Arizona's explosion, Miller's gun, Shaw's
-  explosion, the evening) and at `low`: 40-135 draw calls and 0.64-1.27 M triangles at `high`, 31-83 calls and
-  0.42-0.44 M at `low` (budget 450 / 3 M);
-- the stateless rule: three film frames (the Arizona's explosion, the Opana echo, Shaw's explosion), each rendered twice
-  in one session after seeks in different orders, are pixel-identical (0 differing pixels of 518,400 each, HUD included);
-- a contact sheet of all 130 shots at the middle of each shot (640x360, medium, interface on): no broken frame (none
-  black, missing, without the interface or with an error), no page error and no failed system; 16-203 draw calls and up
-  to 1.02 M triangles a frame; 75 frames are unchanged from round 5, 36 changed visibly (the shots round 6
-  reworked) and the rest only slightly. At this small size the interface takes relatively more room: a few labels touch the clock's date line
-  (`fs_condor`, `tr_tora`) and `af_map` drops its Haleiwa label; at 960x540 they are clear;
-- the round-6 fixes were each re-rendered by their engineer and checked by a second reviewer on stills; the follow-up
-  fixes of that round (after the reviewers) were checked once more in this final pass, on stills at 960x540;
-- after the last script change, the whole application at `high` (all 19 systems) renders `tr_wheeler_dive`'s overpass
-  twice, after seeks to other chapters, pixel-identical, with no page error.
+  `script-check` 0 errors (5 warnings, all by design), its 24 fps cloud scan clean; results identical to round 6;
+- the assembled application with all 19 systems loads and renders with no page error, no failed system and no shader
+  compile error at `high` (1280x720, six film times: Battleship Row at 07:48, the Opana echo, the Arizona's explosion,
+  Miller's gun, Shaw's explosion, the evening), at `low` (three times), `medium` (two) and - for the first time - `ultra`
+  (two): 41-142 draw calls and 0.64-1.30 M triangles at `high`, 144-164 calls and 1.74-1.83 M at `ultra`, 31-93 calls and
+  0.42-0.62 M at `low` (budget 450 / 3 M);
+- `low` is unchanged by round 7: the same draw calls as before the round on every frame measured, at most 0.2 % more
+  triangles (the modelled bombs, a few hundred), and frame times within the noise of an interleaved before/after comparison against a copy of the tree from the start of the round;
+  `medium` costs a few more draw calls (the FXAA pass, near hangar detail, the hull band) and its frame time stayed within
+  the noise of the same comparison (the ships update reads 2-4 ms higher at `sw_past_arizona`, where oil, fire light and
+  hull band all apply);
+- the stateless rule: three frames this round changed (Shaw's trails, the torn Wheeler hangar roof, Akagi's wake), each
+  rendered twice in one session after seeks in different orders, are pixel-identical (0 differing pixels of 518,400 each);
+- a contact sheet of all 130 shots at the middle of each shot (640x360, medium, interface on) and a second one at `high`
+  (960x540) of the 30 shots that changed most: no broken frame, no page error, no failed system; 17-224 draw calls and up
+  to 1.6 M triangles a frame; against round 6, 17 frames changed strongly (mostly the reshaped clouds, Shaw's explosion,
+  the capsized Utah and Miller's gun crew), 57 slightly (anti-aliasing and colour stock at `medium`) and 56 not at all;
+- each round-7 change was rendered by its engineer, checked by a second reviewer on stills, and the reviewers' findings
+  were fixed in a follow-up pass that this closing pass rendered again.
 
 **Not checked**: the film has never run on a real GPU (all frame times are software-rendered and say nothing about real
-frame rates); the `ultra` tier has never been rendered; no human has listened to the narration in the film (a machine
-speech-recognition pass found no clip cut short); the film has been judged on stills, not watched in motion with sound
-from start to end (camera motion is checked numerically at 24 fps, sound timing against the measured clips); portrait
-phones and touch were tested only in headless emulation.
+frame rates; the `high` / `ultra` cloud and ship shading added in round 7 is the first thing to time on hardware); no
+real phone; no human has listened to the narration in the film (a machine speech-recognition pass found no clip cut
+short); the film has been judged on stills, not watched in motion with sound from start to end (camera motion is checked
+numerically at 24 fps, sound timing against the measured clips); portrait phones and touch were tested only in headless
+emulation.
 
 Known limitations (details and owners in each system README and in the round reports):
 
 - `sw_past_arizona` (about 18:53): the labels are right (USS ARIZONA on her burning forward section, USS VESTAL on the
-  repair ship), but Arizona's sunken hull cannot be seen in the fire; the red hull in the middle of the frame is Vestal's stern.
+  repair ship), but Arizona's sunken hull cannot be seen: Vestal lies alongside and the fire's smoke covers the wreck.
 - Lines whose action is shown only in part or named rather than shown: `af_hickam` ("Fighters strafe the line": tracers
-  into the parked bombers and two of them burning, but the strafing aircraft - a D3A in the plan - does not stand out),
-  `tr_tora` (the harbor is a strip of haze 12 km out, named by a label), `am_hospital` (Honolulu, "shells falling back on
-  the city", is not in the picture), `ln_stream` (one aircraft in the sky under "183 aircraft are in the air": aircraft
-  more than about 1.2 km from the camera are not drawn), `br_oil` (the swimmers do not read at that distance),
-  `fs_condor` (the periscope is a small labelled post at night, no feather), `am_return` (Akagi leaves no wake), `af_sbd`
-  (Dickinson's smoke does not show at the end of the shot), `ln_deck` (a smooth sea and no visible pitch under "the sea is
-  rough"), `ln_kgmb` (no windscreen frame or crew in "aboard the lead aircraft").
-- The capsized Oklahoma's and Utah's upturned bottoms are now dark, fouled and plated, but still read as flat shapes with
-  stair-stepped edges at `medium` (there is no anti-aliasing pass in post).
-- Shaw's fireball reads round and puffy and its debris trails as chains of puffs; the black crown is above the frame.
-- AA tracers are thinner than before but the streams from many guns are drawn parallel, without converging on the
-  aircraft they track; heavy-gun flashes have no smoke puff.
-- Clouds: near cumulus can show stair-stepped, blocky edges (`op_echo`, the end of `fb_takeoff`, `af_sbd`); smoke seen
-  through the cloud deck is stippled in `sw_attack_order`; the pre-dawn overcast in `ln_first` has daylight-blue holes and
-  `ln_stream` a 1-pixel orange line on the horizon.
-- Smaller items: ordered-dither speckle on near tree crowns (Opana); a saw-toothed near shore in `br_loch_run`; a plain
-  untextured bomb in `br_bomb_fall`; a speckled open sea in `am_return`; the B5N2 in `br_west_torp` still reads pale in the
-  low sun (silver canopy, light wings); a bombed hangar roof breaks into scattered black squares (`tr_wheeler_dive`);
-  map labels that would fall under the subtitles fade out rather than move.
-- The anti-torpedo net at the harbor entrance (built in round 6) follows a line through the gate vessel's position; its
-  exact 1941 line is not recovered (low confidence).
+  into the parked bombers, but the strafing aircraft does not stand out), `tr_tora` (the harbor is a strip of haze 12 km
+  out, named by a label), `am_hospital` (Honolulu is not in the picture), `br_oil` (the swimmers do not read at that
+  distance), `fs_condor` (the periscope is a small labelled post at night, no feather), `af_sbd` (Dickinson's smoke does
+  not show), `ln_deck` (a smooth sea and no visible pitch under "the sea is rough": a larger seaway would move the
+  deck-launched flight paths), `ln_kgmb` (the camera is outside the canopy: no windscreen frame or crew).
+- Clouds: near cumulus still read as upright columns with flat sides and vertical streaks (`op_echo`, the undersides in
+  `tr_toto` / `fb_takeoff`, the box-like near cloud in `af_sbd`); `ln_stream` keeps a 1-4 pixel orange line on the sea
+  horizon. (Round 7 removed the stair-steps, the square holes, the flat-cut deck tops, the stippled smoke and the
+  daylight-blue pre-dawn holes.)
+- Shaw's fireball is lobed but still a large orange mass; at +2 s the debris trails are straight, evenly bright streaks;
+  the black crown is above the frame.
+- AA tracers now share an aim point per target, but in the film frames the tracked aircraft is off the picture, so the
+  streams still look parallel.
+- Capsized Oklahoma and Utah are dark and weathered and their edges are anti-aliased at `medium`, but the upturned hulls
+  still read smooth from a distance.
+- Oil on the water reads weakly at grazing angles and does not drift; there are no fire reflections in the water.
+- Smaller items: flat card-like tree crowns at Opana; a saw-toothed waterline at the near shore in `br_loch_run` (the
+  ocean surface meeting a gentle bank); blotchy distant whitecaps from above (`am_return`); the B5N2 in `br_west_torp`
+  reads pale (bare-metal or light-grey undersides, which the research supports); the torn Wheeler hangar roof reads
+  mottled at the film's framing; people's clothing detail is not visible at film range; near-camera palms and cane were
+  not reworked; installation detail (trusses, poles, wires) casts no shadow and thin members fade out beyond about
+  100 m by design; map labels that would fall under the subtitles fade out rather than move.
+- Interpolated in round 7 (each README's reconstruction notes): aircraft position lights during the pre-dawn form-up,
+  bomb nose bands and colours, gun-smoke size and colour, Shaw's fireball lobes and trail shapes, oil-leak start and
+  spread, plate sizes, firelight colour, power-pole lines along the base streets, hangar trusses and ventilators,
+  gun-crew helmets after closing up, the period colour stock.
+- The anti-torpedo net at the harbor entrance follows a line through the gate vessel's position; its exact 1941 line is
+  not recovered (low confidence).
 - Tracers near the edge of the picture may differ between a direct seek and playback through the same second (their
   selection uses the camera of the frame that fills the tracer buffer); node probes place ships' AA guns at the catalogue
   anchors while the browser uses the drawn mounts.

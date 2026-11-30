@@ -298,9 +298,28 @@ and `plan-ready` rebuilds are tolerated (`app.plan !== bound plan` is also check
   out of the picture (sw_nevada_aground: guns under the letterbox, target off the top right) the streams still look nearly
   parallel - that is perspective, not aiming.
 
+## Round 7b (ac7b): gun smoke and converging streams
+
+- **Gun smoke (regressions of r7).** `logic.GUN_SMOKE` is now `{ life 3.2 s, size 0.95 x gun.flash, out 6.5 m }` (a 5-inch puff
+  about 5 m in radius, swelling to ~7 m; was 4.2 s / 1.5 x). The tracer material now has `fog: true` and the smoke branch (only)
+  applies `phFog`, so it sinks into the haze like the plume behind it; tracers and flashes still end with `FRAG_END_NOFOG`.
+  New `draw.GUN_SMOKE_LOOK = { alpha 0.85, minPx [2.5, 9], maxFrame [0.22, 0.5], near [1.5, 4] }` (compiled in as defines):
+  a puff whose radius is under 2.5 px is not drawn and fades in up to 9 px (from 1-2 km the puffs were bright white dots over
+  Nevada's dark plume - they are drawn after the fx smoke); a puff whose diameter covers more than 22 % of the frame height
+  fades out by 50 %, and one within 1.5-4 radii of the lens fades in (fb_miller_gun: the puffs of the 5-inch mounts next to
+  the camera laid a pale veil over the burning-Arizona background). Darker albedo (0.20 -> 0.30 brown-grey, was 0.24 -> 0.42).
+- **Converging streams (g5-04 / g3-19): measured, not changed further.** `tools/ac7b-conv.mjs` (node, ships + plan as in the
+  browser) measures, per 1 s chunk with two or more of a ship's light guns firing, the spread of the aim points 600 m out:
+  Nevada 08:55-09:12, median 26 m with a per-gun lead (pre-r7) -> 21 m with the r7 shared lead, and the share of chunks whose
+  guns' mean lines of fire differ by more than 6 deg 18 % -> 15 %. The streams of one ship do converge; in sw_nevada_aground the
+  aircraft is 600-1000 m away and out of the frame, and the visible first 200-300 m of streams from guns 20-40 m apart are close
+  to parallel (perspective). A per-ship concentration of fire (guns borrowing the ship's common target) was tried and removed:
+  it changed neither number. The fallback path (a plan without `aaAim`) now also uses the target-hashed lead share and
+  `burstErr` (it kept the per-gun lead and 0.8).
+
 ### Reconstruction notes (r7)
 - Bomb shapes from published drawings of the Type 99 No. 80 Mk 5 and Type 98 No. 25 (proportions only; no dimensioned drawing
   in research/). The No. 25's strut ring and the pale nose band, and the colours (dark grey shell, grey sheet-metal tail),
   are interpolated; Japanese bomb colour bands are not in the dossiers.
 - Gun smoke: 5-inch / 25 and 3-inch / 50 guns fired smokeless powder; a brief brown-grey puff at the muzzle is assumed. Size,
-  colour and life are by eye.
+  colour and life are by eye (r7b: smaller and shorter-lived).

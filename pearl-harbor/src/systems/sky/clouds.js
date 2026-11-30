@@ -64,11 +64,13 @@ export const CLOUDS = {
     high: { scale: 0.4, steps: 52, light: 4, lightMax: 12, fine: 0.013, coarse: 0.036, lightGrow: 2.3, lightErode: 1, octaves: 2, warpLF: 1 },
     ultra: { scale: 0.5, steps: 80, light: 5, lightMax: 24, fine: 0.01, coarse: 0.03, lightGrow: 2.0, lightErode: 2, octaves: 2, warpLF: 1 },
   },
+  budgetRamp: 0.3,                      // round 7b: share of MARCH_STEPS after which steps also lengthen with the loop index (coverage of long rays)
   minStep: 30,                          // m: smallest march step
   lightStep: 32,                        // m: first step of the light march
   coarseStep: 140,                      // m: smallest empty-space step
   slabSamples: 12,                      // at least this many fine samples per crossing of the layer (overhead views)
   farStart: 320, farEnd: 750,           // m: march-pixel footprint where the far layer (mean opacity, no puffs) takes over
+  farStep: [3000, 6000],                // round 7b: m, fine-step length where it also takes over (no aliased holes far out)
   noiseBottom: 600, noiseHeight: 2400,  // legacy 3-D shape volume (clouds_noise.js buildBaseNoise, still checked by tools/cld-check.mjs; not drawn)
   occludeTransparents: true,            // second composite pass: cloud depth for the transparent things drawn after it
   occludeMin: 0.4,                      // round 7: cloud opacity from which that depth is written (was a stipple by opacity: g5-12)
@@ -113,6 +115,7 @@ uniform vec4 uFar;          // x, y: footprint where the far layer starts / is c
 uniform vec4 uShear;        // xy: lean of the tops (tiles), z: fine-erosion share, w: base ruffle
 uniform vec2 uCoarse;       // x: min coarse step, y: min samples per crossing of the layer
 uniform vec2 uFine;         // round 7: share and fade distance (m) of the third erosion octave (FINE_OCTAVES > 1)
+uniform vec2 uFar2;         // round 7b: fine-step length (m) over which the far layer takes over (start, full)
 uniform vec2 uShape2;       // round 7: x top rounding, y amplitude (m) of the 3-D warp when it comes from the erosion fetch (no WARP_LF)
 uniform float uWarp;
 uniform float uWarp3;       // 3-D warp of the field lookup (m, x 2 x (channel - 0.5))
@@ -127,6 +130,7 @@ uniform vec4 uFogP;         // x: extinction at sea level, y: height falloff, z:
 const float INV2R = ${f(1 / (2 * CLOUDS.earthRadius))};
 const float FIELD_TEXEL = ${f(FIELD.tile / FIELD.size)};
 const float DETAIL_TEXEL = ${f(CLOUDS.tileDetail / 64)};
+const float BUDGET_RAMP = ${f(CLOUDS.budgetRamp)};
 
 // round 7: the erosion volume is read in a rotated frame (and its finer octaves in another one).  Its 31 m / 8 m texels, aligned
 // with the world axes, printed as square billows and stair-stepped, box-like edges on near cumulus (g2-19: op_echo,
@@ -330,14 +334,23 @@ void main() {
     // steps lengthen toward the far end of the layer, so long rays are still covered.  Round 7: a function of the distance
     // along the segment (was of the loop index: neighbouring rays that had taken one more empty-space step marched with
     // different step lengths, which sliced near cumulus into terraces and blocks - g2-19)
+    // Round 7b: plus a ramp on the loop index that only starts once BUDGET_RAMP of the budget is spent: the distance-only
+    // growth ran out of steps on long rays through deck valleys or inside a near cloud, and the sea / sky showed through
+    // (flat salmon planes between the domes in ln_sunrise, a blue slit in af_sbd).  Near cumulus are resolved within the
+    // first ~30 % of the budget, so their steps stay a function of distance (no terraces).
     float fat = clamp((t - t0) / seg, 0.0, 1.0);
-    fat = 1.0 + 3.0 * fat * fat;
+    float fatI = max(float(i) / float(MARCH_STEPS) - BUDGET_RAMP, 0.0) / (1.0 - BUDGET_RAMP);
+    fat = 1.0 + 3.0 * max(fat * fat, fatI * fatI);
     vec3 p = uCamPos + rd * t;
     float alt = p.y + a * t * t, hN;
     Wx w = weather(p.xz);
     if (p.y < w.ter) break;                               // inside the mountain: nothing beyond is visible
     float fp = t * uFar.z;                                // footprint of a march pixel here (m)
-    float far = smoothstep(uFar.x, uFar.y, fp);
+    float dsF = min(max(uStep.x, t * uStep.y), segF) * fat;   // the fine step here
+    // round 7b: the far layer also takes over where the fine step is longer than a puff (uFar2, 3-6 km): point samples
+    // that far apart alias the puffs - a grazing ray 120-200 km out could land every sample in a gap and leave a
+    // single-texel hole in the deck above the sea horizon (ln_stream specks)
+    float far = max(smoothstep(uFar.x, uFar.y, fp), smoothstep(uFar2.x, uFar2.y, dsF));
     if (far >= 1.0) {
       // ---- far layer: smooth mean opacity, long steps (from orbit-like heights and near the horizon) ----
       float ds = min(max(uCoarse.x, t * uStep.z), segC) * fat;
@@ -357,7 +370,10 @@ void main() {
     if (!fine) {
       // empty-space skipping: the max mip of the field over the step bounds the cloud anywhere in it
       float dsC = min(max(uCoarse.x, t * uStep.z), segC) * fat;
-      float hb = (alt - w.hb) / (w.ht - w.hb), mh = abs(rd.y) * dsC / (w.ht - w.hb);
+      // round 7b: the margin follows the CURVED ray (its altitude slope is b + 2 a t, and it rises a ds^2 more over the
+      // step): with rd.y alone a grazing ray far out could jump from below the base to above the top in one long step
+      // and leave a hole in a distant deck (single-texel specks above the sea horizon, ln_stream)
+      float hb = (alt - w.hb) / (w.ht - w.hb), mh = (abs(b + 2.0 * a * t) + a * dsC) * dsC / (w.ht - w.hb);
       if (hb < -mh || hb > 1.0 + mh) { t += dsC; lastCoarse = true; continue; }
       // round 7: a CONSERVATIVE bound.  The max mip is read at the middle of the step with four point fetches whose 2 x 2
       // block covers the step's horizontal reach plus the 3-D warp of the lookup (+-uWarp3 / 2) and the lean of the tops
@@ -369,7 +385,6 @@ void main() {
       fine = true; miss = 0; dPrev = 0.0;
       if (lastCoarse) { lastCoarse = false; t = max(t - dsC * 0.8, t0); continue; }
     }
-    float dsF = min(max(uStep.x, t * uStep.y), segF) * fat;
     float hi = uShear.z * (1.0 - smoothstep(uFar.w * 0.3, uFar.w, t)) * (1.0 - smoothstep(35.0, 60.0, dsF));   // only where the step resolves it
     // the boundary is softened where the step is long (no slicing terraces in distant cloud); sub-pixel puffs, which the
     // composite's filter spreads over several pixels, are thinned so the apparent cover stays right from far above
@@ -594,7 +609,7 @@ const clouds = {
       uSlab: { value: new THREE.Vector4(CLOUDS.slabBottom, CLOUDS.slabTop, CLOUDS.maxDistance, CLOUDS.erode) },
       uStep: { value: new THREE.Vector4(CLOUDS.minStep, tier.fine, tier.coarse, CLOUDS.lightStep) },
       uLook: { value: new THREE.Vector4(CLOUDS.sunGain, CLOUDS.ambientGain, CLOUDS.edge, tier.lightGrow) }, uWarp: { value: CLOUDS.warp },
-      uShape2: { value: new THREE.Vector2(CLOUDS.topRound, CLOUDS.warp3dNear * 2) },
+      uShape2: { value: new THREE.Vector2(CLOUDS.topRound, CLOUDS.warp3dNear * 2) }, uFar2: { value: new THREE.Vector2(CLOUDS.farStep[0], CLOUDS.farStep[1]) },
       uCoarse: { value: new THREE.Vector2(CLOUDS.coarseStep, CLOUDS.slabSamples) }, uFine: { value: new THREE.Vector2(CLOUDS.erodeFine, CLOUDS.fineDist) },
       uFar: { value: new THREE.Vector4(CLOUDS.farStart, CLOUDS.farEnd, 0.005, CLOUDS.hiDetailDist) }, uShear: { value: new THREE.Vector4(0, 0, CLOUDS.erodeHi, CLOUDS.baseRuffle) },
       uKeyDir: { value: new THREE.Vector3(0, 1, 0) }, uKeyColor: { value: new THREE.Color() },
@@ -754,6 +769,7 @@ const clouds = {
     u.uPlate.value = 1 - (1 - L.overview.keep) * this.overviewAt(cam.position.y);
     u.uFine.value.set(L.erodeFine, L.fineDist);
     u.uShape2.value.set(L.topRound, L.warp3dNear * 2);
+    u.uFar2.value.set(L.farStep[0], L.farStep[1]);
     u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, tier.lightGrow); u.uWarp.value = L.warp; u.uWarp3.value = L.warp3d * 2; u.uCoarse.value.set(L.coarseStep, L.slabSamples);
     // footprint of a march pixel: radians per target row
     const pixAngle = 2 / (pe[5] * Math.max(this.target.height, 1));

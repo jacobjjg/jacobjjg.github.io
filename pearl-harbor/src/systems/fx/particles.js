@@ -87,6 +87,7 @@ varying vec3 vGlow;
 varying vec3 vFl;    // flame: per-particle phase, life fraction, tumble (debris)
 #define EF(i) texelFetch(uEmitTex, ivec2(i, row), 0)
 #define TRAIL_OVERLAP 1.7
+#define STREAMER_COHERE 1.0   // r7b: share of a streamer trail puff's source point / rise taken from its streamer (1 = one coherent trail)
 #define FLAME_RIM 0.6
 
 uvec3 pcg3d(uvec3 v) {
@@ -182,6 +183,7 @@ void main() {
   bool head = false;
   float headT = 0.0, trailDt = 0.0;
   vec3 headV = vec3(0.0);
+  vec3 rS = vec3(0.0);                      // r7b: streamers - per-STREAMER variates (source point, rise) shared by head and trail
   if (mode < 0.5) {                         // ---- plume: octave slots
     float Lz = eTime.z * exp2(oct - (eOct.y - 1.0));
     float d = Lz / eOct.x;
@@ -203,6 +205,7 @@ void main() {
     float i = j - ks * SEG;
     pid = j; salt = 96.0;
     vec3 rk = rnd3(ks, 91.0, seed), rk2 = rnd3(ks, 92.0, seed);
+    rS = rnd3(ks, 94.0, seed);
     headV = coneDir(normalize(eDir.xyz), eMisc.w, eDir.w, rk.xy) * mix(eVel.x, eVel.y, pow(rk.z, eStrm.w));
     float Tk = eStrm.y * (0.5 + 0.5 * rk2.x);
     float t0k = eStrm.z * rk2.y;
@@ -248,8 +251,11 @@ void main() {
     }
     anchor += pa;
   }
-  float sr = ePos.w * sqrt(rA.x), sa = 6.2831853 * rA.y;
-  vec3 srcOff = vec3(sr * cos(sa), eOct.w * rA.z, sr * sin(sa));
+  // r7b (g5-05): a streamer's trail puffs all start from ITS source point (each puff drew its own point in the source sphere, so a
+  // thin trail was scattered metres off its path into a string of separate dashes / beads)
+  vec3 rSrc = mode > 1.5 ? mix(rA, rS, STREAMER_COHERE) : rA;
+  float sr = ePos.w * sqrt(rSrc.x), sa = 6.2831853 * rSrc.y;
+  vec3 srcOff = vec3(sr * cos(sa), eOct.w * rSrc.z, sr * sin(sa));
   gSrc = anchor + srcOff;
   gFloor = ePath.w;
   gGrav = eVel.z; gDrag = max(eVel.w, 1e-3);
@@ -270,7 +276,7 @@ void main() {
   float mLat = n1(tb * mf, seed), mAlong = 0.25 * n1(tb * mf + 91.0, seed + 2.0);
   gMeander = vec3(-wdir.y * mLat + wdir.x * mAlong, 0.5 * n1(tb * mf + 37.0, seed + 1.0), wdir.x * mLat + wdir.y * mAlong);
   float Iq = 0.45 + 0.55 * I;
-  gHp = eRise.x * (0.7 + 0.6 * rC.x) * Iq; gTau = max(eRise.y, 1e-3); gWInf = eRise.z; gWindF = eRise.w; gTauW = max(eMisc.z, 1e-3);
+  gHp = eRise.x * (0.7 + 0.6 * (mode > 1.5 ? mix(rC.x, rS.x, STREAMER_COHERE) : rC.x)) * Iq; gTau = max(eRise.y, 1e-3); gWInf = eRise.z; gWindF = eRise.w; gTauW = max(eMisc.z, 1e-3);
   gBetaH = eSprd.x; gBetaX = eSprd.y; gFlat = eSprd.z; gTurb = eSprd.w * eAux.y;
   if (head) { gHp = 0.0; gWInf = 0.0; gWindF = 0.0; gBetaH = 0.0; gBetaX = 0.0; }
 
@@ -402,7 +408,8 @@ uniform vec3 uKeyDir;
 // keeps part of the directional shading (x) and of the texture's crevice AO (y), and replaces only a share of the lit shading
 // (z for spray / steam, w for the smoke trails of streamer debris, which are smoke, not water)
 #define SPRAY_FORM vec4(0.55, 0.6, 0.6, 0.4)
-#define TRAIL_TUBE 0.65  // r7: share of a streamer trail puff's alpha taken from a smooth tube profile (0 = the puff tile as before)
+#define TRAIL_TUBE 0.8   // r7: share of a streamer trail puff's alpha taken from a smooth tube profile (0 = the puff tile as before); r7b 0.65 -> 0.8
+#define TRAIL_SMOOTH 0.75 // r7b: share of a trail puff's shading normal / crevice texture replaced by a smooth cylinder (0 = lumpy puff)
 
 // black-body-ish ramp of a hydrocarbon flame, scene-referred (sunlit white is about 1)
 vec3 flameRamp(float h) {
@@ -465,6 +472,10 @@ void main() {
     vec2 nt = tx.rg * 2.0 - 1.0;
     nt.x *= 1.0 - 2.0 * vTile.z;
     vec2 ns = vUv * 0.62 + nt * mix(0.62, 0.22, vLit.y);  // big old puffs are smooth, young ones crisp
+    // r7b (g5-05): a streamer's trail section is shaded as a smooth cylinder across its axis (each puff's own lumps and crevices
+    // drew every section as a bead, at every tier)
+    float txb = tx.b;
+    if (vFl.x < -0.5) { ns = mix(ns, vec2(vUv.x * 0.8, 0.0) + nt * 0.12, TRAIL_SMOOTH); txb = mix(tx.b, 0.45, TRAIL_SMOOTH); }   // (trail fragments only: no cost for the rest)
     vec2 nv = vec2(vRot.x * ns.x - vRot.y * ns.y, vRot.y * ns.x + vRot.x * ns.y);
     float l2 = dot(nv, nv);
     if (l2 > 0.94) { nv *= sqrt(0.94 / l2); l2 = 0.94; }
@@ -489,7 +500,7 @@ void main() {
     shf *= pow(phSmokeShadowAbove(cameraPosition + vFogViewPos * mat3(viewMatrix), 220.0), 0.75);
 #endif
     direct *= shf;
-    float ao = 1.0 - 0.5 * tx.b;
+    float ao = 1.0 - 0.5 * txb;
     col = vCol * (direct * vLit.x * (0.75 + 0.25 * ao) + amb * ao * (0.55 + 0.45 * vLit.x));
     // r6: water spray and steam (bright, neutral albedo) are a scattering medium, not a lit surface: sunlight reaches every
     // droplet whatever the sprite's normal, and the whole sky dome lights it - a burst of spray reads white, not grey-brown
@@ -502,7 +513,7 @@ void main() {
     col += (vCol + 0.05) * vGlow * (0.6 - 0.4 * N.y);     // fire light from below
     // incandescence: a hot particle glows all over, a cooling one only through its crevices
     float hotness = clamp(max(vEmis.r, vEmis.g) * 0.3, 0.0, 1.0);
-    float hw = mix(0.05 + 0.95 * tx.b * tx.b, 0.30 + 0.70 * tx.b, hotness);
+    float hw = mix(0.05 + 0.95 * txb * txb, 0.30 + 0.70 * txb, hotness);
     col += vEmis.rgb * hw * vec3(1.0, 0.40 + 0.85 * hw, 0.20 + 1.6 * hw * hw);   // lumps cool to deep red first, crevices stay yellow-orange
     col *= vFl.z;                                         // a tumbling fragment catches the light face-on, darkens edge-on (1 for smoke)
   }

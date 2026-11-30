@@ -25,6 +25,12 @@ const DETAIL = 2600;      // bollards, flags, vehicles
 // r7: close-range detail mesh (trusses, door leaves, ventilators, ladders, poles, wreckage): not built on 'low'; drawn within
 // this distance (m) of the site's nearest edge.  No shadow-pass draw (castShadow false).
 const FINE = { low: 0, medium: 800, high: 1700, ultra: 2400 };
+// gr7b: the fine mesh is split into FINE_CELL-metre cells per site (each its own draw, culled by the distance from the camera to
+// the cell's bounding box), and its material thins every part toward its pivot between FINE_FADE x radius and the radius, and
+// while it is narrower than FINE_PX pixels on screen - so nothing pops in on a fly-in, sub-pixel members do not sparkle, and
+// a site whose edge is near the camera no longer pays for the whole site's fine detail (am_hospital drew the yard's and Hickam's).
+const FINE_CELL = 900, FINE_FADE = 0.72;
+const FINE_PX = { medium: [0.45, 1.1], high: [0.25, 0.75], ultra: [0.25, 0.75] };
 
 const sys = {
   id: 'installations',
@@ -39,7 +45,10 @@ const sys = {
     const t0 = performance.now();
     const data = (this.data = await app.loadJSON('data/installations.json'));
     const tex = (this._tex = makeTextureArray(app.quality.anisotropy));
-    const mats = (this._mats = { main: makeMaterial(app, tex, 'main'), detail: makeMaterial(app, tex, 'detail'), decal: makeMaterial(app, tex, 'decal') });
+    const tier = app.quality.tier;
+    this._fineR = FINE[tier] ?? FINE.high;
+    const mats = (this._mats = { main: makeMaterial(app, tex, 'main'), detail: makeMaterial(app, tex, 'detail'), decal: makeMaterial(app, tex, 'decal'),
+      fine: this._fineR > 0 ? makeMaterial(app, tex, 'fine', { r: [this._fineR * FINE_FADE, this._fineR], px: FINE_PX[tier] || FINE_PX.high }) : null });
     const root = (this.root = new THREE.Group()); root.name = 'installations';
     app.world.add(root);
     for (const o of data.objects) this._byId.set(o.id, o);
@@ -50,32 +59,57 @@ const sys = {
     // runways and aprons: the terrain paints them into its 1941 ground (terrain.ground); the draped decal meshes are built
     // only when that is missing (a dev sandbox without the terrain system) or asked for with ?gnddecals=1
     const terrain = app.getSystem('terrain');
-    this._fineR = FINE[app.quality.tier] ?? FINE.high;
+    // gr7b: no pole in a people vignette's staging area (a pole stood on the Naval Hospital lawn among the casualties, am_hospital)
+    let vigs = [];
+    if (this._fineR > 0) { try { const v = await app.loadJSON('data/vignettes.json');
+      for (const g of (v && v.vignettes) || []) {
+        const r = Math.min(120, 0.8 * (g.radius || 60)), fw = g.frame && g.frame.world, fo = fw && fw.obj && this._byId.get(fw.obj);
+        if (fo) vigs.push([fo.x + (fw.dx || 0), fo.z + (fw.dz || 0), r]); else if (g.anchor && Number.isFinite(g.anchor.x)) vigs.push([g.anchor.x, g.anchor.z, r]);
+        // every staging point given relative to a building or object ({ obj, dx, dz } anywhere in the directives)
+        const walk = (n) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(walk); return; }
+          const o = typeof n.obj === 'string' && this._byId.get(n.obj); if (o) vigs.push([o.x + (n.dx || 0), o.z + (n.dz || 0), 45]);
+          for (const k in n) if (typeof n[k] === 'object') walk(n[k]); };
+        walk(g.directives);
+      } } catch (e) { vigs = []; } }
     const decals = !(terrain && terrain.ground && terrain.ground.layout) || !!(app.params && app.params.bool && app.params.bool('gnddecals'));
     this.decals = decals;
     let tris = 0;
     for (const s of order) {
       const objects = data.objects.filter((o) => o.site === s.id);
-      const B = { main: new MeshBuilder(), detail: new MeshBuilder(), decal: new MeshBuilder(), fine: this._fineR > 0 ? new MeshBuilder() : null, sx: s.x, sz: s.z, height: app.height, terrain };
+      const B = { main: new MeshBuilder(), detail: new MeshBuilder(), decal: new MeshBuilder(), fine: null, sx: s.x, sz: s.z, height: app.height, terrain };
+      const cells = new Map();          // gr7b: fine-mesh cell key -> MeshBuilder
+      if (this._fineR > 0) {
+        B.fineAt = (x, z) => { const k = `${Math.floor((x - s.x) / FINE_CELL + 0.5)},${Math.floor((z - s.z) / FINE_CELL + 0.5)}`; let b = cells.get(k); if (!b) cells.set(k, (b = new MeshBuilder({ pivots: true }))); b.key = k; return b; };
+        B.fine = B.fineAt(s.x, s.z);
+      }
       const ranges = new Map();
-      for (const o of objects) { if (!decals && DECAL.has(o.type)) continue; const r = addObject(B, o); if (r && (r[1] > r[0] || r[3] > r[2]) && SOLID.has(o.type)) ranges.set(o.id, r); }
+      for (const o of objects) { if (!decals && DECAL.has(o.type)) continue; if (B.fineAt) B.fine = B.fineAt(o.x, o.z);
+        const r = addObject(B, o); if (r && (r[1] > r[0] || r[3] > r[2]) && SOLID.has(o.type)) { if (B.fine) r.cell = B.fine.key; ranges.set(o.id, r); } }
       // r7: power poles along the site's streets (fine mesh, medium and up)
       const streets = B.fine && terrain && terrain.ground && terrain.ground.layout && terrain.ground.layout.streets;
       const POLE_CLEAR = { runway: 60, field: 60, apron: 8, pier: 5, quay: 5, ramp: 8, drydock: 20, tank: 16 };
       const surf = terrain && terrain.surfaceAt ? (x, z) => terrain.surfaceAt(x, z) : () => null;
       if (streets) addPoles(B, streets.filter((st) => st.site === s.id), (x, z) => { const sf = surf(x, z); if (sf === 'concrete' || sf === 'asphalt' || sf === 'rail') return true;
+        if (vigs.some((g) => Math.hypot(x - g[0], z - g[1]) < g[2])) return true;
         if ((data.parkingRows || []).some((r) => inRect(x, z, { x: r.x, z: r.z, h: r.headingDeg, L: r.length + 24, W: 44 }, 0))) return true;
         return objects.some((o) => (POLE_CLEAR[o.type] != null && inRect(x, z, o, POLE_CLEAR[o.type])) || (SOLID.has(o.type) && inRect(x, z, o, 2.5))); });
       const group = new THREE.Group(); group.name = `ins:${s.id}`; group.position.set(s.x, 0, s.z);
       const mk = (mb, mat, name) => { if (!mb.nv) return null; const m = new THREE.Mesh(mb.build(), mat); m.name = `ins:${s.id}:${name}`; tris += mb.idx.length / 3; group.add(m); return m; };
       const main = mk(B.main, mats.main, 'main'), decal = mk(B.decal, mats.decal, 'decal'), detail = mk(B.detail, mats.detail, 'detail');
-      const fine = B.fine ? mk(B.fine, mats.detail, 'fine') : null;
-      if (fine) { fine.receiveShadow = true; fine.visible = false; }
+      // fine cells: one mesh each, positioned with the site group; world-space boxes for the distance test
+      let fine = null; const fineCells = [];
+      for (const [k, b] of cells) { if (!b.nv) continue;
+        const m = new THREE.Mesh(b.build(), mats.fine); m.name = `ins:${s.id}:fine:${k}`; tris += b.idx.length / 3; m.receiveShadow = true; m.visible = false;
+        const bb = m.geometry.boundingBox.clone(); bb.min.x += s.x; bb.max.x += s.x; bb.min.z += s.z; bb.max.z += s.z;
+        if (!fine) { fine = new THREE.Group(); fine.name = `ins:${s.id}:fine`; }
+        fine.add(m); fineCells.push({ key: k, mesh: m, box: bb });
+      }
+      if (fine) group.add(fine);
       if (main) { main.castShadow = true; main.receiveShadow = true; }
       if (decal) { decal.receiveShadow = true; decal.renderOrder = -1; }
       if (detail) { detail.receiveShadow = true; }
       root.add(group);
-      this.sites.set(s.id, { ...s, group, main, decal, detail, fine, objects, ranges });
+      this.sites.set(s.id, { ...s, group, main, decal, detail, fine, fineCells, objects, ranges });
     }
     // place entities
     for (const p of data.places) if (!p.aliasOf && !app.registry.has(p.id)) app.registry.addPoint(p.id, p.name, p.x, p.y, p.z, { radius: p.radius, info: { text: p.info, lat: p.lat, lon: p.lon, rank: p.rank || 3 } });
@@ -104,18 +138,19 @@ const sys = {
       }
     }
     for (const s of this.sites.values()) {
-      for (const [mesh, a, b] of [[s.main, 0, 1], [s.fine, 2, 3]]) {
-        if (!mesh) continue;
-        const attr = mesh.geometry.getAttribute('aDmg'); let dirty = false;
-        for (const [id, r] of s.ranges) {
-          if (!(r[b] > r[a])) continue;
-          const t = hits.has(id) ? hits.get(id) - SIM_EPOCH : 1e9;
+      const cellMesh = new Map(s.fineCells.map((c) => [c.key, c.mesh]));
+      const dirty = new Set();
+      for (const [id, r] of s.ranges) {
+        const t = hits.has(id) ? hits.get(id) - SIM_EPOCH : 1e9;
+        for (const [mesh, a, b] of [[s.main, 0, 1], [cellMesh.get(r.cell), 2, 3]]) {
+          if (!mesh || !(r[b] > r[a])) continue;
+          const attr = mesh.geometry.getAttribute('aDmg');
           if (attr.getX(r[a]) === t) continue;
           for (let i = r[a]; i < r[b]; i++) attr.setX(i, t);
-          dirty = true;
+          dirty.add(attr);
         }
-        if (dirty) attr.needsUpdate = true;
       }
+      for (const attr of dirty) attr.needsUpdate = true;
     }
     this._hits = hits;
   },
@@ -135,14 +170,18 @@ const sys = {
       const d = Math.hypot(cam.x - s.x, cam.z - s.z) - s.radius;
       s.group.visible = d < FAR && cam.y < 60000;
       if (s.detail) s.detail.visible = d < DETAIL && cam.y < DETAIL + 1500;
-      if (s.fine) s.fine.visible = d < this._fineR && cam.y < this._fineR + 400;
+      if (s.fine) { const R = this._fineR; let any = false;
+        if (d < R && s.group.visible) for (const c of s.fineCells) { const b = c.box;
+          const dx = Math.max(b.min.x - cam.x, 0, cam.x - b.max.x), dy = Math.max(b.min.y - cam.y, 0, cam.y - b.max.y), dz = Math.max(b.min.z - cam.z, 0, cam.z - b.max.z);
+          c.mesh.visible = dx * dx + dy * dy + dz * dz < R * R; any = any || c.mesh.visible; }
+        s.fine.visible = any; }
     }
   },
 
   dispose(app) {
     if (this.root) { app.world.remove(this.root); this.root.traverse((m) => m.geometry && m.geometry.dispose()); }
     if (this.net) { this.net.mat.dispose(); this.net = undefined; }
-    this._tex?.dispose(); for (const m of Object.values(this._mats || {})) m.dispose();
+    this._tex?.dispose(); for (const m of Object.values(this._mats || {})) if (m) m.dispose();
     this.sites.clear();
   },
 };

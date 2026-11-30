@@ -150,6 +150,11 @@ export const STREAK_COLORS = [[5.2, 0.55, 0.12], [5.6, 1.5, 0.3], [4.6, 2.3, 0.4
  *  core: share of white-hot core at the head; cover: how much of the background the streak hides (0 = purely additive light). */
 export const STREAK_TUNING = { dayGain: 0.7, nightGain: 1.6, core: 0.55, cover: 0.12, minPx: 1.2 };   // fs3: dayGain 0.5 -> 0.7, minPx 0.75 -> 1.2 (ship .50 streams were invisible at 110-300 m in daylight)
 
+/** r7b: look of the heavy-gun muzzle smoke (logic.GUN_SMOKE).  alpha: peak opacity; minPx: radius in pixels over which a far puff
+ *  fades in (below minPx[0] it is not drawn); maxFrame: share of the frame height (diameter) over which a huge near puff fades
+ *  out; near: view depth in puff radii over which a puff at the lens fades in. */
+export const GUN_SMOKE_LOOK = { alpha: 1.05, minPx: [2.5, 9], maxFrame: [0.42, 0.85], near: [1.2, 3.5] };
+
 export class Streaks {
   constructor(app, capacity = 2048) {
     this.cap = capacity;
@@ -162,12 +167,15 @@ export class Streaks {
       uMinPx: { value: STREAK_TUNING.minPx },
     });
     const mat = new THREE.ShaderMaterial({
-      fog: false, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide, uniforms: this.uniforms,   // premultiplied: the core covers the sky, so a tracer keeps its colour in daylight
+      // r7b: fog on (USE_FOG + vFogViewPos) for the gun-smoke branch only; tracers and flashes still end with FRAG_END_NOFOG
+      fog: true, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide, uniforms: this.uniforms,
+      defines: { GUN_SMOKE_ALPHA: GUN_SMOKE_LOOK.alpha.toFixed(3), GUN_SMOKE_PX: `vec4(${GUN_SMOKE_LOOK.minPx.map((v) => v.toFixed(4)).join(', ')}, ${GUN_SMOKE_LOOK.maxFrame.map((v) => v.toFixed(4)).join(', ')})`,
+        GUN_SMOKE_NEAR: `vec2(${GUN_SMOKE_LOOK.near.map((v) => v.toFixed(3)).join(', ')})` },   // premultiplied: the core covers the sky, so a tracer keeps its colour in daylight
       vertexShader: /* glsl */`${VERT_PARS}
         attribute vec4 iA;   // muzzle xyz (relative to the mesh), fire time - base
         attribute vec4 iB;   // velocity (m/s; zero = flash), life (s)
         attribute vec4 iC;   // drag k, colour index, width (m), flash size (m)
-        uniform float uNow, uPix, uShutter, uDayFactor, uMinPx;
+        uniform float uNow, uPix, uShutter, uDayFactor, uMinPx; uniform vec2 uResolution;
         uniform vec3 uWind;
         uniform vec3 uCol[5];
         uniform vec4 uLook;
@@ -207,9 +215,16 @@ export class Streaks {
             vec3 c = iA.xyz + uWind * (age * 0.8) + vec3(0.0, 1.6 * age, 0.0);
             mvPosition = modelViewMatrix * vec4(c, 1.0);
             float rad = iC.w * (0.3 + 0.7 * (1.0 - exp(-age / 0.35))) * (1.0 + 0.12 * age);
+            // r7b: fades by picture size - a puff a few pixels across (a gun 1-2 km away) is dropped (it read as a bright white dot
+            // over the dark plume), and a puff close in front of the camera or filling much of the frame thins out (it laid a
+            // pale veil over fb_miller_gun's background)
+            float zv = max(-mvPosition.z, 0.1), radPx = rad / (zv * uPix);
+            float near = smoothstep(GUN_SMOKE_NEAR.x * rad, GUN_SMOKE_NEAR.y * rad, zv) * (1.0 - smoothstep(GUN_SMOKE_PX.z, GUN_SMOKE_PX.w, 2.0 * radPx / max(uResolution.y, 1.0)));
+            float vis = smoothstep(GUN_SMOKE_PX.x, GUN_SMOKE_PX.y, radPx) * near;
             mvPosition.xy += position.xy * rad;
-            vCol = vec3(u, fract(iA.w * 17.31 + iA.x * 0.13), 0.0);
+            vCol = vec3(u, fract(iA.w * 17.31 + iA.x * 0.13), vis);
             vFlash = 2.0;
+            if (vis <= 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           } else {
             mvPosition = modelViewMatrix * vec4(iA.xyz, 1.0);
             float f = 1.0 - age / iB.w;
@@ -234,11 +249,15 @@ export class Streaks {
             float u = vCol.x, sd = vCol.y * 40.0, r = length(vUv);
             float n = svn(vUv * 2.4 + sd) * 0.6 + svn(vUv * 5.3 - sd) * 0.4;
             float edge = 1.0 - smoothstep(0.35 + 0.25 * u, 1.0, r + (n - 0.5) * 0.55);
-            a = min(1.0, edge * (1.0 - smoothstep(0.3, 1.0, u)) * smoothstep(0.0, 0.008, u) * (0.5 + 0.45 * n) * 1.15);
+            a = min(1.0, edge * (1.0 - smoothstep(0.25, 1.0, u)) * smoothstep(0.0, 0.008, u) * (0.5 + 0.45 * n) * GUN_SMOKE_ALPHA) * vCol.z;
+            if (a < 0.004) discard;
             vec3 nV = normalize(vec3(vUv + (n - 0.5) * 0.6, sqrt(max(0.05, 1.0 - r * r))));
             vec3 nW = normalize(nV * mat3(viewMatrix));
-            vec3 alb = mix(vec3(0.24, 0.215, 0.19), vec3(0.42, 0.41, 0.39), smoothstep(0.0, 0.6, u));
+            vec3 alb = mix(vec3(0.22, 0.20, 0.18), vec3(0.34, 0.33, 0.315), smoothstep(0.0, 0.6, u));   // r7b: 0.24/0.42 -> darker brown-grey
             c = alb * phIrradianceWrap(nW, 0.5);
+            #ifdef USE_FOG
+              { vec4 phF = phFog(vFogViewPos); c = mix(c, phF.rgb, phF.a); }   // r7b: the smoke is fogged like the plume behind it
+            #endif
             gl_FragColor = vec4(c * a, a);
             ${FRAG_END_NOFOG}
             return;
