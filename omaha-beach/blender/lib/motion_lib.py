@@ -263,13 +263,13 @@ def gen_run_loaded(rc, var, seed):
     N = round(r.uniform(18.0, 19.5))                     # ~150-160 steps / min
     v = r.uniform(2.45, 2.9) * k
     G = Gait(rc, N, v, duty=r.uniform(0.38, 0.41), lift=r.uniform(0.15, 0.2), seed=seed + 11 * var, cycles=3,
-             width=0.10, toe_out=6, heel=-6, toeoff=48, sink=0.012, slip=0.025, peak=0.36, pull=0.05, y0=-0.07,
+             width=0.10, toe_out=6, heel=-6, toeoff=48, sink=0.012, slip=0.025, peak=0.36, pull=0.05, y0=0.06,
              knee_out=0.2)
     lean = r.uniform(14, 20)
     base = sp(arm_frame='chest', w=W(port=0.55, low=0.45))
     F = G.F
     bob = r.uniform(0.04, 0.055)
-    z0 = min(-0.10, G.fit_z((0.0, 0.06)) - 0.01)
+    z0 = min(-0.06, G.fit_z((0.0, -0.03)) - 0.01)
 
     def spec(f):
         S = copy.deepcopy(base)
@@ -277,7 +277,7 @@ def gen_run_loaded(rc, var, seed):
         b2 = G.c2(f, -0.04)                                # +1 at mid-stance: lowest point in a run
         comp = (0.5 + 0.5 * b2) ** 0.8
         S['root']['pos'] = [0.035 * G.c(f, 'L', G.duty / 2) * 0.5,
-                            0.06, z0 - bob * comp + 0.012 * G.pn(f, 'rz', 1)]
+                            -0.03, z0 - bob * comp + 0.012 * G.pn(f, 'rz', 1)]
         ly, lp = _look(seed + var, f, F, 22, 6)
         S['spine'] = _spine_osc(G, f, (lean, 7 + G.pn(f, 'sp', 2), 5, 2, -16, -14 + lp), pel_yaw=7, pel_roll=4.5,
                                 chest_yaw=5, bob_pitch=2.5, look=(ly, 0))
@@ -298,19 +298,19 @@ def gen_sprint_crouched(rc, var, seed):
     N = round(r.uniform(15.5, 17.0))
     v = r.uniform(3.3, 3.9)
     G = Gait(rc, N, v, duty=r.uniform(0.33, 0.36), lift=r.uniform(0.2, 0.26), seed=seed + 13 * var, cycles=3,
-             width=0.10, toe_out=5, heel=-3, toeoff=55, sink=0.01, slip=0.03, peak=0.34, pull=0.05, y0=-0.12,
+             width=0.10, toe_out=5, heel=-3, toeoff=55, sink=0.01, slip=0.03, peak=0.34, pull=0.05, y0=0.08,
              knee_out=0.2)
     lean = r.uniform(26, 32)
     base = sp(arm_frame='chest', w=W(low=0.8, port=0.2))
     F = G.F
-    z0 = min(-0.20, G.fit_z((0.0, 0.10)) - 0.01)
+    z0 = min(-0.16, G.fit_z((0.0, -0.04)) - 0.01)
 
     def spec(f):
         S = copy.deepcopy(base)
         S['legs'] = G.legs(f)
         b2 = G.c2(f, -0.04)
         comp = (0.5 + 0.5 * b2) ** 0.8
-        S['root']['pos'] = [0.03 * G.c(f, 'L', G.duty / 2) * 0.5, 0.10, z0 - 0.05 * comp]
+        S['root']['pos'] = [0.03 * G.c(f, 'L', G.duty / 2) * 0.5, -0.04, z0 - 0.05 * comp]
         ly, lp = _look(seed + var + 5, f, F, 14, 4, glances=1)
         S['spine'] = _spine_osc(G, f, (lean, 9, 6, 3, -28, -20), pel_yaw=9, pel_roll=4, chest_yaw=6, bob_pitch=3,
                                 look=(ly, 0))

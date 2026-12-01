@@ -693,6 +693,13 @@ def _join_crowd(s):
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
         created.append(me)
         M = arm.matrix_world.inverted() @ o.matrix_world
+        if o.parent_type == 'BONE' and o.parent_bone in arm.pose.bones:
+            # (motion.py fix) a bone-parented item (weapon on ctl_carry, extra on ctl_extra, helmet on Head) is
+            # skinned to that bone, so bring it from its CURRENT placement (e.g. the slung carry that the
+            # constraints give ctl_carry at build) back into the bone's REST frame; otherwise a weapon taken into
+            # the hands renders where the sling put it.
+            pbm = arm.pose.bones[o.parent_bone].matrix
+            M = arm.data.bones[o.parent_bone].matrix_local @ pbm.inverted() @ M
         me.transform(M)
         nob = bpy.data.objects.new(o.name + '_j', me)
         s['collection'].objects.link(nob)

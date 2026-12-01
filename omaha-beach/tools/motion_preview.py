@@ -27,11 +27,11 @@ def scene_setup():
     ok.reset()
     sc = ok.render_setup(res=RES, samples=SAMPLES, preview=True, motion_blur=True, frames=(1, 40))
     sc.render.motion_blur_shutter = 0.5
-    ok.world_overcast(sun_elev_deg=14, sun_az_deg=120, strength=1.0)
-    ok.sun(elev_deg=14, az_deg=120, strength=1.3, angle_deg=25)
+    ok.world_overcast(sun_elev_deg=14, sun_az_deg=120, strength=0.75)
+    ok.sun(elev_deg=24, az_deg=135, strength=1.4, angle_deg=20)
     fl = ok.box('sand', (400, 400, 0.02), (0, 0, -0.01))
-    m = ok.principled('sand', (0.33, 0.29, 0.21), 0.85)
-    ok.noise_color(m, (0.27, 0.24, 0.18), (0.38, 0.34, 0.26), scale=2.0, rough_range=(0.55, 0.9), bump=0.15, bump_scale=40)
+    m = ok.principled('sand', (0.2, 0.17, 0.12), 0.6)
+    ok.noise_color(m, (0.14, 0.12, 0.09), (0.22, 0.19, 0.14), scale=2.0, rough_range=(0.55, 0.9), bump=0.15, bump_scale=40)
     ok.assign(fl, m)
     # 1 m grid marks on the ground (judge sliding and scale)
     gm = ok.principled('mark', (0.12, 0.10, 0.08), 0.9)
@@ -80,15 +80,16 @@ def sheet(name):
                 arm.location = (x + dx * math.cos(yb) - dy * math.sin(yb), dx * math.sin(yb) + dy * math.cos(yb), 0.0)
                 arm.rotation_euler = (0, 0, yb + math.radians(ryaw - r0yaw))
                 arm.keyframe_insert('location', frame=fr); arm.keyframe_insert('rotation_euler', frame=fr)
-    W = (n - 1) * SPREAD + 1.6
+    W = (n - 1) * SPREAD + 1.4
+    half = math.atan(18.0 / 35.0)
     for view in VIEWS:
         key_roots(90.0 if view == 'side' else float(A.get('yaw', 0)))
         if view == 'side':
-            d = max(4.0, W / 2 / math.tan(math.radians(36) / 2) * 1.0)
-            cam = ok.camera('cam', (0, -d, 0.85), (0, 0, 0.75), lens=35)
+            d = max(3.0, W / 2 / math.tan(half))
+            cam = ok.camera('cam', (0, -d, 0.9), (0, 0, 0.72), lens=35)
         else:
-            d = max(4.5, W / 2 / math.tan(math.radians(38) / 2) * 1.05)
-            cam = ok.camera('cam', (-d * 0.55, -d * 0.85, 1.6), (0, 0, 0.6), lens=35)
+            d = max(3.4, W / 2 / math.tan(half) * 1.08)
+            cam = ok.camera('cam', (-d * 0.42, -d * 0.9, 1.5), (0, 0, 0.6), lens=35)
         sc.frame_set(RF)
         path = os.path.join(OUT, f'{PREFIX}{name}_v{VAR}_{view}.png')
         ok.render_still(path, frame=RF)

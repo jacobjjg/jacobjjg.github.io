@@ -96,5 +96,5 @@ def play(s, act, start=1.0, repeat=1.0, scale=1.0, blend_in=0.0, blend_out=0.0, 
     stp.repeat = repeat
     stp.blend_in = blend_in
     stp.blend_out = blend_out
-    stp.extrapolation = 'HOLD_FORWARD'
+    stp.extrapolation = 'HOLD' if len(track.strips) == 1 else 'HOLD_FORWARD'
     return stp
