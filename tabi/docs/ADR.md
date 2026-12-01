@@ -48,7 +48,7 @@ Append one entry per decision or spike result: **context → decision → conseq
 * **Consequence:** after pasting the Google key for the first time the app should be restarted once. The Places and Routes REST calls send `X-Ios-Bundle-Identifier`, so one iOS-restricted key serves all three APIs.
 
 ## ADR-0010 · Verified, and not verified (builder, 2026-12-01)
-* **Verified in the sandbox and CI:** `flutter analyze` clean; 363 unit, widget and golden tests; the iOS app compiles on macOS without signing (workflow `tabi-ci`), which covers the Swift OCR plugin, Google Maps, WebRTC, camera and the other native plugins.
+* **Verified in the sandbox and CI:** `flutter analyze` clean; 364 unit, widget and golden tests; the iOS app compiles on macOS without signing (workflow `tabi-ci`), which covers the Swift OCR plugin, Google Maps, WebRTC, camera and the other native plugins.
 * **Never run:** anything on a real iPhone or against the real OpenAI and Google services. In particular: WebRTC audio (latency, echo, speaker route, the half-duplex mic gate), the event names and endpoints of `gpt-realtime-translate` as written in `05-ai-contracts.md`, the model name `gpt-6-luna`, Apple Vision accuracy and **camera frame orientation** (`lens_camera.dart` turns a landscape frame by 90°; if boxes appear rotated on a device, that constant is the fix), Google Maps rendering and key restrictions, location, `flutter_tts` Japanese voice, the photo picker.
 * **Consequence:** `docs/RUNBOOK.md` §5 is the device checklist. Treat the first on-device session as the remaining M0 spike.
 
