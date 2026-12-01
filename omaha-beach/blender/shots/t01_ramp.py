@@ -185,8 +185,13 @@ def build_sea():
         pass
     ob.location = (-480, -260 - 400 - 18, 0.0)   # tiles from x -480 .. 480, y ~ -678 .. 122; the beach hides the part over land
     m.time = 0.0
-    ok.key(m, 'time', F0, 0.0)
-    ok.key(m, 'time', F1, (F1 - F0) / FPS, interp='LINEAR')
+    ob.keyframe_insert(data_path='modifiers["Ocean"].time', frame=F0)
+    m.time = (F1 - F0) / FPS
+    ob.keyframe_insert(data_path='modifiers["Ocean"].time', frame=F1)
+    for fc in ok.fcurves(ob):
+        for kp in fc.keyframe_points:
+            kp.interpolation = 'LINEAR'
+        fc.extrapolation = 'LINEAR'
     ob.data.materials.append(sea_material())
     # far sea to the horizon
     bpy.ops.mesh.primitive_plane_add(size=40000, location=(0, -10000, -0.05))
