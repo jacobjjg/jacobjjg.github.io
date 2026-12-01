@@ -63,6 +63,9 @@ export const CLOUDS = {
     medium: { scale: 0.32, steps: 48, light: 4, lightMax: 10, fine: 0.016, coarse: 0.042, lightGrow: 2.3, lightErode: 0 },
     high: { scale: 0.4, steps: 52, light: 4, lightMax: 12, fine: 0.013, coarse: 0.036, lightGrow: 2.3, lightErode: 1, octaves: 2, warpLF: 1 },
     ultra: { scale: 0.5, steps: 80, light: 5, lightMax: 24, fine: 0.01, coarse: 0.03, lightGrow: 2.0, lightErode: 2, octaves: 2, warpLF: 1 },
+    // film: offline video renders only (?clouds=film, tools/film.mjs) - a full-size target and short steps, too slow for
+    // live playback; with averaged sub-frames (setSeed) the march's dither pattern does not show at 4K
+    film: { scale: 1.0, steps: 320, light: 8, lightMax: 64, fine: 0.004, coarse: 0.012, lightGrow: 1.7, lightErode: 2, octaves: 2, warpLF: 1, minStep: 10 },
   },
   budgetRamp: 0.3,                      // round 7b: share of MARCH_STEPS after which steps also lengthen with the loop index (coverage of long rays)
   minStep: 30,                          // m: smallest march step
@@ -126,6 +129,7 @@ uniform float uPlate;        // overview fade of the whole layer (1 = none): CLO
 uniform vec3 uFogColor, uFogSunColor;
 uniform vec4 uFogDir;       // xyz: glow direction, w: exponent
 uniform vec4 uFogP;         // x: extinction at sea level, y: height falloff, z: reference height
+uniform float uSeed;        // offset of the march's dither pattern (0 = the live film; film renders average several)
 
 const float INV2R = ${f(1 / (2 * CLOUDS.earthRadius))};
 const float FIELD_TEXEL = ${f(FIELD.tile / FIELD.size)};
@@ -320,7 +324,7 @@ void main() {
   // interleaved gradient noise, a stable blue-noise-like pattern), and the composite's four taps average exactly one texel
   // of every phase - four times the sampling density along the ray, no temporal history.
   vec2 cell = mod(floor(gl_FragCoord.xy), 2.0);
-  float xi = (cell.x * 2.0 + cell.y * 3.0 - cell.x * cell.y * 4.0 + ign(gl_FragCoord.xy)) * 0.25;
+  float xi = (cell.x * 2.0 + cell.y * 3.0 - cell.x * cell.y * 4.0 + ign(gl_FragCoord.xy + uSeed * vec2(47.0, 23.0))) * 0.25;
   float segC = max(seg / uCoarse.y * 2.0, uCoarse.x), segF = max(seg / uCoarse.y, uStep.x);
   bool fine = t0 <= 0.0, lastCoarse = false;
   float t = t0 + xi * (fine ? uStep.x : min(max(uCoarse.x, t0 * uStep.z), segC));
@@ -607,7 +611,7 @@ const clouds = {
       uNoise: { value: new THREE.Vector4() },
       uShape: { value: new THREE.Vector4(1 / CLOUDS.tileBase, 1 / CLOUDS.tileDetail, 0, CLOUDS.sigma) },
       uSlab: { value: new THREE.Vector4(CLOUDS.slabBottom, CLOUDS.slabTop, CLOUDS.maxDistance, CLOUDS.erode) },
-      uStep: { value: new THREE.Vector4(CLOUDS.minStep, tier.fine, tier.coarse, CLOUDS.lightStep) },
+      uStep: { value: new THREE.Vector4(tier.minStep || CLOUDS.minStep, tier.fine, tier.coarse, CLOUDS.lightStep) },
       uLook: { value: new THREE.Vector4(CLOUDS.sunGain, CLOUDS.ambientGain, CLOUDS.edge, tier.lightGrow) }, uWarp: { value: CLOUDS.warp },
       uShape2: { value: new THREE.Vector2(CLOUDS.topRound, CLOUDS.warp3dNear * 2) }, uFar2: { value: new THREE.Vector2(CLOUDS.farStep[0], CLOUDS.farStep[1]) },
       uCoarse: { value: new THREE.Vector2(CLOUDS.coarseStep, CLOUDS.slabSamples) }, uFine: { value: new THREE.Vector2(CLOUDS.erodeFine, CLOUDS.fineDist) },
@@ -616,6 +620,7 @@ const clouds = {
       uAmbTop: { value: new THREE.Color() }, uAmbBot: { value: new THREE.Color() }, uPlate: { value: 1 },
       uFogColor: { value: new THREE.Color() }, uFogSunColor: { value: new THREE.Color() },
       uFogDir: { value: new THREE.Vector4(0, 1, 0, 6) }, uFogP: { value: new THREE.Vector4(6e-5, 1 / 2000, 0, 0) },
+      uSeed: { value: 0 },
     };
     this.marchMaterial = new THREE.ShaderMaterial({
       name: 'CloudMarch', glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: FS_VERT, fragmentShader: MARCH_FRAG,
@@ -665,7 +670,8 @@ const clouds = {
 
   /** The tier's march settings; follows a live tier change (the march shader is recompiled with its step counts). */
   _tier(app) {
-    const name = (app && app.quality && app.quality.tier) || 'medium';
+    const forced = app && app.params && app.params.str ? app.params.str('clouds') : null;   // ?clouds=film (offline renders)
+    const name = (forced && CLOUDS.tiers[forced]) ? forced : ((app && app.quality && app.quality.tier) || 'medium');
     if (this.tierName !== name || !this.tier) {
       this.tierName = name;
       this.tier = CLOUDS.tiers[name] || CLOUDS.tiers.medium;
@@ -692,6 +698,9 @@ const clouds = {
   },
 
   resize(app) { try { this._fit(app); } catch (e) { /* resized again on the next update */ } },
+
+  /** Film renders: shift the march's dither pattern (0 = the live film).  Averaging frames with different seeds hides it. */
+  setSeed(s) { if (this.uniforms) this.uniforms.uSeed.value = +s || 0; },
 
   /** Overview fade (0 none .. 1 full) for a camera at altitude y: CLOUDS.overview. */
   overviewAt(y) { const o = CLOUDS.overview; return sstep(y - CLOUDS.slabTop, o.from, o.to); },
@@ -765,7 +774,7 @@ const clouds = {
       wrap((w.x * cv - w.z * sv) * k * dt / L.tileDetail), wrap((w.x * sv + w.z * cv) * k * dt / L.tileDetail));
     u.uShape.value.set(1 / L.tileBase, 1 / L.tileDetail, this.growAt(time.sim), L.sigma);
     u.uSlab.value.set(L.slabBottom, L.slabTop, L.maxDistance, L.erode);
-    u.uStep.value.set(L.minStep, tier.fine, tier.coarse, L.lightStep);
+    u.uStep.value.set(tier.minStep || L.minStep, tier.fine, tier.coarse, L.lightStep);
     u.uPlate.value = 1 - (1 - L.overview.keep) * this.overviewAt(cam.position.y);
     u.uFine.value.set(L.erodeFine, L.fineDist);
     u.uShape2.value.set(L.topRound, L.warp3dNear * 2);
