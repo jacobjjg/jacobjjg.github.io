@@ -104,9 +104,12 @@ class TestEnv {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildTabiTheme(dark ? TabiTokens.night : TabiTokens.day),
-        home: MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-          child: child,
+        home: Builder(
+          builder: (context) => MediaQuery(
+            // Keep the real screen size; only the text scale changes.
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child,
+          ),
         ),
       ),
     );
@@ -129,4 +132,11 @@ Future<void> phoneSurface(WidgetTester tester, {Size size = const Size(390, 844)
 abstract final class ProviderScopeFinder {
   static ProviderContainer of(WidgetTester tester) =>
       ProviderScope.containerOf(tester.element(find.byType(MaterialApp)), listen: false);
+}
+
+/// Unmounts the app and lets short timers (database streams, snack bars)
+/// finish, so the test framework sees no pending work.
+Future<void> settleAndDispose(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump(const Duration(seconds: 6));
 }

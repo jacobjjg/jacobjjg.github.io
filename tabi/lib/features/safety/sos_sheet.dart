@@ -8,6 +8,7 @@ import '../../core/destination/pack.dart';
 import 'allergy_card.dart';
 import 'safety_links.dart';
 import 'safety_providers.dart';
+import 'safety_widgets.dart';
 import 'sos_logic.dart';
 
 /// Opens the SOS sheet (emergency numbers, say-this cards, where am I).
@@ -154,14 +155,8 @@ class _SosSheetState extends ConsumerState<SosSheet> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8, right: 10),
-                        child: Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(color: t.ink, shape: BoxShape.circle),
-                        ),
-                      ),
+                      ExcludeSemantics(child: Text('•', style: TabiText.body(t, size: 15))),
+                      const SizedBox(width: 10),
                       Expanded(child: Text(p, style: TabiText.body(t, size: 15))),
                     ],
                   ),
@@ -334,31 +329,23 @@ class _ServiceCard extends StatelessWidget {
     final t = context.tokens;
     final e = service;
     final emergency = isEmergencyNumber(e);
-    final detail = [
-      if (e.hours != null && e.hours!.isNotEmpty) e.hours!,
-      if (e.notes != null && e.notes!.isNotEmpty) e.notes!,
-    ].join(' · ');
+    final hours = hoursLabel(e);
+    final notes = publicNotes(e);
 
     return TabiCard(
       key: ValueKey('sos-service-${e.id}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(e.labelEn, style: TabiText.title(t, size: 16)),
-                    if (e.labelJa != e.labelEn) Text(e.labelJa, style: TabiText.secondary(t)),
-                  ],
-                ),
-              ),
-              if (e.scope != null) ...[const SizedBox(width: 8), TabiBadge(e.scope!, icon: LucideIcons.mapPin)],
-            ],
-          ),
+          Text(e.labelEn, style: TabiText.title(t, size: 16)),
+          if (e.labelJa != e.labelEn) Text(e.labelJa, style: TabiText.secondary(t)),
+          if (e.scope != null) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TabiBadge('Area: ${e.scope!}', icon: LucideIcons.mapPin),
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [
@@ -394,9 +381,13 @@ class _ServiceCard extends StatelessWidget {
               message: "This phone couldn't start the call. Dial ${e.number} on the keypad.",
             ),
           ],
-          if (detail.isNotEmpty) ...[
+          if (hours != null) ...[
             const SizedBox(height: 8),
-            Text(detail, style: TabiText.secondary(t)),
+            Text(hours, style: TabiText.label(t, size: 13, color: t.ink2)),
+          ],
+          if (notes != null) ...[
+            SizedBox(height: hours == null ? 8 : 2),
+            Text(notes, style: withMacrons(TabiText.secondary(t))),
           ],
           if (mayFailOnForeignSim(e)) ...[
             const SizedBox(height: 6),
@@ -446,7 +437,7 @@ class _ServiceCard extends StatelessWidget {
                         style: TabiText.numerals(t, size: 12, color: t.bg),
                       ),
                     ),
-                    Expanded(child: Text(step, style: TabiText.body(t, size: 15))),
+                    Expanded(child: Text(step, style: withMacrons(TabiText.body(t, size: 15)))),
                   ],
                 ),
               ),

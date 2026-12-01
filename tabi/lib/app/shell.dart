@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design/widgets.dart';
 import '../core/destination/pack.dart';
 import '../core/providers.dart';
+import '../features/connector/connector_service.dart';
 
 /// Five tabs with Talk raised in the centre. Each tab keeps its own state.
 class AppShell extends ConsumerWidget {
@@ -16,6 +17,8 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    // Keeps the Connector alive: it listens for finished Talk bubbles.
+    ref.watch(connectorProvider);
     final online = ref.watch(isOnlineProvider);
     final yenLabel = ref.watch(packProvider).currencyTabLabel;
     final items = <(IconData, String, TabiSection)>[

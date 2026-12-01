@@ -28,6 +28,21 @@ bool isEmergencyNumber(EmergencyService e) => RegExp(r'^\d{3}$').hasMatch(e.numb
 /// Dialling `#` can fail on roaming phones.
 bool mayFailOnForeignSim(EmergencyService e) => e.number.contains('#');
 
+/// Opening hours as a short line, e.g. "Hours: 24 h".
+String? hoursLabel(EmergencyService e) {
+  final h = e.hours?.trim() ?? '';
+  return h.isEmpty ? null : 'Hours: $h';
+}
+
+final _editorialRemark = RegExp(r'\s*\([^()]*\b(do not display|not verified|confirm before)\b[^()]*\)', caseSensitive: false);
+
+/// The entry's notes for the traveller. Bracketed remarks addressed to
+/// editors ("hours not verified; do not display hours") are left out.
+String? publicNotes(EmergencyService e) {
+  final n = (e.notes ?? '').replaceAll(_editorialRemark, '').trim();
+  return n.isEmpty ? null : n;
+}
+
 /// The most recent verification date among the listed services.
 String? lastVerifiedOn(DestinationPack pack) {
   String? latest;

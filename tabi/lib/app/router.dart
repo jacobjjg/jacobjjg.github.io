@@ -41,6 +41,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, state) => TalkScreen(
                   initialContext: state.uri.queryParameters['context'],
                   destinationPlaceId: state.uri.queryParameters['dest'],
+                  destinationName: state.uri.queryParameters['destName'],
                 ),
               ),
             ],

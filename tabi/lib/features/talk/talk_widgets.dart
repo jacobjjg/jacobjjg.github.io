@@ -9,7 +9,7 @@ import '../../core/audio/tts.dart';
 import '../../core/config/settings.dart';
 import '../../core/design/show_card.dart';
 import '../../core/design/widgets.dart';
-import '../connector/bubble_suggestions.dart';
+import '../connector/suggestions_ui.dart';
 import 'bubbles.dart';
 import 'interpreter.dart';
 import 'talk_controller.dart';

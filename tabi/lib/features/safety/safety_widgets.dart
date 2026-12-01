@@ -3,6 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/widgets.dart';
 
+/// The UI font subset has no macron vowels (ā ī ū ē ō), which romaji needs.
+/// On the phone the system fonts in the fallback list supply them; where
+/// those are missing (tests), the bundled numerals font does.
+TextStyle withMacrons(TextStyle style) =>
+    style.copyWith(fontFamilyFallback: const [...TabiFonts.fallback, TabiFonts.numerals]);
+
 /// A pushed screen: paper background, back button, mincho title, and an
 /// optional bar of big controls anchored at the bottom.
 class SubScreen extends StatelessWidget {
