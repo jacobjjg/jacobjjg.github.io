@@ -20,6 +20,8 @@ How it works
     evaluates  x(t) = p0 + vt*t + (v0 - vt)(1 - e^-kt)/k  (linear drag, wind, gravity; buoyant if gravity < 0) at the
     scene time, freezes particles that have landed, and renders them as Cycles point clouds (or instanced chunks).
     The point count never changes, so Cycles deformation motion blur works on them.
+  * Cycles is switched to ray-marched ('biased') volumes by init(): the unbiased 5.0 path costs ~10 s of sync per
+    procedural volume object on CPU (measured: 12 puffs 136 s -> 1 s).
   * Smoke, dust, fireballs and spray mist are volume puffs: unit icospheres with the shared 'fx_smoke' volume shader,
     whose density / colour / emission / noise evolution come from keyed object custom properties (dens, age, emit,
     smoke_col, seed) read with the Attribute node.  Puff motion (rise, expansion, wind drift) is keyed from a simple
@@ -59,6 +61,13 @@ def init(fps=None, scene=None, wind=None):
     if wind is not None:
         global WIND
         WIND = Vector(wind)
+    # Cycles 5.0's unbiased (null-scattering) volumes build a majorant structure per volume object at sync - about
+    # 10 s per procedural puff on CPU, minutes for a smoke column.  Ray-marched ('biased') volumes render the same
+    # puffs ~100x faster and look the same at step rate <= 1 (finals) / 4 (previews).
+    try:
+        sc.cycles.volume_biased = True
+    except Exception:
+        pass
     _materials()
     _ballistic_group()
     return STATE
@@ -472,8 +481,8 @@ def flash(pos, frame, energy=2e6, radius=1.0, frames=2, color=(1.0, 0.62, 0.28),
 
 
 # ======================================================================================================== explosions
-SMOKE_GREY = (0.085, 0.08, 0.075)          # densities below are extinction per metre at the puff core
-DUST_BROWN = (0.17, 0.14, 0.10)
+SMOKE_GREY = (0.11, 0.105, 0.10)          # densities below are extinction per metre at the puff core
+DUST_BROWN = (0.24, 0.20, 0.15)
 OIL_BLACK = (0.015, 0.014, 0.013)
 SPRAY_WHITE = (0.85, 0.86, 0.86)
 GRASS_SMOKE = (0.42, 0.42, 0.40)
@@ -491,10 +500,10 @@ def shell_burst(pos, frame, surface='sand', calibre=105, seed=None):
     if surface == 'sand':
         objs += flash(pos + Vector((0, 0, 0.6 * s)), frame, 1.5e6 * s, 0.9 * s, 2)
         # dust: fast, low, brown; smoke: darker, rises (HE burst on wet sand: dark plume, little fire)
-        for i in range(int(5 + 3 * s)):
-            a = rs.uniform(0, 6.28); r = rs.uniform(0.3, 1.8) * s
-            off = Vector((math.cos(a) * r, math.sin(a) * r, rs.uniform(0.2, 2.5) * s))
-            objs.append(puff(pos + off, frame + rs.integers(0, 3), rs.uniform(5, 9), 0.6 * s, rs.uniform(2.8, 4.5) * s,
+        for i in range(int(9 + 5 * s)):
+            a = rs.uniform(0, 6.28); r = rs.uniform(0.3, 2.2) * s
+            off = Vector((math.cos(a) * r, math.sin(a) * r, rs.uniform(0.2, 4.0) * s))
+            objs.append(puff(pos + off, frame + rs.integers(0, 3), rs.uniform(5, 9), 0.5 * s, rs.uniform(1.8, 3.4) * s,
                              rs.uniform(2, 5) * s, DUST_BROWN, 0.9, emit0=4.0 if i < 2 else 0.0, emit_decay=0.08,
                              seed=rs.uniform(0, 100), vel=(math.cos(a) * 6 * s, math.sin(a) * 6 * s, 8 * s),
                              expand_tau=0.35))

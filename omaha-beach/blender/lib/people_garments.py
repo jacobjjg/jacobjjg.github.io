@@ -136,7 +136,7 @@ def trousers(ctx, coll, rng, style='us_wool', top_z=None, bottom_lu=1.42, name='
     us = style.startswith('us')
     tuck = bottom_lu - 0.12            # top of leggings / boot shaft
     e = 0.022 + 0.012 * _ss(0.15, 0.6, lu) * (1 - _ss(1.1, 1.3, lu)) + 0.006 * _bump(lu, 1.0, 0.12)
-    e = e + (0.016 if us else 0.012) * _bump(lu, tuck - 0.07, 0.07) * (lu > 0.9)
+    e = e + (0.024 if us else 0.012) * _bump(lu, tuck - 0.06, 0.06) * (lu > 0.9)
     e = np.where(lu > tuck - 0.01, 0.006, e)
     e = np.where(R['leg'], e, 0.02)
     fields = dict(f_lu=np.where(R['leg'], lu, -1.0), f_z=z.copy())
@@ -169,7 +169,7 @@ def trousers(ctx, coll, rng, style='us_wool', top_z=None, bottom_lu=1.42, name='
 
 # ------------------------------------------------------------------ lower-leg lofts (leggings, boot shafts, gaiters)
 def leg_tube(ctx, coll, side, s0, s1, ease0, ease1, name, mat, straight=0.45, flare=0.0, front_drop=0.0, nseg=None,
-             nrings=None, cap=False):
+             nrings=None, cap=False, top_flare=0.0):
     """Tube around the shin from Leg-bone param s0 (0 knee .. 1 ankle) to s1."""
     h, t = ctx.bone(f'{side}Leg')
     L = np.linalg.norm(t - h)
@@ -184,7 +184,7 @@ def leg_tube(ctx, coll, side, s0, s1, ease0, ease1, name, mat, straight=0.45, fl
     Rr = pc.smooth_grid(Rr, 3, 2)
     Rr = Rr * (1 - straight) + Rr.mean(0, keepdims=True) * straight * (Rr.mean() / Rr.mean())
     k = np.linspace(0, 1, nrings)[:, None]
-    Rr = Rr + ease0 * (1 - k) + ease1 * k + flare * k ** 6
+    Rr = Rr + ease0 * (1 - k) + ease1 * k + flare * k ** 6 + top_flare * (1 - k) ** 8
     centres = np.array([h + ax * s for s in sv])
     frames = [fr] * nrings
     P, F, uv = pc.loft_mesh(centres, frames, Rr, th)
@@ -201,17 +201,97 @@ def leg_tube(ctx, coll, side, s0, s1, ease0, ease1, name, mat, straight=0.45, fl
 
 
 def leggings(ctx, coll, rng):
-    """M1938 dismounted canvas leggings: ~25 cm tall, laced on the outside, strap under the instep."""
+    """M1938 dismounted canvas leggings (forces.json usKit.clothing: khaki canvas, laced up the OUTSIDE over a row of
+    hooks, a strap under the instep): ~25 cm tall over the shoe, flared a little at the top where the bloused
+    trousers sit on it.  Hooks are blackened steel, the lace a cotton cord; the instep strap is built with the shoe."""
+    import people_kit as pk
     obs = []
+    lod = ctx.lod
     for side in ('Left', 'Right'):
-        ob, info = leg_tube(ctx, coll, side, 0.40, 1.06, 0.013, 0.010, f'legging_{side[0]}', pm.surface('pe_canvas'),
-                            straight=0.5, flare=0.01, front_drop=0.035)
-        pc.finish_garment(ctx, ob, None, thickness=0.002, hem=0.008, pre_subdiv=0)
+        ob, info = leg_tube(ctx, coll, side, 0.40, 1.06, 0.013, 0.010, f'legging_{side[0]}', pm.surface('pe_canvas_khaki'),
+                            straight=0.5, flare=0.01, front_drop=0.035, top_flare=0.008)
+        fr_ = random.Random(rng.random())
+        ax_ = info[1]
+
+        def lfolds(P, N, me, fr_=fr_, ax_=ax_):
+            # stiff canvas buckles in a few soft vertical / diagonal creases and bags at the ankle
+            return pc.hang_folds(P, fr_, ax_, (0.05, 0.09), 3, 0.5) * 0.0016 + \
+                pc.ring_folds(P, fr_, ax_, (0.03, 0.05), 3, 0.6) * 0.0008
+        pc.finish_garment(ctx, ob, lfolds, thickness=0.002, hem=0.008, pre_subdiv=0)
         obs.append(ob)
+        if lod == 'crowd':
+            continue
+        h, ax, L, fr, th, Rr, sv = info
+        _, a, b = fr
+        out = 1.0 if side == 'Left' else -1.0
+        th_out = math.atan2(-out, 0.0)              # angle of the lateral side (+X left leg, -X right leg)
+
+        def surf(sv_m, ang, lift):
+            k = np.interp(sv_m, sv, np.arange(len(sv)))
+            i0 = int(min(len(sv) - 2, max(0, math.floor(k)))); f = k - i0
+            dang = (th - ang + np.pi) % (2 * np.pi) - np.pi
+            j = int(np.argmin(np.abs(dang)))
+            r = Rr[i0, j] * (1 - f) + Rr[i0 + 1, j] * f
+            d = a * math.cos(ang) + b * math.sin(ang)
+            return h + ax * sv_m + d * (r + 0.002 + lift), d
+        kit = pk.Kit(ctx, f'legging_kit_{side[0]}')
+        nh = 9
+        ss = np.linspace(0.47 * L, 0.99 * L, nh)
+        lace = []
+        for i, sm in enumerate(ss):
+            pA, dA = surf(sm, th_out - 0.16, 0.0)      # hook edge
+            pB, dB = surf(sm, th_out + 0.16, 0.0)      # eyelet edge
+            # hook: a little bent wire standing 4 mm off the canvas, opening downward
+            path = np.array([pA - ax * 0.004, pA + dA * 0.004 - ax * 0.002, pA + dA * 0.004 + ax * 0.003])
+            P, F = pk.tube_along(path, 0.0011, 5)
+            kit.add(P, F, 'pe_blued', anchor=pA)
+            P, F = pk.cyl(0.0022, 0.0012, 8, axis='Z')
+            P = pk.xform(P, pk.frame_matrix(pB, x=ax, z=dB)) if True else P
+            kit.add(P, F, 'pe_blued', anchor=pB)          # eyelet
+            lace.append(pA + dA * 0.0045 + ax * 0.002)
+            lace.append(pB + dB * 0.002)
+        P, F = pk.tube_along(np.array(lace), 0.0014, 5)
+        kit.add(P, F, 'pe_cord', anchor=lace[len(lace) // 2])
+        ko = kit.build(coll)
+        if ko is not None:
+            ko['pe_part'] = 'legging_kit'
+            obs.append(ko)
     lu = ctx.leg_u()
     cov = (lu > 1.46) & (ctx.legw > 0.5)
     cov[ctx.nbody:] = False
     return obs, cov
+
+
+def _q(F):
+    """Faces (any sizes) -> (n, 4) int array of quads / padded triangles (ngons fanned)."""
+    out = []
+    for f in F:
+        f = list(f)
+        if len(f) == 4:
+            out.append(f)
+        elif len(f) == 3:
+            out.append(f + [f[-1]])
+        else:
+            for k in range(1, len(f) - 1):
+                out.append([f[0], f[k], f[k + 1], f[k + 1]])
+    return np.array(out, dtype=np.int64)
+
+
+def _sole(outline_l, outline_r, z0, thk):
+    """Closed sole slab from the left / right outline (heel -> toe), bottom heights z0 (per outline point)."""
+    loop = np.vstack([outline_l, outline_r[::-1]])
+    zz = np.concatenate([z0, z0[::-1]])
+    n = len(loop)
+    bot = np.column_stack([loop[:, 0], loop[:, 1], zz])
+    top = bot + [0, 0, thk]
+    P = np.vstack([bot, top])
+    F = [[j, (j + 1) % n, n + (j + 1) % n, n + j] for j in range(n)]
+    cb = len(P); P = np.vstack([P, bot.mean(0)]); ct = len(P); P = np.vstack([P, top.mean(0)])
+    for j in range(n):
+        j2 = (j + 1) % n
+        F.append([j2, j, cb, cb])
+        F.append([n + j, n + j2, ct, ct])
+    return P, np.array(F)
 
 
 def shoes(ctx, coll, rng, style='us_service', shaft_s=None):
@@ -221,8 +301,10 @@ def shoes(ctx, coll, rng, style='us_service', shaft_s=None):
     lod = ctx.lod
     nseg = {'hero': 24, 'mid': 16, 'crowd': 8}[lod]
     nr = {'hero': 18, 'mid': 11, 'crowd': 6}[lod]
-    mat = pm.surface('pe_russet' if style == 'us_service' else 'pe_leather_black')
-    sole = pm.surface('pe_leather_black' if style == 'us_service' else 'pe_leather_black')
+    # US: russet service shoe, ROUGH-OUT (flesh side out, forces.json usKit), composition sole with a welt;
+    # German: blackened, greased leather, hobnailed sole
+    mat = pm.surface('pe_roughout' if style == 'us_service' else 'pe_leather_black')
+    sole = pm.surface('pe_sole')
     for side in ('Left', 'Right'):
         m = ((ctx.V[:, 0] >= 0) if side == 'Left' else (ctx.V[:, 0] < 0))
         fm = m & (ctx.foot['L' if side == 'Left' else 'R'] > 0.3) | (m & (ctx.z < ctx.ankle_z + 0.03) & (ctx.legw > 0.5))
@@ -252,15 +334,21 @@ def shoes(ctx, coll, rng, style='us_service', shaft_s=None):
                 arr[1:-1] = (arr[:-2] + 2 * arr[1:-1] + arr[2:]) / 4
         ankle_top = ctx.ankle_z + (0.045 if style == 'us_service' else 0.05)
         top = np.maximum(top + 0.008, np.where(ts < 0.42, ankle_top - (ts / 0.42) ** 3 * 0.04, 0))
-        top = np.where(ts > 0.8, SOLE + 0.035 + (top - SOLE - 0.035) * _ss(1.03, 0.75, ts), top)
-        hw = hw + 0.007
+        toe_h = SOLE + (0.047 if style == 'us_service' else 0.042)        # a roomy, rounded GI toe box
+        top = np.where(ts > 0.8, toe_h + (top - toe_h) * _ss(1.03, 0.75, ts), top)
+        top = np.maximum(top, np.where(ts > 0.8, toe_h * (0.55 + 0.45 * np.sqrt(np.clip((1.04 - ts) / 0.24, 0, 1))), 0))
+        hw = hw + 0.008
         hw = hw * np.where(ts < 0.05, 0.75 + 5 * np.clip(ts + 0.02, 0, 0.05), 1.0)
-        hw = np.where(ts > 0.92, hw * np.sqrt(np.clip((1.03 - ts) / 0.11, 0.05, 1)), hw)
+        # rounded toe in plan (super-ellipse cap), not a point
+        q = np.clip((ts - 0.88) / 0.15, 0, 1)
+        hw = hw * (1 - q ** 2.6) ** (1 / 2.6) + 0.004 * (q > 0.99)
         th = np.linspace(-np.pi, np.pi, nseg, endpoint=False)
+        # toe spring: the forefoot sole curves up ~1.2 cm at the tip (a worn, broken-in shoe)
+        spring = 0.012 * _ss(0.72, 1.03, ts) ** 1.6
         P = []
         for i, tv in enumerate(ts):
             c = heel + ax * (tv * Lf) + lat * cx[i]
-            zc0 = 0.0
+            zc0 = SOLE * 0.8 + spring[i]
             h = top[i] - zc0
             for a in th:
                 ca, sa = math.cos(a), math.sin(a)
@@ -278,10 +366,80 @@ def shoes(ctx, coll, rng, style='us_service', shaft_s=None):
         F = np.array(F)
         P, F = pc.cap_rings(P, F, n, 0)
         P, F = pc.cap_rings(P, F, n, 1)
+        nU = len(P)
+        # welt + sole slab: outline 4 mm outside the upper, toe spring, heel block
+        outL, outR = [], []
+        for i, tv in enumerate(ts):
+            c = heel + ax * (tv * Lf) + lat * cx[i]
+            w = hw[i] + 0.0045
+            outL.append((c + lat * w)[:2]); outR.append((c - lat * w)[:2])
+        outL, outR = np.array(outL), np.array(outR)
+        Ps, Fs = _sole(outL, outR, spring, SOLE)
+        F = np.vstack([F, Fs + nU])
+        P = np.vstack([P, Ps])
+        mat_i = np.zeros(len(F), dtype=int)
+        mat_i[-len(Fs):] = 1
+        parts_extra = []
+        if style in ('us_service', 'de_ankle') and lod != 'crowd':
+            # laces: five crossings over the instep, cord tied at the top
+            import people_kit as pk
+            Pl, Fl = [], []
+            idx = [int(np.argmin(np.abs(ts - t))) for t in np.linspace(0.30, 0.56, 5)]
+            ey = []
+            for i in idx:
+                c = heel + ax * (ts[i] * Lf) + lat * cx[i]
+                ztop = top[i] + 0.0015
+                ey.append((c + lat * hw[i] * 0.34 + [0, 0, ztop - c[2] - 0.003], c - lat * hw[i] * 0.34 + [0, 0, ztop - c[2] - 0.003]))
+            for j in range(len(ey) - 1):
+                for a_, b_ in ((ey[j][0], ey[j + 1][1]), (ey[j][1], ey[j + 1][0])):
+                    mid = (a_ + b_) / 2 + [0, 0, 0.0025]
+                    Pp, Ff = pk.tube_along(np.array([a_, mid, b_]), 0.0016, 5)
+                    Fl.append(_q(Ff) + sum(len(x) for x in Pl) + len(P)); Pl.append(Pp)
+            # bow
+            c0 = (ey[0][0] + ey[0][1]) / 2 + [0, 0, 0.004]
+            for sx in (1, -1):
+                loop = np.array([c0, c0 + lat * sx * 0.012 + ax * 0.006 + [0, 0, 0.003], c0 + lat * sx * 0.018 - ax * 0.004,
+                                 c0 + lat * sx * 0.004 - ax * 0.002, c0])
+                Pp, Ff = pk.tube_along(loop, 0.0015, 5)
+                Fl.append(_q(Ff) + sum(len(x) for x in Pl) + len(P)); Pl.append(Pp)
+                tail = np.array([c0, c0 + lat * sx * 0.006 + ax * 0.012 - [0, 0, 0.004], c0 + lat * sx * 0.01 + ax * 0.024 - [0, 0, 0.012]])
+                Pp, Ff = pk.tube_along(tail, 0.0014, 4)
+                Fl.append(_q(Ff) + sum(len(x) for x in Pl) + len(P)); Pl.append(Pp)
+            P = np.vstack([P] + Pl)
+            F = np.vstack([F] + Fl)
+            mat_i = np.concatenate([mat_i, np.full(sum(len(f) for f in Fl), 2)])
+        if style == 'us_service' and lod != 'crowd':
+            # M1938 legging instep strap: a webbing band passing under the arch
+            i = int(np.argmin(np.abs(ts - 0.36)))
+            c = heel + ax * (ts[i] * Lf) + lat * cx[i]
+            ring = []
+            for a in np.linspace(-1.9, 1.9, 15):
+                x = math.sin(a) * (hw[i] + 0.006)
+                zz = (0.5 - 0.5 * math.cos(a)) * 0.0 + (1 - abs(math.sin(a))) * 0.0
+                ring.append(c + lat * x + np.array([0, 0, -c[2] + (top[i] * 0.55 if abs(a) > 1.2 else -0.001) * (abs(a) / 1.9) ** 2 - 0.001]))
+            ring = np.array(ring)
+            import people_kit as pk
+            Pp, Ff = pk.tube_along(ring, 0.0022, 6)
+            Ff = _q(Ff)
+            F = np.vstack([F, Ff + len(P)]); P = np.vstack([P, Pp])
+            mat_i = np.concatenate([mat_i, np.full(len(Ff), 3)])
         W = ctx.weights_at(P, 4, mask=fm)
-        mat_i = (P[F].mean(1)[:, 2] < SOLE * 0.95).astype(int)
-        ob = pc.make_mesh(f'shoe_{side[0]}', P, F, coll, W=W, mat_idx=mat_i)
-        ob.data.materials.append(mat); ob.data.materials.append(sole)
+        # the upper gets subdivision; sole / laces / strap stay crisp in their own object
+        fu = mat_i == 0
+        used_u = np.unique(F[fu].ravel()); used_s = np.unique(F[~fu].ravel())
+        mu = -np.ones(len(P), dtype=np.int64); mu[used_u] = np.arange(len(used_u))
+        ms = -np.ones(len(P), dtype=np.int64); ms[used_s] = np.arange(len(used_s))
+        so = pc.make_mesh(f'sole_{side[0]}', P[used_s], ms[F[~fu]], coll, W=W[used_s], mat_idx=mat_i[~fu] - 1)
+        for mm_ in (sole, pm.surface('pe_cord'), pm.surface('pe_web')):
+            so.data.materials.append(mm_)
+        try:
+            so.data.set_sharp_from_angle(angle=math.radians(40))
+        except Exception:
+            pass
+        so['pe_part'] = 'shoe'
+        obs.append(so)
+        ob = pc.make_mesh(f'shoe_{side[0]}', P[used_u], mu[F[fu]], coll, W=W[used_u])
+        ob.data.materials.append(mat)
         sd = ob.modifiers.new('Subdivision', 'SUBSURF'); sd.levels = 1 if lod != 'crowd' else 0
         sd.render_levels = 2 if lod == 'hero' else 1
         ob['pe_part'] = 'shoe'
@@ -424,7 +582,28 @@ def jacket_details(ctx, coll, rng, jk, info, style='us_m41', name='jacket_det'):
                 i = int(np.argmin([np.linalg.norm(q - (c + np.array([0.035 * sx, -0.06, 0]))) for q in rings[2]]))
                 p = rings[2][i]
                 Pt, Ft = pk.softbox((0.03, 0.002, 0.045), 0.001, 1)
-                kit.add(pgr.place(Pt, Ft, p, N[L][i]), Ft, 'pe_feldgrau_dark', anchor=p)
+                kit.add(pgr.place(Pt, Ft, p, N[L][i]), Ft, 'pe_litzen_back', anchor=p)
+                # Litzen: two grey-white woven bars with a dark centre stripe (forces.json germanKit Tunic)
+                for bx in (-0.007, 0.007):
+                    Pl, Fl = pk.softbox((0.0048, 0.0016, 0.038), 0.0006, 1)
+                    kit.add(pgr.place(Pl + [bx, -0.0018, 0.0], Fl, p, N[L][i]), Fl, 'pe_litzen', anchor=p)
+        if not us:
+            # breast eagle (Brustadler), machine-woven grey on a field-grey backing, above the right breast pocket
+            loc, nrm, idx_, d_ = bvh.ray_cast(Vector((-0.085, -0.6, zh + 0.33)), Vector((0, 1, 0)), 1.0)
+            if loc is not None:
+                pe_ = np.array(loc); ne_ = np.array(nrm)
+                # (abstracted at this size: spread wings swept up, body, small wreath below)
+                for sx in (-1, 1):
+                    for k_, (ln, ang, dz) in enumerate(((0.040, 12, 0.004), (0.032, 4, -0.002))):
+                        Pw_, Fw_ = pk.softbox((ln, 0.0016, 0.0055 - k_ * 0.001), 0.0007, 1)
+                        cs, sn = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+                        Pw_ = Pw_ @ np.array([[cs, 0, sn * sx], [0, 1, 0], [-sn * sx, 0, cs]]).T
+                        kit.add(pgr.place(Pw_ + [sx * (ln / 2 + 0.004), -0.0012, dz], Fw_, pe_, ne_), Fw_, 'pe_litzen', anchor=pe_)
+                Pb_, Fb_ = pk.softbox((0.007, 0.0018, 0.016), 0.0008, 1)
+                kit.add(pgr.place(Pb_ + [0, -0.0012, 0.0], Fb_, pe_, ne_), Fb_, 'pe_litzen', anchor=pe_)
+                Pr_, Fr_ = pk.torus(0.0065, 0.0012, 12, 4)
+                Pr_ = Pr_[:, [0, 2, 1]]
+                kit.add(pgr.place(Pr_ + [0, -0.0012, -0.016], Fr_, pe_, ne_), Fr_, 'pe_litzen', anchor=pe_)
     # ---- front closure line + buttons
     zt = float(P[:, 2][np.abs(P[:, 0]) < 0.02].max()) - (0.10 if us else 0.06)
     pts = [np.array([0.0 if us else 0.0, -0.5, z]) for z in np.linspace(zt, zh + 0.01, 12)]
@@ -481,15 +660,16 @@ def jacket_details(ctx, coll, rng, jk, info, style='us_m41', name='jacket_det'):
         b = np.array([sh[side][0] - 0.01 * sx, float(sh[side][1]), float(sh[side][2]) + 0.09])
         path, nr = pc.project_path(bvh, [a, b], 0.004, 10)
         Ps, Fs = pc.ribbon(path, nr, 0.045 if us else 0.042, 0.004)
-        kit.add(Ps, Fs, cloth)
+        kit.add(Ps, Fs, cloth if us else 'pe_feldgrau_dark')
         Pb, Fb = pk.cyl(0.0075, 0.004, 12, axis='Y')
         kit.add(pgr.place(Pb, Fb, path[1] + nr[1] * 0.006, nr[1]), Fb, btn_mat, anchor=path[1])
         if not us and lod == 'hero':
             # white infantry piping (Waffenfarbe) along the strap edge
+            # ~2 mm cord sewn round the edge of the field-grey strap: two thin lines, barely proud of the cloth
             for e in (-1, 1):
                 side_v = np.cross(_unit(path[-1] - path[0]), nr[3])
-                Pp, Fp = pc.ribbon(path + side_v * e * 0.021 + nr * 0.001, nr, 0.004, 0.005)
-                kit.add(Pp, Fp, 'pe_white')
+                Pp, Fp = pc.ribbon(path[1:] + side_v * e * 0.0205 + nr[1:] * 0.0004, nr[1:], 0.0022, 0.0042)
+                kit.add(Pp, Fp, 'pe_piping')
     ob = kit.build(coll, subsurf=1)
     ob['pe_part'] = 'jacket_details'
     return ob

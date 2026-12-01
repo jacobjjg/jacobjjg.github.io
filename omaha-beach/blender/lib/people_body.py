@@ -123,6 +123,13 @@ def body_params(seed, age=(18, 32), height=(1.74, 0.065), ethnic=None):
             if r.random() < 0.65:
                 det[(grp, nm)] = max(-1.0, min(1.0, r.gauss(0, s)))
     p['detail'] = det
+    # asymmetry: real faces are not mirror images - each sided target gets its own amplitude per side, and a few
+    # categories are pushed on one side only (our choice of +-30 % and 0.1-0.3; MakeHuman applies them symmetric)
+    p['asym'] = {k: (1.0 + r.gauss(0, 0.3), 1.0 + r.gauss(0, 0.3)) for k in det}
+    sided = [(g, c['name']) for g in ('nose', 'mouth', 'eyes', 'eyebrows', 'cheek', 'chin', 'ears')
+             for c in cat.get(g, {}).get('categories', []) if c.get('has_left_and_right')]
+    r.shuffle(sided)
+    p['oneside'] = [(g, n, r.choice(('left', 'right')), r.uniform(-0.3, 0.3)) for g, n in sided[:6]]
     return p
 
 
@@ -188,12 +195,21 @@ def morph(p):
         op = c.get('opposites') or {}
         if c.get('has_left_and_right'):
             keys = ['positive-left', 'positive-right'] if val > 0 else ['negative-left', 'negative-right']
+            am = p.get('asym', {}).get((grp, nm), (1.0, 1.0))
         else:
             keys = ['positive-unsided'] if val > 0 else ['negative-unsided']
-        names = [op.get(k) for k in keys if op.get(k)]
+            am = (1.0, 1.0)
+        names = [(op.get(k), am[i] if i < len(am) else 1.0) for i, k in enumerate(keys) if op.get(k)]
         if not names and c.get('targets'):
-            names = [c['targets'][0]] if val > 0 else []
-        for n in names:
+            names = [(c['targets'][0], 1.0)] if val > 0 else []
+        for n, a in names:
+            add(f'{grp}/{n}.target.gz', abs(val) * max(0.0, a))
+    for grp, nm, side, val in p.get('oneside', []):
+        c = next((c for c in cat[grp]['categories'] if c['name'] == nm), None)
+        if c is None:
+            continue
+        n = (c.get('opposites') or {}).get(('positive-' if val > 0 else 'negative-') + side)
+        if n:
             add(f'{grp}/{n}.target.gz', abs(val))
     # MakeHuman (x, y up, z front) decimetres -> Blender (x, -z, y) metres
     out = np.empty_like(v)
@@ -206,6 +222,32 @@ def morph(p):
     s = p['height'] / out[body, 2].max()      # stature measured to the crown of the bare head
     out *= s
     return out
+
+
+def thin_fingers(verts, f=0.88):
+    """MakeHuman hands read as 'sausage fingers' on lean young men: pull finger vertices toward their bone axis
+    (radially, by f) - our correction, applied after morphing."""
+    W, names = weight_matrix()
+    J = joints(verts)
+    fi = [j for j, n in enumerate(names) if 'Hand' in n and n[-1] in '123']
+    if not fi:
+        return verts
+    wf = W[:, fi]
+    tot = wf.sum(1)
+    sel = np.nonzero(tot > 0.35)[0]
+    v = verts.copy()
+    for i in sel:
+        j = fi[int(np.argmax(wf[i]))]
+        h, t = (np.array(J[names[j]][0]), np.array(J[names[j]][1]))
+        d = t - h
+        L2 = float(d @ d)
+        if L2 < 1e-10:
+            continue
+        u = min(1.2, max(-0.2, float((v[i] - h) @ d) / L2))
+        c = h + d * u
+        k = 1.0 - (1.0 - f) * min(1.0, (tot[i] - 0.35) / 0.4)
+        v[i] = c + (v[i] - c) * k
+    return v
 
 
 # ------------------------------------------------------------------ mesh

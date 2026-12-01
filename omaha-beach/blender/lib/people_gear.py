@@ -207,23 +207,40 @@ def helmet_us(ctx, coll, rng, marking=None, net=True, strap='hang', name='helmet
         if strap == 'hang' and sx == 1:
             Pq, Fq = pk.softbox((0.004, 0.024, 0.03), 0.002)
             kit.add(Pq + path[-1] + [0.002, 0, -0.01], Fq, 'pe_parker', bone='Head')
+    band = rng.random() < (0.35 if net else 0.12)
+    if band and lod != 'crowd':
+        # a band cut from an inner tube round the crown, for tucking in foliage / scrim
+        ab = 0.42 + rng.uniform(-0.05, 0.05)
+        Rb = {**R, 'a': R['a'] + 0.009, 'b': R['b'] + 0.009, 'H': R['H'] + 0.008}
+        path = np.array([_m1_shell_pt(ph, ab, Rb) for ph in np.append(phis, phis[:1])])
+        cen = np.array([0.0, 0.0, path[:, 2].mean()])
+        nr = path - cen; nr[:, 2] = 0; nr /= np.linalg.norm(nr, axis=1, keepdims=True)
+        Pbd, Fbd = pc.ribbon(path, nr, 0.013, 0.0025)
+        kit.add(pk.xform(Pbd, M), Fbd, 'pe_rubber_black', bone='Head')
     shell_obj = kit.build(coll, subsurf=1)
     shell_obj['pe_part'] = 'helmet'
     out = [shell_obj]
     # net: an offset shell with a diamond-mesh cutout shader, hanging a little below the rim
     if net and lod != 'crowd':
         nets = []
-        als2 = np.linspace(-0.12, math.pi / 2 * 0.985, na + 2)
-        R2 = {**R, 'a': R['a'] + 0.006, 'b': R['b'] + 0.006, 'H': R['H'] + 0.005}
+        # the net is pulled over the shell and its edge TUCKED UNDER the rim into the liner (not hanging over the
+        # eyes); it touches the shell in places and stands off up to ~8 mm where it bunches
+        als2 = np.concatenate([[-0.06, -0.03], np.linspace(0.0, math.pi / 2 * 0.985, na)])
+        R2 = {**R, 'a': R['a'] + 0.0035, 'b': R['b'] + 0.0035, 'H': R['H'] + 0.003}
+        ph0 = rng.uniform(0, 6.28); ph1 = rng.uniform(0, 6.28)
         rings2 = []
         for a in als2:
             ring = []
             for ph in phis:
                 if a >= 0:
-                    p = _m1_shell_pt(ph, a, R2)
+                    bunch = 0.5 + 0.5 * math.sin(3 * ph + ph0 + 4 * a) * math.sin(5 * ph - ph1 + 7 * a)
+                    q0 = _m1_shell_pt(ph, a, R)
+                    q1 = _m1_shell_pt(ph, a, R2)
+                    p = q0 + (q1 - q0) * (0.45 + 2.0 * max(0.0, bunch) ** 2)
                 else:
-                    p = _m1_shell_pt(ph, 0.0, R2) + np.array([0, 0, a * 0.12]) + \
-                        np.array([math.sin(ph), -math.cos(ph), 0]) * (-a * 0.02)
+                    p0 = _m1_shell_pt(ph, 0.0, R2)
+                    inward = np.array([-p0[0], -p0[1], 0.0]); inward /= max(1e-9, np.linalg.norm(inward))
+                    p = p0 + inward * (-a * 0.22) + np.array([0, 0, a * 0.05])
                 ring.append(p)
             rings2.append(np.array(ring))
         Pn, Fn = pk.loft_rings(rings2, True)
@@ -240,6 +257,8 @@ def helmet_us(ctx, coll, rng, marking=None, net=True, strap='hang', name='helmet
         me.materials.append(net_material())
         no = bpy.data.objects.new(name + '_net', me)
         coll.objects.link(no)
+        # British large- (~4 cm) or small-mesh (~2 cm) net (forces.md section 4)
+        no['pe_net_cell'] = 0.040 if rng.random() < 0.55 else 0.020
         no.add_rest_position_attribute = True
         pc.set_weights(no, np.tile(np.eye(len(pb.weight_matrix()[1]), dtype=np.float32)[pb.weight_matrix()[1].index(P_ + 'Head')],
                                    (len(me.vertices), 1)))
@@ -373,9 +392,10 @@ def net_material():
     uv = nb.n.new('ShaderNodeUVMap'); uv.uv_map = 'UVMap'
     sep = nb.n.new('ShaderNodeSeparateXYZ'); nb.l.new(uv.outputs[0], sep.inputs[0])
     u, v = sep.outputs['X'], sep.outputs['Y']
-    cell = 0.030          # large-mesh British net, ~3 cm
-    a = nb.math('MULTIPLY', nb.math('ADD', u, v), 1 / cell * 6.2832)
-    b = nb.math('MULTIPLY', nb.math('SUBTRACT', u, v), 1 / cell * 6.2832)
+    # cell size per helmet (object property pe_net_cell, metres; large or small British mesh)
+    freq = nb.math('DIVIDE', 6.2832, nb.math('MAXIMUM', nb.attr('pe_net_cell'), 0.01))
+    a = nb.math('MULTIPLY', nb.math('ADD', u, v), freq)
+    b = nb.math('MULTIPLY', nb.math('SUBTRACT', u, v), freq)
     jit = nb.math('MULTIPLY', nb.noise(30.0, 3, vec=uv.outputs[0]), 1.2)
     ca = nb.math('ABSOLUTE', nb.math('SINE', nb.math('ADD', a, jit)))
     cb = nb.math('ABSOLUTE', nb.math('SINE', nb.math('ADD', b, jit)))
@@ -385,7 +405,7 @@ def net_material():
     scrim = nb.smooth(nb.noise(9.0, 4, 0.6, vec=uv.outputs[0]), 0.66, 0.70)
     alpha = nb.math('MAXIMUM', cord, scrim)
     # ragged lower edge (v < 0 = below the rim)
-    edge = nb.smooth(nb.math('ADD', v, nb.math('MULTIPLY', nb.noise(40.0, 2, vec=uv.outputs[0]), 0.02)), -0.012, -0.004)
+    edge = nb.smooth(nb.math('ADD', v, nb.math('MULTIPLY', nb.noise(40.0, 2, vec=uv.outputs[0]), 0.004)), -0.010, -0.007)
     alpha = nb.math('MULTIPLY', alpha, edge)
     col = nb.mix(scrim, (0.095, 0.085, 0.05), (0.16, 0.13, 0.08))
     vec = pm._seeded(nb)
@@ -736,6 +756,28 @@ def arm_band(ctx, coll, side, s0, s1, ease, mat, name):
     ob.data.materials.append(mat)
     so = ob.modifiers.new('Solidify', 'SOLIDIFY'); so.thickness = 0.0015; so.offset = -1
     return ob
+
+
+def gas_brassard_mat():
+    """M1 gas-detector brassard: tan treated paper, a large olive detector-paint panel on the outside of the arm
+    (it turns red with blister gas), slightly crumpled and stained."""
+    m, new = pm._get('pe_gas_brassard')
+    if not new:
+        return m
+    nb = pm.NB(m)
+    uv = nb.n.new('ShaderNodeUVMap'); uv.uv_map = 'UVMap'
+    sep = nb.n.new('ShaderNodeSeparateXYZ'); nb.l.new(uv.outputs[0], sep.inputs[0])
+    u = nb.math('ABSOLUTE', nb.math('SUBTRACT', sep.outputs['X'], 0.25))
+    v = nb.math('ABSOLUTE', nb.math('SUBTRACT', sep.outputs['Y'], 0.5))
+    panel = nb.math('MULTIPLY', nb.smooth(u, 0.17, 0.15), nb.smooth(v, 0.40, 0.36))
+    vec = pm._seeded(nb)
+    paper = nb.mix(nb.noise(25.0, 4, vec=vec), (0.30, 0.26, 0.17), (0.36, 0.31, 0.21))
+    col = nb.mix(panel, paper, (0.12, 0.13, 0.075))
+    col, rough, wet = pm._grime_layers(nb, col, 0.85, vec, 'cloth')
+    nb.set('Base Color', col); nb.set('Roughness', rough)
+    crumple = nb.noise(70.0, 5, 0.65, vec=vec)
+    nb.set('Normal', nb.bump(crumple, 0.35, 0.002))
+    return m
 
 
 def brassard_mat():

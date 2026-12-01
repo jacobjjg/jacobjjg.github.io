@@ -1,6 +1,7 @@
 """people_preview.py - look-development renders for blender/lib/people.py.
 
-  OMAHA_CACHE=... python people_preview.py -- --out DIR [--kinds a,b,c] [--lod hero] [--pose apose|crouch]
+  OMAHA_CACHE=... python people_preview.py -- --out DIR [--kinds a,b,c] [--lod hero] [--pose stand|crouch|kneel_aim|
+         prone|crawl|wade|wounded|dead|drag|crouch_run|apose]
          [--light studio|overcast] [--view front|back34|both] [--res 640x360] [--samples 24] [--seed 1]
          [--shot lineup|head|chest|single] [--state wet,sand]
 """
@@ -14,7 +15,7 @@ OUT = A.get('out', '/tmp/pe')
 os.makedirs(OUT, exist_ok=True)
 KINDS = A.get('kinds', 'us_116_rifleman').split(',')
 LOD = A.get('lod', 'hero')
-POSE = A.get('pose', 'apose')
+POSE = A.get('pose', 'stand')
 LIGHT = A.get('light', 'studio')
 VIEW = A.get('view', 'both')
 RES = tuple(int(v) for v in A.get('res', '640x360').split('x'))
@@ -32,9 +33,7 @@ men = []
 gap = 0.85
 for i, k in enumerate(KINDS):
     x = (i - (len(KINDS) - 1) / 2) * gap
-    s = people.make_soldier(k, SEED + i, lod=LOD, coll=C, loc=(x, 0, 0))
-    if POSE != 'apose':
-        people.pose(s, POSE)
+    s = people.make_soldier(k, SEED + i, lod=LOD, coll=C, loc=(x, 0, 0), pose=POSE)
     if STATE:
         st = dict(kv.split('=') for kv in STATE.split(','))
         people.set_state(s, **{k_: float(v) for k_, v in st.items()})
@@ -71,7 +70,7 @@ def shoot(tag, loc, tgt, lens):
     cam = ok.camera('cam_' + tag, loc, tgt, lens=lens)
     ok.render_still(os.path.join(OUT, f'{PREFIX}{tag}.png'))
     print('rendered', tag, round(time.time() - t0, 1))
-H = 0.98 if POSE == 'apose' else 0.78
+H = 0.98 if POSE in ('apose', 'stand', 'wade') else (0.3 if POSE in ('prone', 'crawl', 'dead') else 0.72)
 aspect = RES[0] / RES[1]
 vfov = 2 * math.atan(36.0 / aspect / 2 / 50.0)
 dist = max(1.15 / math.tan(vfov / 2), (W + 0.5) / 2 / math.tan(vfov / 2) / aspect)

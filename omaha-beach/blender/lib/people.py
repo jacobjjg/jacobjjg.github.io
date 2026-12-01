@@ -1,19 +1,33 @@
 """people.py - realistic soldiers for the Omaha Beach film (US assault infantry and German defenders).
 
 README
-  make_soldier(kind, seed, lod='hero'|'mid'|'crowd', coll=None, hold='sling', loc=(0,0,0), rot_z=0.0)
-      -> dict(armature=<Object>, objects=[...], body=<Object>, weapon=<dict or None>, kind=, seed=, params=)
+  make_soldier(kind, seed, lod='hero'|'mid'|'crowd', coll=None, hold=None, loc=(0,0,0), rot_z=0.0, name=None,
+               pose='stand')
+      -> dict(armature=<Object>, objects=[...], body=<Object>, weapon=<dict or None>, extras=[...], kind=, seed=,
+              params=, lod=, collection=)
+      Built POSED ('stand' by default: arms relaxed, palms in, weapon slung); pose=None leaves the A-pose rest.
   KINDS / kinds()           the catalogue (see KINDS below for what each kind wears and carries)
-  set_state(s, wet=None, wet_z=None, sand=None, mud=None, blood=None, frame=None)
+  poses()                   apose, stand, crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded, dead, drag
+  pose(s, name, frame=None, hold=None, aim=(yaw, pitch), vary=1.0, ground=True, ground_z=0.0)
+                            analytic full-body pose (people_pose): planted feet, hinge-correct knees / elbows, IK hands
+                            on the weapon, cheek weld when aiming, lying poses laid flat; seeded per-man variation;
+                            grounded on ground_z; keyframed when frame is given (blend poses over time).
+  hold(s, mode, frame=None) / set_hold   'sling' | 'port' | 'aim' | 'drop' | 'none' - keyable constraint influences
+                            (sling <-> hands), finger presets solved per grip.  Animators move 'ctl_weapon'.
+  ground(s, frame=None, z=0.0)   lowest body / cloth / kit vertex onto z.
+  retarget(s, fbx, frames=None, start=1, in_place=False, step=1)   bake a CMU clip (cmu_clips()) onto the man.
+  grip_error(s)             wrist-to-target distance / angle per hand on a weapon (regression: < 1 cm, < 2 deg).
+  set_state(s, wet=None, wet_z=None, sand=None, mud=None, blood=None, dirt=None, frame=None)
                             material state on every mesh of a soldier (keyframed when frame is given):
                             wet 0..1 overall soak; wet_z = world z of the waterline (below it everything is soaked);
-                            sand / mud / blood 0..1 (blood is restrained: one or two dark stains, no gore).
-  pose(s, name)             'apose' (rest), 'stand' (arms down), 'crouch' (bent knees, leaning, weapon at port arms)
-  hold(s, mode)             'sling' (weapon on the back/shoulder), 'port' (both hands on the weapon via IK),
-                            'none'.  Adds control bones 'ctl_weapon', 'ctl_hand.L', 'ctl_hand.R' (IK targets).
+                            sand / mud / blood 0..1 (blood is restrained: one or two dark stains, no gore);
+                            dirt 0..1 grime on face / hands regardless of the waterline.
+  clear_cache()             forget crowd source meshes (also runs automatically on file load).
   BONES (contract for animators): the mixamo names in people_body.BONES (+ 15 finger bones per hand); rest pose =
-      MakeHuman A-pose, character faces -Y, feet on z = 0 (soles included), 1 unit = 1 m.  CMU clips in
-      $OMAHA_CACHE/cmu-mocap/Animation/*.fbx map by name: 'Neo_<X>' -> 'mixamorig:<X>'.
+      MakeHuman A-pose, character faces -Y, feet on z = 0 (soles included), 1 unit = 1 m.  Control bones (not
+      deforming): ctl_weapon, ctl_sling, ctl_carry, ctl_grip.R/L, ctl_hand.R/L, ctl_extra, ctl_xh, ctl_xs, ctl_xgrip.L
+      (see people_pose README).  CMU clips in $OMAHA_CACHE/cmu-mocap/Animation/*.fbx map by name 'Neo_<X>' ->
+      'mixamorig:<X>' (22 bones, no fingers) - use retarget().
 
   Levels of detail
     hero   full detail: body subdivided at render, garments pre-subdivided with geometric folds, hem bands, 3-4 mm
@@ -22,14 +36,18 @@ README
     mid    same garments without the extra subdivision and render subdivision, lighter kit; helmet nets kept
            (~45-60k triangles).
     crowd  everything joined into ONE low-poly mesh (< 8k triangles) with the same armature; the meshes are cached
-           per (kind, variant) and shared between instances (CROWD_VARIANTS per kind); per-man variation (skin, cloth
-           shade, dirt, wetness) comes from object properties read by the shared materials.
+           per (kind, seed % CROWD_VARIANTS) and shared between instances.  The variant is built from the CANONICAL
+           seed seed % CROWD_VARIANTS, so crowd man 'seed' looks like the hero/mid man built with that seed.  The
+           weapon / extra keep their control bone as a vertex group, so poses and holds work on crowds too; the cache
+           stores datablock NAMES (validated on use; a reset or new file is a cache miss).  Per-man variation (skin,
+           cloth shade, dirt, wetness) comes from object properties read by the shared materials.
 
   Sourced vs ours: bodies, shape targets, skeleton placement and skin weights are MakeHuman/MPFB2 CC0 data from
   $OMAHA_CACHE/mpfb2 (see people_body).  Everything else (garments, kit, helmets, weapons, materials) is generated here
   from research/forces.json descriptions (cited in the modules: people_garments, people_gear, people_weapons,
   people_mat).  Module map: people_body (MakeHuman), people_cloth (garment engine), people_garments (uniform recipes),
-  people_kit (primitives), people_gear (helmets, web gear), people_weapons, people_mat (materials).
+  people_kit (primitives), people_gear (helmets, web gear), people_weapons, people_mat (materials), people_pose
+  (controls, holds, poses, grounding, retargeting), people_face (lashes, brows, eye occlusion, tear line).
 """
 import bpy, math, random, zlib
 import numpy as np
@@ -42,6 +60,8 @@ import people_gear as pgr
 import people_kit as pk
 import people_mat as pm
 import people_weapons as pw
+import people_pose as pp
+import people_face as pf
 
 P_ = pb.P
 CROWD_VARIANTS = 6
@@ -66,7 +86,8 @@ KINDS = {
     'us_ranger': dict(side='us', unit='2nd / 5th Ranger Battalion', jacket=('us_m41', 'us_hbt', 0.3), vest=1.0,
                       net=0.4, marking=['ranger2', 'ranger5'], nco=0.25,
                       gear=dict(belt='cartridge', etool='m1943', gasmask=1.0, lifebelt=1.0),
-                      weapon=('thompson', 'm1_garand', 0.5)),
+                      # forces.json: most Rangers carried M1 rifles; Thompsons for NCOs and some others; BARs
+                      weapon=[('m1_garand', 0.7), ('thompson', 0.2), ('bar', 0.1)]),
     'us_engineer': dict(side='us', unit='Special Engineer Task Force gap-assault team (146th / 299th ECB)',
                         jacket='us_m41', vest=0.0, net=0.7, marking=[], nco=0.2,
                         gear=dict(belt='pistol', suspenders=1.0, etool='m1943', gasmask=1.0, lifebelt=1.0, demo=3),
@@ -120,9 +141,17 @@ def cmu_bone_map(armature_obj=None):
 
 
 def _pick(v, r):
-    """('a', 'b', p) -> 'b' with probability p, else 'a'; plain values pass through."""
+    """('a', 'b', p) -> 'b' with probability p, else 'a'; [('a', pa), ('b', pb), ...] -> weighted choice;
+    plain values pass through."""
     if isinstance(v, tuple) and len(v) == 3 and isinstance(v[2], float):
         return v[1] if r.random() < v[2] else v[0]
+    if isinstance(v, list) and v and isinstance(v[0], tuple):
+        x = r.random() * sum(p for _, p in v)
+        for k, p in v:
+            x -= p
+            if x <= 0:
+                return k
+        return v[-1][0]
     return v
 
 
@@ -135,14 +164,20 @@ def _prob(v, r):
 
 
 # ---------------------------------------------------------------------------------------------------- build
-def make_soldier(kind, seed, lod='hero', coll=None, hold='sling', loc=(0, 0, 0), rot_z=0.0, name=None):
-    """Build one soldier. See module README."""
+def make_soldier(kind, seed, lod='hero', coll=None, hold=None, loc=(0, 0, 0), rot_z=0.0, name=None, pose='stand'):
+    """Build one soldier and pose it ('stand' by default; pose=None leaves the A-pose rest).  hold=None uses the
+    pose's own carry mode.  See module README."""
     assert kind in KINDS, f'unknown kind {kind}; one of {kinds()}'
     if lod == 'crowd':
-        return _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold)
-    s = _build(kind, seed, lod, coll, name, hold)
+        return _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold, pose)
+    s = _build(kind, seed, lod, coll, name, 'sling')
     s['armature'].location = loc
     s['armature'].rotation_euler.z = rot_z
+    if pose:
+        bpy.context.view_layer.update()
+        pp.pose(s, pose, hold=hold)
+    elif hold:
+        pp.set_hold(s, hold)
     return s
 
 
@@ -155,6 +190,7 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
     coll.children.link(sub)
     params = pb.body_params(seed * 31 + zlib.crc32(kind.encode()) % 997, age=K.get('age', (18, 32)))
     V = pb.morph(params)
+    V = pb.thin_fingers(V)
     V[:, 2] += pg.SOLE
     ctx = pc.Ctx(V, lod, r)
     objs = []
@@ -227,6 +263,10 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
             objs.append(pgr.vest_pockets(ctx, sub, r, surf, info['zb'], name=f'{name}_vestkit'))
         if K.get('brassard'):
             objs.append(pgr.arm_band(ctx, sub, 'Left', 0.28, 0.48, 0.006, pgr.brassard_mat(), f'{name}_brassard'))
+        if r.random() < 0.85:
+            # M1 gas-detector brassard: khaki paper band with a darker detector-paint panel, upper arm
+            # (forces.json usKit: impregnated clothing, detector brassard on the upper arm)
+            objs.append(pgr.arm_band(ctx, sub, 'Right', 0.24, 0.44, 0.007, pgr.gas_brassard_mat(), f'{name}_gasband'))
     else:
         g = dict(K['gear']); g['zb'] = info['zb']
         kit = pgr.de_gear(ctx, sub, r, surf, g, officer=(kind == 'de_officer'), name=f'{name}_kit')
@@ -235,6 +275,8 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
     for o in objs:
         if o.parent is None:
             _bind(o, arm)
+        if lod != 'crowd' and o.get('pe_part') in ('jacket', 'trousers', 'vest'):
+            _wrinkle_setup(o, arm, ctx.J)
     s = dict(armature=arm, objects=objs, body=body, kind=kind, seed=seed, params=params, lod=lod, ctx=ctx,
              collection=sub, info=info, weapon=None, extras=[])
     # weapon
@@ -246,17 +288,27 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
         objs.append(w['obj'])
     ex = K.get('extra')
     if ex == 'bangalore':
-        b = pw.build('bangalore', f'{name}_bangalore', sub, lod, sections=2)
+        b = pw.build('bangalore', f'{name}_bangalore', sub, lod, sections=1)     # one 5 ft section on the shoulder
         b['kind'] = 'bangalore'
         s['extras'].append(b); objs.append(b['obj'])
     elif ex == 'ammo_boxes':
         b = _ammo_box(f'{name}_ammobox', sub, lod)
         s['extras'].append(b); objs.append(b['obj'])
+    B = pb.base_mesh()
+    eyes = sorted((V[B['vg'][k]].mean(0) for k in ('helper-l-eye', 'helper-r-eye')), key=lambda c: c[0])
+    s['eye_r'], s['eye_l'] = [float(x) for x in eyes[0]], [float(x) for x in eyes[1]]
+    s['eye_z'] = float((eyes[0][2] + eyes[1][2]) / 2)
+    s['face_y'] = float((eyes[0][1] + eyes[1][1]) / 2 + 0.004)
+    if lod in ('hero', 'mid'):
+        fd = pf.face_detail(f'{name}_face', V, sub, pb.region_masks(V)['brow'], lod)
+        _bind(fd, arm)
+        objs.insert(1, fd)
     _props(s, r)
-    hold(s, hold_mode)
     arm['pe_kind'] = kind
     arm['pe_seed'] = seed
     arm['pe_lod'] = lod
+    _setup_rig(s)
+    pp.set_hold(s, hold_mode or 'sling')
     return s
 
 
@@ -295,6 +347,52 @@ def _skin_attrs(body, V, binfo, lod):
         sd = body.modifiers.new('Subdivision', 'SUBSURF'); sd.levels = 0; sd.render_levels = 1
 
 
+JOINTS = (('pe_knee_L', 'LeftUpLeg', 'LeftLeg'), ('pe_knee_R', 'RightUpLeg', 'RightLeg'),
+          ('pe_elbow_L', 'LeftArm', 'LeftForeArm'), ('pe_elbow_R', 'RightArm', 'RightForeArm'))
+
+
+def _wrinkle_setup(ob, arm, J):
+    """Pose-driven wrinkles (people_mat cloth shader): per-vertex joint masks 'pe_jnt' (R/G knees L/R, B/A elbows L/R:
+    1 at the joint, 0 beyond ~11 cm), 'pe_jnt_u' (signed distance along the limb across the joint, for the crease
+    bands) and per-object bend amounts pe_knee_L/R, pe_elbow_L/R DRIVEN by the bone angle (0 straight .. 1 ~100 deg),
+    so trousers and sleeves crease at the knee / elbow as the man bends and smooth out when he straightens."""
+    me = ob.data
+    n = len(me.vertices)
+    if n == 0:
+        return
+    co = np.empty(n * 3, dtype=np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    M = np.zeros((n, 4), dtype=np.float32)
+    U = np.zeros(n, dtype=np.float32)
+    best = np.full(n, 9.0)
+    for k, (prop, up, lo) in enumerate(JOINTS):
+        c = np.array(J[P_ + lo][0]); a = np.array(J[P_ + lo][1]) - c; a /= np.linalg.norm(a)
+        a0 = c - np.array(J[P_ + up][0]); a0 /= np.linalg.norm(a0)
+        ax = a + a0; ax /= np.linalg.norm(ax)
+        d = co - c
+        dist = np.linalg.norm(d, axis=1)
+        side = (c[0] >= 0) == (co[:, 0] >= 0)
+        m = np.clip((0.11 - dist) / 0.08, 0, 1) * side
+        M[:, k] = m
+        u = d @ ax
+        sel = (dist < best) & side
+        U[sel] = u[sel]; best[sel] = dist[sel]
+    ca = me.color_attributes.get('pe_jnt') or me.color_attributes.new('pe_jnt', 'FLOAT_COLOR', 'POINT')
+    ca.data.foreach_set('color', M.ravel())
+    at = me.attributes.get('pe_jnt_u') or me.attributes.new('pe_jnt_u', 'FLOAT', 'POINT')
+    at.data.foreach_set('value', U)
+    for prop, up, lo in JOINTS:
+        ob[prop] = 0.0
+        fc = ob.driver_add(f'["{prop}"]')
+        drv = fc.driver
+        drv.type = 'SCRIPTED'
+        v = drv.variables.new(); v.name = 'a'; v.type = 'ROTATION_DIFF'
+        v.targets[0].id = arm; v.targets[0].bone_target = P_ + up
+        v.targets[1].id = arm; v.targets[1].bone_target = P_ + lo
+        # rest pose has the elbow already bent ~45 deg in the A-pose: subtract the rest angle
+        rest = 0.75 if 'elbow' in prop else 0.30
+        drv.expression = f'min(1.0, max(0.0, (a - {rest}) / 1.6))'
+
+
 def _bind(o, arm):
     o.parent = arm
     m = o.modifiers.new('Armature', 'ARMATURE')
@@ -306,19 +404,25 @@ def _bind(o, arm):
 def _props(s, r):
     """Per-man material variation (see people_mat README)."""
     us = KINDS[s['kind']]['side'] == 'us'
+    age = (s.get('params') or {}).get('age', 24.0)
     vals = dict(pe_tone=min(1, max(0, r.gauss(0.42, 0.18))), pe_hair=min(1, max(0, r.gauss(0.5, 0.25))),
                 pe_eye=r.random(), pe_stub=r.uniform(0.25, 0.8) if us else r.uniform(0.3, 0.9),
                 pe_tint=r.random(), pe_wet=0.0, pe_wet_z=-100.0, pe_sand=0.0, pe_mud=0.0, pe_blood=0.0,
-                pe_seed=r.uniform(0, 100))
+                pe_seed=r.uniform(0, 100),
+                # assault troops after a night in the craft: salt, sweat, vomit, cordite; defenders: dust, soot
+                pe_dirt=min(1.0, max(0.0, r.gauss(0.22 if us else 0.15, 0.08))),
+                pe_age=min(1.0, max(0.0, (age - 18.0) / 18.0 + r.uniform(-0.1, 0.2))),
+                pe_eye_z=float(s.get('eye_z', 1.56)), pe_face_y=float(s.get('face_y', -0.11)))
     s['props'] = vals
     for o in s['objects']:
         for k, v in vals.items():
             o[k] = v
 
 
-def set_state(s, wet=None, wet_z=None, sand=None, mud=None, blood=None, frame=None):
-    """Set (and keyframe at `frame`) the dirt / wetness state of every mesh of a soldier."""
-    vals = dict(pe_wet=wet, pe_wet_z=wet_z, pe_sand=sand, pe_mud=mud, pe_blood=blood)
+def set_state(s, wet=None, wet_z=None, sand=None, mud=None, blood=None, dirt=None, frame=None):
+    """Set (and keyframe at `frame`) the dirt / wetness state of every mesh of a soldier.  dirt = grime on the
+    exposed skin (face, hands) independent of the waterline."""
+    vals = dict(pe_wet=wet, pe_wet_z=wet_z, pe_sand=sand, pe_mud=mud, pe_blood=blood, pe_dirt=dirt)
     for o in s['objects']:
         for k, v in vals.items():
             if v is None:
@@ -329,13 +433,43 @@ def set_state(s, wet=None, wet_z=None, sand=None, mud=None, blood=None, frame=No
 
 
 # ---------------------------------------------------------------------------------------------------- posing
-def _pbone(arm, n):
-    return arm.pose.bones[n if n.startswith(P_) or n.startswith('ctl_') else P_ + n]
+# The pose library, holds, grounding and retargeting live in people_pose (README there); thin wrappers here.
+def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, ground=True, ground_z=0.0):
+    """Pose a soldier: apose, stand, crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded, dead, drag.
+    See people_pose.pose (keyframed when frame is given; grounded on ground_z)."""
+    return pp.pose(s, name, frame=frame, hold=hold, aim=aim, vary=vary, ground=ground, ground_z=ground_z)
+
+
+def poses():
+    return ['apose'] + list(pp.POSES.keys())
+
+
+def hold(s, mode='sling', frame=None):
+    """Carry mode: 'sling' | 'port' | 'aim' | 'drop' | 'none' (keyable; see people_pose.set_hold)."""
+    return pp.set_hold(s, mode, frame)
+
+
+set_hold = hold
+
+
+def ground(s, frame=None, z=0.0):
+    """Shift the Hips so the lowest body / clothes / kit vertex sits on world z."""
+    return pp.ground(s, frame, z)
+
+
+def retarget(s, fbx, frames=None, start=1, in_place=False, step=1):
+    """Bake a CMU clip ($OMAHA_CACHE/cmu-mocap/Animation/*.fbx) onto the soldier; see people_pose.retarget."""
+    return pp.retarget(s, fbx, frames=frames, start=start, in_place=in_place, step=step)
+
+
+def cmu_clips():
+    import os, glob
+    return sorted(glob.glob(os.path.join(pb.CACHE, 'cmu-mocap', 'Animation', '*.fbx')))
 
 
 def rot_world(arm, bone, axis, deg):
     """Rotate a pose bone about an armature-space axis through its head (parents first!)."""
-    pbn = _pbone(arm, bone)
+    pbn = arm.pose.bones[bone if bone.startswith(P_) or bone.startswith('ctl_') else P_ + bone]
     bpy.context.view_layer.update()
     M = pbn.matrix.copy()
     h = M.translation.copy()
@@ -344,102 +478,12 @@ def rot_world(arm, bone, axis, deg):
     bpy.context.view_layer.update()
 
 
-def pose(s, name='apose'):
-    arm = s['armature']
-    if arm.pose is None:
-        bpy.context.view_layer.update()
-    for pbn in arm.pose.bones:
-        pbn.location = (0, 0, 0); pbn.rotation_quaternion = (1, 0, 0, 0); pbn.rotation_euler = (0, 0, 0)
-    bpy.context.view_layer.update()
-    if name == 'apose':
-        return
-    if name in ('stand', 'crouch'):
-        for side, sx in (('Left', 1), ('Right', -1)):
-            rot_world(arm, f'{side}Arm', (0, 1, 0), 32 * sx)
-            rot_world(arm, f'{side}ForeArm', (1, 0, 0), 12)
-    if name == 'crouch':
-        hips = _pbone(arm, 'Hips')
-        bl = arm.data.bones
-        thigh = (bl[P_ + 'LeftLeg'].head_local - bl[P_ + 'LeftUpLeg'].head_local).length
-        shin = (bl[P_ + 'LeftFoot'].head_local - bl[P_ + 'LeftLeg'].head_local).length
-        # left knee forward and well bent; the right leg is solved so both soles stay on the ground
-        a_th = {'Left': -58.0, 'Right': -30.0}
-        a_sh = {'Left': 92.0}
-        tL = math.radians(a_th['Left']); hL = thigh * math.cos(tL) + shin * math.cos(tL + math.radians(a_sh['Left']))
-        tR = math.radians(a_th['Right'])
-        c = max(-1.0, min(1.0, (hL - thigh * math.cos(tR)) / shin))
-        a_sh['Right'] = math.degrees(math.acos(c) - tR)
-        drop = []
-        for side, sx in (('Left', 1), ('Right', -1)):
-            rot_world(arm, f'{side}UpLeg', (1, 0, 0), a_th[side])
-            rot_world(arm, f'{side}UpLeg', (0, 0, 1), -6 * sx)
-            rot_world(arm, f'{side}Leg', (1, 0, 0), a_sh[side])
-            rot_world(arm, f'{side}Foot', (1, 0, 0), -(a_th[side] + a_sh[side]))
-            net = math.radians(a_th[side] + a_sh[side])
-            drop.append(thigh + shin - (thigh * math.cos(math.radians(a_th[side])) + shin * math.cos(net)))
-        rot_world(arm, 'Spine', (1, 0, 0), 14)
-        rot_world(arm, 'Spine1', (1, 0, 0), 8)
-        rot_world(arm, 'Neck', (1, 0, 0), -12)
-        rot_world(arm, 'Head', (1, 0, 0), -10)
-        # lower the hips so the feet stay on the ground; shift back a little over the heels
-        bpy.context.view_layer.update()
-        M = hips.matrix.copy()
-        M.translation.z -= min(drop)
-        M.translation.y += 0.06
-        hips.matrix = M
-        bpy.context.view_layer.update()
-        _ground(s)
-        if s.get('weapon'):
-            hold(s, 'port')
-    _fingers(s, 0.6 if name == 'crouch' else 0.25)
-
-
-def _ground(s):
-    """Shift the Hips so the lowest foot touches z = 0 (approx: uses the ToeBase / Foot bone heads)."""
-    arm = s['armature']
-    bpy.context.view_layer.update()
-    lows = []
-    for side in ('Left', 'Right'):
-        for b in ('Foot', 'ToeBase'):
-            pbn = _pbone(arm, f'{side}{b}')
-            lows.append(pbn.head.z)
-    rest = []
-    for side in ('Left', 'Right'):
-        for b in ('Foot', 'ToeBase'):
-            rest.append(arm.data.bones[P_ + f'{side}{b}'].head_local.z)
-    d = min(l - r_ for l, r_ in zip(lows, rest))
-    hips = _pbone(arm, 'Hips')
-    M = hips.matrix.copy(); M.translation.z -= d; hips.matrix = M
-    bpy.context.view_layer.update()
-
-
-def _fingers(s, curl):
-    arm = s['armature']
-    for pbn in arm.pose.bones:
-        n = pbn.name
-        if 'Hand' in n and n[-1] in '123' and 'Thumb' not in n:
-            pbn.rotation_mode = 'XYZ'
-            pbn.rotation_euler = (math.radians(55 * curl), 0, 0)
-
-
-def _add_ctl_bones(arm, specs):
-    """specs: name -> (parent, head, tail) in armature space."""
-    vl = bpy.context.view_layer
-    prev = vl.objects.active
-    vl.objects.active = arm
-    bpy.ops.object.mode_set(mode='EDIT')
-    eb = arm.data.edit_bones
-    for n, (par, h, t) in specs.items():
-        e = eb.get(n) or eb.new(n)
-        e.head, e.tail = Vector(h), Vector(t)
-        e.parent = eb[par] if par else None
-        e.use_deform = False
-    bpy.ops.object.mode_set(mode='OBJECT')
-    vl.objects.active = prev
+def grip_error(s):
+    return pp.grip_error(s)
 
 
 def _weapon_rest_matrix(s, mode):
-    """Armature-space matrix for the weapon's origin (trigger) in a given carry mode."""
+    """Armature-space matrix for the weapon's origin (trigger) in a given carry mode (rest pose)."""
     ctx = s['ctx']
     J = ctx.J
     zb = s['info']['zb']
@@ -452,114 +496,159 @@ def _weapon_rest_matrix(s, mode):
             fwd = pgr._u([-0.55, 0.0, 0.83])
             up = pgr._u([0.0, 1.0, 0.0])
         elif wk in ('mg42', 'bazooka'):
-            # over the right shoulder, muzzle forward-down... carried on the shoulder pointing back-up
-            o = np.array([sh[0] - 0.02, sh[1] + 0.02, sh[2] + 0.07])
+            # on the right shoulder, muzzle back and up, the gunner's hand free
+            o = np.array([sh[0] + 0.03, sh[1] + 0.02, sh[2] + 0.07])
             fwd = pgr._u([0.0, 0.9, 0.35])
             up = pgr._u([-1.0, 0.0, 0.25])
         else:
             o = np.array([sh[0] + 0.02, sh[1] + 0.12, zb + 0.03])
             fwd = pgr._u([0.10, 0.12, 1.0])          # muzzle up, slightly out and back
             up = pgr._u([0.0, 1.0, -0.1])            # sights facing backward
-    else:   # port arms / ready, in front of the chest
-        o = np.array([-0.13, float(J[P_ + 'Spine2'][0][1]) - 0.25, zb - 0.06])
+    else:   # port arms, diagonally across the chest, muzzle up to the left
+        o = np.array([-0.12, float(J[P_ + 'Spine2'][0][1]) - 0.27, zb - 0.04])
         fwd = pgr._u([0.78, -0.22, 0.58])
         up = pgr._u([0.0, -1.0, 0.0])
-        if wk in ('mg42', 'bazooka', 'bar'):
-            fwd = pgr._u([0.25, -0.75, 0.25])
+        if wk in ('mg42', 'bazooka', 'bar', 'mortar60'):
+            # heavy weapons: carried lower and flatter across the body, sights up
+            fwd = pgr._u([0.62, -0.62, 0.40])
             up = pgr._u([0.0, 0.0, 1.0])
-            o = np.array([-0.15, float(J[P_ + 'Spine2'][0][1]) - 0.18, zb + 0.03])
+            o = np.array([-0.10, float(J[P_ + 'Spine2'][0][1]) - 0.24, zb + 0.02])
     M = pk.frame_matrix(o, y=fwd, z=up)
     return Matrix([list(r) for r in M])
 
 
-def hold(s, mode='sling'):
-    """Attach the weapon: 'sling' (rigid to Spine2), 'port' (on ctl_weapon with IK hands), 'none' (detached)."""
-    w = s.get('weapon')
+def _fit_reach(s, Mw, hands, max_frac=0.90, it=12):
+    """Pull a port frame toward the chest until both grips are within reach of the rest shoulders."""
     arm = s['armature']
-    if not w:
-        return
-    ob = w['obj']
-    if mode == 'none':
-        ob.parent = None
-        return
-    Mw = _weapon_rest_matrix(s, mode)
-    head = Mw.translation
-    tail = head + Mw.col[1].xyz * 0.2
-    _add_ctl_bones(arm, {'ctl_weapon': (P_ + 'Spine2', head, tail)})
-    grips = w['grips']
-    specs = {}
-    for k, side in (('r', 'Right'), ('l', 'Left')):
-        if grips.get(k):
-            gp = Mw @ Vector(grips[k][0])
-            specs[f'ctl_hand.{k.upper()}'] = ('ctl_weapon', gp, gp + Mw.col[1].xyz * 0.08)
-    _add_ctl_bones(arm, specs)
-    # parent the weapon object to ctl_weapon keeping the rest transform
-    ob.matrix_world = arm.matrix_world @ Mw
-    bpy.context.view_layer.update()
-    mw = ob.matrix_world.copy()
-    ob.parent = arm
-    ob.parent_type = 'BONE'
-    ob.parent_bone = 'ctl_weapon'
-    bpy.context.view_layer.update()
-    ob.matrix_world = mw
-    # IK
-    for k, side in (('r', 'Right'), ('l', 'Left')):
-        pbn = _pbone(arm, f'{side}ForeArm')
-        for c in list(pbn.constraints):
-            if c.name.startswith('pe_ik'):
-                pbn.constraints.remove(c)
-        if mode == 'port' and f'ctl_hand.{k.upper()}' in arm.data.bones:
-            c = pbn.constraints.new('IK')
-            c.name = 'pe_ik'
-            c.target = arm
-            c.subtarget = f'ctl_hand.{k.upper()}'
-            c.chain_count = 2
-            c.use_tail = True
-            c.pole_target = None
-    for e in s.get('extras', []):
-        _attach_extra(s, e, mode)
+    rig = pp.Rig(arm)
+    for _ in range(it):
+        worst = Vector((0, 0, 0))
+        for k, side in (('R', 'Right'), ('L', 'Left')):
+            sp = hands.get(k)
+            if not sp:
+                continue
+            G, _g = pp.grip_hand_matrix(rig, side, Mw, sp)
+            sh = rig.head(P_ + f'{side}Arm')
+            reach = ((rig.head(P_ + f'{side}ForeArm') - sh).length + (rig.head(P_ + f'{side}Hand') -
+                     rig.head(P_ + f'{side}ForeArm')).length) * max_frac
+            d = G.translation - sh
+            if d.length > reach:
+                v = d.normalized() * (d.length - reach)
+                if v.length > worst.length:
+                    worst = v
+        if worst.length < 0.002:
+            break
+        Mw = Matrix.Translation(-worst * 1.05) @ Mw
+    return Mw
 
 
-def _attach_extra(s, e, mode):
-    arm = s['armature']
+def _extra_frames(s, e):
+    """(hand frame (parent bone, M), stow frame (parent bone, M), grip spec) for a carried extra."""
     J = s['ctx'].J
-    ob = e['obj']
+    zb = s['info']['zb']
+    arm = s['armature']
     if e['kind'] == 'bangalore':
         sh = J[P_ + 'LeftArm'][0]
-        o = np.array([sh[0] - 0.03, sh[1] + 0.02, sh[2] + 0.06])
-        M = pk.frame_matrix(o, y=pgr._u([0.05, -0.95, 0.12]), z=[0, 0, 1])
-        bone = P_ + 'LeftShoulder'
-    else:
-        h = J[P_ + 'RightHand'][0]
-        M = pk.frame_matrix(h + np.array([0, 0, -0.06]), y=[0, -1, 0], z=[0, 0, 1])
-        bone = P_ + 'RightHand'
-    Mw = Matrix([list(r) for r in M])
-    ob.matrix_world = arm.matrix_world @ Mw
-    bpy.context.view_layer.update()
-    mw = ob.matrix_world.copy()
-    ob.parent = arm; ob.parent_type = 'BONE'; ob.parent_bone = bone
-    bpy.context.view_layer.update()
-    ob.matrix_world = mw
+        o = np.array([sh[0] - 0.045, sh[1] + 0.03, sh[2] + 0.085])
+        Mh = pk.frame_matrix(o, y=pgr._u([0.10, -0.92, -0.36]), z=[0, 0, 1])
+        os_ = np.array([0.0, float(J[P_ + 'Spine2'][0][1]) + 0.17, zb + 0.16])
+        Ms = pk.frame_matrix(os_, y=pgr._u([0.90, 0.0, 0.42]), z=[0, 1, 0])
+        return (P_ + 'LeftShoulder', Matrix([list(r) for r in Mh])), (P_ + 'Spine2', Matrix([list(r) for r in Ms])), \
+            pw.HANDS['bangalore']['L']
+    # ammo box carried by its handle in the right hand; stowed at the left hip
+    rig = pp.Rig(arm)
+    G, _g = pp.grip_hand_matrix(rig, 'Right', Matrix.Identity(4), pw.HANDS['ammo_box']['R'])
+    Mh = rig.rest[P_ + 'RightHand'] @ G.inverted()
+    os_ = np.array([0.25, 0.03, zb - 0.06])
+    Ms = pk.frame_matrix(os_, y=[0, -1, 0], z=[0, 0, 1])
+    return (P_ + 'RightHand', Mh), (P_ + 'Hips', Matrix([list(r) for r in Ms])), None
+
+
+def _setup_rig(s):
+    """Weapon / extra frames -> control bones, constraints, finger presets (people_pose.setup_controls)."""
+    w = s.get('weapon')
+    frames, hands = None, {}
+    if w:
+        hands = w.get('hands') or {}
+        Mp = _weapon_rest_matrix(s, 'port')
+        Mp = _fit_reach(s, Mp, hands)
+        frames = dict(port=Mp, sling=_weapon_rest_matrix(s, 'sling'))
+    extra = None
+    if s.get('extras'):
+        e = s['extras'][0]
+        hf, sf, grip = _extra_frames(s, e)
+        extra = dict(kind=e['kind'], hand=hf, stow=sf, grip=grip, obj=e['obj'])
+    return pp.setup_controls(s, frames, hands, extra)
 
 
 # ---------------------------------------------------------------------------------------------------- crowd LOD
-def _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold_mode):
+def clear_cache(*_a):
+    """Forget the crowd source meshes (call after ok.reset() / a new file; also runs on file load)."""
+    _CROWD.clear()
+
+
+try:
+    if clear_cache not in bpy.app.handlers.load_pre:
+        for h in list(bpy.app.handlers.load_pre):
+            if getattr(h, '__name__', '') == 'clear_cache' and getattr(h, '__module__', '') == __name__:
+                bpy.app.handlers.load_pre.remove(h)
+        bpy.app.handlers.load_pre.append(clear_cache)
+except Exception:
+    pass
+
+
+def _crowd_get(key):
+    """Cached (armature data, mesh data, meta) or None; stale entries (removed datablocks) are dropped."""
+    v = _CROWD.get(key)
+    if v is None:
+        return None
+    an, mn, meta = v
+    try:
+        ad = bpy.data.armatures.get(an)
+        md = bpy.data.meshes.get(mn)
+        if ad is None or md is None or ad.get('pe_crowd_key') != '%s:%d' % key or md.get('pe_crowd_key') != '%s:%d' % key:
+            raise ReferenceError
+        return ad, md, meta
+    except ReferenceError:
+        _CROWD.pop(key, None)
+        return None
+
+
+def _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold_mode, pose_name):
+    """Crowd LOD.  The mesh is shared per (kind, seed % CROWD_VARIANTS) and is built from the CANONICAL seed
+    seed % CROWD_VARIANTS - i.e. crowd man 'seed' looks like the hero / mid man built with seed % CROWD_VARIANTS."""
     variant = seed % CROWD_VARIANTS
     key = (kind, variant)
     coll = coll or bpy.context.scene.collection
     name = name or f'{kind}_{seed}_c'
-    if key not in _CROWD or _CROWD[key][0].name not in bpy.data.armatures:
-        src = _build(kind, variant + 1000, 'crowd', coll, name=f'_src_{kind}_{variant}', hold_mode=hold_mode)
+    got = _crowd_get(key)
+    if got is None:
+        src = _build(kind, variant, 'crowd', coll, name=f'_src_{kind}_{variant}', hold_mode='sling')
         ob = _join_crowd(src)
-        _CROWD[key] = (src['armature'].data, ob.data, src['props'])
-        # the source becomes the first instance
         arm = src['armature']
+        # same collection layout as every other instance: objects directly in coll, no sub-collection
+        sub = src['collection']
+        for o in (arm, ob):
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            coll.objects.link(o)
+        if not sub.objects and not sub.children:
+            for c in list(bpy.data.collections):
+                if sub.name in c.children:
+                    c.children.unlink(sub)
+            if sub.name in bpy.context.scene.collection.children:
+                bpy.context.scene.collection.children.unlink(sub)
+            bpy.data.collections.remove(sub)
+        tag = '%s:%d' % key
+        arm.data['pe_crowd_key'] = tag
+        ob.data['pe_crowd_key'] = tag
+        meta = dict(params=src['params'], weapon=(src['weapon'] or {}).get('kind'),
+                    extras=[e['kind'] for e in src.get('extras', [])])
+        _CROWD[key] = (arm.data.name, ob.data.name, meta)
         arm.name = name
         ob.name = name + '_mesh'
-        s = dict(armature=arm, objects=[ob], body=ob, kind=kind, seed=seed, params=src['params'], lod='crowd',
-                 weapon=None, collection=src['collection'])
     else:
-        ad, md, props = _CROWD[key]
+        ad, md, meta = got
         arm = bpy.data.objects.new(name, ad)
         coll.objects.link(arm)
         ob = bpy.data.objects.new(name + '_mesh', md)
@@ -568,58 +657,71 @@ def _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold_mode):
         m = ob.modifiers.new('Armature', 'ARMATURE'); m.object = arm
         ob.add_rest_position_attribute = True
         bpy.context.view_layer.update()          # creates arm.pose for the new instance
-        s = dict(armature=arm, objects=[ob], body=ob, kind=kind, seed=seed, params=None, lod='crowd', weapon=None,
-                 collection=coll)
+        pp.add_constraints(arm)
+    s = dict(armature=arm, objects=[ob], body=ob, kind=kind, seed=seed, params=meta['params'], lod='crowd',
+             weapon=(dict(kind=meta['weapon'], obj=None) if meta['weapon'] else None),
+             extras=[], collection=coll, variant=variant, ctx=None)
     r = random.Random(zlib.crc32(f'{kind}:{seed}:crowd'.encode()))
-    s['ctx'] = None
     _props(s, r)
     arm.location = loc
     arm.rotation_euler.z = rot_z
     arm['pe_kind'] = kind; arm['pe_seed'] = seed; arm['pe_lod'] = 'crowd'
+    if pose_name:
+        pp.pose(s, pose_name, hold=None if hold_mode in (None, 'sling') else hold_mode)
+    else:
+        pp.set_hold(s, hold_mode or 'sling')
     return s
 
 
 def _join_crowd(s):
-    """Join all parts into one mesh skinned to the armature and decimate under CROWD_MAX_TRIS."""
+    """Join all parts into one mesh skinned to the armature and decimate under CROWD_MAX_TRIS.  Carried items
+    (weapon, extras) keep their control bone as a deforming vertex group, so holds and poses work on crowds too.
+    Only the datablocks created here are removed (no global orphan purge)."""
     arm = s['armature']
     objs = list(s['objects'])
-    dg = bpy.context.evaluated_depsgraph_get()
+    names = set(pb.weight_matrix()[1])
+    created = []
     meshes = []
-    names = pb.weight_matrix()[1]
     for o in objs:
         if o.type != 'MESH':
             continue
-        if o.get('pe_part') == 'body':
-            # drop the teeth / tongue for crowds
-            pass
         arm_mods = [m for m in o.modifiers if m.type == 'ARMATURE']
         for m in arm_mods:
             m.show_viewport = False; m.show_render = False
         bpy.context.view_layer.update()
         dg = bpy.context.evaluated_depsgraph_get()
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-        # put it in armature space
+        created.append(me)
         M = arm.matrix_world.inverted() @ o.matrix_world
         me.transform(M)
         nob = bpy.data.objects.new(o.name + '_j', me)
         s['collection'].objects.link(nob)
         if o.parent_type == 'BONE' and o.parent_bone:
-            g = nob.vertex_groups.new(name=o.parent_bone if o.parent_bone in names else P_ + 'Spine2')
+            gname = o.parent_bone if (o.parent_bone in names or o.parent_bone.startswith('ctl_')) else P_ + 'Spine2'
+            g = nob.vertex_groups.new(name=gname)
             g.add(list(range(len(me.vertices))), 1.0, 'REPLACE')
-            if o.parent_bone not in names:
-                pass
+            if gname.startswith('ctl_'):
+                arm.data.bones[gname].use_deform = True
         else:
             for vg in o.vertex_groups:
                 if vg.name not in nob.vertex_groups:
                     nob.vertex_groups.new(name=vg.name)
         meshes.append(nob)
+    old_meshes = [o.data for o in objs if o.type == 'MESH']
     for o in objs:
         bpy.data.objects.remove(o, do_unlink=True)
+    for me in old_meshes:                     # the per-part source meshes of THIS soldier
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
     ctxo = {'active_object': meshes[0], 'selected_editable_objects': meshes, 'selected_objects': meshes,
             'object': meshes[0]}
     with bpy.context.temp_override(**ctxo):
         bpy.ops.object.join()
     ob = meshes[0]
+    keep = ob.data
+    for me in created:
+        if me is not keep and me.users == 0:
+            bpy.data.meshes.remove(me)
     ob.name = arm.name + '_mesh'
     ntri = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     if ntri > CROWD_MAX_TRIS:
@@ -637,9 +739,6 @@ def _join_crowd(s):
     ob.add_rest_position_attribute = True
     for p in ob.data.polygons:
         p.use_smooth = True
-    for me in list(bpy.data.meshes):          # the per-part source meshes are no longer used
-        if me.users == 0:
-            bpy.data.meshes.remove(me)
     return ob
 
 

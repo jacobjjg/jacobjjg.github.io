@@ -182,6 +182,16 @@ class Kit:
                 W[:, pb.weight_matrix()[1].index(pb.P + bone)] = 1.0
             elif anchor is not None:
                 w = self.ctx.weights_at(np.array([anchor]), k=k)[0]
+                # rigid kit hung on the belt / torso rides the pelvis and spine, never the thighs (otherwise canteens,
+                # e-tools and packs swing off the body when the hip flexes); items on the legs keep leg weights
+                hz = float(self.ctx.J[pb.P + 'Hips'][0][2]) if hasattr(self.ctx, 'J') else 0.9
+                if anchor[2] > hz - 0.07:
+                    names = pb.weight_matrix()[1]
+                    legs = [j for j, n in enumerate(names) if any(x in n for x in ('UpLeg', 'Leg', 'Foot', 'Toe'))]
+                    lw = float(w[legs].sum())
+                    w = w.copy(); w[legs] = 0.0
+                    w[names.index(pb.P + 'Hips')] += lw
+                    w /= max(1e-6, w.sum())
                 W = np.tile(w, (len(P), 1))
             else:
                 W = self.ctx.weights_at(P, 4)

@@ -21,7 +21,7 @@ ONLY = [int(v) for v in A['only'].split(',')] if 'only' in A else None
 
 ok.reset()
 sc = bpy.context.scene
-ok.render_setup(res=RES, samples=SAMPLES, preview=True, motion_blur=True, frames=(1, 240))
+ok.render_setup(res=RES, samples=SAMPLES, preview=True, motion_blur='nomb' not in A, frames=(1, 240))
 sc.cycles.device = 'CPU'
 try:
     sc.view_settings.look = 'AgX - Base Contrast'
@@ -29,7 +29,6 @@ except Exception:
     pass
 sc.cycles.volume_step_rate = 4.0
 sc.cycles.volume_bounces = 0
-sc.cycles.volume_max_steps = 96
 
 
 def P(s, d, h=0.0, water=False):
@@ -40,7 +39,7 @@ def P(s, d, h=0.0, water=False):
 
 
 focus = P(420, 150)
-world.build(focus=(focus.x, focus.y), t=T, lod='preview', parts=('terrain', 'sea', 'sky', 'haze', 'obstacles', 'vegetation'),
+world.build(focus=(focus.x, focus.y), t=T, lod='preview', parts=('terrain', 'sea', 'sky', 'obstacles', 'vegetation') + (('haze',) if 'hazevol' in A else ()),
             radius={'vegetation': 60, 'obstacles': 900})
 fx.init(fps=24)
 d_wl = world.waterline_distance(T)
@@ -88,7 +87,8 @@ fx.embers(P(466, 116, 0.1), 1, 240, rate=40)
 fx.fire_flicker(P(466, 116, 0.1), 1, 240, size=0.6)
 effects.append(('sparks / muzzle / embers', P(474, 108, 1.4), P(466, 116, 0.8), 30))
 fx.finish()
-look.setup(sc, grain=0.0, haze=0.0 if 'nohaze' in A else 1.0)
+if 'nolook' not in A:
+    look.setup(sc, grain=0.0, haze=0.0 if 'nohaze' in A else 1.0)
 world.set_time(T)
 
 cams = []

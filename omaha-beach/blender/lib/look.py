@@ -7,9 +7,12 @@ README
     look.set(scene, grain=0.05)           # tweak any parameter later (values live on named nodes; keyable)
 
 What it does, in order (scene-linear, before the AgX view transform):
-  1. optional compositor aerial perspective (haze > 0): Mist pass -> exponential haze, sky (Environment pass) laid
-     back behind it.  OFF by default: the mist pass ignores volumes, so it would wash smoke out to white; the film's
-     aerial perspective is the real haze volume from world.build_haze().
+  1. aerial perspective (visibility ~10 miles, defences.json weather.visibility): film_transparent render; the
+     volume light (Volume Direct + Indirect passes: smoke, dust, spray mist) is split off first, the remaining
+     surfaces are hazed by the Mist pass distance (exponential, 1/e at haze_km), then the volumes are added back
+     unhazed and the sky (Environment pass) is laid in behind.  (The mist pass cannot see volumes - hazing the full
+     image would wash every smoke cloud out to the horizon colour.)  world.build_haze() is an in-render alternative
+     (slower, noisier on CPU).
   2. halation: a red-orange bloom from the brightest highlights (muzzle flashes, fire, sun glints) - optional.
   3. bleach-bypass: an overlay of the image with its own luminance (silver retained), then desaturation.
   4. cool grade: lift toward cyan-blue, gain slightly warm-neutral; overall saturation ~0.7.
@@ -23,9 +26,9 @@ import bpy
 from nb import NB
 
 PRESETS = {
-    'omaha': dict(haze=0.0, haze_km=5.5, bleach=0.38, saturation=0.72, halation=0.12, vignette=0.28, grain=0.035,
+    'omaha': dict(haze=1.0, haze_km=6.0, bleach=0.38, saturation=0.72, halation=0.12, vignette=0.28, grain=0.035,
                   exposure=0.0, lift=(0.995, 1.0, 1.01), gain=(1.02, 1.0, 0.98)),
-    'neutral': dict(haze=0.0, haze_km=4.2, bleach=0.0, saturation=1.0, halation=0.0, vignette=0.0, grain=0.0,
+    'neutral': dict(haze=1.0, haze_km=4.2, bleach=0.0, saturation=1.0, halation=0.0, vignette=0.0, grain=0.0,
                     exposure=0.0, lift=(1, 1, 1), gain=(1, 1, 1)),
 }
 
@@ -54,8 +57,16 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     nt = bpy.data.node_groups.new('omaha_look', 'CompositorNodeTree')
     nt.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
     g = CNB(nt)
+    for k in ('use_pass_volume_direct', 'use_pass_volume_indirect'):
+        try:
+            setattr(vl.cycles, k, True)
+        except Exception:
+            pass
     rl = g.node('CompositorNodeRLayers')
     img = rl.outputs['Image']; alpha = rl.outputs['Alpha']; mist = rl.outputs['Mist']; env = rl.outputs['Environment']
+    vol = g.mix(1.0, rl.outputs['Volume Direct'], rl.outputs['Volume Indirect'], blend='ADD')
+    img = g.mix(1.0, img, vol, blend='SUBTRACT')                       # surfaces only (premultiplied)
+    a_surf = g.one_minus(g.smooth(0.9995, 1.0, mist))                   # 0 where no surface was hit
     # ---------------------------------------------------------------- 1. aerial perspective
     haze_k = _val(g, 'haze_km', P['haze_km'])
     haze_s = _val(g, 'haze', P['haze'])
@@ -64,8 +75,8 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     dist_km = g.mul(mist, mist_depth / 1000.0)
     fog = g.one_minus(g.math('EXPONENT', g.div(g.mul(dist_km, -1.0), haze_k)))
     fog = g.mul(fog, g.mul(haze_s, 0.93))
-    fog_a = g.mul(fog, alpha)
-    rgb_h = g.mix(fog, img, g.mix(alpha, (0, 0, 0, 1), hc.outputs[0]))       # premultiplied haze
+    rgb_h = g.mix(fog, img, g.mix(a_surf, (0, 0, 0, 1), hc.outputs[0]))      # premultiplied haze
+    rgb_h = g.mix(1.0, rgb_h, vol, blend='ADD')                               # volumes back, unhazed
     sky_behind = g.mix(1.0, rgb_h, env, blend='ADD')
     x = sky_behind
     # ---------------------------------------------------------------- 2. halation

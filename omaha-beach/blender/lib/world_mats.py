@@ -44,7 +44,7 @@ def ground_material(name='omaha_ground', displacement=False):
     n_mid = g.noise(wc, 0.4, 5, 0.6)
     n_fine = g.noise(wc, 9.0, 6, 0.65)
     # saturated sheen band just above the water (capillary fringe) - wider on the flatter lower beach
-    sat = g.one_minus(g.smooth(0.05, 0.55, g.add(h, g.mul(g.sub(n_mid, 0.5), 0.4))))
+    sat = g.one_minus(g.smooth(0.03, 0.3, g.add(h, g.mul(g.sub(n_mid, 0.5), 0.3))))
     # damp vs dry by height above low water: saturated below ~LW+2.4 m, damp to the high-water mark, dry above
     damp_lim = g.add(-0.4, g.mul(g.sub(n_big, 0.5), 1.4))                # z of the saturated/damp transition
     wet = g.one_minus(g.smooth(-1.0, 0.6, g.sub(pz, damp_lim)))
@@ -65,7 +65,7 @@ def ground_material(name='omaha_ground', displacement=False):
     col = g.mix(dry, col, c_dry)
     rough = g.mixf(wet, 0.62, 0.34)
     rough = g.mixf(dry, rough, 0.88)
-    rough = g.mixf(sat, rough, 0.12)
+    rough = g.mixf(sat, rough, 0.2)
     col = g.mix(sat, col, g.mix(0.5, c_wet, (0.07, 0.065, 0.055), blend='MULTIPLY'))
     col = g.mix(puddle, col, (0.055, 0.052, 0.045))
     rough = g.mixf(puddle, rough, 0.03)

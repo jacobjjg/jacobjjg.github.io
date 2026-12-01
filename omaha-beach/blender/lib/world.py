@@ -676,6 +676,7 @@ def build_haze(focus=(0.0, 0.0), visibility_km=16.0, top=1200.0, size=90000.0, c
     g.set(pv.inputs['Color'], (0.80, 0.83, 0.86))
     g.set(pv.inputs['Density'], sigma)
     g.set(pv.inputs['Anisotropy'], 0.45)
+    g.set(pv.inputs['Absorption Color'], (1.0, 1.0, 1.0))      # pure scattering: haze brightens, it does not darken
     g.output_material(volume=pv.outputs[0])
     ob = bpy.data.objects.get('omaha_haze')
     if ob is None:
@@ -703,7 +704,7 @@ def build(focus=(0.0, 0.0), t='06:35', lod='preview', parts=None, frames=None, r
     """Build the world for a shot.  parts: subset of ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation',
     'structures', 'trees').  radius: dict overriding instance radii per part.  Returns dict of objects."""
     import world_props as wp
-    parts = parts or ('terrain', 'sea', 'sky', 'haze', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees')
+    parts = parts or ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees')
     radius = radius or {}
     sc = bpy.context.scene
     env = bpy.data.collections.get('world') or bpy.data.collections.new('world')
