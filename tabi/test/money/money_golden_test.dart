@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabi/core/data/db.dart';
 import 'package:tabi/core/design/theme.dart';
 import 'package:tabi/core/design/tokens.dart';
+import 'package:tabi/core/design/widgets.dart' show PaperBackground;
 import 'package:tabi/core/providers.dart';
 import 'package:tabi/features/money/expenses.dart';
 import 'package:tabi/features/money/expenses_screen.dart';
@@ -24,6 +25,19 @@ final _now = DateTime.utc(2027, 3, 3, 5, 20);
 
 List<Override> _live() => [fxClientProvider.overrideWithValue(FakeFx(liveQuote(_now)))];
 
+/// Pumps [app] and waits for the paper grain to decode, so a golden looks
+/// the same whether its test runs first or last.
+Future<void> _pump(WidgetTester tester, Widget app) async {
+  await tester.pumpWidget(app);
+  final paper = find.byType(PaperBackground);
+  if (paper.evaluate().isNotEmpty) {
+    await tester.runAsync(
+      () => precacheImage(const AssetImage('assets/textures/grain.png'), tester.element(paper.first)),
+    );
+  }
+  await tester.pumpAndSettle();
+}
+
 /// Drift keeps a zero-length timer alive when a query stream is cancelled.
 /// Unmounting inside the test lets the fake clock run it.
 Future<void> _unmount(WidgetTester tester) async {
@@ -35,14 +49,36 @@ Future<void> _seedExpenses(WidgetTester tester, TestEnv env) async {
   final repo = ExpenseRepo(env.db, () => env.now);
   final rate = Decimal.parse('152.0');
   Future<void> add(int jpy, ExpenseCategory c, PayMethod m, String? note, DateTime at, {String r = '152.0'}) =>
-      repo.add(amountJpy: jpy, category: c, method: m, rate: r == '152.0' ? rate : Decimal.parse(r), homeCurrency: 'USD', note: note, spentAt: at);
+      repo.add(
+        amountJpy: jpy,
+        category: c,
+        method: m,
+        rate: r == '152.0' ? rate : Decimal.parse(r),
+        homeCurrency: 'USD',
+        note: note,
+        spentAt: at,
+      );
   await tester.runAsync(() async {
     await add(1200, ExpenseCategory.food, PayMethod.cash, 'Ramen lunch', DateTime.utc(2027, 3, 3, 3, 5));
     await add(2000, ExpenseCategory.transport, PayMethod.ic, 'Suica top-up', DateTime.utc(2027, 3, 3, 1, 40));
     await add(10000, ExpenseCategory.cashOut, PayMethod.card, '7-Eleven ATM', DateTime.utc(2027, 3, 3, 0, 15));
     await add(3800, ExpenseCategory.sights, PayMethod.card, null, DateTime.utc(2027, 3, 3, 4, 30));
-    await add(14000, ExpenseCategory.lodging, PayMethod.card, 'Ryokan, one night', DateTime.utc(2027, 3, 2, 6, 0), r: '150.4');
-    await add(2640, ExpenseCategory.shopping, PayMethod.qr, 'Tenugui towels', DateTime.utc(2027, 3, 2, 8, 20), r: '150.4');
+    await add(
+      14000,
+      ExpenseCategory.lodging,
+      PayMethod.card,
+      'Ryokan, one night',
+      DateTime.utc(2027, 3, 2, 6, 0),
+      r: '150.4',
+    );
+    await add(
+      2640,
+      ExpenseCategory.shopping,
+      PayMethod.qr,
+      'Tenugui towels',
+      DateTime.utc(2027, 3, 2, 8, 20),
+      r: '150.4',
+    );
     await add(480, ExpenseCategory.food, PayMethod.cash, 'Coffee', DateTime.utc(2027, 3, 2, 1, 0), r: '150.4');
   });
 }
@@ -62,37 +98,37 @@ void main() {
       testWidgets('converter ${dark ? 'dark' : 'light'}', (tester) async {
         await phoneSurface(tester);
         final env = await TestEnv.create(settings: {'cardFeePercent': 3.0});
-        await tester.pumpWidget(
-          env.app(const Scaffold(body: YenScreen(initialAmount: 1980)), dark: dark, extra: _live()),
+        await _pump(
+          tester,
+          env.app(
+            const Scaffold(body: YenScreen(initialAmount: 1980)),
+            dark: dark,
+            extra: _live(),
+          ),
         );
-        await tester.pumpAndSettle();
         expect(find.text('1,980'), findsOneWidget);
         expect(find.text('13.03'), findsOneWidget);
         expect(find.text('\$13.42 with 3% card fee'), findsOneWidget);
         expect(find.text('live'), findsOneWidget);
         expect(find.textContaining('1 USD = ¥152.00 · Frankfurter · 3 Mar'), findsOneWidget);
-        await expectLater(
-          find.byType(Scaffold),
-          matchesGoldenFile('goldens/yen_${dark ? 'dark' : 'light'}.png'),
-        );
+        await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/yen_${dark ? 'dark' : 'light'}.png'));
       });
     }
 
     testWidgets('converter at text scale 1.5', (tester) async {
       await phoneSurface(tester);
       final env = await TestEnv.create();
-      await tester.pumpWidget(
+      await _pump(
+        tester,
         env.app(const Scaffold(body: YenScreen(initialAmount: 12800)), textScale: 1.5, extra: _live()),
       );
-      await tester.pumpAndSettle();
       await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/yen_scale15.png'));
     });
 
     testWidgets('keypad: 千/万 terms, tax from the pack, swap', (tester) async {
       await phoneSurface(tester);
       final env = await TestEnv.create();
-      await tester.pumpWidget(env.app(const Scaffold(body: YenScreen()), extra: _live()));
-      await tester.pumpAndSettle();
+      await _pump(tester, env.app(const Scaffold(body: YenScreen()), extra: _live()));
       expect(find.text('—'), findsOneWidget);
 
       // Keys are at least 60 logical pixels tall.
@@ -158,23 +194,54 @@ void main() {
     testWidgets('no rate yet: built-in rate, flagged approximate, still converts offline', (tester) async {
       await phoneSurface(tester, size: const Size(390, 700));
       final env = await TestEnv.create();
-      await tester.pumpWidget(
+      await _pump(
+        tester,
         env.app(
           const Scaffold(body: YenScreen(initialAmount: 10000)),
           extra: [fxClientProvider.overrideWithValue(FakeFx(null)), isOnlineProvider.overrideWithValue(false)],
         ),
       );
-      await tester.pumpAndSettle();
       expect(find.text('65.79'), findsOneWidget);
       expect(find.text('approximate'), findsOneWidget);
       await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/yen_compact_approximate.png'));
+    });
+
+    testWidgets('real clients with every source failing: settles on the built-in rate', (tester) async {
+      // No fx override: under flutter_test every HTTP request answers 400, so
+      // this walks Frankfurter -> jsDelivr -> mirror and must leave no timers.
+      await phoneSurface(tester);
+      final env = await TestEnv.create();
+      await _pump(tester, env.app(const Scaffold(body: YenScreen(initialAmount: 10000))));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('65.79'), findsOneWidget);
+      expect(find.text('approximate'), findsOneWidget);
+      expect(await env.db.select(env.db.fxRates).get(), isEmpty);
+    });
+
+    testWidgets('the info button shows the pack\'s rates and its pending-change note', (tester) async {
+      await phoneSurface(tester);
+      final env = await TestEnv.create();
+      await _pump(tester, env.app(const Scaffold(body: YenScreen()), extra: _live()));
+      await tester.tap(find.bySemanticsLabel('About these tax rates'));
+      await tester.pumpAndSettle();
+      final rates = env.pack.taxFree.rates;
+      final pending = rates.firstWhere((r) => r.pendingNote != null);
+      expect(find.text(pending.pendingNote!), findsOneWidget);
+      for (final r in rates) {
+        expect(find.textContaining(r.applies), findsOneWidget);
+      }
+      expect(find.text('Rates as of 1 Dec 2026.'), findsOneWidget);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/yen_tax_info.png'));
     });
 
     testWidgets('offline with an old cached rate shows its age', (tester) async {
       await phoneSurface(tester);
       final env = await TestEnv.create();
       await tester.runAsync(
-        () => env.db.into(env.db.fxRates).insert(
+        () => env.db
+            .into(env.db.fxRates)
+            .insert(
               FxRatesCompanion.insert(
                 base: 'USD',
                 quote: 'JPY',
@@ -185,13 +252,13 @@ void main() {
               ),
             ),
       );
-      await tester.pumpWidget(
+      await _pump(
+        tester,
         env.app(
           const Scaffold(body: YenScreen(initialAmount: 3000)),
           extra: [fxClientProvider.overrideWithValue(FakeFx(null)), isOnlineProvider.overrideWithValue(false)],
         ),
       );
-      await tester.pumpAndSettle();
       expect(find.text('20.00'), findsOneWidget);
       expect(find.text('offline · 2 d'), findsOneWidget);
       expect(find.textContaining('1 USD = ¥150.00 · Frankfurter · 28 Feb'), findsOneWidget);
@@ -203,10 +270,22 @@ void main() {
       final router = GoRouter(
         initialLocation: '/yen',
         routes: [
-          GoRoute(path: '/yen', builder: (_, _) => const Scaffold(body: YenScreen(initialAmount: 1980))),
-          GoRoute(path: '/lens', builder: (_, s) => Scaffold(body: Text('lens ${s.uri.queryParameters['mode']}'))),
-          GoRoute(path: '/tax-free', builder: (_, _) => const Scaffold(body: Text('tax-free route'))),
-          GoRoute(path: '/expenses', builder: (_, _) => const Scaffold(body: Text('expenses route'))),
+          GoRoute(
+            path: '/yen',
+            builder: (_, _) => const Scaffold(body: YenScreen(initialAmount: 1980)),
+          ),
+          GoRoute(
+            path: '/lens',
+            builder: (_, s) => Scaffold(body: Text('lens ${s.uri.queryParameters['mode']}')),
+          ),
+          GoRoute(
+            path: '/tax-free',
+            builder: (_, _) => const Scaffold(body: Text('tax-free route')),
+          ),
+          GoRoute(
+            path: '/expenses',
+            builder: (_, _) => const Scaffold(body: Text('expenses route')),
+          ),
         ],
       );
       addTearDown(router.dispose);
@@ -244,8 +323,10 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       final saved = await env.db.select(env.db.expenses).getSingle();
-      expect((saved.amountJpy, saved.amountHomeMinor, saved.category, saved.method), (1980, 1303, ExpenseCategory.food, PayMethod.cash));
-
+      expect(
+        (saved.amountJpy, saved.amountHomeMinor, saved.category, saved.method),
+        (1980, 1303, ExpenseCategory.food, PayMethod.cash),
+      );
     });
   });
 
@@ -254,7 +335,8 @@ void main() {
       testWidgets('quick add ${dark ? 'dark' : 'light'}', (tester) async {
         await phoneSurface(tester);
         final env = await TestEnv.create();
-        await tester.pumpWidget(
+        await _pump(
+          tester,
           env.app(
             Scaffold(
               body: Builder(
@@ -294,7 +376,8 @@ void main() {
     testWidgets('needs an amount before it saves', (tester) async {
       await phoneSurface(tester);
       final env = await TestEnv.create();
-      await tester.pumpWidget(
+      await _pump(
+        tester,
         env.app(
           Scaffold(
             body: Builder(
@@ -325,8 +408,7 @@ void main() {
         await phoneSurface(tester);
         final env = await TestEnv.create(settings: {'dailyBudgetHome': 60.0, 'openingCashJpy': 30000});
         await _seedExpenses(tester, env);
-        await tester.pumpWidget(env.app(const ExpensesScreen(), dark: dark, extra: _live()));
-        await tester.pumpAndSettle();
+        await _pump(tester, env.app(const ExpensesScreen(), dark: dark, extra: _live()));
         // Today: 1,200 + 2,000 + 3,800 (the ATM withdrawal is not spending).
         expect(find.text('¥7,000'), findsOneWidget);
         expect(find.text('\$46.05 of \$60.00 daily budget'), findsOneWidget);
@@ -349,8 +431,7 @@ void main() {
     testWidgets('empty state at text scale 1.5', (tester) async {
       await phoneSurface(tester);
       final env = await TestEnv.create(settings: {'dailyBudgetHome': 40.0});
-      await tester.pumpWidget(env.app(const ExpensesScreen(), textScale: 1.5, extra: _live()));
-      await tester.pumpAndSettle();
+      await _pump(tester, env.app(const ExpensesScreen(), textScale: 1.5, extra: _live()));
       expect(find.text('Nothing logged yet'), findsOneWidget);
       await expectLater(find.byType(ExpensesScreen), matchesGoldenFile('goldens/expenses_empty_scale15.png'));
       await _unmount(tester);
@@ -360,8 +441,7 @@ void main() {
       await phoneSurface(tester);
       final env = await TestEnv.create(settings: {'dailyBudgetHome': 40.0});
       await _seedExpenses(tester, env);
-      await tester.pumpWidget(env.app(const ExpensesScreen(), textScale: 1.5, extra: _live()));
-      await tester.pumpAndSettle();
+      await _pump(tester, env.app(const ExpensesScreen(), textScale: 1.5, extra: _live()));
       expect(find.textContaining('over'), findsOneWidget);
       await expectLater(find.byType(ExpensesScreen), matchesGoldenFile('goldens/expenses_scale15.png'));
       await tester.drag(find.byType(ListView), const Offset(0, -700));
@@ -376,16 +456,13 @@ void main() {
       final env = await TestEnv.create();
       await _seedExpenses(tester, env);
       final shared = <(String, String)>[];
-      await tester.pumpWidget(
+      await _pump(
+        tester,
         env.app(
           const ExpensesScreen(),
-          extra: [
-            ..._live(),
-            shareCsvProvider.overrideWithValue((csv, name) async => shared.add((csv, name))),
-          ],
+          extra: [..._live(), shareCsvProvider.overrideWithValue((csv, name) async => shared.add((csv, name)))],
         ),
       );
-      await tester.pumpAndSettle();
 
       await tester.drag(find.text('Coffee'), const Offset(-360, 0));
       await tester.pumpAndSettle();
@@ -427,8 +504,7 @@ void main() {
         await phoneSurface(tester);
         final env = await TestEnv.create();
         await _seedReceipts(tester, env);
-        await tester.pumpWidget(env.app(const TaxFreeScreen(), dark: dark));
-        await tester.pumpAndSettle();
+        await _pump(tester, env.app(const TaxFreeScreen(), dark: dark));
         expect(find.text(env.pack.taxFree.headline), findsOneWidget);
         expect(find.text('¥5,000 excluding tax'), findsOneWidget);
         expect(find.text('90 days after the purchase date'), findsOneWidget);
@@ -454,8 +530,7 @@ void main() {
       await phoneSurface(tester, size: const Size(390, 5000));
       final env = await TestEnv.create();
       await _seedReceipts(tester, env);
-      await tester.pumpWidget(env.app(const TaxFreeScreen(), textScale: 1.5));
-      await tester.pumpAndSettle();
+      await _pump(tester, env.app(const TaxFreeScreen(), textScale: 1.5));
       final info = env.pack.taxFree;
       for (final s in [...info.steps, ...info.sources, info.receiptRule, info.shopMarker]) {
         expect(find.text(s), findsOneWidget, reason: s);
@@ -466,8 +541,7 @@ void main() {
     testWidgets('add a receipt, then remove it with Undo', (tester) async {
       await phoneSurface(tester, size: const Size(390, 1800));
       final env = await TestEnv.create();
-      await tester.pumpWidget(env.app(const TaxFreeScreen()));
-      await tester.pumpAndSettle();
+      await _pump(tester, env.app(const TaxFreeScreen()));
       await tester.tap(find.text('Add receipt'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save receipt'));
@@ -487,7 +561,7 @@ void main() {
       expect(find.text('Loft Shibuya'), findsOneWidget);
       expect(find.text('90 days left'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Remove the Loft Shibuya receipt'));
+      await tester.tap(find.bySemanticsLabel('Remove the Loft Shibuya receipt'));
       await tester.pumpAndSettle();
       expect(await env.db.select(env.db.taxFreeReceipts).get(), isEmpty);
       await tester.tap(find.text('Undo'));

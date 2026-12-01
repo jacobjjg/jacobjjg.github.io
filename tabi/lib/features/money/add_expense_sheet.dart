@@ -233,12 +233,7 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
               MergeSemantics(
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        "Recalculate at today's rate",
-                        style: TabiText.body(t, size: 15),
-                      ),
-                    ),
+                    Expanded(child: Text("Recalculate at today's rate", style: TabiText.body(t, size: 15))),
                     Switch(value: _recalculate, onChanged: (v) => setState(() => _recalculate = v)),
                   ],
                 ),

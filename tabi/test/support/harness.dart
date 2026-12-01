@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +36,7 @@ Future<void> loadTabiFonts() async {
   await load('ZenKaku', ['assets/fonts/ZenKaku-400.ttf', 'assets/fonts/ZenKaku-700.ttf']);
   await load('Shippori', ['assets/fonts/Shippori-600.ttf']);
   await load('BizUD', ['assets/fonts/BizUD-700.ttf']);
+  await load('TabiLatin', ['assets/fonts/TabiLatin-400.ttf', 'assets/fonts/TabiLatin-700.ttf']);
   final config = jsonDecode(File('.dart_tool/package_config.json').readAsStringSync()) as Map<String, dynamic>;
   for (final p in config['packages'] as List) {
     if (p['name'] == 'lucide_icons_flutter') {
@@ -58,7 +59,8 @@ Future<DestinationPack> loadTestPack() async =>
 
 AppDatabase memoryDb() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  return AppDatabase(NativeDatabase.memory());
+  // Closing streams synchronously avoids a stray timer at the end of widget tests.
+  return AppDatabase(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
 }
 
 /// Everything a screen needs, with fakes for the platform.

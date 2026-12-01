@@ -155,11 +155,7 @@ class _YenScreenState extends ConsumerState<YenScreen> with WidgetsBindingObserv
 
     final standard = _taxRateFor(TaxMode.standard, info);
     final reduced = _taxRateFor(TaxMode.reduced, info);
-    final taxModes = [
-      TaxMode.included,
-      if (standard != null) TaxMode.standard,
-      if (reduced != null) TaxMode.reduced,
-    ];
+    final taxModes = [TaxMode.included, if (standard != null) TaxMode.standard, if (reduced != null) TaxMode.reduced];
     final anyPending = info.rates.any((r) => r.pendingNote != null);
     final selectedTax = _taxRow(_calc.taxMode, info);
 
@@ -350,16 +346,12 @@ class _AmountCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
+            container: true,
             label: 'Amount in ${active.code}',
             value: '${active.symbol}${calc.activeText}',
             liveRegion: true,
             child: ExcludeSemantics(
-              child: _AmountRow(
-                meta: active,
-                text: calc.activeText,
-                size: 56,
-                color: calc.isEmpty ? t.ink2 : t.ink,
-              ),
+              child: _AmountRow(meta: active, text: calc.activeText, size: 56, color: calc.isEmpty ? t.ink2 : t.ink),
             ),
           ),
           ConstrainedBox(
@@ -376,18 +368,22 @@ class _AmountCard extends StatelessWidget {
             children: [
               Expanded(child: Divider(color: t.line)),
               const SizedBox(width: 8),
-              TabiIconButton(
-                icon: LucideIcons.arrowUpDown,
-                label: 'Swap currencies',
-                onPressed: onSwap,
-                size: 38,
-                filled: true,
+              Semantics(
+                container: true,
+                child: TabiIconButton(
+                  icon: LucideIcons.arrowUpDown,
+                  label: 'Swap currencies',
+                  onPressed: onSwap,
+                  size: 38,
+                  filled: true,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(child: Divider(color: t.line)),
             ],
           ),
           Semantics(
+            container: true,
             button: true,
             label: 'Converted amount in ${derived.code}. Double tap to type in ${derived.code}.',
             value: result.isEmpty ? 'nothing yet' : '${derived.symbol}$derivedValue',
@@ -402,7 +398,11 @@ class _AmountCard extends StatelessWidget {
           if (feeLine != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(feeLine, textAlign: TextAlign.right, style: TabiText.secondary(t).copyWith(color: t.ink)),
+              child: Text(
+                feeLine,
+                textAlign: TextAlign.right,
+                style: TabiText.secondary(t).copyWith(color: t.ink),
+              ),
             ),
         ],
       ),
@@ -438,7 +438,11 @@ class _AmountRow extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,
-            child: Text(text, maxLines: 1, style: TabiText.numerals(t, size: size, color: color)),
+            child: Text(
+              text,
+              maxLines: 1,
+              style: TabiText.numerals(t, size: size, color: color),
+            ),
           ),
         ),
       ],

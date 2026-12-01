@@ -15,3 +15,6 @@ linter:
     prefer_final_locals: true
     unawaited_futures: true
     avoid_print: true
+
+formatter:
+  page_width: 120

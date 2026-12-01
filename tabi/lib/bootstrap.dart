@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'app/integration.dart';
 import 'core/config/secrets.dart';
 import 'core/config/settings.dart';
 import 'core/data/db.dart';
@@ -39,6 +40,7 @@ Future<void> bootstrap() async {
         dbProvider.overrideWithValue(db),
         secretStoreProvider.overrideWithValue(store),
         initialSecretsProvider.overrideWithValue(secrets),
+        ...integrationOverrides,
       ],
       child: const TabiApp(),
     ),

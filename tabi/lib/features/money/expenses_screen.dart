@@ -63,7 +63,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 
   Future<void> _editOpeningCash(int current) async {
-    final value = await showDialog<int>(context: context, builder: (_) => _OpeningCashDialog(current: current));
+    final value = await showDialog<int>(
+      context: context,
+      builder: (_) => _OpeningCashDialog(current: current),
+    );
     if (value == null) return;
     await ref.read(settingsProvider.notifier).update({'openingCashJpy': value});
   }
@@ -237,6 +240,7 @@ class _SummaryCard extends StatelessWidget {
           ),
           Divider(height: 1, color: t.line),
           Semantics(
+            container: true,
             button: true,
             label: 'Cash on hand ${formatYen(today.cashOnHandJpy)}. Double tap to set the cash you started with.',
             child: ExcludeSemantics(
@@ -384,8 +388,10 @@ class _ExpenseRow extends StatelessWidget {
       child: Material(
         color: t.surface,
         child: Semantics(
+          container: true,
           button: true,
-          label: '$title, ${formatYen(e.amountJpy)}, ${meta.format(e.amountHomeMinor)}, $detail. '
+          label:
+              '$title, ${formatYen(e.amountJpy)}, ${meta.format(e.amountHomeMinor)}, $detail. '
               'Double tap to edit.',
           child: ExcludeSemantics(
             child: InkWell(

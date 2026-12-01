@@ -106,12 +106,14 @@ class _TripGroup extends ConsumerWidget {
         ),
         SettingsRow(
           title: 'Home currency',
+          numeric: true,
           value: currencyLabel(s.homeCurrency),
           icon: LucideIcons.banknote,
           onTap: () => showCurrencySheet(context, ref),
         ),
         SettingsRow(
           title: 'Daily budget',
+          numeric: true,
           value: s.dailyBudgetHome > 0 ? '${home.symbol}${formatAmount(s.dailyBudgetHome)} a day' : 'Not set',
           icon: LucideIcons.wallet,
           onTap: () async {
@@ -129,6 +131,7 @@ class _TripGroup extends ConsumerWidget {
         ),
         SettingsRow(
           title: 'Cash you start with',
+          numeric: true,
           value: s.openingCashJpy > 0 ? formatYen(s.openingCashJpy) : 'Not set',
           icon: LucideIcons.japaneseYen,
           onTap: () async {
@@ -377,6 +380,7 @@ class _MoneyGroup extends ConsumerWidget {
       children: [
         SettingsRow(
           title: 'My card\'s foreign fee',
+          numeric: true,
           value: s.cardFeePercent > 0 ? '${_percent(s.cardFeePercent)}%' : 'None',
           icon: LucideIcons.creditCard,
           onTap: () async {
@@ -398,6 +402,7 @@ class _MoneyGroup extends ConsumerWidget {
         ),
         SettingsRow(
           title: 'Exchange rate',
+          numeric: true,
           value: s.manualRate == null ? 'Live rate' : '1 ${s.homeCurrency} = ¥${s.manualRate} (set by you)',
           icon: LucideIcons.badgePercent,
           onTap: () async {
@@ -512,7 +517,7 @@ class _PrivacyGroup extends ConsumerWidget {
           ),
         SettingsChoiceRow<int>(
           title: 'Keep history for',
-          hint: 'Conversations and captures older than this are removed from this phone.',
+          hint: 'Older conversations and captures are removed the next time the app opens. Favourites are kept.',
           values: retention,
           selected: retention.contains(s.retentionDays) ? s.retentionDays : 30,
           labelOf: (d) => d == 0 ? 'Forever' : '$d days',
@@ -659,7 +664,12 @@ class _UsageGroup extends ConsumerWidget {
     final barColor = share >= 0.8 ? t.bad : (share >= 0.5 ? t.warn : t.good);
 
     List<Widget> lines(UsageSummary u) {
-      final kinds = u.byKind.keys.toList()..sort();
+      // Dearest first; the name breaks ties so the order is stable.
+      final kinds = u.byKind.keys.toList()
+        ..sort((a, b) {
+          final c = u.byKind[b]!.costMicros.compareTo(u.byKind[a]!.costMicros);
+          return c != 0 ? c : a.compareTo(b);
+        });
       return [
         for (final k in kinds)
           Padding(
@@ -751,6 +761,7 @@ class _UsageGroup extends ConsumerWidget {
         ),
         SettingsRow(
           title: 'Daily cap',
+          numeric: true,
           value: formatUsdMicros(capMicros),
           icon: LucideIcons.hourglass,
           onTap: () async {

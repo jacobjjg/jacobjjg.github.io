@@ -7,6 +7,7 @@ import 'package:tabi/features/onboarding/onboarding_screen.dart';
 import 'package:tabi/features/settings/trip_fields.dart';
 
 import '../support/harness.dart';
+import '../trip/support.dart';
 
 const _stepNames = ['welcome', 'keys', 'consent', 'trip', 'ready'];
 
@@ -49,6 +50,7 @@ void main() {
           matchesGoldenFile('goldens/onboarding_3_consent_scale15.png'),
         );
       }
+      await unmount(tester);
     });
   }
 
@@ -137,6 +139,7 @@ void main() {
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
     expect(settings().onboardingDone, isTrue);
+    await unmount(tester);
   });
 
   testWidgets('every step can be skipped and nothing is switched on', (tester) async {
@@ -173,6 +176,7 @@ void main() {
     expect(s.demoMode, isFalse);
     expect(s.tripStart, isNull);
     expect(await store.read(Secrets.kOpenAi), isNull);
+    await unmount(tester);
   });
 
   testWidgets('a consent switch changed by hand is kept by "I understand"', (tester) async {
@@ -199,6 +203,7 @@ void main() {
     expect(s.consentPhoto, isTrue);
     expect(s.consentVoice, isFalse, reason: 'the traveller chose by hand, so nothing else is switched on');
     expect(find.text('Your trip'), findsOneWidget);
+    await unmount(tester);
   });
 
   testWidgets('back returns to the previous step', (tester) async {
@@ -209,5 +214,6 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Your keys'), findsOneWidget);
+    await unmount(tester);
   });
 }

@@ -54,13 +54,13 @@ abstract final class FxSource {
 
   /// Short name shown next to the rate.
   static String label(String id) => switch (id) {
-        frankfurter => 'Frankfurter',
-        currencyApi => 'currency-api',
-        seed => 'built-in',
-        manual => 'your rate',
-        demo => 'sample',
-        _ => id,
-      };
+    frankfurter => 'Frankfurter',
+    currencyApi => 'currency-api',
+    seed => 'built-in',
+    manual => 'your rate',
+    demo => 'sample',
+    _ => id,
+  };
 }
 
 /// Built-in approximate rates, the last resort when nothing was ever fetched.
@@ -88,13 +88,8 @@ abstract final class FxSeed {
 
   static Decimal rateOf(String home) => Decimal.parse(_jpyPer[home.toUpperCase()] ?? '100');
 
-  static FxQuote quote(String home, DateTime now) => FxQuote(
-        rate: rateOf(home),
-        asOf: ymd(now),
-        source: FxSource.seed,
-        fetchedAt: now,
-        approximate: true,
-      );
+  static FxQuote quote(String home, DateTime now) =>
+      FxQuote(rate: rateOf(home), asOf: ymd(now), source: FxSource.seed, fetchedAt: now, approximate: true);
 }
 
 /// Fetches JPY per one unit of [home]. Throws an [AppFailure] on any problem.
@@ -105,13 +100,13 @@ abstract interface class FxClient {
 const _fxTimeout = Duration(seconds: 4);
 
 Dio buildFxDio() => Dio(
-      BaseOptions(
-        connectTimeout: _fxTimeout,
-        sendTimeout: _fxTimeout,
-        receiveTimeout: _fxTimeout,
-        responseType: ResponseType.json,
-      ),
-    );
+  BaseOptions(
+    connectTimeout: _fxTimeout,
+    sendTimeout: _fxTimeout,
+    receiveTimeout: _fxTimeout,
+    responseType: ResponseType.json,
+  ),
+);
 
 AppFailure _fxFailure(Object e) {
   if (e is AppFailure) return e;
@@ -121,8 +116,7 @@ AppFailure _fxFailure(Object e) {
       DioExceptionType.connectionTimeout ||
       DioExceptionType.sendTimeout ||
       DioExceptionType.receiveTimeout ||
-      DioExceptionType.transformTimeout =>
-        const TimeoutFailure(),
+      DioExceptionType.transformTimeout => const TimeoutFailure(),
       DioExceptionType.connectionError => const OfflineFailure(),
       DioExceptionType.badResponse => UpstreamFailure(e.response?.statusCode ?? 0),
       _ => const UnknownFailure(),
@@ -348,9 +342,9 @@ class FxQuoteNotifier extends AsyncNotifier<FxQuote> {
 
   Future<FxQuote?> _readCache(String home) async {
     final db = ref.read(dbProvider);
-    final row = await (db.select(db.fxRates)
-          ..where((r) => r.base.equals(home) & r.quote.equals('JPY')))
-        .getSingleOrNull();
+    final row = await (db.select(
+      db.fxRates,
+    )..where((r) => r.base.equals(home) & r.quote.equals('JPY'))).getSingleOrNull();
     if (row == null) return null;
     final rate = Decimal.tryParse(row.rate);
     if (rate == null || rate <= Decimal.zero) return null;
@@ -365,7 +359,9 @@ class FxQuoteNotifier extends AsyncNotifier<FxQuote> {
 
   Future<void> _writeCache(String home, FxQuote q) async {
     final db = ref.read(dbProvider);
-    await db.into(db.fxRates).insertOnConflictUpdate(
+    await db
+        .into(db.fxRates)
+        .insertOnConflictUpdate(
           FxRatesCompanion.insert(
             base: home,
             quote: 'JPY',

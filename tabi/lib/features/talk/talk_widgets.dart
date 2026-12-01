@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import '../../core/config/settings.dart';
 import '../../core/design/show_card.dart';
 import '../../core/design/widgets.dart';
 import '../connector/suggestions_ui.dart';
+import '../phrasebook/phrasebook_data.dart';
 import 'bubbles.dart';
 import 'interpreter.dart';
 import 'talk_controller.dart';
@@ -218,18 +220,13 @@ class BubbleView extends ConsumerWidget {
     final you = bubble.speaker == Speaker.you;
     final showRomaji = ref.watch(settingsProvider.select((s) => s.showRomaji));
     final big = bubble.dstText.isEmpty ? '…' : bubble.dstText;
-    final bigStyle = TabiText.title(t, size: you ? 22 : 18).copyWith(
-      color: bubble.open ? t.ink2 : t.ink,
-      fontWeight: bubble.open ? FontWeight.w400 : FontWeight.w700,
-    );
+    final bigStyle = TabiText.title(
+      t,
+      size: you ? 22 : 18,
+    ).copyWith(color: bubble.open ? t.ink2 : t.ink, fontWeight: bubble.open ? FontWeight.w400 : FontWeight.w700);
 
-    Widget action(IconData icon, String label, VoidCallback onTap, {Color? color}) => TabiIconButton(
-          icon: icon,
-          label: label,
-          onPressed: onTap,
-          size: 40,
-          color: color ?? t.ink2,
-        );
+    Widget action(IconData icon, String label, VoidCallback onTap, {Color? color}) =>
+        TabiIconButton(icon: icon, label: label, onPressed: onTap, size: 40, color: color ?? t.ink2);
 
     final card = TabiCard(
       color: you ? t.tint : t.surface,
@@ -246,17 +243,11 @@ class BubbleView extends ConsumerWidget {
                 Text(big, style: bigStyle),
                 if (bubble.srcText.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    you ? 'You said: ${bubble.srcText}' : bubble.srcText,
-                    style: TabiText.secondary(t, size: 14),
-                  ),
+                  Text(you ? 'You said: ${bubble.srcText}' : bubble.srcText, style: TabiText.secondary(t, size: 14)),
                 ],
                 if (showRomaji && bubble.romaji != null && bubble.romaji!.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(
-                    bubble.romaji!,
-                    style: TabiText.secondary(t, size: 13).copyWith(fontStyle: FontStyle.italic),
-                  ),
+                  Text(bubble.romaji!, style: TabiText.secondary(t, size: 13).copyWith(fontStyle: FontStyle.italic)),
                 ],
               ],
             ),
@@ -279,8 +270,14 @@ class BubbleView extends ConsumerWidget {
                 ),
                 action(
                   bubble.favorited ? LucideIcons.starOff : LucideIcons.star,
-                  bubble.favorited ? 'Remove from my phrases' : 'Save to my phrases',
-                  () => ref.read(talkProvider.notifier).toggleFavorite(bubble.id),
+                  bubble.favorited ? 'Remove the star' : 'Save to my phrases',
+                  () {
+                    // A starred line is also kept in the phrasebook for next time.
+                    if (!bubble.favorited && bubble.japanese.trim().isNotEmpty) {
+                      unawaited(addPhraseFromTalk(ref, ja: bubble.japanese, en: bubble.english, romaji: bubble.romaji));
+                    }
+                    unawaited(ref.read(talkProvider.notifier).toggleFavorite(bubble.id));
+                  },
                   color: bubble.favorited ? t.warn : null,
                 ),
                 const Spacer(),
@@ -311,10 +308,7 @@ class BubbleView extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                label: you ? 'You, translated to Japanese' : 'Them, translated to English',
-                child: card,
-              ),
+              Semantics(label: you ? 'You, translated to Japanese' : 'Them, translated to English', child: card),
               if (!bubble.open) BubbleSuggestions(bubbleId: bubble.id),
             ],
           ),

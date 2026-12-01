@@ -126,10 +126,7 @@ class _Tab extends StatelessWidget {
               ),
               Icon(icon, size: 22, color: selected ? t.ink : t.ink2),
               const SizedBox(height: 3),
-              Text(
-                label,
-                style: TabiText.label(t, size: 11, color: selected ? t.ink : t.ink2),
-              ),
+              Text(label, style: TabiText.label(t, size: 11, color: selected ? t.ink : t.ink2)),
             ],
           ),
         ),

@@ -29,6 +29,7 @@ class DestinationPack {
     required this.triggersJa,
     required this.triggersEn,
     required this.greetings,
+    required this.signs,
   });
 
   final String id;
@@ -55,6 +56,9 @@ class DestinationPack {
   final List<String> triggersEn;
   final List<String> greetings;
 
+  /// Common sign words with fixed translations (instant and offline in Lens).
+  final Map<String, String> signs;
+
   Phrase? phrase(String id) {
     for (final p in phrases) {
       if (p.id == id) return p;
@@ -80,6 +84,7 @@ class DestinationPack {
     final checklists = await j('checklists.json');
     final taxFree = await j('taxfree.json');
     final triggers = await j('connector_triggers.json');
+    final signs = await j('signs.json');
 
     ({double lat, double lng}) ll(Map<String, dynamic> m) =>
         (lat: (m['lat'] as num).toDouble(), lng: (m['lng'] as num).toDouble());
@@ -132,6 +137,7 @@ class DestinationPack {
       triggersJa: strings(triggers['ja']),
       triggersEn: strings(triggers['en']),
       greetings: strings(triggers['skipGreetings']),
+      signs: {for (final e in (signs['signs'] as Map<String, dynamic>).entries) e.key: '${e.value}'},
     );
   }
 }
@@ -307,6 +313,15 @@ class ChecklistItem {
   final String? detail;
 }
 
+/// A traveller-facing line for a tax rate that may change. The pack's own
+/// note is written for developers and is never shown.
+String? _pendingRateNote(Map<String, dynamic>? change, String asOf) {
+  final from = change?['from'] as String?;
+  if (from == null) return null;
+  return 'This rate may change from $from. The change was proposed but not law when this was last checked '
+      '($asOf). Your receipt always shows the rate you paid.';
+}
+
 class TaxRate {
   const TaxRate({required this.id, required this.rate, required this.applies, this.pendingNote});
   final String id;
@@ -344,7 +359,7 @@ class TaxFreeInfo {
             id: r['id'] as String,
             rate: '${r['rate']}',
             applies: r['applies'] as String,
-            pendingNote: (r['pendingChange'] as Map<String, dynamic>?)?['note'] as String?,
+            pendingNote: _pendingRateNote(r['pendingChange'] as Map<String, dynamic>?, j['asOf'] as String),
           ),
       ],
       sources: [for (final s in j['sources'] as List) '$s'],

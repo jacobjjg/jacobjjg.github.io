@@ -48,19 +48,21 @@ class SettingsRow extends StatelessWidget {
     this.icon,
     this.onTap,
     this.trailing,
-    this.valueColor,
+    this.numeric = false,
     super.key,
   });
 
   final String title;
   final String? value;
 
+  /// Shows the value in the numerals face (money, rates, codes).
+  final bool numeric;
+
   /// Small explanation under the value.
   final String? hint;
   final IconData? icon;
   final VoidCallback? onTap;
   final Widget? trailing;
-  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +88,7 @@ class SettingsRow extends StatelessWidget {
                       else ...[
                         Text(title, style: TabiText.secondary(t)),
                         const SizedBox(height: 1),
-                        Text(value!, style: TabiText.body(t).copyWith(color: valueColor)),
+                        Text(value!, style: numeric ? TabiText.numerals(t, size: 16) : TabiText.body(t)),
                       ],
                       if (hint != null) ...[
                         const SizedBox(height: 2),

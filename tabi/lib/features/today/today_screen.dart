@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/util/text_utils.dart';
 import '../map/map_links.dart';
 import '../safety/sos_sheet.dart';
+import '../settings/retention.dart';
 import '../trip/trip_data.dart';
 import '../trip/trip_widgets.dart';
 import 'weather.dart';
@@ -36,6 +37,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     // Keeps the clock, the countdown and "next up" current.
     _tick = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() {});
+    });
+    // Today is the first screen of every launch: apply "Keep history for" once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(historyPurgeProvider);
     });
   }
 

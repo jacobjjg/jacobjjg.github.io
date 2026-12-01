@@ -142,16 +142,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Coordinator card'), findsOneWidget);
-    expect(find.text('0 of 15'), findsOneWidget);
+    expect(find.text('0 of 14'), findsOneWidget);
     final row = find.textContaining('Check your passport');
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.text('1 of 15'), findsOneWidget);
+    expect(find.text('1 of 14'), findsOneWidget);
     await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.text('0 of 15'), findsOneWidget);
+    expect(find.text('0 of 14'), findsOneWidget);
     await unmount(tester);
   });
 }

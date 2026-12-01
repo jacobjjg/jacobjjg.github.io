@@ -9,13 +9,12 @@
       {"id": "pre-cash", "title": "Bring some yen and a card that works abroad", "detail": "Cash is still needed in many small shops, temples and machines.", "source": "general"},
       {"id": "pre-ic", "title": "Decide how you will pay for trains (an IC card such as Suica, PASMO or ICOCA, or your phone wallet)", "detail": "Details change; check the card's own site.", "source": "general", "status": "unverified"},
       {"id": "pre-adapter", "title": "Pack a plug adapter and check your chargers accept 100 V", "detail": "Japan uses two-pin plugs (Type A, sometimes B) at 100 V.", "source": "general"},
-      {"id": "pre-insurance", "title": "Buy travel insurance and save its 24-hour number in Tabi (Safety → Medical card)", "source": "general"},
+      {"id": "pre-insurance", "title": "Buy travel insurance and save its 24-hour number in Bilingual (Safety → Medical card)", "source": "general"},
       {"id": "pre-meds", "title": "Check your medicines are allowed in Japan", "detail": "Some common medicines are restricted. Use Japan Customs and the Ministry of Health, Labour and Welfare pages.", "source": "general", "status": "unverified"},
-      {"id": "pre-hotel", "title": "Save your hotel name, address and phone in Japanese in Tabi (Take me home)", "source": "general"},
+      {"id": "pre-hotel", "title": "Save your hotel name, address and phone in Japanese in Bilingual (Take me home)", "source": "general"},
       {"id": "pre-safety", "title": "Install JNTO's Safety tips app for earthquake and tsunami alerts", "source": "research", "status": "verified"},
-      {"id": "pre-offline", "title": "Download an offline area in Google Maps for the city you land in", "detail": "Offline directions in Google Maps work for driving only, so also save your key places in Tabi.", "source": "research", "status": "partial"},
-      {"id": "pre-models", "title": "Download Tabi's offline translation models on Wi-Fi", "source": "app"},
-      {"id": "pre-allergy", "title": "Set up your allergy and diet card in Tabi (Safety → My allergies)", "source": "app"},
+      {"id": "pre-offline", "title": "Download an offline area in Google Maps for the city you land in", "detail": "Offline directions in Google Maps work for driving only, so also save your key places in Bilingual.", "source": "research", "status": "partial"},
+      {"id": "pre-allergy", "title": "Set up your allergy and diet card in Bilingual (Safety → My allergies)", "source": "app"},
       {"id": "pre-departure-tax", "title": "Know that the departure tax rose to 3,000 yen on 1 July 2026", "detail": "Normally collected through your ticket. Exemptions and collection details are unverified.", "source": "research", "status": "verified_amount"},
       {"id": "pre-jesta", "title": "Ignore sites selling a 'JESTA' travel authorisation", "detail": "JESTA is not operating (target FY2028). Lookalike sites are not legitimate.", "source": "research", "status": "verified"}
     ],
@@ -24,7 +23,7 @@
       {"id": "day-cash", "title": "Cash and coins for the day", "source": "general"},
       {"id": "day-power", "title": "Phone charged and power bank packed", "source": "general"},
       {"id": "day-weather", "title": "Umbrella or rain jacket if rain is forecast", "source": "general"},
-      {"id": "day-bookings", "title": "Today's reservations and tickets are saved offline in Tabi", "source": "app"},
+      {"id": "day-bookings", "title": "Today's reservations and tickets are saved offline in Bilingual", "source": "app"},
       {"id": "day-address", "title": "Hotel address card is ready (Take me home)", "source": "app"}
     ],
     "packing": [

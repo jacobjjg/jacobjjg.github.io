@@ -20,7 +20,11 @@ class _Adapter implements HttpClientAdapter {
   final requested = <String>[];
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     final url = options.uri.toString();
     requested.add(url);
     final r = routes[url];
@@ -52,23 +56,29 @@ Future<FxQuote> _settled(ProviderContainer c) async {
   return c.read(fxQuoteProvider).requireValue;
 }
 
-Future<void> _cache(AppDatabase db, {required String rate, required DateTime fetchedAt, String base = 'USD'}) =>
-    db.into(db.fxRates).insertOnConflictUpdate(
-          FxRatesCompanion.insert(
-            base: base,
-            quote: 'JPY',
-            rate: rate,
-            asOf: '2027-03-01',
-            fetchedAt: fetchedAt,
-            source: FxSource.frankfurter,
-          ),
-        );
+Future<void> _cache(AppDatabase db, {required String rate, required DateTime fetchedAt, String base = 'USD'}) => db
+    .into(db.fxRates)
+    .insertOnConflictUpdate(
+      FxRatesCompanion.insert(
+        base: base,
+        quote: 'JPY',
+        rate: rate,
+        asOf: '2027-03-01',
+        fetchedAt: fetchedAt,
+        source: FxSource.frankfurter,
+      ),
+    );
 
 void main() {
   group('FrankfurterFx', () {
     test('reads JPY per home unit from /v2/rate/{HOME}/JPY', () async {
       final adapter = _Adapter({
-        'https://api.frankfurter.dev/v2/rate/USD/JPY': {'date': '2027-03-02', 'base': 'USD', 'quote': 'JPY', 'rate': 152.34},
+        'https://api.frankfurter.dev/v2/rate/USD/JPY': {
+          'date': '2027-03-02',
+          'base': 'USD',
+          'quote': 'JPY',
+          'rate': 152.34,
+        },
       });
       final q = await FrankfurterFx(_dio(adapter), clock: _clock).fetch('usd');
       expect(q.rate, Decimal.parse('152.34'));
@@ -106,7 +116,9 @@ void main() {
       expect(await failureOf({'rate': 'abc'}), isA<ParseFailure>());
       expect(await failureOf('[]'), isA<ParseFailure>());
       expect(
-        await failureOf(DioException.connectionTimeout(timeout: const Duration(seconds: 4), requestOptions: RequestOptions())),
+        await failureOf(
+          DioException.connectionTimeout(timeout: const Duration(seconds: 4), requestOptions: RequestOptions()),
+        ),
         isA<TimeoutFailure>(),
       );
       expect(

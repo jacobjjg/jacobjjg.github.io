@@ -13,22 +13,22 @@ import '../../core/util/money.dart';
 import '../../core/util/text_utils.dart';
 
 String expenseCategoryLabel(ExpenseCategory c) => switch (c) {
-      ExpenseCategory.food => 'Food',
-      ExpenseCategory.transport => 'Transport',
-      ExpenseCategory.lodging => 'Lodging',
-      ExpenseCategory.shopping => 'Shopping',
-      ExpenseCategory.sights => 'Sights',
-      ExpenseCategory.cashOut => 'Cash out',
-      ExpenseCategory.other => 'Other',
-    };
+  ExpenseCategory.food => 'Food',
+  ExpenseCategory.transport => 'Transport',
+  ExpenseCategory.lodging => 'Lodging',
+  ExpenseCategory.shopping => 'Shopping',
+  ExpenseCategory.sights => 'Sights',
+  ExpenseCategory.cashOut => 'Cash out',
+  ExpenseCategory.other => 'Other',
+};
 
 String payMethodLabel(PayMethod m) => switch (m) {
-      PayMethod.cash => 'Cash',
-      PayMethod.card => 'Card',
-      PayMethod.ic => 'IC card',
-      PayMethod.qr => 'QR',
-      PayMethod.other => 'Other',
-    };
+  PayMethod.cash => 'Cash',
+  PayMethod.card => 'Card',
+  PayMethod.ic => 'IC card',
+  PayMethod.qr => 'QR',
+  PayMethod.other => 'Other',
+};
 
 /// Japan-local calendar day (YYYY-MM-DD) an expense belongs to.
 String japanDayOf(DateTime at) => ymd(japanNow(at));
@@ -173,15 +173,17 @@ class ExpenseRepo {
 
   static const _uuid = Uuid();
 
-  Stream<List<Expense>> watchAll() => (_db.select(_db.expenses)
-        ..where((e) => e.deletedAt.isNull())
-        ..orderBy([(e) => OrderingTerm.desc(e.spentAt)]))
-      .watch();
+  Stream<List<Expense>> watchAll() =>
+      (_db.select(_db.expenses)
+            ..where((e) => e.deletedAt.isNull())
+            ..orderBy([(e) => OrderingTerm.desc(e.spentAt)]))
+          .watch();
 
-  Future<List<Expense>> all() => (_db.select(_db.expenses)
-        ..where((e) => e.deletedAt.isNull())
-        ..orderBy([(e) => OrderingTerm.desc(e.spentAt)]))
-      .get();
+  Future<List<Expense>> all() =>
+      (_db.select(_db.expenses)
+            ..where((e) => e.deletedAt.isNull())
+            ..orderBy([(e) => OrderingTerm.desc(e.spentAt)]))
+          .get();
 
   /// Logs an expense, converting at [rate] and storing that rate on the row.
   Future<String> add({
@@ -195,7 +197,9 @@ class ExpenseRepo {
   }) async {
     final id = _uuid.v4();
     final meta = CurrencyMeta.of(homeCurrency);
-    await _db.into(_db.expenses).insert(
+    await _db
+        .into(_db.expenses)
+        .insert(
           ExpensesCompanion.insert(
             id: id,
             amountJpy: amountJpy,
@@ -229,9 +233,7 @@ class ExpenseRepo {
       ExpensesCompanion(
         amountJpy: Value(amountJpy),
         amountHomeMinor: Value(
-          unchanged
-              ? original.amountHomeMinor
-              : Fx.jpyToHomeMinor(amountJpy, rate, CurrencyMeta.of(currency).decimals),
+          unchanged ? original.amountHomeMinor : Fx.jpyToHomeMinor(amountJpy, rate, CurrencyMeta.of(currency).decimals),
         ),
         homeCurrency: Value(currency),
         fxRate: Value(recalculateAt == null ? original.fxRate : rate.toString()),
@@ -242,11 +244,11 @@ class ExpenseRepo {
     );
   }
 
-  Future<void> softDelete(String id) => (_db.update(_db.expenses)..where((e) => e.id.equals(id)))
-      .write(ExpensesCompanion(deletedAt: Value(_clock())));
+  Future<void> softDelete(String id) =>
+      (_db.update(_db.expenses)..where((e) => e.id.equals(id))).write(ExpensesCompanion(deletedAt: Value(_clock())));
 
-  Future<void> restore(String id) => (_db.update(_db.expenses)..where((e) => e.id.equals(id)))
-      .write(const ExpensesCompanion(deletedAt: Value(null)));
+  Future<void> restore(String id) =>
+      (_db.update(_db.expenses)..where((e) => e.id.equals(id))).write(const ExpensesCompanion(deletedAt: Value(null)));
 
   static String? _clean(String? note) {
     final s = note?.trim() ?? '';
@@ -254,8 +256,9 @@ class ExpenseRepo {
   }
 }
 
-final expenseRepoProvider =
-    Provider<ExpenseRepo>((ref) => ExpenseRepo(ref.watch(dbProvider), ref.watch(clockProvider)));
+final expenseRepoProvider = Provider<ExpenseRepo>(
+  (ref) => ExpenseRepo(ref.watch(dbProvider), ref.watch(clockProvider)),
+);
 
 /// Every expense that is not deleted, newest first.
 final expensesProvider = StreamProvider<List<Expense>>((ref) => ref.watch(expenseRepoProvider).watchAll());

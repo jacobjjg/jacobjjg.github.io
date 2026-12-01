@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/config/settings.dart';
 import '../core/design/show_card.dart';
+import '../features/connector/suggestions_ui.dart';
 import '../features/lens/lens_screen.dart';
 import '../features/map/map_screen.dart';
 import '../features/money/expenses_screen.dart';
@@ -15,6 +16,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/talk/talk_screen.dart';
 import '../features/today/today_screen.dart';
 import '../features/trip/itinerary_screen.dart';
+import 'integration.dart';
 import 'shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -32,8 +34,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: '/today', builder: (_, _) => const TodayScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/map', builder: (_, _) => const MapScreen())]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/today',
+                builder: (_, _) => const TodayScreen(extraCards: [SuggestionsCard(), TodaySpendCard()]),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/map', builder: (_, _) => const MapScreen())],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -58,7 +69,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/yen',
-                builder: (_, state) => YenScreen(initialAmount: int.tryParse(state.uri.queryParameters['amount'] ?? '')),
+                builder: (_, state) =>
+                    YenScreen(initialAmount: int.tryParse(state.uri.queryParameters['amount'] ?? '')),
               ),
             ],
           ),
@@ -66,10 +78,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/show',
-        pageBuilder: (_, state) => MaterialPage(
-          fullscreenDialog: true,
-          child: ShowCardScreen(data: state.extra! as ShowCardData),
-        ),
+        pageBuilder: (_, state) =>
+            MaterialPage(fullscreenDialog: true, child: ShowCardScreen(data: state.extra! as ShowCardData)),
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/phrasebook', builder: (_, _) => const PhrasebookScreen()),

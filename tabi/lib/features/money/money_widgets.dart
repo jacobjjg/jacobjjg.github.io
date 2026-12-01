@@ -9,33 +9,33 @@ import '../../core/design/widgets.dart';
 import '../../core/util/text_utils.dart';
 
 IconData expenseCategoryIcon(ExpenseCategory c) => switch (c) {
-      ExpenseCategory.food => LucideIcons.utensils,
-      ExpenseCategory.transport => LucideIcons.trainFront,
-      ExpenseCategory.lodging => LucideIcons.bedDouble,
-      ExpenseCategory.shopping => LucideIcons.shoppingBag,
-      ExpenseCategory.sights => LucideIcons.landmark,
-      ExpenseCategory.cashOut => LucideIcons.banknote,
-      ExpenseCategory.other => LucideIcons.ellipsis,
-    };
+  ExpenseCategory.food => LucideIcons.utensils,
+  ExpenseCategory.transport => LucideIcons.trainFront,
+  ExpenseCategory.lodging => LucideIcons.bedDouble,
+  ExpenseCategory.shopping => LucideIcons.shoppingBag,
+  ExpenseCategory.sights => LucideIcons.landmark,
+  ExpenseCategory.cashOut => LucideIcons.banknote,
+  ExpenseCategory.other => LucideIcons.ellipsis,
+};
 
 /// One colour per category, taken from the tokens so both themes keep contrast.
 Color expenseCategoryColor(TabiTokens t, ExpenseCategory c) => switch (c) {
-      ExpenseCategory.food => t.primary,
-      ExpenseCategory.transport => t.accent,
-      ExpenseCategory.lodging => t.roundel(TabiSection.lens),
-      ExpenseCategory.shopping => t.roundel(TabiSection.yen),
-      ExpenseCategory.sights => t.roundel(TabiSection.map),
-      ExpenseCategory.cashOut => t.good,
-      ExpenseCategory.other => t.ink2,
-    };
+  ExpenseCategory.food => t.primary,
+  ExpenseCategory.transport => t.accent,
+  ExpenseCategory.lodging => t.roundel(TabiSection.lens),
+  ExpenseCategory.shopping => t.roundel(TabiSection.yen),
+  ExpenseCategory.sights => t.roundel(TabiSection.map),
+  ExpenseCategory.cashOut => t.good,
+  ExpenseCategory.other => t.ink2,
+};
 
 IconData payMethodIcon(PayMethod m) => switch (m) {
-      PayMethod.cash => LucideIcons.coins,
-      PayMethod.card => LucideIcons.creditCard,
-      PayMethod.ic => LucideIcons.nfc,
-      PayMethod.qr => LucideIcons.qrCode,
-      PayMethod.other => LucideIcons.ellipsis,
-    };
+  PayMethod.cash => LucideIcons.coins,
+  PayMethod.card => LucideIcons.creditCard,
+  PayMethod.ic => LucideIcons.nfc,
+  PayMethod.qr => LucideIcons.qrCode,
+  PayMethod.other => LucideIcons.ellipsis,
+};
 
 /// Heading for the pushed Money screens: back, roundel, title, actions.
 class MoneyHeader extends StatelessWidget {
@@ -50,23 +50,14 @@ class MoneyHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 8, TabiDims.gutter, 8),
       child: Row(
         children: [
-          TabiIconButton(
-            icon: LucideIcons.arrowLeft,
-            label: 'Back',
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
+          TabiIconButton(icon: LucideIcons.arrowLeft, label: 'Back', onPressed: () => Navigator.of(context).maybePop()),
           const SizedBox(width: 2),
           const Roundel(TabiSection.yen),
           const SizedBox(width: 10),
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TabiText.display(t, size: 24),
-              ),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TabiText.display(t, size: 24)),
             ),
           ),
           for (final w in trailing) ...[const SizedBox(width: 8), w],
@@ -86,7 +77,10 @@ class YenInputFormatter extends TextInputFormatter {
     var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
     if (digits.length > maxDigits) digits = digits.substring(0, maxDigits);
     final text = digits.isEmpty ? '' : formatInt(int.parse(digits));
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 }
 

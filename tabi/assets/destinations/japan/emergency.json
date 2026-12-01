@@ -73,7 +73,7 @@
       "id": "police_nonemergency", "tier": "primary", "verified": true, "verifiedOn": "2026-12-01", "scope": "national (English varies)",
       "label": {"en": "Police consultation (non-emergency)", "ja": "警察相談専用電話"}, "number": "#9110", "tel": "tel:%239110",
       "hours": "varies by prefecture",
-      "notes": "Routes to the prefectural police advisory centre. Tokyo: Japanese, English, Chinese, Korean. Some rotary or IP phones cannot dial '#'; foreign SIMs may fail. Tokyo alternative: 03-3501-0110 (hours not verified; do not display hours).",
+      "notes": "Routes to the prefectural police advisory centre. Tokyo: Japanese, English, Chinese, Korean. Some rotary or IP phones cannot dial '#'; foreign SIMs may fail. Tokyo alternative: 03-3501-0110.",
       "alternative": {"number": "03-3501-0110", "tel": "tel:+81-3-3501-0110", "scope": "Tokyo", "hoursVerified": false},
       "sources": ["https://www.keishicho.metro.tokyo.lg.jp/multilingual/english/safe_society/victim_of_crime/ninpo.html", "https://www.keishicho.metro.tokyo.lg.jp/multilingual/english/finding_services/help_desk/hotline_info.html"]
     },

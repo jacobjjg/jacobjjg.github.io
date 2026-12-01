@@ -13,12 +13,34 @@ final _now = DateTime.utc(2027, 3, 3, 5, 20);
 void main() {
   final rows = [
     expense(id: 'a', jpy: 1200, at: DateTime.utc(2027, 3, 3, 3), homeMinor: 789, note: 'Ramen'),
-    expense(id: 'b', jpy: 2000, at: DateTime.utc(2027, 3, 3, 1), category: ExpenseCategory.transport, method: PayMethod.card, homeMinor: 1316),
-    expense(id: 'c', jpy: 10000, at: DateTime.utc(2027, 3, 3, 0, 30), category: ExpenseCategory.cashOut, method: PayMethod.card, homeMinor: 6579),
+    expense(
+      id: 'b',
+      jpy: 2000,
+      at: DateTime.utc(2027, 3, 3, 1),
+      category: ExpenseCategory.transport,
+      method: PayMethod.card,
+      homeMinor: 1316,
+    ),
+    expense(
+      id: 'c',
+      jpy: 10000,
+      at: DateTime.utc(2027, 3, 3, 0, 30),
+      category: ExpenseCategory.cashOut,
+      method: PayMethod.card,
+      homeMinor: 6579,
+    ),
     // 2027-03-02 23:30 UTC is already 3 March in Japan.
     expense(id: 'd', jpy: 480, at: DateTime.utc(2027, 3, 2, 23, 30), method: PayMethod.ic, homeMinor: 316),
     // 14:59 UTC on 2 March is 23:59 on 2 March in Japan.
-    expense(id: 'e', jpy: 14000, at: DateTime.utc(2027, 3, 2, 14, 59), category: ExpenseCategory.lodging, method: PayMethod.card, homeMinor: 9459, rate: '148.0'),
+    expense(
+      id: 'e',
+      jpy: 14000,
+      at: DateTime.utc(2027, 3, 2, 14, 59),
+      category: ExpenseCategory.lodging,
+      method: PayMethod.card,
+      homeMinor: 9459,
+      rate: '148.0',
+    ),
     expense(id: 'f', jpy: 900, at: DateTime.utc(2027, 3, 2, 4), homeMinor: 608, rate: '148.0'),
     expense(id: 'x', jpy: 99999, at: DateTime.utc(2027, 3, 3, 2), deletedAt: _now),
   ];
@@ -102,7 +124,14 @@ void main() {
       final env = await TestEnv.create(now: _now);
       addTearDown(env.dispose);
       final repo = ExpenseRepo(env.db, () => env.now);
-      await repo.add(amountJpy: 1980, category: ExpenseCategory.food, method: PayMethod.cash, rate: rate, homeCurrency: 'USD', note: '  Lunch ');
+      await repo.add(
+        amountJpy: 1980,
+        category: ExpenseCategory.food,
+        method: PayMethod.cash,
+        rate: rate,
+        homeCurrency: 'USD',
+        note: '  Lunch ',
+      );
       final e = (await repo.all()).single;
       expect((e.amountJpy, e.amountHomeMinor, e.fxRate, e.homeCurrency), (1980, 1303, '152', 'USD'));
       expect(e.note, 'Lunch');
@@ -114,7 +143,13 @@ void main() {
       final env = await TestEnv.create(now: _now);
       addTearDown(env.dispose);
       final repo = ExpenseRepo(env.db, () => env.now);
-      await repo.add(amountJpy: 1980, category: ExpenseCategory.food, method: PayMethod.cash, rate: rate, homeCurrency: 'USD');
+      await repo.add(
+        amountJpy: 1980,
+        category: ExpenseCategory.food,
+        method: PayMethod.cash,
+        rate: rate,
+        homeCurrency: 'USD',
+      );
       var e = (await repo.all()).single;
 
       // Category only: nothing about the money changes.
@@ -129,7 +164,14 @@ void main() {
       expect((e.amountJpy, e.amountHomeMinor, e.fxRate), (10000, 6579, '152'));
 
       // "Recalculate at today's rate".
-      await repo.edit(e, amountJpy: 10000, category: e.category, method: e.method, recalculateAt: Decimal.parse('160'), homeCurrency: 'USD');
+      await repo.edit(
+        e,
+        amountJpy: 10000,
+        category: e.category,
+        method: e.method,
+        recalculateAt: Decimal.parse('160'),
+        homeCurrency: 'USD',
+      );
       e = (await repo.all()).single;
       expect((e.amountHomeMinor, e.fxRate, e.note), (6250, '160', null));
     });
@@ -138,7 +180,13 @@ void main() {
       final env = await TestEnv.create(now: _now);
       addTearDown(env.dispose);
       final repo = ExpenseRepo(env.db, () => env.now);
-      final id = await repo.add(amountJpy: 500, category: ExpenseCategory.food, method: PayMethod.cash, rate: rate, homeCurrency: 'USD');
+      final id = await repo.add(
+        amountJpy: 500,
+        category: ExpenseCategory.food,
+        method: PayMethod.cash,
+        rate: rate,
+        homeCurrency: 'USD',
+      );
       await repo.softDelete(id);
       expect(await repo.all(), isEmpty);
       final raw = await env.db.select(env.db.expenses).getSingle();
@@ -157,8 +205,20 @@ void main() {
       }, fireImmediately: true);
       final repo = c.read(expenseRepoProvider);
       await c.read(todaySpendProvider.future);
-      await repo.add(amountJpy: 1980, category: ExpenseCategory.food, method: PayMethod.cash, rate: rate, homeCurrency: 'USD');
-      await repo.add(amountJpy: 10000, category: ExpenseCategory.cashOut, method: PayMethod.card, rate: rate, homeCurrency: 'USD');
+      await repo.add(
+        amountJpy: 1980,
+        category: ExpenseCategory.food,
+        method: PayMethod.cash,
+        rate: rate,
+        homeCurrency: 'USD',
+      );
+      await repo.add(
+        amountJpy: 10000,
+        category: ExpenseCategory.cashOut,
+        method: PayMethod.card,
+        rate: rate,
+        homeCurrency: 'USD',
+      );
       await repo.add(
         amountJpy: 700,
         category: ExpenseCategory.food,

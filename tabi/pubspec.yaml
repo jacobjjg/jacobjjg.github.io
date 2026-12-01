@@ -73,3 +73,10 @@ flutter:
       fonts:
         - asset: assets/fonts/BizUD-700.ttf
           weight: 700
+    # Latin letters with macrons (romaji) and a few symbols the UI font lacks.
+    - family: TabiLatin
+      fonts:
+        - asset: assets/fonts/TabiLatin-400.ttf
+          weight: 400
+        - asset: assets/fonts/TabiLatin-700.ttf
+          weight: 700

@@ -22,11 +22,11 @@ class FakeFx implements FxClient {
 }
 
 FxQuote liveQuote(DateTime now, {String rate = '152.0', String source = FxSource.frankfurter}) => FxQuote(
-      rate: Decimal.parse(rate),
-      asOf: '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
-      source: source,
-      fetchedAt: now,
-    );
+  rate: Decimal.parse(rate),
+  asOf: '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
+  source: source,
+  fetchedAt: now,
+);
 
 Expense expense({
   required String id,
@@ -38,16 +38,15 @@ Expense expense({
   String rate = '152.0',
   String? note,
   DateTime? deletedAt,
-}) =>
-    Expense(
-      id: id,
-      amountJpy: jpy,
-      amountHomeMinor: homeMinor ?? (jpy * 100 / 152).round(),
-      homeCurrency: 'USD',
-      fxRate: rate,
-      category: category,
-      method: method,
-      note: note,
-      spentAt: at,
-      deletedAt: deletedAt,
-    );
+}) => Expense(
+  id: id,
+  amountJpy: jpy,
+  amountHomeMinor: homeMinor ?? (jpy * 100 / 152).round(),
+  homeCurrency: 'USD',
+  fxRate: rate,
+  category: category,
+  method: method,
+  note: note,
+  spentAt: at,
+  deletedAt: deletedAt,
+);

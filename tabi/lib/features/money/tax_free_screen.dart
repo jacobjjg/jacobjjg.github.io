@@ -46,13 +46,13 @@ class TaxFreeScreen extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
 
     void add() => unawaited(
-          showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
-            builder: (_) => const ReceiptSheet(),
-          ),
-        );
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => const ReceiptSheet(),
+      ),
+    );
 
     return PaperBackground(
       child: Scaffold(
@@ -87,15 +87,9 @@ class TaxFreeScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _Fact(
-                            label: 'Minimum purchase',
-                            value: '${formatYen(info.minimumExTaxJpy)} excluding tax',
-                          ),
+                          _Fact(label: 'Minimum purchase', value: '${formatYen(info.minimumExTaxJpy)} excluding tax'),
                           const SizedBox(height: 10),
-                          _Fact(
-                            label: 'Deadline',
-                            value: '${info.deadlineDays} days after the purchase date',
-                          ),
+                          _Fact(label: 'Deadline', value: '${info.deadlineDays} days after the purchase date'),
                           const SizedBox(height: 12),
                           StatusBanner(
                             tone: BannerTone.warn,
@@ -154,10 +148,7 @@ class TaxFreeScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                       ],
                     const SectionLabel('Official sources'),
-                    Text(
-                      'Check these pages, or ask the shop, if anything is unclear.',
-                      style: TabiText.secondary(t),
-                    ),
+                    Text('Check these pages, or ask the shop, if anything is unclear.', style: TabiText.secondary(t)),
                     const SizedBox(height: 6),
                     for (final s in info.sources)
                       Padding(
@@ -290,12 +281,15 @@ class _ReceiptCard extends StatelessWidget {
                   style: TabiText.title(t, size: 16),
                 ),
               ),
-              TabiIconButton(
-                icon: LucideIcons.trash2,
-                label: 'Remove the ${receipt.shop} receipt',
-                onPressed: onRemove,
-                size: 44,
-                color: t.ink2,
+              Semantics(
+                container: true,
+                child: TabiIconButton(
+                  icon: LucideIcons.trash2,
+                  label: 'Remove the ${receipt.shop} receipt',
+                  onPressed: onRemove,
+                  size: 44,
+                  color: t.ink2,
+                ),
               ),
             ],
           ),
@@ -406,12 +400,7 @@ class _ReceiptSheetState extends ConsumerState<ReceiptSheet> {
     final amount = parseYenField(_amount.text);
     final status = amount == null || amount <= 0
         ? null
-        : receiptStatus(
-            amountExTaxJpy: amount,
-            purchaseDate: ymd(_date),
-            info: info,
-            now: ref.watch(clockProvider)(),
-          );
+        : receiptStatus(amountExTaxJpy: amount, purchaseDate: ymd(_date), info: info, now: ref.watch(clockProvider)());
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -438,10 +427,7 @@ class _ReceiptSheetState extends ConsumerState<ReceiptSheet> {
               inputFormatters: const [YenInputFormatter()],
               style: TabiText.numerals(t, size: 24),
               onChanged: (_) => setState(() => _error = null),
-              decoration: const InputDecoration(
-                labelText: 'Amount excluding tax',
-                prefixText: '¥ ',
-              ),
+              decoration: const InputDecoration(labelText: 'Amount excluding tax', prefixText: '¥ '),
             ),
             const SizedBox(height: 10),
             TabiButton(

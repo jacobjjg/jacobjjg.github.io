@@ -5,7 +5,7 @@ abstract final class TabiFonts {
   static const ui = 'ZenKaku';
   static const display = 'Shippori';
   static const numerals = 'BizUD';
-  static const fallback = <String>['Hiragino Sans', 'Noto Sans CJK JP', 'sans-serif'];
+  static const fallback = <String>['TabiLatin', 'Hiragino Sans', 'Noto Sans CJK JP', 'sans-serif'];
 }
 
 /// The five sections, each with a letter roundel in its own colour.

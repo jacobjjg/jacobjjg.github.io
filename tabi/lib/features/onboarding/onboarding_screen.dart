@@ -447,6 +447,7 @@ class _TripPage extends ConsumerWidget {
           padding: EdgeInsets.zero,
           child: SettingsRow(
             title: 'Home currency',
+            numeric: true,
             value: currencyLabel(s.homeCurrency),
             icon: LucideIcons.banknote,
             onTap: () => showCurrencySheet(context, ref),

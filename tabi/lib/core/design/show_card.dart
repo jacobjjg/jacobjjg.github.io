@@ -72,85 +72,81 @@ class _ShowCardScreenState extends ConsumerState<ShowCardScreen> {
     final t = context.tokens;
     final d = widget.data;
     final ink = t.showCardInk;
+    // Headline and lines scale down together, so a long card (an order with
+    // many dishes, a full allergy list) always fits and never overflows.
     final card = Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 340),
-                  child: Text(
-                    d.headline,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: TabiFonts.ui,
-                      fontFamilyFallback: TabiFonts.fallback,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 52,
-                      height: 1.2,
-                      color: ink,
-                    ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  d.headline,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: TabiFonts.ui,
+                    fontFamilyFallback: TabiFonts.fallback,
+                    fontWeight: FontWeight.w700,
+                    fontSize: d.headline.runes.length > 18 ? 38 : 52,
+                    height: 1.2,
+                    color: ink,
                   ),
                 ),
-              ),
+                if (d.lines.isNotEmpty) const SizedBox(height: 14),
+                for (final line in d.lines)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      line,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: TabiFonts.ui,
+                        fontFamilyFallback: TabiFonts.fallback,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 24,
+                        height: 1.3,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          for (final line in d.lines)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                line,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: TabiFonts.ui,
-                  fontFamilyFallback: TabiFonts.fallback,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 24,
-                  height: 1.3,
-                  color: ink,
-                ),
-              ),
-            ),
-          const SizedBox(height: 12),
-        ],
+        ),
       ),
     );
 
     Widget control(IconData icon, String label, VoidCallback onTap) => Expanded(
-          child: Semantics(
-            button: true,
-            label: label,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, color: ink, size: 24),
-                    const SizedBox(height: 4),
-                    ExcludeSemantics(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontFamily: TabiFonts.ui,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                  ],
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: ink, size: 24),
+                const SizedBox(height: 4),
+                ExcludeSemantics(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontFamily: TabiFonts.ui, fontWeight: FontWeight.w700, fontSize: 12, color: ink),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -159,14 +155,24 @@ class _ShowCardScreenState extends ConsumerState<ShowCardScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              Expanded(child: RotatedBox(quarterTurns: _flipped ? 2 : 0, child: card)),
+              Expanded(
+                child: RotatedBox(quarterTurns: _flipped ? 2 : 0, child: card),
+              ),
               if (d.caption != null || d.romaji != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
                     [if (d.romaji != null) d.romaji!, if (d.caption != null) d.caption!].join('\n'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: TabiFonts.ui, fontSize: 14, height: 1.35, color: ink),
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TabiFonts.ui,
+                      fontFamilyFallback: TabiFonts.fallback,
+                      fontSize: 14,
+                      height: 1.35,
+                      color: ink,
+                    ),
                   ),
                 ),
               if (d.attribution != null)

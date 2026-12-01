@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import ImageIO
 import Vision
 
 /// Apple Vision text recognition over the method channel `tabi/vision_ocr`.
@@ -86,7 +87,18 @@ public class TabiVisionOcrPlugin: NSObject, FlutterPlugin {
           rawWidth = cg.width
           rawHeight = cg.height
         }
-        handler = VNImageRequestHandler(data: encoded.data, orientation: orientation, options: [:])
+        // A photo carries its own orientation (EXIF). Use it unless the caller
+        // asked for a specific rotation, so boxes match the upright picture.
+        var effective = orientation
+        if degrees == 0,
+          let source = CGImageSourceCreateWithData(encoded.data as CFData, nil),
+          let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let raw = (props[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value,
+          let exif = CGImagePropertyOrientation(rawValue: raw)
+        {
+          effective = exif
+        }
+        handler = VNImageRequestHandler(data: encoded.data, orientation: effective, options: [:])
       } else if let pixels = args["pixels"] as? [String: Any],
         let data = pixels["bytes"] as? FlutterStandardTypedData,
         let width = pixels["width"] as? Int,

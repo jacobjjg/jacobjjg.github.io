@@ -61,13 +61,15 @@ class TaxFreeRepo {
   static const _uuid = Uuid();
 
   /// Most recent purchase first.
-  Stream<List<TaxFreeReceipt>> watchAll() => (_db.select(_db.taxFreeReceipts)
-        ..orderBy([(r) => OrderingTerm.desc(r.purchaseDate), (r) => OrderingTerm.desc(r.createdAt)]))
-      .watch();
+  Stream<List<TaxFreeReceipt>> watchAll() => (_db.select(
+    _db.taxFreeReceipts,
+  )..orderBy([(r) => OrderingTerm.desc(r.purchaseDate), (r) => OrderingTerm.desc(r.createdAt)])).watch();
 
   Future<String> add({required String shop, required int amountExTaxJpy, required String purchaseDate}) async {
     final id = _uuid.v4();
-    await _db.into(_db.taxFreeReceipts).insert(
+    await _db
+        .into(_db.taxFreeReceipts)
+        .insert(
           TaxFreeReceiptsCompanion.insert(
             id: id,
             shop: shop.trim(),
@@ -85,8 +87,10 @@ class TaxFreeRepo {
   Future<void> restore(TaxFreeReceipt receipt) => _db.into(_db.taxFreeReceipts).insertOnConflictUpdate(receipt);
 }
 
-final taxFreeRepoProvider =
-    Provider<TaxFreeRepo>((ref) => TaxFreeRepo(ref.watch(dbProvider), ref.watch(clockProvider)));
+final taxFreeRepoProvider = Provider<TaxFreeRepo>(
+  (ref) => TaxFreeRepo(ref.watch(dbProvider), ref.watch(clockProvider)),
+);
 
-final taxFreeReceiptsProvider =
-    StreamProvider<List<TaxFreeReceipt>>((ref) => ref.watch(taxFreeRepoProvider).watchAll());
+final taxFreeReceiptsProvider = StreamProvider<List<TaxFreeReceipt>>(
+  (ref) => ref.watch(taxFreeRepoProvider).watchAll(),
+);

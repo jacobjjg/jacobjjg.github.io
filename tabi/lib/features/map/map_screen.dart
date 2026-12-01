@@ -48,10 +48,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             fullscreenDialog: true,
           ),
         );
-    if (hit != null)
-      await ref
-          .read(mapProvider.notifier)
-          .select(hit.placeId, sessionToken: hit.token);
+    if (hit != null) {
+      await ref.read(mapProvider.notifier).select(hit.placeId, sessionToken: hit.token);
+    }
   }
 
   @override

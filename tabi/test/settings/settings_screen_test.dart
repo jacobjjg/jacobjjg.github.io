@@ -31,7 +31,7 @@ const _trip = {
 
 final _version = appVersionProvider.overrideWith((ref) async => '0.1.0 (1)');
 final _secrets = initialSecretsProvider.overrideWithValue(
-  const Secrets(openAiKey: 'sk-proj-abcdefghijklmnop9f3a', mapsSdkKey: 'AIzaSyD-abcdefghijklmnopq7Kx2'),
+  const Secrets(openAiKey: 'sk-fake-test-9f3a', mapsSdkKey: 'AIzaSyD-abcdefghijklmnopq7Kx2'),
 );
 
 Future<void> _seedUsage(TestEnv env) async {
@@ -62,6 +62,14 @@ Future<void> _reveal(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls so that [target] is at the top of the list (or as near as the
+/// end of the list allows).
+Future<void> _revealAtTop(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(target, 200, scrollable: _list);
+  await Scrollable.ensureVisible(tester.element(target));
+  await tester.pumpAndSettle();
+}
+
 /// Reads a provider's first value while keeping it listened to (a stream
 /// provider with no listener stays paused).
 Future<T> _first<T>(ProviderContainer c, ProviderListenable<AsyncValue<T>> provider) async {
@@ -87,13 +95,17 @@ void main() {
       final suffix = dark ? '_dark' : '';
       await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_top$suffix.png'));
 
-      await tester.scrollUntilVisible(find.text('Usage and cost'), 300, scrollable: _list);
-      await tester.drag(_list, const Offset(0, -260));
-      await tester.pumpAndSettle();
+      await _revealAtTop(tester, find.text('Interpreter'));
+      await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_interpreter$suffix.png'));
+
+      await _revealAtTop(tester, find.text('Privacy and data'));
+      await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_privacy$suffix.png'));
+
+      await _revealAtTop(tester, find.text('Usage and cost'));
       await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_usage$suffix.png'));
 
       await tester.scrollUntilVisible(find.text('Weather data by Open-Meteo.com'), 300, scrollable: _list);
-      await tester.drag(_list, const Offset(0, -400));
+      await tester.drag(_list, const Offset(0, -600));
       await tester.pumpAndSettle();
       for (final line in aboutAttributions) {
         expect(find.text(line), findsOneWidget);
@@ -115,20 +127,22 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_top_scale15.png'));
 
-    await tester.scrollUntilVisible(find.text('Interpreter'), 300, scrollable: _list);
-    await tester.drag(_list, const Offset(0, -500));
-    await tester.pumpAndSettle();
+    await _revealAtTop(tester, find.text('Interpreter'));
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_interpreter_scale15.png'));
 
-    await tester.scrollUntilVisible(find.text('Usage and cost'), 300, scrollable: _list);
-    await tester.drag(_list, const Offset(0, -400));
-    await tester.pumpAndSettle();
+    await _revealAtTop(tester, find.text('Privacy and data'));
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_privacy_scale15.png'));
+
+    await _revealAtTop(tester, find.text('Usage and cost'));
     expect(tester.takeException(), isNull);
     await expectLater(find.byType(SettingsScreen), matchesGoldenFile('goldens/settings_usage_scale15.png'));
 
-    // Walk the rest of the page: nothing may overflow at this text size.
-    for (var i = 0; i < 12; i++) {
+    // Walk the whole page: nothing may overflow at this text size.
+    await tester.drag(_list, const Offset(0, 20000));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 24; i++) {
       await tester.drag(_list, const Offset(0, -500));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -219,10 +233,10 @@ void main() {
     await _reveal(tester, find.text('OpenAI key'));
     await tester.tap(find.text('OpenAI key'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'sk-live-0123456789abcdWXYZ');
+    await tester.enterText(find.byType(TextField), 'sk-fake-test-WXYZ');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(ref.read(secretsProvider).openAiKey, 'sk-live-0123456789abcdWXYZ');
+    expect(ref.read(secretsProvider).openAiKey, 'sk-fake-test-WXYZ');
     expect(find.text('Set · ends in WXYZ'), findsOneWidget);
     expect(find.textContaining('sk-live'), findsNothing);
 
@@ -322,7 +336,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await ref.read(secretsProvider.notifier).set(Secrets.kOpenAi, 'sk-live-0123456789abcdWXYZ');
+    await ref.read(secretsProvider.notifier).set(Secrets.kOpenAi, 'sk-fake-test-WXYZ');
     await ref.read(secretsProvider.notifier).set(Secrets.kMapsSdk, 'AIza-0123456789abcdQRST');
     final store = ref.read(secretStoreProvider);
 
@@ -402,6 +416,8 @@ void main() {
     final trip = await _first(c, tripUsageProvider);
     expect(trip.total.costMicros, 4840000 + 6100000);
     expect(trip.byKind['translate']!.costMicros, 10300000);
+    // Stop listening before closing the database, or the close waits for ever.
+    c.dispose();
     await env.dispose();
   });
 
@@ -417,6 +433,7 @@ void main() {
     expect(await _first(c, todayCostUsdProvider), closeTo(1, 1e-9));
     // With no trip dates the second total covers everything.
     expect((await _first(c, tripUsageProvider)).total.costMicros, 3000000);
+    c.dispose();
     await env.dispose();
   });
 
@@ -429,7 +446,7 @@ void main() {
     expect(usageKindLabel('something_new'), 'Other');
     expect(secretStatus(null), 'Not set');
     expect(secretStatus('short'), 'Set');
-    expect(secretStatus('sk-proj-abcdefghijklmnop9f3a'), 'Set · ends in 9f3a');
+    expect(secretStatus('sk-fake-test-9f3a'), 'Set · ends in 9f3a');
     expect(parseAmount('1,250.50'), 1250.5);
     expect(parseAmount('-3'), isNull);
     expect(parseAmount('abc'), isNull);

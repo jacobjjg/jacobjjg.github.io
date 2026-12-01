@@ -113,10 +113,7 @@ class YenCalculator {
   /// The 千/万 terms as typed, e.g. "3万 5千" or "3万 200". Empty without terms.
   String get expression {
     if (_terms.isEmpty) return '';
-    return [
-      for (final t in _terms) t.label,
-      if (_entry.isNotEmpty) formatInt(int.parse(_entry)),
-    ].join(' ');
+    return [for (final t in _terms) t.label, if (_entry.isNotEmpty) formatInt(int.parse(_entry))].join(' ');
   }
 
   /// Changing the home currency can change its decimals; a half-typed home
@@ -255,11 +252,7 @@ class YenCalculator {
   YenResult result({required Decimal rate, Decimal? taxRate, Decimal? feePercent}) {
     if (!_jpyActive) {
       final minor = enteredHomeMinor;
-      return YenResult(
-        jpy: Fx.homeMinorToJpy(minor, rate, _homeDecimals),
-        homeMinor: minor,
-        isEmpty: minor == 0,
-      );
+      return YenResult(jpy: Fx.homeMinorToJpy(minor, rate, _homeDecimals), homeMinor: minor, isEmpty: minor == 0);
     }
     final typed = enteredJpy;
     final addTax = _taxMode != TaxMode.included && taxRate != null;
