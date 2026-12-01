@@ -131,6 +131,7 @@ uniform vec3 uFogColor, uFogSunColor;
 uniform vec4 uFogDir;       // xyz: glow direction, w: exponent
 uniform vec4 uFogP;         // x: extinction at sea level, y: height falloff, z: reference height
 uniform vec4 uBillow;       // x: amplitude of the large 3-D billows (field units), y: their scale (x the erosion volume), z: profile power, w: field LOD bias
+uniform vec2 uTopVar;       // x: how much lower the tops of some clouds stand (share of the layer depth), y: scale of that variation (1/m)
 uniform float uSeed;        // offset of the march's dither pattern (0 = the live film; film renders average several)
 
 const float INV2R = ${f(1 / (2 * CLOUDS.earthRadius))};
@@ -175,6 +176,8 @@ Wx weather(vec2 xz) {
   o.hb = ${f(WEATHER.baseMin)} + w.g * ${f(WEATHER.baseRange)};
   o.ht = ${f(WEATHER.topLow)} + ${f(WEATHER.topHigh - WEATHER.topLow)} * smoothstep(0.3, 0.6, o.c);
   o.wa = w.a;
+  // not every cumulus reaches the trade inversion: a low-frequency variation lowers the tops of some (towers beside humilis)
+  if (uTopVar.x > 0.0) o.ht = o.hb + (o.ht - o.hb) * (1.0 - uTopVar.x * textureLod(tDetail, vec3(xz * uTopVar.y, 0.37), 0.0).r);
   return o;
 }
 // widest a little above the flat base (the underside edge is rounded), narrowing to the top: domes
@@ -280,7 +283,13 @@ float lightTau(vec3 p, float alt, Wx w, vec2 wo) {
         ex = (textureLod(tDetail, dq, float(i) + 0.5).r - 0.55) * uSlab.w * (0.35 + 0.65 * smoothstep(0.0, 0.3, h)) * 1.4;
       }
       #endif
-      float sv = shape(q.xz + wo, w, h, min(0.5 + float(i), 4.0)) + ex;
+      #if LIGHT_ERODE > 0
+      if (i < LIGHT_ERODE && uBillow.x > 0.0) {
+        vec3 dq = ER1 * vec3(q.x * uShape.y - uNoise.z, (alt + uKeyDir.y * sm) * uShape.y, q.z * uShape.y - uNoise.w);
+        ex += (textureLod(tDetail, ER2 * dq * uBillow.y + vec3(0.41, 0.17, 0.83), float(i)).r - 0.5) * 2.0 * uBillow.x * (0.25 + 0.75 * smoothstep(0.04, 0.45, h));
+      }
+      #endif
+      float sv = shape(q.xz + wo, w, h, min(0.5 + float(i) + uBillow.w, 5.0)) + ex;
       tau += clamp(sv * uLook.z, 0.0, 1.0) * fadeH(h) * ds;
     }
     s += ds; ds *= uLook.w;
@@ -628,6 +637,7 @@ const clouds = {
       uFogDir: { value: new THREE.Vector4(0, 1, 0, 6) }, uFogP: { value: new THREE.Vector4(6e-5, 1 / 2000, 0, 0) },
       uSeed: { value: 0 },
       uBillow: { value: new THREE.Vector4(tier.billow || 0, CLOUDS.billowScale, PROFILE.power, tier.fieldLod || 0) },
+      uTopVar: { value: new THREE.Vector2(0, 1 / 6000) },
     };
     this.marchMaterial = new THREE.ShaderMaterial({
       name: 'CloudMarch', glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: FS_VERT, fragmentShader: MARCH_FRAG,
@@ -789,6 +799,7 @@ const clouds = {
     u.uFine.value.set(L.erodeFine, L.fineDist);
     u.uShape2.value.set(L.topRound, L.warp3dNear * 2);
     u.uFar2.value.set(L.farStep[0], L.farStep[1]);
+    u.uTopVar.value.set(L.topVar != null ? L.topVar : (tier.topVar || 0), 1 / (L.topVarScale || 6000));
     u.uBillow.value.set(L.billow != null ? L.billow : (tier.billow || 0), L.billowScale, L.power != null ? L.power : PROFILE.power, L.fieldLod != null ? L.fieldLod : (tier.fieldLod || 0));
     u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, tier.lightGrow); u.uWarp.value = L.warp; u.uWarp3.value = L.warp3d * 2; u.uCoarse.value.set(L.coarseStep, L.slabSamples);
     // footprint of a march pixel: radians per target row
