@@ -495,9 +495,9 @@ build_gunfire(boat_root)
 ok.world_overcast(sun_elev_deg=6, sun_az_deg=65, strength=0.9)
 ok.sun(elev_deg=6, az_deg=115, strength=1.2, angle_deg=30)
 # camera rides with the boat: at the stern, eye height, over the helmets toward the ramp
-cam = ok.camera('cam', (0.35, -4.4, fl + 1.78), (0.0, 30.0, 1.2), lens=28, fstop=4.0, focus=9.0)
+cam = ok.camera('cam', (0.35, -3.7, fl + 1.78), (0.0, 30.0, 1.2), lens=28, fstop=4.0, focus=9.0)
 cam.parent = boat_root
-cam.location = (0.35, -4.4, fl + 1.78)
+cam.location = (0.35, -3.7, fl + 1.78)
 ok.look_at(cam, (0.0, 30.0, -1.0))
 animate(boat_root, hinge, cam)
 ok.render_setup(RES, SAMPLES, preview=PREVIEW, frames=(F0, F1))
