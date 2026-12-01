@@ -15,19 +15,19 @@ import '../support/harness.dart';
 import '../trip/support.dart';
 
 Widget _app(TestEnv env) => ProviderScope(
-      overrides: env.overrides([
-        weatherClientProvider.overrideWithValue(const FakeWeather()),
-        appVersionProvider.overrideWith((ref) async => '0.1.0 (1)'),
-      ]),
-      retry: (_, _) => null,
-      child: Consumer(
-        builder: (context, ref, _) => MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          theme: buildTabiTheme(TabiTokens.day),
-          routerConfig: ref.watch(routerProvider),
-        ),
-      ),
-    );
+  overrides: env.overrides([
+    weatherClientProvider.overrideWithValue(const FakeWeather()),
+    appVersionProvider.overrideWith((ref) async => '0.1.0 (1)'),
+  ]),
+  retry: (_, _) => null,
+  child: Consumer(
+    builder: (context, ref, _) => MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: buildTabiTheme(TabiTokens.day),
+      routerConfig: ref.watch(routerProvider),
+    ),
+  ),
+);
 
 void main() {
   testWidgets('Today opens Settings and Itinerary, and Back returns', (tester) async {
@@ -82,7 +82,12 @@ void main() {
 
   testWidgets('deleting all data from Settings sends the app back to onboarding', (tester) async {
     await phoneSurface(tester);
-    final env = await TestEnv.create(settings: {'onboardingDone': true, 'tripCities': ['Kyoto']});
+    final env = await TestEnv.create(
+      settings: {
+        'onboardingDone': true,
+        'tripCities': ['Kyoto'],
+      },
+    );
     await tester.pumpWidget(_app(env));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Settings'));

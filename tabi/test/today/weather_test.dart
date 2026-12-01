@@ -16,7 +16,11 @@ class _FakeAdapter implements HttpClientAdapter {
   final requests = <RequestOptions>[];
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     requests.add(options);
     return reply(options);
   }
@@ -26,36 +30,36 @@ class _FakeAdapter implements HttpClientAdapter {
 }
 
 ResponseBody _json(Object body, {int status = 200}) => ResponseBody.fromString(
-      jsonEncode(body),
-      status,
-      headers: {
-        Headers.contentTypeHeader: ['application/json'],
-      },
-    );
+  jsonEncode(body),
+  status,
+  headers: {
+    Headers.contentTypeHeader: ['application/json'],
+  },
+);
 
 Map<String, dynamic> _reply({double temp = 11.6, int code = 61}) => {
-      'current': {'time': '2027-03-03T14:15', 'temperature_2m': temp, 'weather_code': code},
-      'hourly': {
-        'time': [
-          '2027-03-03T12:00',
-          '2027-03-03T13:00',
-          '2027-03-03T14:00',
-          '2027-03-03T15:00',
-          '2027-03-03T16:00',
-          '2027-03-03T17:00',
-          '2027-03-03T18:00',
-        ],
-        'precipitation_probability': [95, 10, 20, 70, 40, 90, 100],
-      },
-      'daily': {
-        'time': ['2027-03-03', '2027-03-04', '2027-03-05'],
-        'weather_code': [61, 3, 0],
-        'temperature_2m_max': [14.4, 16.0, 17.2],
-        'temperature_2m_min': [5.6, 7.0, 8.1],
-        'sunrise': ['2027-03-03T06:08', '2027-03-04T06:07', '2027-03-05T06:05'],
-        'sunset': ['2027-03-03T17:38', '2027-03-04T17:39', '2027-03-05T17:40'],
-      },
-    };
+  'current': {'time': '2027-03-03T14:15', 'temperature_2m': temp, 'weather_code': code},
+  'hourly': {
+    'time': [
+      '2027-03-03T12:00',
+      '2027-03-03T13:00',
+      '2027-03-03T14:00',
+      '2027-03-03T15:00',
+      '2027-03-03T16:00',
+      '2027-03-03T17:00',
+      '2027-03-03T18:00',
+    ],
+    'precipitation_probability': [95, 10, 20, 70, 40, 90, 100],
+  },
+  'daily': {
+    'time': ['2027-03-03', '2027-03-04', '2027-03-05'],
+    'weather_code': [61, 3, 0],
+    'temperature_2m_max': [14.4, 16.0, 17.2],
+    'temperature_2m_min': [5.6, 7.0, 8.1],
+    'sunrise': ['2027-03-03T06:08', '2027-03-04T06:07', '2027-03-05T06:05'],
+    'sunset': ['2027-03-03T17:38', '2027-03-04T17:39', '2027-03-05T17:40'],
+  },
+};
 
 void main() {
   group('weather codes', () {
@@ -133,12 +137,9 @@ void main() {
     });
 
     test('a reply without the extras still works, and junk gives null', () {
-      final w = Weather.fromOpenMeteo(
-        {
-          'current': {'temperature_2m': 20, 'weather_code': 0},
-        },
-        DateTime.utc(2027, 3, 3, 14, 20),
-      )!;
+      final w = Weather.fromOpenMeteo({
+        'current': {'temperature_2m': 20, 'weather_code': 0},
+      }, DateTime.utc(2027, 3, 3, 14, 20))!;
       expect(w.tempC, 20);
       expect(w.maxC, isNull);
       expect(w.rainNext3hPercent, isNull);
@@ -215,10 +216,8 @@ void main() {
       adapter.reply = (_) => _json({'error': true, 'reason': 'boom'}, status: 500);
       expect(await client.forecast(lat: 35, lng: 135), isNull);
 
-      adapter.reply = (_) => throw DioException.connectionTimeout(
-            timeout: OpenMeteoWeather.timeout,
-            requestOptions: RequestOptions(),
-          );
+      adapter.reply = (_) =>
+          throw DioException.connectionTimeout(timeout: OpenMeteoWeather.timeout, requestOptions: RequestOptions());
       expect(await client.forecast(lat: 35, lng: 135), isNull);
 
       adapter.reply = (_) => _json({'unexpected': 'shape'});
@@ -252,7 +251,11 @@ void main() {
     });
 
     test('the header city is the first trip city, else the pack default', () async {
-      var env = await TestEnv.create(settings: {'tripCities': ['Kyoto', 'Osaka']});
+      var env = await TestEnv.create(
+        settings: {
+          'tripCities': ['Kyoto', 'Osaka'],
+        },
+      );
       var city = env.container().read(todayCityProvider);
       expect(city.name, 'Kyoto');
       expect(city.lat, env.pack.cityCentres['Kyoto']!.lat);

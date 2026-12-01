@@ -122,10 +122,7 @@ void main() {
         expect(find.text('Ichiran Shibuya'), findsOneWidget);
         expect(find.text('一蘭 渋谷店'), findsWidgets);
         expect(c.read(mapProvider).route, isNotNull);
-        await expectLater(
-          find.byType(MapScreen),
-          matchesGoldenFile('goldens/map_place_${dark ? 'night' : 'day'}.png'),
-        );
+        await expectLater(find.byType(MapScreen), matchesGoldenFile('goldens/map_place_${dark ? 'night' : 'day'}.png'));
         await settleAndDispose(tester);
       });
     }

@@ -80,13 +80,7 @@ void main() {
       final opener = OpenerSpy();
       await phoneSurface(tester);
       final env = await TestEnv.create();
-      await tester.pumpWidget(
-        routedApp(
-          env,
-          const PhrasebookScreen(),
-          extra: [noVoiceOverride, opener.override],
-        ),
-      );
+      await tester.pumpWidget(routedApp(env, const PhrasebookScreen(), extra: [noVoiceOverride, opener.override]));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('phrasebook-no-voice')), findsOneWidget);
       expect(find.textContaining('Settings → Accessibility → Spoken Content → Voices → Japanese'), findsOneWidget);
@@ -302,7 +296,12 @@ void main() {
         ),
       );
       await tester.runAsync(
-        () => addPhraseFromTalk(captured, ja: 'おすすめは何ですか？', en: 'What do you recommend?', romaji: 'Osusume wa nan desu ka?'),
+        () => addPhraseFromTalk(
+          captured,
+          ja: 'おすすめは何ですか？',
+          en: 'What do you recommend?',
+          romaji: 'Osusume wa nan desu ka?',
+        ),
       );
       final rows = await tester.runAsync(() => env.db.select(env.db.customPhrases).get());
       expect(rows!.single.ja, 'おすすめは何ですか？');

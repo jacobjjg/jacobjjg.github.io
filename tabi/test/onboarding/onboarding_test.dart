@@ -45,10 +45,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       if (step == 2) {
-        await expectLater(
-          find.byType(OnboardingScreen),
-          matchesGoldenFile('goldens/onboarding_3_consent_scale15.png'),
-        );
+        await expectLater(find.byType(OnboardingScreen), matchesGoldenFile('goldens/onboarding_3_consent_scale15.png'));
       }
       await unmount(tester);
     });

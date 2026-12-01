@@ -21,11 +21,21 @@ const _trip = {
 Future<void> _seed(TestEnv env) async {
   final items = ItineraryRepository(env.db, () => env.now);
   final reservations = ReservationRepository(env.db, () => env.now);
-  await items.add(day: '2027-03-03', title: 'Fushimi Inari shrine', startMin: 9 * 60, note: 'Go early, before the tour buses');
+  await items.add(
+    day: '2027-03-03',
+    title: 'Fushimi Inari shrine',
+    startMin: 9 * 60,
+    note: 'Go early, before the tour buses',
+  );
   await items.add(day: '2027-03-03', title: 'Nishiki Market lunch', kind: ItineraryKind.meal, startMin: 12 * 60 + 30);
   await items.add(day: '2027-03-03', title: 'Train to Gion-Shijo', kind: ItineraryKind.transit, startMin: 17 * 60 + 45);
   await items.add(day: '2027-03-03', title: 'Buy omamori for Sam', kind: ItineraryKind.free);
-  await items.add(day: '2027-03-03', title: 'Coffee at % Arabica', kind: ItineraryKind.meal, note: 'If the queue is short');
+  await items.add(
+    day: '2027-03-03',
+    title: 'Coffee at % Arabica',
+    kind: ItineraryKind.meal,
+    note: 'If the queue is short',
+  );
   await reservations.add(
     kind: ReservationKind.restaurant,
     title: 'Kikunoi dinner',
@@ -211,7 +221,10 @@ void main() {
     await tester.pumpWidget(env.app(const ItineraryScreen()));
     await tester.pumpAndSettle();
     final repo = ItineraryRepository(env.db, () => env.now);
-    List<String> anytime(List<ItineraryItem> rows) => [for (final r in rows) if (r.startMin == null) r.title];
+    List<String> anytime(List<ItineraryItem> rows) => [
+      for (final r in rows)
+        if (r.startMin == null) r.title,
+    ];
     expect(anytime(await repo.day('2027-03-03')), ['Buy omamori for Sam', 'Coffee at % Arabica']);
 
     final handle = find.bySemanticsLabel('Drag to reorder Coffee at % Arabica');

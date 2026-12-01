@@ -42,7 +42,9 @@ String _sceneLabel(String type) => switch (type) {
   _ => 'Text',
 };
 
-Widget _sheetShell(BuildContext context, {required List<Widget> children, double maxFraction = 0.46}) {
+/// A panel that rises from the bottom of the viewfinder. [children] scroll;
+/// [footer] (the actions) stays pinned so it is never below the fold.
+Widget _sheetShell(BuildContext context, {required List<Widget> children, Widget? footer, double maxFraction = 0.46}) {
   final t = context.tokens;
   return Material(
     color: t.surface,
@@ -50,10 +52,28 @@ Widget _sheetShell(BuildContext context, {required List<Widget> children, double
     clipBehavior: Clip.antiAlias,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * maxFraction),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(TabiDims.gutter, 14, TabiDims.gutter, 12),
-        children: children,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(TabiDims.gutter, 14, TabiDims.gutter, 12),
+              children: children,
+            ),
+          ),
+          if (footer != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: t.line)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(TabiDims.gutter, 10, TabiDims.gutter, 12),
+                child: footer,
+              ),
+            ),
+        ],
       ),
     ),
   );
@@ -353,34 +373,33 @@ class ResultPanel extends ConsumerWidget {
               style: TabiText.secondary(t),
             ),
           ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (s.orderCount > 0)
-              TabiButton(
-                label: 'Show order (${s.orderCount}) · ${formatYen(s.orderYen)}',
-                icon: LucideIcons.utensils,
-                kind: TabiButtonKind.primary,
-                onPressed: () => openShowCard(context, orderCard(s, home)),
-              ),
-            if (scene == null && !s.enhancing && !s.reading && (s.still != null || ref.watch(demoModeProvider)))
-              TabiButton(
-                label: 'Enhance',
-                icon: LucideIcons.sparkles,
-                kind: s.orderCount > 0 ? TabiButtonKind.secondary : TabiButtonKind.primary,
-                onPressed: onEnhance,
-              ),
-            if (menu && scene != null) TabiButton(label: 'Add page', icon: LucideIcons.plus, onPressed: onAddPage),
-            TabiButton(
-              label: menu && scene != null ? 'New menu' : 'Retake',
-              icon: LucideIcons.rotateCcw,
-              onPressed: c.reset,
-            ),
-          ],
-        ),
       ],
+      footer: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (s.orderCount > 0)
+            TabiButton(
+              label: 'Show order (${s.orderCount}) · ${formatYen(s.orderYen)}',
+              icon: LucideIcons.utensils,
+              kind: TabiButtonKind.primary,
+              onPressed: () => openShowCard(context, orderCard(s, home)),
+            ),
+          if (scene == null && !s.enhancing && !s.reading && (s.still != null || ref.watch(demoModeProvider)))
+            TabiButton(
+              label: 'Enhance',
+              icon: LucideIcons.sparkles,
+              kind: s.orderCount > 0 ? TabiButtonKind.secondary : TabiButtonKind.primary,
+              onPressed: onEnhance,
+            ),
+          if (menu && scene != null) TabiButton(label: 'Add page', icon: LucideIcons.plus, onPressed: onAddPage),
+          TabiButton(
+            label: menu && scene != null ? 'New menu' : 'Retake',
+            icon: LucideIcons.rotateCcw,
+            onPressed: c.reset,
+          ),
+        ],
+      ),
     );
   }
 }

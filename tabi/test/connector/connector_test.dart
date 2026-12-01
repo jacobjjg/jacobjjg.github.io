@@ -33,8 +33,24 @@ void main() {
         'destination_en': 'Shibuya Station',
         'confidence': 0.8,
         'steps': [
-          {'n': 1, 'ja': 'まっすぐ', 'en': 'Go straight', 'turn': 'straight', 'dist_m': 100, 'landmark_ja': null, 'landmark_en': null},
-          {'n': 2, 'ja': '左', 'en': 'Turn left', 'turn': 'left', 'dist_m': null, 'landmark_ja': 'セブンイレブン', 'landmark_en': '7-Eleven'},
+          {
+            'n': 1,
+            'ja': 'まっすぐ',
+            'en': 'Go straight',
+            'turn': 'straight',
+            'dist_m': 100,
+            'landmark_ja': null,
+            'landmark_en': null,
+          },
+          {
+            'n': 2,
+            'ja': '左',
+            'en': 'Turn left',
+            'turn': 'left',
+            'dist_m': null,
+            'landmark_ja': 'セブンイレブン',
+            'landmark_en': '7-Eleven',
+          },
         ],
       },
     });
@@ -45,7 +61,13 @@ void main() {
     expect(round.bubbleId, 'b1');
     expect(round.steps.last.en, 'Turn left');
     expect(const Insights().steps, isEmpty);
-    expect(Insights.fromJson({'places': <Object>[], 'directions': {'present': false, 'steps': <Object>[]}}).steps, isEmpty);
+    expect(
+      Insights.fromJson({
+        'places': <Object>[],
+        'directions': {'present': false, 'steps': <Object>[]},
+      }).steps,
+      isEmpty,
+    );
   });
 
   test('rule-based extractor: recommendation and directions, no chain-store pins', () async {
@@ -61,16 +83,16 @@ void main() {
       const ExtractionWindow(
         city: 'Tokyo',
         lines: [
-          WindowLine(
-            fromTraveller: false,
-            ja: 'まっすぐ100メートルくらい行って、セブンイレブンを左に曲がってください。駅は右側にあります。',
-            en: 'Go straight...',
-          ),
+          WindowLine(fromTraveller: false, ja: 'まっすぐ100メートルくらい行って、セブンイレブンを左に曲がってください。駅は右側にあります。', en: 'Go straight...'),
         ],
       ),
     );
     expect(dir.places, isEmpty, reason: 'the 7-Eleven is a landmark, not a recommendation');
-    expect(dir.steps.map((s) => s.en), ['Go straight, about 100 m', 'Turn left at the 7-Eleven', 'It is on your right']);
+    expect(dir.steps.map((s) => s.en), [
+      'Go straight, about 100 m',
+      'Turn left at the 7-Eleven',
+      'It is on your right',
+    ]);
   });
 
   test('suggestion payload round-trips', () {
@@ -160,7 +182,13 @@ void main() {
             id: 'd1',
             destEn: 'Shibuya Station',
             steps: [
-              DirectionStep(n: 1, ja: 'まっすぐ100メートルくらい行って', en: 'Go straight, about 100 m', turn: Turn.straight, distM: 100),
+              DirectionStep(
+                n: 1,
+                ja: 'まっすぐ100メートルくらい行って',
+                en: 'Go straight, about 100 m',
+                turn: Turn.straight,
+                distM: 100,
+              ),
               DirectionStep(n: 2, ja: 'セブンイレブンを左に曲がってください', en: 'Turn left at the 7-Eleven', turn: Turn.left),
             ],
           ),
@@ -178,6 +206,10 @@ void main() {
 }
 
 abstract final class PlaceInfoFixture {
-  static const en = PlaceInfo(placeId: 'demo-ichiran-shibuya', name: 'Ichiran Shibuya', location: GeoPoint(35.6609, 139.7010));
+  static const en = PlaceInfo(
+    placeId: 'demo-ichiran-shibuya',
+    name: 'Ichiran Shibuya',
+    location: GeoPoint(35.6609, 139.7010),
+  );
   static const ja = PlaceInfo(placeId: 'demo-ichiran-shibuya', name: '一蘭 渋谷店', location: GeoPoint(35.6609, 139.7010));
 }

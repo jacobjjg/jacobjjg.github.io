@@ -99,7 +99,11 @@ void main() {
   });
 
   test('settings round-trip', () {
-    final s = const AppSettings().merge({'dailyCapUsd': 10, 'talkMode': 'hold', 'allergies': ['shrimp']});
+    final s = const AppSettings().merge({
+      'dailyCapUsd': 10,
+      'talkMode': 'hold',
+      'allergies': ['shrimp'],
+    });
     final back = AppSettings.fromJson(s.toJson());
     expect(back.talkMode, TalkMode.hold);
     expect(back.allergies, ['shrimp']);
@@ -120,9 +124,9 @@ void main() {
   test('database opens, seeds lists and wipes', () async {
     final db = memoryDb();
     expect((await db.select(db.placeLists).get()).length, AppDatabase.systemLists.length);
-    await db.into(db.places).insert(
-          PlacesCompanion.insert(id: 'p1', userTitle: 'Ichiran', createdAt: DateTime.utc(2027)),
-        );
+    await db
+        .into(db.places)
+        .insert(PlacesCompanion.insert(id: 'p1', userTitle: 'Ichiran', createdAt: DateTime.utc(2027)));
     await db.wipe();
     expect(await db.select(db.places).get(), isEmpty);
     expect((await db.select(db.placeLists).get()).length, AppDatabase.systemLists.length);

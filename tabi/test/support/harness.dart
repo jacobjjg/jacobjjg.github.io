@@ -81,16 +81,16 @@ class TestEnv {
   }
 
   List<Override> overrides([List<Override> extra = const []]) => [
-        packProvider.overrideWithValue(pack),
-        dbProvider.overrideWithValue(db),
-        sharedPrefsProvider.overrideWithValue(prefs),
-        ttsProvider.overrideWithValue(tts),
-        clockProvider.overrideWithValue(() => now),
-        onlineProvider.overrideWith((ref) => Stream.value(true)),
-        secretStoreProvider.overrideWithValue(MemorySecretStore()),
-        keepAwakeProvider.overrideWithValue(const NoKeepAwake()),
-        ...extra,
-      ];
+    packProvider.overrideWithValue(pack),
+    dbProvider.overrideWithValue(db),
+    sharedPrefsProvider.overrideWithValue(prefs),
+    ttsProvider.overrideWithValue(tts),
+    clockProvider.overrideWithValue(() => now),
+    onlineProvider.overrideWith((ref) => Stream.value(true)),
+    secretStoreProvider.overrideWithValue(MemorySecretStore()),
+    keepAwakeProvider.overrideWithValue(const NoKeepAwake()),
+    ...extra,
+  ];
 
   ProviderContainer container([List<Override> extra = const []]) {
     final c = ProviderContainer(overrides: overrides(extra), retry: (_, _) => null);

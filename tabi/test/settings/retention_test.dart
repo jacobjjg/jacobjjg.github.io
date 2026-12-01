@@ -13,26 +13,26 @@ void main() {
   setUp(() async => env = await TestEnv.create(now: now));
   tearDown(() => env.dispose());
 
-  Future<void> session(String id, DateTime at) => env.db.into(env.db.talkSessions).insert(
-        TalkSessionsCompanion.insert(id: id, startedAt: at),
+  Future<void> session(String id, DateTime at) =>
+      env.db.into(env.db.talkSessions).insert(TalkSessionsCompanion.insert(id: id, startedAt: at));
+
+  Future<void> bubble(String id, String sessionId, DateTime at, {bool favorited = false}) => env.db
+      .into(env.db.talkBubbles)
+      .insert(
+        TalkBubblesCompanion.insert(
+          id: id,
+          sessionId: sessionId,
+          speaker: 'them',
+          srcText: 'こんにちは',
+          dstText: 'Hello',
+          startedAt: at,
+          favorited: Value(favorited),
+        ),
       );
 
-  Future<void> bubble(String id, String sessionId, DateTime at, {bool favorited = false}) =>
-      env.db.into(env.db.talkBubbles).insert(
-            TalkBubblesCompanion.insert(
-              id: id,
-              sessionId: sessionId,
-              speaker: 'them',
-              srcText: 'こんにちは',
-              dstText: 'Hello',
-              startedAt: at,
-              favorited: Value(favorited),
-            ),
-          );
-
-  Future<void> capture(String id, DateTime at) => env.db.into(env.db.lensCaptures).insert(
-        LensCapturesCompanion.insert(id: id, mode: 'menu', resultJson: '{}', createdAt: at),
-      );
+  Future<void> capture(String id, DateTime at) => env.db
+      .into(env.db.lensCaptures)
+      .insert(LensCapturesCompanion.insert(id: id, mode: 'menu', resultJson: '{}', createdAt: at));
 
   Future<void> seed() async {
     final old = now.subtract(const Duration(days: 40));

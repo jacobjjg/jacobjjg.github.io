@@ -35,7 +35,9 @@ final _secrets = initialSecretsProvider.overrideWithValue(
 );
 
 Future<void> _seedUsage(TestEnv env) async {
-  Future<void> row(DateTime ts, String kind, int micros, {int seconds = 0}) => env.db.into(env.db.usageLedger).insert(
+  Future<void> row(DateTime ts, String kind, int micros, {int seconds = 0}) => env.db
+      .into(env.db.usageLedger)
+      .insert(
         UsageLedgerCompanion.insert(
           ts: ts,
           kind: kind,
@@ -393,7 +395,9 @@ void main() {
     final env = await TestEnv.create(settings: _trip);
     await _seedUsage(env);
     // Outside the trip dates: must not count towards the trip.
-    await env.db.into(env.db.usageLedger).insert(
+    await env.db
+        .into(env.db.usageLedger)
+        .insert(
           UsageLedgerCompanion.insert(
             ts: japanInstant(2027, 2, 20, 10),
             kind: 'translate',
@@ -421,7 +425,9 @@ void main() {
 
   test('today is bounded by the Japan day, not the UTC day', () async {
     final env = await TestEnv.create();
-    Future<void> row(DateTime ts) => env.db.into(env.db.usageLedger).insert(
+    Future<void> row(DateTime ts) => env.db
+        .into(env.db.usageLedger)
+        .insert(
           UsageLedgerCompanion.insert(ts: ts, kind: 'vision', model: 'test', costUsdMicros: const Value(1000000)),
         );
     await row(japanInstant(2027, 3, 3, 0, 5)); // 15:05 UTC on 2 Mar: today in Japan

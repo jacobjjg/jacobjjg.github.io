@@ -16,7 +16,13 @@ void main() {
 
   group('allergy card', () {
     test('severe, one allergen: life-threatening line, alternates, dishes, utensils', () {
-      final card = buildAllergyCard(pack, settings({'allergies': ['shrimp'], 'allergySevere': true}));
+      final card = buildAllergyCard(
+        pack,
+        settings({
+          'allergies': ['shrimp'],
+          'allergySevere': true,
+        }),
+      );
       expect(card.headline, '私はえび（海老、エビ）アレルギーです。少量でも命に関わります。');
       expect(card.lines, ['えびが入っていない料理を教えてください。', '調理器具も別にしてもらえますか？']);
       expect(card.caption, contains('Severe allergy: shrimp / prawn.'));
@@ -25,7 +31,13 @@ void main() {
     });
 
     test('mild: plain statement, no life-threatening line, no utensils line', () {
-      final card = buildAllergyCard(pack, settings({'allergies': ['shrimp'], 'allergySevere': false}));
+      final card = buildAllergyCard(
+        pack,
+        settings({
+          'allergies': ['shrimp'],
+          'allergySevere': false,
+        }),
+      );
       expect(card.headline, '私はえび（海老、エビ）アレルギーです。');
       expect(card.headline, isNot(contains('命')));
       expect(card.lines, ['えびが入っていない料理を教えてください。']);
@@ -33,23 +45,38 @@ void main() {
     });
 
     test('three allergens, severe: each named with its other spellings, in pack order', () {
-      final card = buildAllergyCard(pack, settings({'allergies': ['crab', 'egg', 'shrimp'], 'allergySevere': true}));
-      expect(
-        card.headline,
-        '私は卵（玉子、たまご、エッグ、卵黄、卵白）、えび（海老、エビ）、かに（蟹、カニ）アレルギーです。少量でも命に関わります。',
+      final card = buildAllergyCard(
+        pack,
+        settings({
+          'allergies': ['crab', 'egg', 'shrimp'],
+          'allergySevere': true,
+        }),
       );
+      expect(card.headline, '私は卵（玉子、たまご、エッグ、卵黄、卵白）、えび（海老、エビ）、かに（蟹、カニ）アレルギーです。少量でも命に関わります。');
       expect(card.lines, ['卵、えび、かにが入っていない料理を教えてください。', '調理器具も別にしてもらえますか？']);
       expect(card.caption, contains('Severe allergy: egg, shrimp / prawn, crab.'));
     });
 
     test('three allergens, mild', () {
-      final card = buildAllergyCard(pack, settings({'allergies': ['crab', 'egg', 'shrimp'], 'allergySevere': false}));
+      final card = buildAllergyCard(
+        pack,
+        settings({
+          'allergies': ['crab', 'egg', 'shrimp'],
+          'allergySevere': false,
+        }),
+      );
       expect(card.headline, '私は卵（玉子、たまご、エッグ、卵黄、卵白）、えび（海老、エビ）、かに（蟹、カニ）アレルギーです。');
       expect(card.lines, ['卵、えび、かにが入っていない料理を教えてください。']);
     });
 
     test('an allergen without alternates has no brackets', () {
-      final card = buildAllergyCard(pack, settings({'allergies': ['almond'], 'allergySevere': false}));
+      final card = buildAllergyCard(
+        pack,
+        settings({
+          'allergies': ['almond'],
+          'allergySevere': false,
+        }),
+      );
       expect(card.headline, '私はアーモンドアレルギーです。');
     });
 
@@ -59,7 +86,13 @@ void main() {
       expect(card.headline, '私は卵、乳、小麦、えび、かにアレルギーです。少量でも命に関わります。');
       expect(card.caption, contains('Other spellings are left off'));
       expect(card.caption, contains(kAllergyCardFooter));
-      final few = buildAllergyCard(pack, settings({'allergies': ['egg', 'shrimp', 'crab'], 'allergySevere': true}));
+      final few = buildAllergyCard(
+        pack,
+        settings({
+          'allergies': ['egg', 'shrimp', 'crab'],
+          'allergySevere': true,
+        }),
+      );
       expect(few.caption, isNot(contains('Other spellings')));
     });
 
@@ -96,7 +129,13 @@ void main() {
     });
 
     test('the spoken text leaves out the bracketed spellings', () {
-      final card = buildAllergyCard(pack, settings({'allergies': ['shrimp'], 'allergySevere': true}));
+      final card = buildAllergyCard(
+        pack,
+        settings({
+          'allergies': ['shrimp'],
+          'allergySevere': true,
+        }),
+      );
       expect(card.spoken, startsWith('私はえびアレルギーです。'));
       expect(card.spoken, isNot(contains('（')));
     });
@@ -115,25 +154,56 @@ void main() {
     });
 
     test('diet only: vegetarian leads; its "no meat" line covers pork and beef', () {
-      final card = buildAllergyCard(pack, settings({'dietFlags': ['no_pork', 'no_beef', 'vegetarian', 'no_alcohol']}));
+      final card = buildAllergyCard(
+        pack,
+        settings({
+          'dietFlags': ['no_pork', 'no_beef', 'vegetarian', 'no_alcohol'],
+        }),
+      );
       expect(card.headline, pack.phrase('alg-09')!.ja);
       expect(card.lines, [pack.phrase('alg-08')!.ja]);
       expect(card.caption, isNot(contains('allergy')));
     });
 
     test('vegan replaces vegetarian; fish stock and beef use pack templates', () {
-      final vegan = buildAllergyCard(pack, settings({'dietFlags': ['vegetarian', 'vegan', 'no_fish_stock']}));
+      final vegan = buildAllergyCard(
+        pack,
+        settings({
+          'dietFlags': ['vegetarian', 'vegan', 'no_fish_stock'],
+        }),
+      );
       expect(vegan.headline, pack.phrase('alg-10')!.ja);
       expect(vegan.lines, [pack.phrase('alg-06')!.ja]);
 
-      final beef = buildAllergyCard(pack, settings({'dietFlags': ['no_beef']}));
+      final beef = buildAllergyCard(
+        pack,
+        settings({
+          'dietFlags': ['no_beef'],
+        }),
+      );
       expect(beef.headline, 'これには牛肉が入っていますか？');
     });
 
     test('unknown ids are ignored; nothing chosen means no card', () {
-      expect(hasAllergyCard(pack, settings({'allergies': ['unobtainium']})), isFalse);
+      expect(
+        hasAllergyCard(
+          pack,
+          settings({
+            'allergies': ['unobtainium'],
+          }),
+        ),
+        isFalse,
+      );
       expect(hasAllergyCard(pack, const AppSettings()), isFalse);
-      expect(hasAllergyCard(pack, settings({'dietFlags': ['vegan']})), isTrue);
+      expect(
+        hasAllergyCard(
+          pack,
+          settings({
+            'dietFlags': ['vegan'],
+          }),
+        ),
+        isTrue,
+      );
       expect(buildAllergyCard(pack, const AppSettings()).lines, isEmpty);
     });
 

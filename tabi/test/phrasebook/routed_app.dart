@@ -25,10 +25,8 @@ Widget routedApp(
       GoRoute(path: '/', builder: (_, _) => child),
       GoRoute(
         path: '/show',
-        pageBuilder: (_, state) => MaterialPage(
-          fullscreenDialog: true,
-          child: ShowCardScreen(data: state.extra! as ShowCardData),
-        ),
+        pageBuilder: (_, state) =>
+            MaterialPage(fullscreenDialog: true, child: ShowCardScreen(data: state.extra! as ShowCardData)),
       ),
     ],
   );
@@ -55,9 +53,9 @@ class OpenerSpy {
   final List<Uri> opened = [];
 
   Override get override => urlOpenerProvider.overrideWithValue((uri) async {
-        opened.add(uri);
-        return succeed;
-      });
+    opened.add(uri);
+    return succeed;
+  });
 }
 
 Override whereAmIOverride(({double lat, double lng})? fix) => whereAmIProvider.overrideWithValue(() async => fix);
@@ -86,8 +84,8 @@ class Launcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: TextButton(onPressed: () => onTap(context), child: const Text('open')),
-        ),
-      );
+    body: Center(
+      child: TextButton(onPressed: () => onTap(context), child: const Text('open')),
+    ),
+  );
 }

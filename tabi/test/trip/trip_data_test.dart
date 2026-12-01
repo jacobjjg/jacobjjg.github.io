@@ -246,7 +246,13 @@ void main() {
       await repo.setDone('pre-retired-item', true);
 
       list = await repo.watchGroup(ChecklistRepository.preTrip).first;
-      expect([for (final e in list) if (e.done) e.item.id], ['pre-passport']);
+      expect(
+        [
+          for (final e in list)
+            if (e.done) e.item.id,
+        ],
+        ['pre-passport'],
+      );
       expect(list, hasLength(packIds.length));
     });
 

@@ -147,10 +147,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('sos-where-maps')));
       await tester.pumpAndSettle();
-      expect(
-        opener.opened.single.toString(),
-        'https://www.google.com/maps/search/?api=1&query=35.659500,139.700560',
-      );
+      expect(opener.opened.single.toString(), 'https://www.google.com/maps/search/?api=1&query=35.659500,139.700560');
 
       await tester.tap(find.byKey(const ValueKey('sos-where-show')));
       await tester.pumpAndSettle();
@@ -283,12 +280,7 @@ void main() {
         },
       );
       await tester.pumpWidget(
-        routedApp(
-          env,
-          Consumer(
-            builder: (context, ref, _) => Launcher(onTap: (c) => openAllergyCard(c, ref)),
-          ),
-        ),
+        routedApp(env, Consumer(builder: (context, ref, _) => Launcher(onTap: (c) => openAllergyCard(c, ref)))),
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();

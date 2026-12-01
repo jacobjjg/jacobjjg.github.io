@@ -111,7 +111,9 @@ void main() {
 
     test('the allergen blank takes the pack name, a reading and the English', () {
       final shrimp = pack.allergen('shrimp')!;
-      final filled = fillPhrase(pack.phrase('alg-03')!, {kSlotAllergen: allergenSlot([shrimp])});
+      final filled = fillPhrase(pack.phrase('alg-03')!, {
+        kSlotAllergen: allergenSlot([shrimp]),
+      });
       expect(filled.ja, 'これにはえびが入っていますか？');
       expect(filled.romaji, 'Kore ni wa ebi ga haitte imasu ka?');
       expect(filled.en, 'Does this contain shrimp / prawn?');
@@ -161,7 +163,13 @@ void main() {
       final reply = ask.replies.firstWhere(hasOpenSlots);
       final none = prefillReply(reply, pack, const AppSettings());
       expect(openSlots(none), [kSlotAllergen]);
-      final some = prefillReply(reply, pack, const AppSettings().merge({'allergies': ['shrimp', 'crab']}));
+      final some = prefillReply(
+        reply,
+        pack,
+        const AppSettings().merge({
+          'allergies': ['shrimp', 'crab'],
+        }),
+      );
       expect(some.ja, 'はい、えび、かにアレルギーです。');
       expect(hasOpenSlots(some), isFalse);
     });
@@ -215,10 +223,19 @@ void main() {
       var rows = await env.db.select(env.db.customPhrases).get();
       expect(rows.single.ja, 'おすすめはなんですか');
       expect(rows.single.romaji, isNotEmpty, reason: 'kana-only Japanese gets a reading');
-      expect(await store.addCustom(ja: 'おすすめはなんですか', en: 'again'), id, reason: 'no duplicates');
+      expect(
+        await store.addCustom(ja: 'おすすめはなんですか', en: 'again'),
+        id,
+        reason: 'no duplicates',
+      );
       expect(await env.db.select(env.db.customPhrases).get(), hasLength(1));
 
-      await store.updateCustom(id, ja: '窓側の席をお願いします', en: 'A window seat, please.', romaji: 'Madogawa no seki o onegai shimasu');
+      await store.updateCustom(
+        id,
+        ja: '窓側の席をお願いします',
+        en: 'A window seat, please.',
+        romaji: 'Madogawa no seki o onegai shimasu',
+      );
       rows = await env.db.select(env.db.customPhrases).get();
       expect(rows.single.en, 'A window seat, please.');
       expect(customToPhrase(rows.single).cat, PhrasebookStore.customCategory);
