@@ -31,3 +31,18 @@ App name **Bilingual**, internal codename `tabi`. iPhone only, iOS 16+. Keys liv
 * Inside `testWidgets` there is a fake clock: **no real async I/O** (use `readAsStringSync`, `tester.runAsync` if you must), do not `await env.dispose()`, and never call platform plugins directly (put them behind a provider and override it).
 * Goldens: `await expectLater(find.byType(X), matchesGoldenFile('goldens/<name>.png'))`, generate with `flutter test <file> --update-goldens`, then open the PNG and look at it.
 * Run with a timeout (`timeout 300 flutter test test/<dir>`). Do not use `pkill -f "flutter test"` (it kills your own shell).
+
+## Lens (added after the foundation)
+| Need | Use |
+|---|---|
+| State | `lensProvider` → `LensState` (mode, frozen, boxes, scene, basket, order); `LensController.onFrame / capture / enhance / retake / reset` (`lib/features/lens/lens_controller.dart`) |
+| On-device text | `ocrEngineProvider` → `OcrEngine` (`VisionOcrEngine` on iOS, `FakeOcrEngine` in demo and tests) |
+| Translation | `lensTranslatorProvider` (dictionary → cache → one batched cloud call); `visionTranslatorProvider` for Enhance |
+| Camera | `LensCameraHost` owns the `camera` plugin; the screen only sees `LensCameraHandle` |
+| Yen in home currency | `homePriceProvider` (`lens_panels.dart`) |
+
+## Cross-feature wiring
+`lib/app/integration.dart` holds what joins separately-built features: `TodaySpendCard`, the saved-place picker for phrases, and `integrationOverrides` (added in `bootstrap.dart`). `router.dart` passes `extraCards` to Today.
+
+## Tests
+`test/support/harness.dart`: `TestEnv.create(settings:)`, `env.app(widget)`, `phoneSurface(tester)`, `settleAndDispose(tester)`. Never `await db.close()` or other real I/O inside `testWidgets`. Never `pkill` flutter; use `timeout`.

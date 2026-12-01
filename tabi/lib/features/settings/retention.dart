@@ -16,14 +16,14 @@ Future<int> purgeHistory(AppDatabase db, {required int retentionDays, required D
   final cutoff = now.subtract(Duration(days: retentionDays));
   return db.transaction(() async {
     var removed = 0;
-    removed += await (db.delete(db.talkBubbles)
-          ..where((t) => t.startedAt.isSmallerThanValue(cutoff) & t.favorited.equals(false)))
-        .go();
+    removed += await (db.delete(
+      db.talkBubbles,
+    )..where((t) => t.startedAt.isSmallerThanValue(cutoff) & t.favorited.equals(false))).go();
     // Sessions that are old and now empty.
     final kept = db.selectOnly(db.talkBubbles)..addColumns([db.talkBubbles.sessionId]);
-    removed += await (db.delete(db.talkSessions)
-          ..where((t) => t.startedAt.isSmallerThanValue(cutoff) & t.id.isNotInQuery(kept)))
-        .go();
+    removed += await (db.delete(
+      db.talkSessions,
+    )..where((t) => t.startedAt.isSmallerThanValue(cutoff) & t.id.isNotInQuery(kept))).go();
     removed += await (db.delete(db.lensCaptures)..where((t) => t.createdAt.isSmallerThanValue(cutoff))).go();
     return removed;
   });

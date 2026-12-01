@@ -9,7 +9,13 @@ import '../trip/trip_data.dart';
 
 /// Totals for one kind of paid call.
 class UsageTotal {
-  const UsageTotal({this.costMicros = 0, this.streamSeconds = 0, this.inTokens = 0, this.outTokens = 0, this.calls = 0});
+  const UsageTotal({
+    this.costMicros = 0,
+    this.streamSeconds = 0,
+    this.inTokens = 0,
+    this.outTokens = 0,
+    this.calls = 0,
+  });
   final int costMicros;
   final int streamSeconds;
   final int inTokens;
@@ -19,12 +25,12 @@ class UsageTotal {
   double get usd => costMicros / 1e6;
 
   UsageTotal operator +(UsageTotal o) => UsageTotal(
-        costMicros: costMicros + o.costMicros,
-        streamSeconds: streamSeconds + o.streamSeconds,
-        inTokens: inTokens + o.inTokens,
-        outTokens: outTokens + o.outTokens,
-        calls: calls + o.calls,
-      );
+    costMicros: costMicros + o.costMicros,
+    streamSeconds: streamSeconds + o.streamSeconds,
+    inTokens: inTokens + o.inTokens,
+    outTokens: outTokens + o.outTokens,
+    calls: calls + o.calls,
+  );
 }
 
 /// Per-kind totals plus the grand total.
@@ -40,14 +46,14 @@ class UsageSummary {
 
 /// Plain names for the ledger's `kind` column.
 String usageKindLabel(String kind) => switch (kind) {
-      'translate' => 'Interpreter',
-      'translate_source' => 'Source transcript',
-      'prompted_realtime' => 'Flexible voice engine',
-      'vision' => 'Lens enhance',
-      'extract' => 'Place detection',
-      'reading' => 'Readings (romaji)',
-      _ => 'Other',
-    };
+  'translate' => 'Interpreter',
+  'translate_source' => 'Source transcript',
+  'prompted_realtime' => 'Flexible voice engine',
+  'vision' => 'Lens enhance',
+  'extract' => 'Place detection',
+  'reading' => 'Readings (romaji)',
+  _ => 'Other',
+};
 
 /// "$1.24" from millionths of a dollar, rounded half up to the cent.
 String formatUsdMicros(int micros) {
@@ -62,7 +68,8 @@ class UsageRepository {
   static UsageSummary summarise(Iterable<UsageLedgerData> rows) {
     final out = <String, UsageTotal>{};
     for (final r in rows) {
-      out[r.kind] = (out[r.kind] ?? const UsageTotal()) +
+      out[r.kind] =
+          (out[r.kind] ?? const UsageTotal()) +
           UsageTotal(
             costMicros: r.costUsdMicros,
             streamSeconds: r.streamSeconds,
@@ -113,7 +120,9 @@ final todayUsageProvider = StreamProvider.autoDispose<UsageSummary>((ref) {
 final tripUsageProvider = StreamProvider.autoDispose<UsageSummary>((ref) {
   final start = parseYmd(ref.watch(settingsProvider.select((s) => s.tripStart)));
   final end = parseYmd(ref.watch(settingsProvider.select((s) => s.tripEnd)));
-  return ref.watch(usageRepositoryProvider).watch(
+  return ref
+      .watch(usageRepositoryProvider)
+      .watch(
         from: start == null ? null : japanInstant(start.year, start.month, start.day),
         to: start == null || end == null ? null : japanInstant(end.year, end.month, end.day + 1),
       );

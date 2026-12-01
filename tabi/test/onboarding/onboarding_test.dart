@@ -194,7 +194,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Photo enhance'));
+    await tester.tap(find.text('Lens translation'));
     await tester.pumpAndSettle();
     expect(ref.read(settingsProvider).consentPhoto, isTrue);
     await tester.tap(find.text('I understand'));

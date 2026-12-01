@@ -73,7 +73,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _acceptConsent() async {
     // Until the traveller changes a switch by hand, "I understand" turns on
-    // the three recommended ones. Photo enhance stays their own choice.
+    // the three recommended ones. Lens translation stays their own choice.
     if (!_consentTouched) {
       await ref.read(settingsProvider.notifier).update({
         'consentVoice': true,
@@ -166,7 +166,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         height: TabiDims.minTarget + 4,
                         child: Center(
                           child: Text(
-                            _step == 0 ? 'About a minute. Every step can be skipped.' : 'You can change all of this in Settings.',
+                            _step == 0
+                                ? 'About a minute. Every step can be skipped.'
+                                : 'You can change all of this in Settings.',
                             textAlign: TextAlign.center,
                             style: TabiText.secondary(t),
                           ),
@@ -226,10 +228,7 @@ class _StepBody extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(TabiDims.gutter, 20, TabiDims.gutter, 16),
       children: [
         Semantics(header: true, child: Text(title, style: TabiText.display(t, size: 28))),
-        if (lead != null) ...[
-          const SizedBox(height: 8),
-          Text(lead!, style: TabiText.body(t)),
-        ],
+        if (lead != null) ...[const SizedBox(height: 8), Text(lead!, style: TabiText.body(t))],
         const SizedBox(height: 8),
         ...children,
       ],
@@ -291,17 +290,17 @@ class _KeysPage extends ConsumerWidget {
     final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
 
     Widget field(TextEditingController c, String label, bool saved) => TextField(
-          controller: c,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            labelText: label,
-            helperText: saved ? 'A key is saved. Leave this empty to keep it.' : null,
-            helperMaxLines: 2,
-          ),
-        );
+      controller: c,
+      obscureText: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: saved ? 'A key is saved. Leave this empty to keep it.' : null,
+        helperMaxLines: 2,
+      ),
+    );
 
     return _StepBody(
       title: 'Your keys',
@@ -385,8 +384,8 @@ class _ConsentPage extends ConsumerWidget {
         Text(
           touched
               ? 'Your choices above are saved as they are.'
-              : '"I understand" turns on voice, place detection and Google. Photo enhance stays off until you '
-                  'switch it on.',
+              : '"I understand" turns on voice, place detection and Google. Lens translation stays off until you '
+                    'switch it on.',
           style: TabiText.secondary(t).copyWith(color: t.ink),
         ),
         const SizedBox(height: 12),
@@ -457,10 +456,7 @@ class _TripPage extends ConsumerWidget {
         TextField(
           controller: budget,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: 'Daily budget in ${home.code} (optional)',
-            prefixText: home.symbol,
-          ),
+          decoration: InputDecoration(labelText: 'Daily budget in ${home.code} (optional)', prefixText: home.symbol),
           onChanged: (text) {
             final v = text.trim().isEmpty ? 0.0 : parseAmount(text);
             if (v != null) ref.read(settingsProvider.notifier).update({'dailyBudgetHome': v});
@@ -485,26 +481,26 @@ class _ReadyPage extends ConsumerWidget {
     final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
 
     Widget hint(TabiSection section, String title, String text) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: TabiCard(
-            child: Row(
-              children: [
-                Roundel(section, size: 44),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: TabiText.title(t)),
-                      const SizedBox(height: 2),
-                      Text(text, style: TabiText.secondary(t, size: 14)),
-                    ],
-                  ),
-                ),
-              ],
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TabiCard(
+        child: Row(
+          children: [
+            Roundel(section, size: 44),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TabiText.title(t)),
+                  const SizedBox(height: 2),
+                  Text(text, style: TabiText.secondary(t, size: 14)),
+                ],
+              ),
             ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
 
     return _StepBody(
       title: 'You\'re ready',

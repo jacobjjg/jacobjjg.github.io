@@ -51,7 +51,9 @@ Future<void> pickTripDate(BuildContext context, WidgetRef ref, {required bool st
   final today = DateTime.utc(j.year, j.month, j.day);
   final tripStart = parseYmd(settings.tripStart);
   final tripEnd = parseYmd(settings.tripEnd);
-  final first = start ? today.subtract(const Duration(days: 365)) : (tripStart ?? today.subtract(const Duration(days: 365)));
+  final first = start
+      ? today.subtract(const Duration(days: 365))
+      : (tripStart ?? today.subtract(const Duration(days: 365)));
   final last = today.add(const Duration(days: 365 * 3));
   var initial = (start ? tripStart : (tripEnd ?? tripStart)) ?? today;
   if (initial.isBefore(first)) initial = first;

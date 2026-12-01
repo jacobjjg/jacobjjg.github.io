@@ -186,8 +186,6 @@ void main() {
     expect(s().showRomaji, isFalse);
     await tapText('Keep the source transcript');
     expect(s().keepSourceTranscript, isFalse);
-    await tapText('Flexible voice engine (fallback)');
-    expect(s().usePromptedEngine, isTrue);
     await tapText('Enhance automatically');
     expect(s().lensAutoEnhance, isTrue);
     await tapText('Spot places in conversations');
@@ -198,7 +196,7 @@ void main() {
     expect(s().outdoorMode, isTrue);
     await tapText('Voice interpreter');
     expect(s().consentVoice, isTrue);
-    await tapText('Photo enhance');
+    await tapText('Lens translation');
     expect(s().consentPhoto, isTrue);
     await tapText('Place detection');
     expect(s().consentPlaces, isTrue);

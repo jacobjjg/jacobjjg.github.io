@@ -90,10 +90,7 @@ class SettingsRow extends StatelessWidget {
                         const SizedBox(height: 1),
                         Text(value!, style: numeric ? TabiText.numerals(t, size: 16) : TabiText.body(t)),
                       ],
-                      if (hint != null) ...[
-                        const SizedBox(height: 2),
-                        Text(hint!, style: TabiText.secondary(t)),
-                      ],
+                      if (hint != null) ...[const SizedBox(height: 2), Text(hint!, style: TabiText.secondary(t))],
                     ],
                   ),
                 ),
@@ -112,13 +109,7 @@ class SettingsRow extends StatelessWidget {
 }
 
 class SettingsSwitchRow extends StatelessWidget {
-  const SettingsSwitchRow({
-    required this.title,
-    required this.value,
-    required this.onChanged,
-    this.hint,
-    super.key,
-  });
+  const SettingsSwitchRow({required this.title, required this.value, required this.onChanged, this.hint, super.key});
 
   final String title;
   final String? hint;
@@ -146,10 +137,7 @@ class SettingsSwitchRow extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(title, style: TabiText.body(t)),
-                        if (hint != null) ...[
-                          const SizedBox(height: 2),
-                          Text(hint!, style: TabiText.secondary(t)),
-                        ],
+                        if (hint != null) ...[const SizedBox(height: 2), Text(hint!, style: TabiText.secondary(t))],
                       ],
                     ),
                   ),
@@ -193,10 +181,7 @@ class SettingsChoiceRow<T> extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: TabiText.body(t)),
-          if (hint != null) ...[
-            const SizedBox(height: 2),
-            Text(hint!, style: TabiText.secondary(t)),
-          ],
+          if (hint != null) ...[const SizedBox(height: 2), Text(hint!, style: TabiText.secondary(t))],
           const SizedBox(height: 8),
           // Shrinks to fit at large text sizes rather than overflowing.
           FittedBox(
@@ -228,20 +213,19 @@ Future<String?> showEditDialog(
   bool secret = false,
   bool allowRemove = false,
   String? Function(String value)? validate,
-}) =>
-    showDialog<String>(
-      context: context,
-      builder: (_) => _EditDialog(
-        title: title,
-        initial: initial,
-        label: label,
-        helper: helper,
-        keyboardType: keyboardType,
-        secret: secret,
-        allowRemove: allowRemove,
-        validate: validate,
-      ),
-    );
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _EditDialog(
+    title: title,
+    initial: initial,
+    label: label,
+    helper: helper,
+    keyboardType: keyboardType,
+    secret: secret,
+    allowRemove: allowRemove,
+    validate: validate,
+  ),
+);
 
 class _EditDialog extends StatefulWidget {
   const _EditDialog({

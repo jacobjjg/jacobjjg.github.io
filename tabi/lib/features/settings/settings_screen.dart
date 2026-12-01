@@ -55,8 +55,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-Future<void> _set(WidgetRef ref, String key, Object? value) =>
-    ref.read(settingsProvider.notifier).update({key: value});
+Future<void> _set(WidgetRef ref, String key, Object? value) => ref.read(settingsProvider.notifier).update({key: value});
 
 // ---------------------------------------------------------------------------
 // Trip
@@ -252,7 +251,8 @@ class _InterpreterGroup extends ConsumerWidget {
       children: [
         SettingsChoiceRow<TalkMode>(
           title: 'Default mode',
-          hint: 'Auto is hands-free both ways. Hold translates while you press. Listen shows subtitles for what '
+          hint:
+              'Auto is hands-free both ways. Hold translates while you press. Listen shows subtitles for what '
               'is said around you.',
           values: TalkMode.values,
           selected: s.talkMode,
@@ -305,12 +305,6 @@ class _InterpreterGroup extends ConsumerWidget {
           hint: 'What was actually said, next to the translation. Place detection needs it.',
           value: s.keepSourceTranscript,
           onChanged: (v) => _set(ref, 'keepSourceTranscript', v),
-        ),
-        SettingsSwitchRow(
-          title: 'Flexible voice engine (fallback)',
-          hint: 'Use the general voice model if the interpreter model is misbehaving.',
-          value: s.usePromptedEngine,
-          onChanged: (v) => _set(ref, 'usePromptedEngine', v),
         ),
       ],
     );
@@ -476,27 +470,19 @@ const consentToggles = <({String key, String title, String hint})>[
   ),
   (
     key: 'consentPhoto',
-    title: 'Photo enhance',
-    hint: 'A photo goes to OpenAI only when you tap Enhance.',
+    title: 'Lens translation',
+    hint: 'Text the camera reads goes to OpenAI to be translated. A photo goes only when you tap Enhance.',
   ),
-  (
-    key: 'consentPlaces',
-    title: 'Place detection',
-    hint: 'Translated text (not audio) goes to OpenAI to spot places.',
-  ),
-  (
-    key: 'consentGoogle',
-    title: 'Maps, search and directions',
-    hint: 'Searches and map views go to Google.',
-  ),
+  (key: 'consentPlaces', title: 'Place detection', hint: 'Translated text (not audio) goes to OpenAI to spot places.'),
+  (key: 'consentGoogle', title: 'Maps, search and directions', hint: 'Searches and map views go to Google.'),
 ];
 
 bool consentValue(AppSettings s, String key) => switch (key) {
-      'consentVoice' => s.consentVoice,
-      'consentPhoto' => s.consentPhoto,
-      'consentPlaces' => s.consentPlaces,
-      _ => s.consentGoogle,
-    };
+  'consentVoice' => s.consentVoice,
+  'consentPhoto' => s.consentPhoto,
+  'consentPlaces' => s.consentPlaces,
+  _ => s.consentGoogle,
+};
 
 class _PrivacyGroup extends ConsumerWidget {
   const _PrivacyGroup();
@@ -726,8 +712,8 @@ class _UsageGroup extends ConsumerWidget {
                   share >= 1
                       ? 'Daily cap reached. Paid features pause until tomorrow or until you raise the cap.'
                       : share >= 0.8
-                          ? 'Over 80% of today\'s cap is used.'
-                          : 'Over half of today\'s cap is used.',
+                      ? 'Over 80% of today\'s cap is used.'
+                      : 'Over half of today\'s cap is used.',
                   style: TabiText.secondary(t).copyWith(color: t.ink),
                 ),
               ],
@@ -749,9 +735,7 @@ class _UsageGroup extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: Text(s.tripStart == null ? 'All time' : 'This trip', style: TabiText.secondary(t)),
-                  ),
+                  Expanded(child: Text(s.tripStart == null ? 'All time' : 'This trip', style: TabiText.secondary(t))),
                   Text(formatUsdMicros(trip.total.costMicros), style: TabiText.numerals(t, size: 18)),
                 ],
               ),
@@ -794,22 +778,22 @@ class _SafetyGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsGroup(
-        title: 'Safety',
-        children: [
-          SettingsRow(
-            title: 'My allergies and diet',
-            hint: 'The card you show to staff.',
-            icon: LucideIcons.wheatOff,
-            onTap: () => openAllergySettings(context),
-          ),
-          SettingsRow(
-            title: 'Medical card',
-            hint: 'Conditions, medicines and who to call.',
-            icon: LucideIcons.heartPulse,
-            onTap: () => openMedicalCard(context),
-          ),
-        ],
-      );
+    title: 'Safety',
+    children: [
+      SettingsRow(
+        title: 'My allergies and diet',
+        hint: 'The card you show to staff.',
+        icon: LucideIcons.wheatOff,
+        onTap: () => openAllergySettings(context),
+      ),
+      SettingsRow(
+        title: 'Medical card',
+        hint: 'Conditions, medicines and who to call.',
+        icon: LucideIcons.heartPulse,
+        onTap: () => openMedicalCard(context),
+      ),
+    ],
+  );
 }
 
 class _AboutGroup extends ConsumerWidget {
