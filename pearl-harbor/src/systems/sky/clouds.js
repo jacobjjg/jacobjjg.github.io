@@ -67,6 +67,7 @@ export const CLOUDS = {
     // live playback; with averaged sub-frames (setSeed) the march's dither pattern does not show at 4K
     film: { scale: 1.0, steps: 320, light: 8, lightMax: 64, fine: 0.004, coarse: 0.012, lightGrow: 1.7, lightErode: 2, octaves: 2, warpLF: 1, minStep: 10 },
   },
+  billowScale: 0.5,                     // the large billows read the erosion volume this much coarser (lobes of ~150-400 m)
   budgetRamp: 0.3,                      // round 7b: share of MARCH_STEPS after which steps also lengthen with the loop index (coverage of long rays)
   minStep: 30,                          // m: smallest march step
   lightStep: 32,                        // m: first step of the light march
@@ -129,6 +130,7 @@ uniform float uPlate;        // overview fade of the whole layer (1 = none): CLO
 uniform vec3 uFogColor, uFogSunColor;
 uniform vec4 uFogDir;       // xyz: glow direction, w: exponent
 uniform vec4 uFogP;         // x: extinction at sea level, y: height falloff, z: reference height
+uniform vec4 uBillow;       // x: amplitude of the large 3-D billows (field units), y: their scale (x the erosion volume), z: profile power, w: field LOD bias
 uniform float uSeed;        // offset of the march's dither pattern (0 = the live film; film renders average several)
 
 const float INV2R = ${f(1 / (2 * CLOUDS.earthRadius))};
@@ -178,7 +180,7 @@ Wx weather(vec2 xz) {
 // widest a little above the flat base (the underside edge is rounded), narrowing to the top: domes
 float profileG(float h) {
   float k = max(h - ${f(PROFILE.baseRound)}, 0.0) * ${f(1 / (1 - PROFILE.baseRound))};
-  return (1.0 - ${f(1 - PROFILE.topWidth)} * pow(k, ${f(PROFILE.power)})) * (1.0 - ${f(PROFILE.baseInset)} * (1.0 - smoothstep(0.0, ${f(PROFILE.baseRound)}, h)));
+  return (1.0 - ${f(1 - PROFILE.topWidth)} * pow(k, uBillow.z)) * (1.0 - ${f(PROFILE.baseInset)} * (1.0 - smoothstep(0.0, ${f(PROFILE.baseRound)}, h)));
 }
 vec2 fieldUV(vec2 xz, float wa, float hN) { return xz * uShape.x - uNoise.xy + (wa - 0.5) * uWarp + uShear.xy * hN; }
 
@@ -226,8 +228,12 @@ float densNear(vec3 p, float alt, Wx w, float lod, float lodD, float hi, float s
   if (hN <= 0.0 || hN >= 1.0) return 0.0;
   // 3-D warp of the 2-D lookup by the erosion volume's two channels: the outline wanders with height (bulges, overhangs),
   // so the sides are not vertical extrusions of the footprint
-  float s = shape(p.xz + wo, w, hN, lod);
+  float s = shape(p.xz + wo, w, hN, lod + uBillow.w);
   float amp = uSlab.w * (0.35 + 0.65 * smoothstep(0.0, 0.3, hN));
+  // the large billows (cauliflower lobes): the inverted-Worley erosion volume read uBillow.y times coarser pushes the
+  // boundary out where a lobe stands and in between - weak at the flat base, strongest on the flanks and tops
+  float bA = uBillow.x * (0.25 + 0.75 * smoothstep(0.04, 0.45, hN));
+  if (bA > 0.0 && s > -(amp + bA)) s += (textureLod(tDetail, ER2 * dp * uBillow.y + vec3(0.41, 0.17, 0.83), max(lodD + log2(uBillow.y), 0.0)).r - 0.5) * 2.0 * bA;
   if (s < -amp) return 0.0;                                   // too far outside for the erosion to reach
   if (hi > 0.0 && s < amp) {
     vec3 dh = ER2 * dp;
@@ -385,7 +391,7 @@ void main() {
       // cloud that the warp or the bilinear blend moved outside it was skipped, and the skipped boxes - vertical prisms on
       // the max mip's grid - cut flat walls, square holes and stair steps into near cumulus: g2-19, fb_takeoff, af_sbd.)
       float reach = 0.5 * dsC * sqrt(max(1.0 - rd.y * rd.y, 0.0)) + 0.5 * uWarp3 + length(uShear.xy) / uShape.x * min(mh, 1.0);
-      if (fieldMax(fieldUV(p.xz + rd.xz * (0.5 * dsC), w.wa, clamp(hb + 0.5 * rd.y * dsC / (w.ht - w.hb), 0.0, 1.0)), reach) - 1.0 + w.c + uSlab.w * 0.6 <= 0.0) { t += dsC; lastCoarse = true; continue; }
+      if (fieldMax(fieldUV(p.xz + rd.xz * (0.5 * dsC), w.wa, clamp(hb + 0.5 * rd.y * dsC / (w.ht - w.hb), 0.0, 1.0)), reach) - 1.0 + w.c + uSlab.w * 0.6 + uBillow.x <= 0.0) { t += dsC; lastCoarse = true; continue; }
       fine = true; miss = 0; dPrev = 0.0;
       if (lastCoarse) { lastCoarse = false; t = max(t - dsC * 0.8, t0); continue; }
     }
@@ -621,6 +627,7 @@ const clouds = {
       uFogColor: { value: new THREE.Color() }, uFogSunColor: { value: new THREE.Color() },
       uFogDir: { value: new THREE.Vector4(0, 1, 0, 6) }, uFogP: { value: new THREE.Vector4(6e-5, 1 / 2000, 0, 0) },
       uSeed: { value: 0 },
+      uBillow: { value: new THREE.Vector4(tier.billow || 0, CLOUDS.billowScale, PROFILE.power, tier.fieldLod || 0) },
     };
     this.marchMaterial = new THREE.ShaderMaterial({
       name: 'CloudMarch', glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: FS_VERT, fragmentShader: MARCH_FRAG,
@@ -702,6 +709,9 @@ const clouds = {
   /** Film renders: shift the march's dither pattern (0 = the live film).  Averaging frames with different seeds hides it. */
   setSeed(s) { if (this.uniforms) this.uniforms.uSeed.value = +s || 0; },
 
+  /** Look development: override CLOUDS constants (and billow / power / fieldLod) live; null clears. */
+  tune(o) { this._tune = o ? { ...(this._tune || {}), ...o } : null; },
+
   /** Overview fade (0 none .. 1 full) for a camera at altitude y: CLOUDS.overview. */
   overviewAt(y) { const o = CLOUDS.overview; return sstep(y - CLOUDS.slabTop, o.from, o.to); },
 
@@ -756,7 +766,7 @@ const clouds = {
     this.depthMesh.visible = !!on && CLOUDS.occludeTransparents && this.overviewAt(app.camera.position.y) <= 0;
     if (on) this.material.uniforms.uOccludeMin.value = CLOUDS.occludeMin;
     if (!on) { if (this.shadowHook) this.shadowHook.a[3] = 0; return; }
-    const env = app.env, cam = app.camera, time = app.time, u = this.uniforms, L = CLOUDS, tier = this.tier;
+    const env = app.env, cam = app.camera, time = app.time, u = this.uniforms, L = this._tune ? { ...CLOUDS, ...this._tune } : CLOUDS, tier = this.tier;
 
     // ---- camera ----
     u.uCamPos.value.copy(cam.position);
@@ -779,6 +789,7 @@ const clouds = {
     u.uFine.value.set(L.erodeFine, L.fineDist);
     u.uShape2.value.set(L.topRound, L.warp3dNear * 2);
     u.uFar2.value.set(L.farStep[0], L.farStep[1]);
+    u.uBillow.value.set(L.billow != null ? L.billow : (tier.billow || 0), L.billowScale, L.power != null ? L.power : PROFILE.power, L.fieldLod != null ? L.fieldLod : (tier.fieldLod || 0));
     u.uLook.value.set(L.sunGain, L.ambientGain, L.edge, tier.lightGrow); u.uWarp.value = L.warp; u.uWarp3.value = L.warp3d * 2; u.uCoarse.value.set(L.coarseStep, L.slabSamples);
     // footprint of a march pixel: radians per target row
     const pixAngle = 2 / (pe[5] * Math.max(this.target.height, 1));
