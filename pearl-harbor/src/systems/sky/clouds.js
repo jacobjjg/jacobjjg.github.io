@@ -71,6 +71,8 @@ export const CLOUDS = {
     film: { scale: 1.0, steps: 320, light: 8, lightMax: 64, fine: 0.004, coarse: 0.012, lightGrow: 1.7, lightErode: 2, octaves: 2, warpLF: 1, minStep: 10, look: { billow: 0.6, fieldLod: 3, topVar: 0.5, erode: 0.42, edge: 18, erodeHi: 0.5, hiDetailDist: 15000 } },
   },
   billowScale: 0.35,                    // round 8: the large billows read the erosion volume this much coarser (lobes of ~200-500 m)
+  billowMean: 0.606,                    // mean of the erosion volume (tools: buildDetailNoise): the billows are centred on it, so they move the
+                                        // boundary out and in by equal amounts and the researched cover fractions stay as they are
   topVarScale: 6000,                    // m: scale of the top-height variation (tiers' look.topVar)
   budgetRamp: 0.3,                      // round 7b: share of MARCH_STEPS after which steps also lengthen with the loop index (coverage of long rays)
   minStep: 30,                          // m: smallest march step
@@ -240,7 +242,7 @@ float densNear(vec3 p, float alt, Wx w, float lod, float lodD, float hi, float s
   // the large billows (cauliflower lobes): the inverted-Worley erosion volume read uBillow.y times coarser pushes the
   // boundary out where a lobe stands and in between - weak at the flat base, strongest on the flanks and tops
   float bA = uBillow.x * (0.25 + 0.75 * smoothstep(0.04, 0.45, hN));
-  if (bA > 0.0 && s > -(amp + bA)) s += (textureLod(tDetail, ER2 * dp * uBillow.y + vec3(0.41, 0.17, 0.83), max(lodD + log2(uBillow.y), 0.0)).r - 0.5) * 2.0 * bA;
+  if (bA > 0.0 && s > -(amp + bA)) s += (textureLod(tDetail, ER2 * dp * uBillow.y + vec3(0.41, 0.17, 0.83), max(lodD + log2(uBillow.y), 0.0)).r - ${f(CLOUDS.billowMean)}) * 2.0 * bA;
   if (s < -amp) return 0.0;                                   // too far outside for the erosion to reach
   if (hi > 0.0 && s < amp) {
     vec3 dh = ER2 * dp;
@@ -290,7 +292,7 @@ float lightTau(vec3 p, float alt, Wx w, vec2 wo) {
       #if LIGHT_ERODE > 0
       if (i < LIGHT_ERODE && uBillow.x > 0.0) {
         vec3 dq = ER1 * vec3(q.x * uShape.y - uNoise.z, (alt + uKeyDir.y * sm) * uShape.y, q.z * uShape.y - uNoise.w);
-        ex += (textureLod(tDetail, ER2 * dq * uBillow.y + vec3(0.41, 0.17, 0.83), float(i)).r - 0.5) * 2.0 * uBillow.x * (0.25 + 0.75 * smoothstep(0.04, 0.45, h));
+        ex += (textureLod(tDetail, ER2 * dq * uBillow.y + vec3(0.41, 0.17, 0.83), float(i)).r - ${f(CLOUDS.billowMean)}) * 2.0 * uBillow.x * (0.25 + 0.75 * smoothstep(0.04, 0.45, h));
       }
       #endif
       float sv = shape(q.xz + wo, w, h, min(0.5 + float(i) + uBillow.w, 5.0)) + ex;
