@@ -67,7 +67,7 @@ fx.group('fx_row_4')
 gun = P(300, -170, 1.0)
 tg = [P(395 + i * 6, d_wl + (-12 if i % 2 else 14), 0) for i in range(6)]
 fx.mg_fire(gun, tg, 1, 200, 'mg42', water_z=world.sea_level(T))
-effects.append(('MG 42 fire', P(365, d_wl - 30, 1.6), P(410, d_wl, 0.5), 35))
+effects.append(('MG 42 fire', P(445, d_wl - 6, 1.6), P(395, d_wl - 25, 2.5), 32))
 # 5 burning vehicle: black oil smoke with fire at the base
 fx.group('fx_row_5')
 p5 = P(700, 165)
@@ -96,6 +96,22 @@ for i, (lab, c0, tgt, lens) in enumerate(effects):
     c = ok.camera(f'cam_{i + 1}', c0, tgt, lens=lens)
     c.data.clip_end = 60000
     cams.append(c)
+if 'dbg' in A:
+    import numpy as np
+    nt = sc.compositing_node_group
+    out = [n for n in nt.nodes if n.bl_idname == 'NodeGroupOutput'][0]
+    sc.camera = cams[0]
+    sc.render.image_settings.file_format = 'OPEN_EXR'
+    for n in list(nt.nodes):
+        if n.bl_idname not in ('ShaderNodeMix', 'CompositorNodeGlare', 'CompositorNodeHueSat', 'CompositorNodeColorBalance', 'CompositorNodeRLayers'):
+            continue
+        o = n.outputs[2] if n.bl_idname == 'ShaderNodeMix' else n.outputs[0]
+        nt.links.new(o, out.inputs[0])
+        pth = os.path.join(OUT, 'dbg.exr'); ok.render_still(pth, frame=34)
+        im = bpy.data.images.load(pth); a = np.array(im.pixels[:]).reshape(RES[1], RES[0], 4)[..., :3]; bpy.data.images.remove(im)
+        reg = a[int(RES[1]*0.45):int(RES[1]*0.6), int(RES[0]*0.4):int(RES[0]*0.6)]
+        print('DBG', n.name, getattr(n, 'blend_type', ''), 'max', reg.max().round(3), 'min', reg.min().round(3), 'mean', reg.mean().round(3))
+    raise SystemExit
 tiles = {}
 for i, c in enumerate(cams):
     if ONLY and (i + 1) not in ONLY:

@@ -7,10 +7,10 @@ README
     look.set(scene, grain=0.05)           # tweak any parameter later (values live on named nodes; keyable)
 
 What it does, in order (scene-linear, before the AgX view transform):
-  1. aerial perspective (visibility ~10 miles, defences.json weather.visibility): film_transparent render; the
-     volume light (Volume Direct + Indirect passes: smoke, dust, spray mist) is split off first, the remaining
-     surfaces are hazed by the Mist pass distance (exponential, 1/e at haze_km), then the volumes are added back
-     unhazed and the sky (Environment pass) is laid in behind.  (The mist pass cannot see volumes - hazing the full
+  1. aerial perspective (visibility ~10 miles, defences.json weather.visibility): the volume light (Volume Direct +
+     Indirect passes: smoke, dust, spray mist) is split off first, the remaining surfaces are hazed by the Depth pass
+     (exponential, 1/e at haze_km; the sky is left alone), then the volumes are added back unhazed.  Depth, not Mist:
+     the mist pass is partly filled in by volumes seen against the sky, which would haze smoke to white.  (The mist pass cannot see volumes - hazing the full
      image would wash every smoke cloud out to the horizon colour.)  world.build_haze() is an in-render alternative
      (slower, noisier on CPU).
   2. halation: a red-orange bloom from the brightest highlights (muzzle flashes, fire, sun glints) - optional.
@@ -43,10 +43,10 @@ def _val(g, name, v):
 def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     sc = scene or bpy.context.scene
     P = dict(PRESETS[preset]); P.update(over)
-    sc.render.film_transparent = True
+    sc.render.film_transparent = False
     vl = sc.view_layers[0]
     vl.use_pass_mist = True
-    vl.use_pass_environment = True
+    vl.use_pass_z = True
     if sc.world is not None:
         ms = sc.world.mist_settings
         ms.start = 0.0; ms.depth = mist_depth; ms.falloff = 'LINEAR'
@@ -63,22 +63,24 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
         except Exception:
             pass
     rl = g.node('CompositorNodeRLayers')
-    img = rl.outputs['Image']; alpha = rl.outputs['Alpha']; mist = rl.outputs['Mist']; env = rl.outputs['Environment']
+    img = rl.outputs['Image']; mist = rl.outputs['Mist']
     vol = g.mix(1.0, rl.outputs['Volume Direct'], rl.outputs['Volume Indirect'], blend='ADD')
-    img = g.mix(1.0, img, vol, blend='SUBTRACT')                       # surfaces only (premultiplied)
-    a_surf = g.one_minus(g.smooth(0.9995, 1.0, mist))                   # 0 where no surface was hit
+    img = g.mix(1.0, img, vol, blend='SUBTRACT')                       # surfaces only
+    img = g.mix(1.0, img, (0.0, 0.0, 0.0, 1.0), blend='LIGHTEN')       # clamp >= 0 (denoised image - noisy passes)
+    depth = rl.outputs['Depth']
+    a_surf = g.math('LESS_THAN', depth, 1.0e6)                          # 0 on the sky (and volumes seen against it)
     # ---------------------------------------------------------------- 1. aerial perspective
     haze_k = _val(g, 'haze_km', P['haze_km'])
     haze_s = _val(g, 'haze', P['haze'])
     hc = g.node('CompositorNodeRGB'); hc.name = 'look_haze_color'
     hc.outputs[0].default_value = (0.36, 0.385, 0.41, 1.0)
-    dist_km = g.mul(mist, mist_depth / 1000.0)
+    dist_km = g.mul(g.mn(depth, 1.0e6), 0.001)
     fog = g.one_minus(g.math('EXPONENT', g.div(g.mul(dist_km, -1.0), haze_k)))
     fog = g.mul(fog, g.mul(haze_s, 0.93))
-    rgb_h = g.mix(fog, img, g.mix(a_surf, (0, 0, 0, 1), hc.outputs[0]))      # premultiplied haze
+    fog_s = g.mul(fog, a_surf)                                               # no haze on the sky itself
+    rgb_h = g.mix(fog_s, img, hc.outputs[0])
     rgb_h = g.mix(1.0, rgb_h, vol, blend='ADD')                               # volumes back, unhazed
-    sky_behind = g.mix(1.0, rgb_h, env, blend='ADD')
-    x = sky_behind
+    x = g.mix(1.0, rgb_h, (0.0, 0.0, 0.0, 1.0), blend='LIGHTEN')
     # ---------------------------------------------------------------- 2. halation
     hal = _val(g, 'halation', P['halation'])
     gl = g.node('CompositorNodeGlare')

@@ -27,7 +27,9 @@ Pieces (each callable on its own; build() calls them all):
                                     draw woods everywhere (instances).
   world_props.build_structures(...) sea wall (masonry then timber) + concertina wire, beach-road villas (many ruined),
                                     Vierville / St-Laurent / Colleville village blocks.
-  look.py                           the grade (compositor): see that module.
+  build_haze()                      optional in-render aerial perspective volume (parts += ('haze',)); by default the
+                                    haze is done in look.py from the Depth pass (faster, no volume noise).
+  look.py                           the grade (compositor): haze, halation, bleach bypass, cool grade, vignette, grain.
 
 LOD / quality: lod='preview' (fast CPU previews) | 'final' (Mac Studio).  rings=[(half_size_m, step_m), ...] overrides
 the terrain rings; radius arguments set how far instances are scattered.  Final turns on shader displacement with

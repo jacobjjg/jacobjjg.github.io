@@ -50,14 +50,15 @@ if VIEW == 'overview':
     tgt = sp(-1300, -60, 0)
     cam(c0, tgt, 32)
 elif VIEW == 'waterline':
-    # low along the water's edge at Dog Red, looking east-ish along the beach with the obstacles and bluff
+    # low along the water's edge on Dog Red at 06:35: eye height on the wet sand, sea to the left, the obstacle
+    # belt (Element C just above the water, defences.json flooding model) and the bluff to the right
     s0 = -500
     d_wl = world.waterline_distance(T)
-    focus = world.shore_xy(s0, d_wl - 30)
+    focus = world.shore_xy(s0 + 120, d_wl - 40)
     W = world.build(focus=(float(focus[0]), float(focus[1])), t=T, lod=LOD,
                     radius={'shingle': 1, 'vegetation': 120})
-    c0 = sp(s0, d_wl + 4, 0); c0 = (c0[0], c0[1], world.sea_level(T) + 1.1)
-    tgt = sp(s0 + 250, d_wl - 90, 3)
+    c0 = sp(s0, d_wl - 5, 1.6)
+    tgt = sp(s0 + 160, d_wl + 6, 0.8)
     cam(c0, tgt, 30)
 elif VIEW == 'closeup':
     # wet sand and shingle at the top of the beach, Easy Green, low and close

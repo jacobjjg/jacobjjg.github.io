@@ -15,7 +15,10 @@ README
       pe_seed    float, decorrelates noise between men
   Keyframe them on the object (ob["pe_wet"] = 1; ob.keyframe_insert('["pe_wet"]')) to animate a man coming out of the sea.
   Vertex data used: 'pe_mask' colour attribute (skin: R stubble, G scalp, B brow, A redness), 'pe_eye_dir' (eyes),
-  'UVMap' (MakeHuman UVs: lips mask from $OMAHA_CACHE/mpfb2/textures/mpfb_lips.jpg).
+  'UVMap' (MakeHuman UVs: lips and fingernail masks from $OMAHA_CACHE/mpfb2/textures/mpfb_lips.jpg /
+  mpfb_fingernails.jpg, CC0); 'pe_jnt' / 'pe_jnt_u' + driven object props pe_knee_L/R, pe_elbow_L/R on garments
+  (pose-driven knee / elbow creases, see people._wrinkle_setup); face-detail attributes pe_occ / pe_tear / pe_lash_t
+  (people_face).
   Colours are linear-RGB reflectances chosen from descriptions in research/forces.json (usKit.clothing, germanKit).
 """
 import bpy, os

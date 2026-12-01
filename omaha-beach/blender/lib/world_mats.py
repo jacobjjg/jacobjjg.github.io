@@ -288,6 +288,7 @@ def sky_world(name='omaha_sky'):
     cover = A('omaha_cover')
     thr = g.sub(1.02, g.mul(cover, 0.62))                          # cover 1 -> nearly closed deck
     c_d = g.smooth(g.sub(thr, 0.18), g.add(thr, 0.08), dens)        # cloud opacity
+    c_d = g.mul(c_d, g.smooth(0.012, 0.07, dz))                     # no deck texture at grazing angles (streaks)
     thick = g.smooth(thr, g.add(thr, 0.35), dens)                   # thick parts are darker underneath
     # sun-side glow on the deck (forward scattering through thin cloud), dawn warm
     sel = A('omaha_sun_el'); saz = A('omaha_sun_az')
@@ -310,7 +311,7 @@ def sky_world(name='omaha_sky'):
     # horizon haze band (visibility ~10 miles - weather.visibility): fade the deck into a pale grey-blue
     hz = g.one_minus(g.smooth(0.0, 0.16, dz))
     haze_col = g.mix(g.mul(glow, 0.8), (0.36, 0.385, 0.41), (0.62, 0.52, 0.42))
-    col = g.mix(g.mul(hz, 0.9), col, haze_col)
+    col = g.mix(hz, col, haze_col)
     # below the horizon: dark sea-grey (only seen in reflections / lighting)
     below = g.smooth(0.0, -0.05, dz)
     col = g.mix(below, col, (0.05, 0.06, 0.065))

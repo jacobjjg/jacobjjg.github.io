@@ -33,7 +33,13 @@ README
     retarget(s, fbx, frames=None, start=1, in_place=False, step=1)  bake a CMU clip ($OMAHA_CACHE/cmu-mocap/...)
          onto the soldier: world-space rotation copy with per-bone rest alignment (+ a global facing fix), hips
          translation scaled by leg length; deterministic; returns (first, last) frame written.
-    grip_error(s) -> {'R': m, 'L': m}  distance from each hand's palm grip point to the weapon grip axis (regression).
+    grip_error(s) -> {'R': m, 'R_deg': deg, ...}  wrist-to-target distance and hand-orientation error for every hand
+         whose IK is active (regression: < 1 cm / < 2 deg; measured 0 for all 13 kinds x 3 LODs x 11 poses).
+  Notes: when aiming, the support hand may slide back along the fore-end (17 cm; 34 cm for BAR / MG 42 / bazooka) to
+    stay within reach - the ctl_grip.L bone carries that slide.  Engineers with a bangalore keep it in hand (carbine
+    slung) in non-aiming poses unless hold= is given.  'drop' lays the weapon on ground_z beside the man.  The
+    ammo-box loader carries the box in his right hand (FK) and hangs it at the left hip when both hands are on the
+    rifle.  Poses are single key poses: blend between them by keyframing pose(..., frame=) at different frames.
 """
 import bpy, math, json, random, zlib, os
 import numpy as np
@@ -904,7 +910,7 @@ def _weapon_place(rig, P, wk, mode, R0, Fr, aim, s):
         hip = H.translation
         side = 1 if rng.random() < 0.5 else -1
         o = hip + Vector((side * rng.uniform(0.45, 0.7), rng.uniform(-0.5, 0.2), 0.0))
-        o.z = 0.035
+        o.z = s.get('_ground_local', 0.0) + 0.035          # on the ground the man is grounded on (armature space)
         ang = math.radians(rng.uniform(-50, 50))
         y = Vector((math.sin(ang), -math.cos(ang), 0))
         return TR(o, rot_map(Vector((0, 1, 0)), Vector((1, 0, 0)), y, Vector((0, 0, 1))))
@@ -1041,7 +1047,9 @@ def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, groun
         bpy.context.view_layer.update()
         return hold or 'sling'
     assert name in POSES, f'unknown pose {name}; one of {list(POSES)}'
+    bpy.context.view_layer.update()          # the armature may just have been moved: refresh matrix_world
     rig = Rig(arm)
+    s['_ground_local'] = (ground_z - arm.matrix_world.translation.z) / max(arm.matrix_world.to_scale().z, 1e-6)
     if hold is None and rig.info.get('extra') == 'bangalore' and POSES[name].get('hold') == 'port':
         hold = 'sling'          # gap-assault engineers keep the bangalore in hand, the carbine slung
     P, meta = solve(s, name, aim, vary, hold=hold)

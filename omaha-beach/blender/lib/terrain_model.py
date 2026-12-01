@@ -71,7 +71,12 @@ _U32 = np.uint64(0xffffffff)
 
 
 def _hash(ix, iy, seed):
-    """Integer lattice hash -> [0, 1).  Works on int64 arrays."""
+    """Integer lattice hash -> [0, 1).  Works on int64 arrays (wrapping uint64 arithmetic is intended)."""
+    with np.errstate(over='ignore'):
+        return _hash_u(np.asarray(ix), np.asarray(iy), seed)
+
+
+def _hash_u(ix, iy, seed):
     h = (ix.astype(np.uint64) * np.uint64(374761393) + iy.astype(np.uint64) * np.uint64(668265263)
          + np.uint64((seed * 1442695041) & 0xffffffff)) & _U32
     h = ((h ^ (h >> np.uint64(13))) * np.uint64(1274126177)) & _U32
@@ -265,7 +270,7 @@ class Model:
             (sP - 300, 0, 40, 60, 1.0, 1.2, 8),
             (sP + 400, 4, 45, 52, 0.9, 1.6, 10),
             (sD1 - 900, 10, 60, 50, 0.7, 1.9, 11),
-            (sD1 - 250, 22, 80, 48, 0.35, 2.1, 12),
+            (sD1 - 250, 4, 70, 50, 0.55, 2.1, 12),       # WN73 sits high on the west side of D-1 (strongpoints)
             (sD1 + 300, 40, 95, 47, 0.15, 2.2, 13),     # Dog Green / Dog White: road + villas then a steep bluff
             (sD1 + 900, 55, 110, 46, 0.1, 2.3, 14),     # Hamel-au-Pretre
             (sD3 - 400, 70, 130, 45, 0.05, 2.2, 13),
@@ -599,8 +604,10 @@ def load(force=False):
     """Cached (H, M, model).  The cache key is MODEL_VERSION + this file's hash."""
     if 'H' in _CACHE and not force:
         return _CACHE['H'], _CACHE['M'], _CACHE['model']
-    src = open(os.path.abspath(__file__), 'rb').read()
-    key = MODEL_VERSION + '-' + hashlib.sha1(src).hexdigest()[:10]
+    import inspect
+    src = ''.join(inspect.getsource(o) for o in (Shore, Model, _hash_u, vnoise, fbm, ridged, smin, bake))
+    src += repr((X0, X1, Y0, Y1, STEP_H, STEP_M, HW_LINE_LL, DRAWS, VILLAGES, MASK_NAMES))
+    key = MODEL_VERSION + '-' + hashlib.sha1(src.encode()).hexdigest()[:10]
     root = cache_root(); os.makedirs(root, exist_ok=True)
     path = os.path.join(root, f'terrain-{key}.npz')
     if os.path.exists(path) and not force:

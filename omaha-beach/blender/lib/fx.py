@@ -165,7 +165,7 @@ def _materials():
         return mat
     M['sand'] = pmat('fx_sand', ((0.16, 0.14, 0.10), (0.30, 0.26, 0.19)), 0.9)
     M['clod'] = pmat('fx_clod', ((0.06, 0.05, 0.035), (0.16, 0.13, 0.09)), 0.95)
-    M['water'] = pmat('fx_water', ((0.55, 0.56, 0.55), (0.75, 0.76, 0.74)), 0.15, trans=0.6, sss=0.3)
+    M['water'] = pmat('fx_water', ((0.7, 0.71, 0.7), (0.85, 0.86, 0.85)), 0.35, trans=0.25, sss=0.4)
     M['spark'] = pmat('fx_spark', ((0.1, 0.08, 0.05), (0.1, 0.08, 0.05)), 0.5, emit=(1, 0.6, 0.2), emit_k=60.0,
                       cool=True)
     M['ember'] = pmat('fx_ember', ((0.05, 0.04, 0.03), (0.08, 0.05, 0.03)), 0.6, emit=(1, 0.4, 0.1), emit_k=18.0,
@@ -481,10 +481,10 @@ def flash(pos, frame, energy=2e6, radius=1.0, frames=2, color=(1.0, 0.62, 0.28),
 
 
 # ======================================================================================================== explosions
-SMOKE_GREY = (0.11, 0.105, 0.10)          # densities below are extinction per metre at the puff core
-DUST_BROWN = (0.24, 0.20, 0.15)
+SMOKE_GREY = (0.17, 0.16, 0.15)          # densities below are extinction per metre at the puff core
+DUST_BROWN = (0.36, 0.30, 0.22)
 OIL_BLACK = (0.015, 0.014, 0.013)
-SPRAY_WHITE = (0.85, 0.86, 0.86)
+SPRAY_WHITE = (0.9, 0.91, 0.91)
 GRASS_SMOKE = (0.42, 0.42, 0.40)
 
 
@@ -507,6 +507,11 @@ def shell_burst(pos, frame, surface='sand', calibre=105, seed=None):
                              rs.uniform(2, 5) * s, DUST_BROWN, 0.9, emit0=4.0 if i < 2 else 0.0, emit_decay=0.08,
                              seed=rs.uniform(0, 100), vel=(math.cos(a) * 6 * s, math.sin(a) * 6 * s, 8 * s),
                              expand_tau=0.35))
+        for i in range(4):          # the thrown column: thin puffs carried high by the blast, then hanging
+            off = Vector((rs.normal(0, 0.5) * s, rs.normal(0, 0.5) * s, rs.uniform(1, 3) * s))
+            objs.append(puff(pos + off, frame + 1, rs.uniform(6, 10), 0.5 * s, rs.uniform(1.5, 2.5) * s,
+                             rs.uniform(9, 15) * s, DUST_BROWN, 0.7, seed=rs.uniform(0, 100),
+                             vel=(0, 0, 18 * s), expand_tau=0.8, squash=1.6))
         for i in range(int(3 + 2 * s)):
             off = Vector((rs.uniform(-1, 1) * s, rs.uniform(-1, 1) * s, rs.uniform(2, 6) * s))
             objs.append(puff(pos + off, frame + 2 + rs.integers(0, 4), rs.uniform(10, 16), 1.0 * s,
@@ -527,33 +532,37 @@ def shell_burst(pos, frame, surface='sand', calibre=105, seed=None):
         n = int(160 * s)
         dirs = _cone(rs, n, 50, up=True)
         _emit('clod', np.repeat([tuple(pos)], n, 0), dirs * rs.uniform(5, 18, n)[:, None] * s ** 0.5, t0,
-              rs.uniform(3, 6, n), 0.15, rs.uniform(0.02, 0.09, n) * s ** 0.5, floor=pos.z + 0.02)
+              rs.uniform(3, 6, n), 0.15, rs.uniform(0.03, 0.12, n) * s ** 0.5, floor=pos.z + 0.02)
         scorch(pos, frame, 2.2 * s)
     elif surface == 'water':
         objs += flash(pos + Vector((0, 0, 0.3)), frame, 4e5 * s, 0.6 * s, 1)
-        # water column: tall, narrow jets that collapse; droplets, then mist and a base surge
-        n = int(7000 * s)
-        dirs = _cone(rs, n, 22, up=True)
-        sp = rs.uniform(8, 30, n) * s ** 0.5
-        _emit('water', np.repeat([tuple(pos)], n, 0) + rs.normal(0, 0.4 * s, (n, 3)) * [1, 1, 0.1],
-              dirs * sp[:, None], t0 + rs.uniform(0, 0.12, n), rs.uniform(2.5, 5.5, n), rs.uniform(0.1, 0.7, n),
-              rs.uniform(0.008, 0.03, n), floor=pos.z - 0.1)
-        n = int(2500 * s)
+        # the white water column: dense spray thrown 15-25 m up in a narrow plume, hanging, then collapsing
+        for i in range(int(7 + 4 * s)):
+            h0 = rs.uniform(0.0, 3.0) * s
+            off = Vector((rs.normal(0, 0.6) * s, rs.normal(0, 0.6) * s, h0))
+            up = rs.uniform(22, 40) * s ** 0.5
+            objs.append(puff(pos + off, frame + rs.integers(0, 4), rs.uniform(4.5, 7.0), 0.6 * s,
+                             rs.uniform(1.6, 2.8) * s, -up * 0.75, SPRAY_WHITE, 2.2, seed=rs.uniform(0, 100),
+                             vel=(rs.normal(0, 2), rs.normal(0, 2), up), drift=0.6, squash=2.4, expand_tau=0.9,
+                             dens_tau=2.5))
+        # droplets and clumps of water (they read as white streaks with motion blur)
+        n = int(9000 * s)
+        dirs = _cone(rs, n, 18, up=True)
+        sp = rs.uniform(8, 32, n) * s ** 0.5
+        _emit('water', np.repeat([tuple(pos)], n, 0) + rs.normal(0, 0.5 * s, (n, 3)) * [1, 1, 0.1],
+              dirs * sp[:, None], t0 + rs.uniform(0, 0.15, n), rs.uniform(2.5, 5.5, n), rs.uniform(0.1, 0.6, n),
+              rs.uniform(0.015, 0.05, n), floor=pos.z - 0.1)
+        n = int(3000 * s)
         dirs = _cone(rs, n, 80, up=True)
         _emit('water', np.repeat([tuple(pos)], n, 0), dirs * rs.uniform(3, 10, n)[:, None], t0,
-              rs.uniform(1.0, 2.5, n), rs.uniform(0.5, 1.5, n), rs.uniform(0.01, 0.04, n), floor=pos.z - 0.1)
-        for i in range(int(5 + 3 * s)):
-            h = rs.uniform(1, 12) * s
-            off = Vector((rs.normal(0, 0.8) * s, rs.normal(0, 0.8) * s, h))
-            objs.append(puff(pos + off, frame + 1 + int(h * 0.4), rs.uniform(3, 6), 0.8 * s, rs.uniform(2.5, 4.0) * s,
-                             -h * 0.6, SPRAY_WHITE, 0.6, seed=rs.uniform(0, 100), vel=(0, 0, 6 * s), drift=0.7,
-                             squash=1.3))
-        for i in range(6):
-            a = i / 6 * 6.28
-            objs.append(puff(pos + Vector((math.cos(a) * 1.5 * s, math.sin(a) * 1.5 * s, 0.6 * s)), frame + 6, 6.0,
-                             1.0 * s, 3.5 * s, 0.5, SPRAY_WHITE, 0.35, seed=rs.uniform(0, 100),
-                             vel=(math.cos(a) * 7 * s, math.sin(a) * 7 * s, 0), squash=0.45))
-        foam_ring(pos, frame, 6.0 * s)
+              rs.uniform(1.0, 2.5, n), rs.uniform(0.5, 1.5, n), rs.uniform(0.015, 0.045, n), floor=pos.z - 0.1)
+        # base surge: a low ring of mist rolling out
+        for i in range(8):
+            a = i / 8 * 6.28
+            objs.append(puff(pos + Vector((math.cos(a) * 1.5 * s, math.sin(a) * 1.5 * s, 0.8 * s)), frame + 8, 6.0,
+                             1.0 * s, 3.5 * s, 0.5, SPRAY_WHITE, 0.7, seed=rs.uniform(0, 100),
+                             vel=(math.cos(a) * 7 * s, math.sin(a) * 7 * s, 0), squash=0.5))
+        foam_ring(pos, frame, 7.0 * s)
     elif surface == 'craft':
         objs += flash(pos + Vector((0, 0, 0.8)), frame, 3e6 * s, 1.2 * s, 3)
         for i in range(int(6 + 3 * s)):
@@ -658,7 +667,7 @@ def smoke_column(base, f0, f1, kind='oil', rate=None, height=None, spread=1.0, s
     fps = STATE['fps']
     cfg = {'oil': dict(col=OIL_BLACK, dens=0.8, life=16.0, rise=30.0, r0=1.2, r1=7.0, emit=10.0, every=0.45),
            'white': dict(col=(0.6, 0.6, 0.6), dens=0.5, life=14.0, rise=18.0, r0=1.0, r1=6.0, emit=0.0, every=0.5),
-           'grass': dict(col=GRASS_SMOKE, dens=0.07, life=24.0, rise=10.0, r0=3.0, r1=14.0, emit=0.0, every=2.0)}[kind]
+           'grass': dict(col=GRASS_SMOKE, dens=0.3, life=24.0, rise=10.0, r0=3.0, r1=14.0, emit=0.0, every=2.0)}[kind]
     if height:
         cfg['rise'] = height
     if rate:
@@ -693,7 +702,7 @@ def fire_flicker(pos, f0, f1, size=1.0, seed=0):
     while f < f1:
         life = rs.uniform(0.4, 0.9)
         p = Vector(pos) + Vector((rs.normal(0, 0.4) * size, rs.normal(0, 0.4) * size, 0))
-        objs.append(puff(p, f, life, 0.5 * size, 0.9 * size, 2.2 * size, (0.1, 0.05, 0.02), 0.6, emit0=60.0,
+        objs.append(puff(p, f, life, 0.5 * size, 0.9 * size, 2.2 * size, (0.1, 0.05, 0.02), 0.6, emit0=14.0,
                          emit_decay=life * 0.7, seed=rs.uniform(0, 100), drift=0.3, squash=1.8, keys=4))
         f += rs.uniform(3, 6)
     ld = bpy.data.lights.new('fx_fire_light', 'POINT')
@@ -702,7 +711,7 @@ def fire_flicker(pos, f0, f1, size=1.0, seed=0):
     STATE['coll'].objects.link(ob)
     ob.location = Vector(pos) + Vector((0, 0, 1.0))
     for f in range(int(f0) - 1, int(f1) + 2, 2):
-        ld.energy = 2.0e4 * size * rs.uniform(0.6, 1.2)
+        ld.energy = 2.5e3 * size * rs.uniform(0.6, 1.2)
         ld.keyframe_insert('energy', frame=f)
     objs.append(ob)
     return objs
@@ -778,7 +787,7 @@ def mg_fire(gun, targets, f0, f1, kind='mg42', tracer_every=5, dispersion=1.2, b
             impact(hit, th * fps, surf, seed=i)
     if tr_p:
         n = len(tr_p)
-        _emit('tracer', np.array(tr_p), np.array(tr_v), np.array(tr_t0), np.array(tr_life), 0.02, 0.022, grav=0.0,
+        _emit('tracer', np.array(tr_p), np.array(tr_v), np.array(tr_t0), np.array(tr_life), 0.02, 0.04, grav=0.0,
               rand=np.zeros(n))
     if flashes:
         muzzle_flash(gun, (shots[0][1] - gun).normalized() if muzzle_dir is None else muzzle_dir,
@@ -793,18 +802,19 @@ def impact(pos, frame, surface='sand', seed=0):
     rs = _rng(pos.x, pos.y, frame, seed)
     t0 = frame / STATE['fps']
     if surface == 'water':
-        n = 70
-        dirs = _cone(rs, n, 14, up=True)
-        _emit('water', np.repeat([tuple(pos)], n, 0), dirs * rs.uniform(2.5, 6.0, n)[:, None], t0 + rs.uniform(0, 0.05, n),
-              rs.uniform(0.6, 1.4, n), 0.5, rs.uniform(0.006, 0.02, n), floor=pos.z - 0.05)
+        n = 90
+        dirs = _cone(rs, n, 12, up=True)
+        _emit('water', np.repeat([tuple(pos)], n, 0), dirs * rs.uniform(3.0, 7.0, n)[:, None], t0 + rs.uniform(0, 0.05, n),
+              rs.uniform(0.6, 1.4, n), 0.5, rs.uniform(0.012, 0.03, n), floor=pos.z - 0.05)
+        puff(pos + Vector((0, 0, 0.3)), frame, 1.4, 0.15, 0.5, -0.4, SPRAY_WHITE, 3.0, seed=rs.uniform(0, 100),
+             vel=(0, 0, 4.0), drift=0.3, squash=2.2, keys=4, expand_tau=0.3, dens_tau=0.5)
     elif surface == 'sand':
-        n = 50
+        n = 60
         dirs = _cone(rs, n, 35, up=True)
         _emit('sand', np.repeat([tuple(pos)], n, 0), dirs * rs.uniform(1.5, 6.0, n)[:, None], t0,
-              rs.uniform(0.5, 1.5, n), 1.5, rs.uniform(0.004, 0.012, n), floor=pos.z - 0.02)
-        n = 25                       # fine dust hanging a moment (big, slow, drag-dominated grains)
-        _emit('sand', np.repeat([tuple(pos)], n, 0), _cone(rs, n, 60) * rs.uniform(0.5, 2.0, n)[:, None], t0,
-              rs.uniform(1.0, 2.0, n), 5.0, rs.uniform(0.03, 0.06, n), grav=0.05, floor=pos.z - 0.02)
+              rs.uniform(0.5, 1.5, n), 1.5, rs.uniform(0.008, 0.02, n), floor=pos.z - 0.02)
+        puff(pos + Vector((0, 0, 0.2)), frame, 2.0, 0.12, 0.6, 0.3, DUST_BROWN, 2.0, seed=rs.uniform(0, 100),
+             vel=(0, 0, 2.0), drift=0.5, keys=4, expand_tau=0.4, dens_tau=0.7)
     elif surface == 'steel':
         sparks(pos, (0, 0, 1), frame, n=40, seed=seed)
 

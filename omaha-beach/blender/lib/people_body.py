@@ -1,13 +1,17 @@
 """people_body.py - MakeHuman (MPFB2, CC0) bodies and the shared skeleton for people.py.
 
 README
+  Provenance: MakeHuman / MPFB2 data, CC0 ($OMAHA_CACHE/mpfb2/LICENSE.md), as shipped inside the 'anny' 0.6.2 wheel
+  on PyPI and unpacked by tools/fetch_assets.py.  The rig named 'mixamo' is MPFB2's own CC0 rig that only uses
+  Mixamo-style bone NAMES; no Adobe / Mixamo asset is used.
   Sourced (CC0 MakeHuman / MPFB2 data, found through $OMAHA_CACHE, default ~/.cache/omaha-film):
     mpfb2/3dobjs/base.obj                     hm08 base mesh (19158 verts incl. helpers and joint cubes)
     mpfb2/targets/**.target.gz                shape targets ('index dx dy dz', decimetres, Y up)
     mpfb2/mesh_metadata/basemesh_vertex_groups.json   which vertices are body / helpers / joint cubes
     mpfb2/rigs/standard/rig.mixamo.json + weights.mixamo.json   skeleton placement and skin weights
   Interpolated / ours: the macro-target mixing (MakeHuman 1.1 MacroModifier rules re-implemented), random face/body
-    detail targets, the final uniform scale to a sampled stature, the region masks (stubble, brows, scalp, lips).
+    detail targets with per-side asymmetry (+ a few one-sided targets), the final uniform scale to a sampled stature,
+    the finger slimming (thin_fingers), the region masks (stubble, brows, scalp, lips).
 
   Skeleton decision: the MIXAMO-named rig (52 bones: mixamorig:Hips, Spine, Spine1, Spine2, Neck, Head, Left/Right
     Shoulder, Arm, ForeArm, Hand, 15 finger bones per hand, UpLeg, Leg, Foot, ToeBase).  Reasons: (1) the CMU clips in
