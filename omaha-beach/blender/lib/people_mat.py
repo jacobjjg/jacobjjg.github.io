@@ -1,0 +1,471 @@
+"""people_mat.py - shared procedural materials for people.py (skin, eyes, cloth, leather, web gear, steel, wood, rubber).
+
+README
+  Every material is created once per .blend (get-or-create by name) and SHARED by all soldiers; per-soldier variation
+  comes from OBJECT custom properties read with Attribute(OBJECT) nodes, so crowds of hundreds share a dozen materials:
+      pe_tone    0..1  skin tone (pale -> weathered/tanned)          pe_hair  0..1  hair colour (blond -> near black)
+      pe_eye     0..1  iris (blue-grey -> brown)                     pe_stub  0..1  stubble darkness
+      pe_tint    0..1  cloth shade / fading variation of this man's issue
+      pe_wet     0..1  overall soak (after wading: cloth stays dark and heavy)
+      pe_wet_z   world-space z of the wet line: everything below is soaked, with a wicking band above (default -100)
+      pe_sand    0..1  sand / grit;  pe_mud 0..1 dark wet-sand and oil grime;  pe_blood 0..1 (restrained, no gore)
+      pe_seed    float, decorrelates noise between men
+  Keyframe them on the object (ob["pe_wet"] = 1; ob.keyframe_insert('["pe_wet"]')) to animate a man coming out of the sea.
+  Vertex data used: 'pe_mask' colour attribute (skin: R stubble, G scalp, B brow, A redness), 'pe_eye_dir' (eyes),
+  'UVMap' (MakeHuman UVs: lips mask from $OMAHA_CACHE/mpfb2/textures/mpfb_lips.jpg).
+  Colours are linear-RGB reflectances chosen from descriptions in research/forces.json (usKit.clothing, germanKit).
+"""
+import bpy, os
+
+CACHE = os.environ.get('OMAHA_CACHE', os.path.expanduser('~/.cache/omaha-film'))
+
+
+class NB:
+    """Tiny node-building helper."""
+
+    def __init__(self, mat):
+        self.m = mat
+        self.nt = mat.node_tree
+        self.n = self.nt.nodes
+        self.l = self.nt.links
+        for x in list(self.n):
+            self.n.remove(x)
+        self.out = self.n.new('ShaderNodeOutputMaterial')
+        self.bsdf = self.n.new('ShaderNodeBsdfPrincipled')
+        self.link(self.bsdf, 0, self.out, 'Surface')
+        self._tc = None
+
+    def link(self, a, ao, b, bi):
+        self.l.new(a.outputs[ao] if not hasattr(ao, 'node') else ao, b.inputs[bi] if not hasattr(bi, 'node') else bi)
+
+    def sock(self, x):
+        """x: a float/tuple constant or an output socket -> output socket."""
+        if hasattr(x, 'node'):
+            return x
+        if isinstance(x, (int, float)):
+            v = self.n.new('ShaderNodeValue'); v.outputs[0].default_value = float(x); return v.outputs[0]
+        c = self.n.new('ShaderNodeRGB'); c.outputs[0].default_value = (*x[:3], 1); return c.outputs[0]
+
+    def tc(self, o='Object'):
+        if self._tc is None:
+            self._tc = self.n.new('ShaderNodeTexCoord')
+        return self._tc.outputs[o]
+
+    def rest(self):
+        """Rest-pose position (character space, metres): stable under armature deformation.  Every people mesh sets
+        ob.add_rest_position_attribute = True; meshes are built in character space so this is also the height."""
+        if getattr(self, '_rest', None) is None:
+            self._rest = self.attr('rest_position', 'GEOMETRY', 'Vector')
+        return self._rest
+
+    def attr(self, name, kind='OBJECT', out='Fac'):
+        a = self.n.new('ShaderNodeAttribute'); a.attribute_type = kind; a.attribute_name = name
+        return a.outputs[out]
+
+    def math(self, op, a, b=None, clamp=False):
+        m = self.n.new('ShaderNodeMath'); m.operation = op; m.use_clamp = clamp
+        self.l.new(self.sock(a), m.inputs[0])
+        if b is not None:
+            self.l.new(self.sock(b), m.inputs[1])
+        return m.outputs[0]
+
+    def mix(self, fac, a, b, blend='MIX'):
+        m = self.n.new('ShaderNodeMix'); m.data_type = 'RGBA'; m.blend_type = blend; m.clamp_factor = True
+        self.l.new(self.sock(fac), m.inputs['Factor'])
+        self.l.new(self.sock(a), m.inputs['A'])
+        self.l.new(self.sock(b), m.inputs['B'])
+        return m.outputs['Result']
+
+    def mixf(self, fac, a, b):
+        m = self.n.new('ShaderNodeMix'); m.data_type = 'FLOAT'; m.clamp_factor = True
+        self.l.new(self.sock(fac), m.inputs['Factor'])
+        self.l.new(self.sock(a), m.inputs['A'])
+        self.l.new(self.sock(b), m.inputs['B'])
+        return m.outputs['Result']
+
+    def noise(self, scale, detail=4.0, rough=0.55, vec=None, dist=0.0, out='Fac', dim='3D', w=None):
+        t = self.n.new('ShaderNodeTexNoise'); t.noise_dimensions = dim
+        t.inputs['Scale'].default_value = scale
+        t.inputs['Detail'].default_value = detail
+        t.inputs['Roughness'].default_value = rough
+        t.inputs['Distortion'].default_value = dist
+        if w is not None and 'W' in t.inputs:
+            self.l.new(self.sock(w), t.inputs['W'])
+        self.l.new(vec if vec is not None else self.rest(), t.inputs['Vector'])
+        return t.outputs[out]
+
+    def voronoi(self, scale, vec=None, feature='F1', out='Distance', rand=1.0):
+        t = self.n.new('ShaderNodeTexVoronoi'); t.feature = feature
+        t.inputs['Scale'].default_value = scale
+        if 'Randomness' in t.inputs:
+            t.inputs['Randomness'].default_value = rand
+        self.l.new(vec if vec is not None else self.rest(), t.inputs['Vector'])
+        return t.outputs[out]
+
+    def wave(self, scale, vec=None, axis='X', dist=0.0, detail=0.0, profile='SIN'):
+        t = self.n.new('ShaderNodeTexWave'); t.wave_type = 'BANDS'; t.bands_direction = axis; t.wave_profile = profile
+        t.inputs['Scale'].default_value = scale
+        t.inputs['Distortion'].default_value = dist
+        t.inputs['Detail'].default_value = detail
+        self.l.new(vec if vec is not None else self.rest(), t.inputs['Vector'])
+        return t.outputs['Fac']
+
+    def ramp(self, fac, a, b, pa=0.0, pb=1.0):
+        r = self.n.new('ShaderNodeMapRange'); r.clamp = True
+        self.l.new(self.sock(fac), r.inputs['Value'])
+        r.inputs['From Min'].default_value = pa; r.inputs['From Max'].default_value = pb
+        r.inputs['To Min'].default_value = a; r.inputs['To Max'].default_value = b
+        return r.outputs['Result']
+
+    def smooth(self, fac, a, b):
+        r = self.n.new('ShaderNodeMapRange'); r.clamp = True; r.interpolation_type = 'SMOOTHSTEP'
+        self.l.new(self.sock(fac), r.inputs['Value'])
+        r.inputs['From Min'].default_value = a; r.inputs['From Max'].default_value = b
+        return r.outputs['Result']
+
+    def cramp(self, fac, stops):
+        r = self.n.new('ShaderNodeValToRGB')
+        el = r.color_ramp.elements
+        while len(el) < len(stops):
+            el.new(0.5)
+        for e, (p, c) in zip(el, stops):
+            e.position = p; e.color = (*c[:3], 1)
+        self.l.new(self.sock(fac), r.inputs[0])
+        return r.outputs[0]
+
+    def bump(self, h, strength, dist=0.001, normal=None):
+        b = self.n.new('ShaderNodeBump')
+        b.inputs['Strength'].default_value = strength
+        b.inputs['Distance'].default_value = dist
+        self.l.new(self.sock(h), b.inputs['Height'])
+        if normal is not None:
+            self.l.new(normal, b.inputs['Normal'])
+        return b.outputs['Normal']
+
+    def vadd(self, a, b, op='ADD'):
+        m = self.n.new('ShaderNodeVectorMath'); m.operation = op
+        self.l.new(self.sock(a) if not isinstance(a, tuple) else self._vec(a), m.inputs[0])
+        self.l.new(self.sock(b) if not isinstance(b, tuple) else self._vec(b), m.inputs[1])
+        return m.outputs[0]
+
+    def _vec(self, t):
+        c = self.n.new('ShaderNodeCombineXYZ')
+        for i, k in enumerate('XYZ'):
+            c.inputs[k].default_value = t[i]
+        return c.outputs[0]
+
+    def set(self, name, v):
+        s = self.bsdf.inputs[name]
+        if hasattr(v, 'node'):
+            self.l.new(v, s)
+        elif isinstance(v, (tuple, list)):
+            s.default_value = (*v[:3], 1) if len(s.default_value) == 4 else v
+        else:
+            s.default_value = v
+
+
+def _get(name):
+    m = bpy.data.materials.get(name)
+    if m is not None and m.get('pe_built'):
+        return m, False
+    m = m or bpy.data.materials.new(name)
+    if m.node_tree is None:
+        m.use_nodes = True
+    m['pe_built'] = 1
+    return m, True
+
+
+def _seeded(nb, scale_vec=1.0):
+    """Object coordinates offset by the per-man seed (so identical meshes do not share identical dirt)."""
+    s = nb.attr('pe_seed')
+    off = nb.n.new('ShaderNodeCombineXYZ')
+    nb.l.new(s, off.inputs['X']); nb.l.new(nb.math('MULTIPLY', s, 1.7), off.inputs['Y']); nb.l.new(nb.math('MULTIPLY', s, 2.3), off.inputs['Z'])
+    return nb.vadd(nb.rest(), off.outputs[0])
+
+
+def _wet_mask(nb, noise_vec):
+    """0..1: max(pe_wet, below the wet line with a ragged wicking band)."""
+    geo = nb.n.new('ShaderNodeNewGeometry')
+    sep = nb.n.new('ShaderNodeSeparateXYZ')
+    nb.l.new(geo.outputs['Position'], sep.inputs[0])
+    wz = nb.attr('pe_wet_z')
+    rag = nb.math('MULTIPLY', nb.math('SUBTRACT', nb.noise(9.0, 3, vec=noise_vec), 0.5), 0.10)
+    d = nb.math('SUBTRACT', nb.math('SUBTRACT', sep.outputs['Z'], wz), rag)
+    below = nb.smooth(d, 0.06, -0.02)          # 1 below the line, ragged 6-8 cm wicking band
+    return nb.math('MAXIMUM', below, nb.attr('pe_wet'), clamp=True)
+
+
+def _grime_layers(nb, base_col, rough, vec, kind='cloth', normal=None):
+    """Apply wet, sand, mud and blood on top of a base colour / roughness. Returns (col, rough, wet)."""
+    wet = _wet_mask(nb, vec)
+    darken = {'cloth': 0.50, 'wool': 0.45, 'canvas': 0.52, 'leather': 0.62, 'skin': 0.86, 'steel': 0.85, 'web': 0.5,
+              'rubber': 0.9, 'wood': 0.7}[kind]
+    wet_col = nb.mix(1.0, base_col, (darken, darken, darken), 'MULTIPLY')
+    # wet cloth also saturates slightly toward its own colour
+    col = nb.mix(wet, base_col, wet_col)
+    wet_rough = {'cloth': 0.55, 'wool': 0.62, 'canvas': 0.5, 'leather': 0.25, 'skin': 0.16, 'steel': 0.18, 'web': 0.5,
+                 'rubber': 0.12, 'wood': 0.3}[kind]
+    rough = nb.mixf(wet, rough, wet_rough)
+    # sand: lower body heavier (object z), blotchy, more where surfaces face down/forward (kneeling, crawling)
+    sep = nb.n.new('ShaderNodeSeparateXYZ'); nb.l.new(nb.rest(), sep.inputs[0])
+    low = nb.smooth(sep.outputs['Z'], 1.1, 0.1)
+    blot = nb.smooth(nb.noise(6.0, 6, 0.65, vec=vec), 0.42, 0.62)
+    grit = nb.noise(240.0, 2, vec=vec)
+    sandm = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.attr('pe_sand'), nb.math('ADD', nb.math('MULTIPLY', low, 0.8), 0.25)), blot)
+    sandm = nb.math('MULTIPLY', sandm, nb.ramp(grit, 0.6, 1.4), clamp=True)
+    sand_dry = (0.46, 0.40, 0.29)
+    sand_wet = (0.20, 0.175, 0.13)
+    sand_c = nb.mix(wet, sand_dry, sand_wet)
+    col = nb.mix(sandm, col, sand_c)
+    rough = nb.mixf(sandm, rough, nb.mixf(wet, 0.95, 0.6))
+    # mud / oily grime: low and in blotches
+    mudm = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.attr('pe_mud'), low), nb.smooth(nb.noise(3.5, 5, 0.6, vec=vec), 0.45, 0.7), clamp=True)
+    col = nb.mix(mudm, col, (0.06, 0.055, 0.045))
+    rough = nb.mixf(mudm, rough, 0.45)
+    # blood: one or two irregular stains placed by the seed; dark, mostly dried brown-red; restrained
+    bl = nb.smooth(nb.noise(2.2, 7, 0.7, vec=nb.vadd(vec, (3.1, 0.0, 0.0)), dist=0.4), 0.72, 0.80)
+    blm = nb.math('MULTIPLY', bl, nb.attr('pe_blood'), clamp=True)
+    col = nb.mix(blm, col, (0.075, 0.012, 0.008))
+    rough = nb.mixf(blm, rough, 0.35)
+    return col, rough, wet
+
+
+# ------------------------------------------------------------------ skin
+def skin():
+    m, new = _get('pe_skin')
+    if not new:
+        return m
+    nb = NB(m)
+    vec = _seeded(nb)
+    tone = nb.attr('pe_tone')
+    base = nb.cramp(tone, [(0.0, (0.60, 0.40, 0.32)), (0.5, (0.48, 0.30, 0.22)), (1.0, (0.33, 0.20, 0.135))])
+    mask = nb.attr('pe_mask', 'GEOMETRY', 'Color')
+    sp = nb.n.new('ShaderNodeSeparateColor'); nb.l.new(mask, sp.inputs[0])
+    stub_m, scalp_m, brow_m = sp.outputs['Red'], sp.outputs['Green'], sp.outputs['Blue']
+    red_m = nb.attr('pe_mask', 'GEOMETRY', 'Alpha')
+    # mottling and redness (cold, wind, sea-sick pallor in between)
+    mott = nb.noise(38.0, 5, 0.6, vec=vec)
+    base = nb.mix(nb.ramp(mott, 0.0, 0.18, 0.35, 0.75), base, (0.50, 0.20, 0.16))
+    base = nb.mix(nb.math('MULTIPLY', red_m, 0.55), base, (0.52, 0.19, 0.15))
+    # lips (MakeHuman UV mask, CC0)
+    lips_img = os.path.join(CACHE, 'mpfb2', 'textures', 'mpfb_lips.jpg')
+    lips = None
+    if os.path.exists(lips_img):
+        im = bpy.data.images.get('mpfb_lips.jpg') or bpy.data.images.load(lips_img)
+        im.colorspace_settings.name = 'Non-Color'
+        t = nb.n.new('ShaderNodeTexImage'); t.image = im
+        uv = nb.n.new('ShaderNodeUVMap'); uv.uv_map = 'UVMap'
+        nb.l.new(uv.outputs[0], t.inputs['Vector'])
+        lips = t.outputs['Color']
+        base = nb.mix(nb.math('MULTIPLY', lips, 0.65), base, (0.40, 0.17, 0.15))
+    # stubble: dark hair points under the skin, density by pe_stub
+    hairc = nb.cramp(nb.attr('pe_hair'), [(0.0, (0.30, 0.22, 0.12)), (0.45, (0.12, 0.075, 0.045)), (1.0, (0.03, 0.022, 0.018))])
+    pts = nb.smooth(nb.noise(1400.0, 2, 0.5, vec=vec), 0.50, 0.62)
+    stub = nb.math('MULTIPLY', nb.math('MULTIPLY', stub_m, nb.attr('pe_stub')), nb.ramp(pts, 0.55, 1.0))
+    if lips is not None:
+        stub = nb.math('MULTIPLY', stub, nb.math('SUBTRACT', 1.0, lips), clamp=True)
+    base = nb.mix(nb.math('MULTIPLY', stub, 0.75), base, nb.mix(0.5, hairc, (0.22, 0.17, 0.15)))
+    # brows: strands along X
+    sv = nb.n.new('ShaderNodeMapping'); sv.inputs['Scale'].default_value = (0.25, 1.0, 1.0)
+    nb.l.new(vec, sv.inputs['Vector'])
+    strands = nb.smooth(nb.noise(900.0, 3, 0.6, vec=sv.outputs[0]), 0.35, 0.6)
+    browm = nb.math('MULTIPLY', brow_m, nb.ramp(strands, 0.55, 0.95))
+    base = nb.mix(browm, base, hairc)
+    # scalp: clipped hair, skin shows through on the sides
+    hairpts = nb.smooth(nb.noise(1100.0, 2, 0.5, vec=vec), 0.4, 0.55)
+    scalp = nb.math('MULTIPLY', scalp_m, nb.ramp(hairpts, 0.55, 0.95))
+    base = nb.mix(scalp, base, hairc)
+    # roughness: oily T-zone a little glossier, stubble and scalp rougher
+    rough = nb.ramp(nb.noise(60.0, 3, vec=vec), 0.36, 0.5)
+    rough = nb.mixf(nb.math('MAXIMUM', scalp, browm), rough, 0.62)
+    col, rough, wet = _grime_layers(nb, base, rough, vec, 'skin')
+    nb.set('Base Color', col)
+    nb.set('Roughness', rough)
+    nb.set('Subsurface Weight', 1.0)
+    nb.set('Subsurface Radius', (1.0, 0.36, 0.2))
+    nb.set('Subsurface Scale', 0.006)
+    nb.set('Specular IOR Level', 0.5)
+    # wet skin: thin water film (coat) and droplets
+    drops = nb.smooth(nb.voronoi(260.0, vec=vec), 0.35, 0.0)
+    nb.set('Coat Weight', nb.math('MULTIPLY', wet, nb.ramp(drops, 0.35, 1.0)))
+    nb.set('Coat Roughness', 0.05)
+    # micro detail: pores (voronoi), fine wrinkles/unevenness (noise)
+    pores = nb.voronoi(2600.0, vec=vec)
+    unev = nb.noise(180.0, 6, 0.6, vec=vec)
+    h = nb.math('ADD', nb.math('MULTIPLY', pores, 0.6), nb.math('MULTIPLY', unev, 0.4))
+    nb.set('Normal', nb.bump(h, 0.22, 0.0006))
+    return m
+
+
+def eye():
+    """Eyeball (MakeHuman helper sphere): sclera, iris and pupil from the per-vertex 'pe_eye_dir' attribute."""
+    m, new = _get('pe_eye')
+    if not new:
+        return m
+    nb = NB(m)
+    d = nb.attr('pe_eye_dir', 'GEOMETRY', 'Vector')
+    fw = nb.n.new('ShaderNodeVectorMath'); fw.operation = 'DOT_PRODUCT'
+    nb.l.new(d, fw.inputs[0]); fw.inputs[1].default_value = (0, -1, 0)
+    c = fw.outputs['Value']
+    iris = nb.smooth(c, 0.80, 0.84)
+    pupil = nb.smooth(c, 0.955, 0.965)
+    irisc = nb.cramp(nb.attr('pe_eye'), [(0.0, (0.16, 0.22, 0.26)), (0.5, (0.17, 0.15, 0.09)), (1.0, (0.07, 0.04, 0.02))])
+    fib = nb.noise(400.0, 4, 0.6)
+    irisc = nb.mix(nb.ramp(fib, 0.0, 0.5), irisc, (0.03, 0.02, 0.015))
+    sclera = nb.mix(nb.ramp(c, 0.5, 0.0, 0.0, 0.8), (0.62, 0.56, 0.50), (0.55, 0.38, 0.33))   # pinker toward corners
+    col = nb.mix(iris, sclera, irisc)
+    col = nb.mix(pupil, col, (0.005, 0.005, 0.005))
+    nb.set('Base Color', col)
+    nb.set('Roughness', 0.25)
+    nb.set('Coat Weight', 1.0)
+    nb.set('Coat Roughness', 0.02)
+    nb.set('Subsurface Weight', 0.3)
+    nb.set('Subsurface Scale', 0.002)
+    return m
+
+
+def teeth():
+    m, new = _get('pe_teeth')
+    if new:
+        nb = NB(m)
+        nb.set('Base Color', (0.55, 0.48, 0.36)); nb.set('Roughness', 0.3)
+        nb.set('Subsurface Weight', 0.4); nb.set('Subsurface Scale', 0.002)
+    return m
+
+
+def mouth():
+    m, new = _get('pe_mouth')
+    if new:
+        nb = NB(m)
+        nb.set('Base Color', (0.18, 0.035, 0.03)); nb.set('Roughness', 0.25)
+        nb.set('Subsurface Weight', 0.5); nb.set('Subsurface Scale', 0.003)
+    return m
+
+
+# ------------------------------------------------------------------ cloth and gear
+# name: (base colour, roughness, kind, weave scale, sheen)
+SURF = {
+    # M1941 field jacket: light OD cotton poplin (khaki-tan, Shade 2/3) - forces.json usKit.clothing
+    'pe_m41_poplin': ((0.200, 0.170, 0.105), 0.78, 'cloth', 2400.0, 0.15),
+    # wool OD shirt / trousers (Shade 33/32, gas-impregnated: stiff, slightly waxy) - forces.json usKit.clothing
+    'pe_wool_od': ((0.105, 0.080, 0.052), 0.88, 'wool', 1500.0, 0.45),
+    # HBT fatigues (herringbone twill, sage green OD7)
+    'pe_hbt': ((0.105, 0.100, 0.066), 0.82, 'cloth', 1800.0, 0.1),
+    # cotton duck canvas: leggings, assault vest, pouches, haversack (OD #7 / khaki mix)
+    'pe_canvas': ((0.135, 0.120, 0.072), 0.84, 'canvas', 1200.0, 0.05),
+    'pe_canvas_khaki': ((0.215, 0.185, 0.115), 0.84, 'canvas', 1200.0, 0.05),
+    # web gear (woven cotton webbing)
+    'pe_web': ((0.150, 0.130, 0.080), 0.85, 'web', 900.0, 0.05),
+    # russet / rough-out service shoes
+    'pe_russet': ((0.135, 0.065, 0.032), 0.55, 'leather', 0.0, 0.0),
+    'pe_leather_black': ((0.018, 0.016, 0.015), 0.42, 'leather', 0.0, 0.0),
+    'pe_leather_brown': ((0.090, 0.048, 0.025), 0.5, 'leather', 0.0, 0.0),
+    # rubberised: M7 assault gas mask bag, M1926 life belt
+    'pe_rubber_black': ((0.020, 0.020, 0.019), 0.48, 'rubber', 0.0, 0.0),
+    'pe_rubber_od': ((0.055, 0.052, 0.036), 0.5, 'rubber', 0.0, 0.0),
+    # German Feldgrau wool (green-grey to brown-grey; varied wartime dyes) - forces.json germanKit.uniforms
+    'pe_feldgrau': ((0.072, 0.075, 0.060), 0.9, 'wool', 1500.0, 0.45),
+    'pe_feldgrau_dark': ((0.045, 0.047, 0.040), 0.9, 'wool', 1500.0, 0.45),
+    'pe_canvas_de': ((0.120, 0.110, 0.080), 0.85, 'canvas', 1200.0, 0.05),
+    # wood (walnut stocks), bare and painted metal
+    'pe_walnut': ((0.090, 0.040, 0.018), 0.42, 'wood', 0.0, 0.0),
+    'pe_beech': ((0.150, 0.080, 0.040), 0.45, 'wood', 0.0, 0.0),
+    'pe_blued': ((0.020, 0.021, 0.022), 0.38, 'steel', 0.0, 0.0),
+    'pe_parker': ((0.030, 0.031, 0.030), 0.55, 'steel', 0.0, 0.0),
+    'pe_od_paint': ((0.070, 0.068, 0.045), 0.62, 'steel', 0.0, 0.0),
+    'pe_brass': ((0.50, 0.33, 0.12), 0.3, 'steel', 0.0, 0.0),
+    'pe_white': ((0.62, 0.60, 0.55), 0.7, 'cloth', 1500.0, 0.0),
+    'pe_red': ((0.35, 0.025, 0.02), 0.6, 'cloth', 1500.0, 0.0),
+    'pe_orange': ((0.62, 0.25, 0.03), 0.6, 'steel', 0.0, 0.0),
+    'pe_paper': ((0.30, 0.28, 0.20), 0.85, 'cloth', 0.0, 0.0),
+    'pe_cord': ((0.10, 0.09, 0.06), 0.9, 'web', 0.0, 0.0),
+    'pe_plastic_bag': ((0.6, 0.6, 0.58), 0.12, 'rubber', 0.0, 0.0),
+}
+
+
+def surface(name):
+    """Get or build a shared surface material from SURF."""
+    m, new = _get(name)
+    if not new:
+        return m
+    base, r0, kind, weave, sheen = SURF[name]
+    nb = NB(m)
+    vec = _seeded(nb)
+    metal = name in ('pe_blued', 'pe_parker', 'pe_brass')
+    # issue-to-issue shade variation (pe_tint) and fading / wear patches
+    tint = nb.attr('pe_tint')
+    b = nb.mix(nb.ramp(tint, 0.0, 1.0), nb.mix(1.0, base, (0.86, 0.88, 0.92), 'MULTIPLY'), nb.mix(1.0, base, (1.18, 1.12, 1.02), 'MULTIPLY'))
+    fade = nb.noise(4.0, 4, 0.6, vec=vec)
+    b = nb.mix(nb.ramp(fade, 0.0, 0.5, 0.45, 0.8), b, nb.mix(1.0, b, (1.35, 1.32, 1.28), 'MULTIPLY'))
+    fine = nb.noise(160.0, 4, 0.6, vec=vec)
+    b = nb.mix(nb.ramp(fine, 0.0, 0.3), b, nb.mix(1.0, b, (0.75, 0.75, 0.75), 'MULTIPLY'))
+    rough = nb.ramp(fine, r0 - 0.06, r0 + 0.06)
+    hgt = None
+    if kind in ('cloth', 'wool', 'canvas', 'web') and weave > 0:
+        w1 = nb.wave(weave, vec=vec, axis='X', dist=1.5, detail=1.0)
+        w2 = nb.wave(weave, vec=vec, axis='Z', dist=1.5, detail=1.0)
+        hgt = nb.math('ADD', w1, w2)
+        if kind == 'wool':
+            hgt = nb.math('ADD', nb.math('MULTIPLY', hgt, 0.3), nb.noise(900.0, 6, 0.7, vec=vec))
+        # creases finer than the geometry folds
+        cr = nb.n.new('ShaderNodeMapping'); cr.inputs['Scale'].default_value = (1.0, 1.0, 0.25)
+        nb.l.new(vec, cr.inputs['Vector'])
+        crease = nb.noise(40.0, 5, 0.6, vec=cr.outputs[0], dist=0.6)
+        hgt = nb.math('ADD', nb.math('MULTIPLY', hgt, 0.25), nb.math('MULTIPLY', crease, 1.0))
+    elif kind == 'leather':
+        sc = nb.noise(90.0, 8, 0.7, vec=vec)
+        scuff = nb.smooth(nb.noise(25.0, 6, 0.6, vec=vec), 0.55, 0.7)
+        b = nb.mix(nb.math('MULTIPLY', scuff, 0.6), b, nb.mix(1.0, b, (1.6, 1.45, 1.3), 'MULTIPLY'))
+        rough = nb.mixf(scuff, rough, 0.8)
+        hgt = sc
+    elif kind == 'steel':
+        hgt = nb.noise(500.0, 4, 0.6, vec=vec)
+        if name == 'pe_od_paint':
+            # coarse sanded paint (helmets) and chipped edges showing dark steel (Cycles pointiness)
+            grit = nb.noise(900.0, 2, 0.5, vec=vec)
+            hgt = nb.math('ADD', hgt, nb.math('MULTIPLY', grit, 1.5))
+            geo = nb.n.new('ShaderNodeNewGeometry')
+            chip = nb.math('MULTIPLY', nb.smooth(geo.outputs['Pointiness'], 0.53, 0.60), nb.smooth(nb.noise(60.0, 5, vec=vec), 0.45, 0.6))
+            b = nb.mix(chip, b, (0.04, 0.04, 0.04))
+            rough = nb.mixf(chip, rough, 0.35)
+    elif kind == 'wood':
+        sv = nb.n.new('ShaderNodeMapping'); sv.inputs['Scale'].default_value = (1.0, 0.08, 1.0)
+        nb.l.new(vec, sv.inputs['Vector'])
+        grain = nb.noise(120.0, 6, 0.6, vec=sv.outputs[0], dist=2.0)
+        b = nb.mix(nb.ramp(grain, 0.0, 0.6), b, nb.mix(1.0, b, (0.55, 0.5, 0.5), 'MULTIPLY'))
+        hgt = grain
+    col, rough, wet = _grime_layers(nb, b, rough, vec, kind)
+    # crevice grime: dirt settles in folds and seams
+    ao = nb.n.new('ShaderNodeAmbientOcclusion'); ao.only_local = True; ao.inputs['Distance'].default_value = 0.04
+    ao.samples = 4
+    col = nb.mix(nb.ramp(ao.outputs['AO'], 0.45, 0.0, 0.3, 1.0), col, nb.mix(1.0, col, (0.45, 0.42, 0.38), 'MULTIPLY'))
+    nb.set('Base Color', col)
+    nb.set('Roughness', rough)
+    if metal:
+        nb.set('Metallic', nb.math('SUBTRACT', 1.0, nb.attr('pe_sand')))
+    if sheen:
+        nb.set('Sheen Weight', nb.math('MULTIPLY', nb.math('SUBTRACT', 1.0, wet), sheen))
+        nb.set('Sheen Roughness', 0.5)
+    if kind == 'rubber':
+        nb.set('Coat Weight', nb.math('MULTIPLY', wet, 0.8)); nb.set('Coat Roughness', 0.05)
+    if name == 'pe_plastic_bag':
+        nb.set('Transmission Weight', 0.85); nb.set('IOR', 1.45); nb.set('Alpha', 0.55)
+    if hgt is not None:
+        strength = {'canvas': 0.35, 'cloth': 0.3, 'wool': 0.35, 'web': 0.4, 'leather': 0.25, 'steel': 0.2, 'wood': 0.15}[kind]
+        nb.set('Normal', nb.bump(hgt, strength, 0.0008))
+    return m
+
+
+def insignia(name, color, rough=0.55):
+    """Flat painted marking (helmet discs, diamonds, bars, crosses): paint over the helmet, slightly worn."""
+    m, new = _get(name)
+    if not new:
+        return m
+    nb = NB(m)
+    vec = _seeded(nb)
+    wear = nb.smooth(nb.noise(300.0, 4, 0.6, vec=vec), 0.62, 0.7)
+    col = nb.mix(wear, color, (0.07, 0.068, 0.045))
+    col, r, wet = _grime_layers(nb, col, rough, vec, 'steel')
+    nb.set('Base Color', col)
+    nb.set('Roughness', r)
+    return m
