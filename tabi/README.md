@@ -32,7 +32,7 @@
 | [`docs/research/`](docs/research/README.md) | Raw research notes (evidence, not instructions) |
 
 ## For the traveller
-1. Open the **Style Board** (link in `docs/design/inspiration.md`), pick a direction, answer the short decision list, and send me the reply it generates.
+1. Open the **Style Board** (https://claude.ai/artifact/Wtu3HjsDZnrkZwSa5L9Hmp, private to you), pick a direction, answer the short decision list, and send me the reply it generates.
 2. Create the accounts listed in `docs/09-risks-open-questions.md` §B when the build reaches the milestone that needs them.
 3. Keep this branch private: the repository is also your public GitHub Pages site, and merging `tabi/` into `main` would publish these notes at `…github.io/tabi/`.
 

@@ -1,6 +1,6 @@
 # Design inspiration and the approval board
 
-**Style Board (private page for the traveller's approval):** `BOARD_URL_PLACEHOLDER`
+**Style Board (private page for the traveller's approval):** https://claude.ai/artifact/Wtu3HjsDZnrkZwSa5L9Hmp (private; only the owner can open it until shared)
 It renders the five key screens (Talk, Lens, Map, Yen, Today) in four visual directions, lists the inspiration below, summarises the plan, and collects the traveller's decisions (`09-risks-open-questions.md` §A). **No development of UI beyond the token system starts until `design/approval.md` exists** (see `00-handoff-brief.md`).
 
 ## How these references were found (read this honestly)

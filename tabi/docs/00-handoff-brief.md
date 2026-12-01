@@ -46,7 +46,7 @@ flutter --version                                                   # Flutter 3.
 * **Questions:** ask the traveller only for things only they can decide or provide (keys, IDs, trip data, approvals, device test results). Put them in **NEEDS USER**; do not block unrelated work.
 
 ## 5. First work order (M0 — see `07-roadmap.md` for the full list)
-1. Create the Flutter project in `tabi/` (`flutter create --org <placeholder> --platforms=ios,android --project-name tabi .`), set SDK/platform floors, flavors, lints, `.gitignore`, `env/*.example.json`, `tool/` scripts.
+1. Create the Flutter project in `tabi/` (`flutter create --org <placeholder> --platforms=ios,android --project-name tabi .`; the folder already holds `docs/` and `README.md`: after creating, `git diff` and restore `README.md` and anything under `docs/` if `flutter create` touched them), set SDK/platform floors, flavors, lints, `.gitignore`, `env/*.example.json`, `tool/` scripts.
 2. CI workflow (ubuntu + macOS) **before** feature code; make it green on an empty shell.
 3. Design system skeleton from the approved direction (or the defaults), bundled fonts, golden harness with real fonts.
 4. Five-tab shell, data layer (drift) with seeds from `content/`, destination-pack loader, mock infrastructure.
