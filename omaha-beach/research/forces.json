@@ -1,0 +1,2633 @@
+{
+ "meta": {
+  "topic": "Omaha Beach, 6 June 1944: naval forces, craft and vehicles, uniforms/equipment/weapons of both sides with sound notes, and terrain/imagery data sources",
+  "compiled": "2026-12-01",
+  "researchLimits": "Web search worked, but every direct page fetch was blocked in this session (NHHC, ibiblio, Wikipedia, archive.org, IGN and others were unreachable). Facts were checked only through search-engine summaries of the cited pages; Morison vol. XI, the Force O operation order and Omaha Beachhead were not read directly. Items tagged MEM in sources are the researcher's recall of the standard literature and were not re-verified.",
+  "timeConvention": "Clock times are those used by the Allied forces on 6 June 1944, British Double Summer Time (UTC+2); German forces also kept UTC+2 (CEST). H-Hour at Omaha 06:30.",
+  "positionConvention": "WGS84 decimal degrees; positions marked ESTIMATE are computed from a documented or assumed distance along a stated bearing from a reference point. The beach normal (seaward) is computed from Vierville (D-1) to F-1.",
+  "confidenceConvention": "high = several consistent authoritative sources or standard technical data; medium = one good source or consistent secondary sources; low = single secondary source, conflict between sources, or researcher's estimate.",
+  "beachGeometry": {
+   "beachBearingDeg_D1_to_F1": 114.6,
+   "seawardNormalDeg": 24.6,
+   "beachCentre_D3_E1": {
+    "lat": 49.3687,
+    "lon": -0.8715
+   },
+   "D1_to_F1_lengthM": 5871,
+   "note": "Omaha as a whole (Charlie to Fox Red) is about 8 km; the assault frontage D-1 to F-1 about 6 km."
+  }
+ },
+ "referencePoints": [
+  {
+   "id": "pointeDuHoc",
+   "lat": 49.3964,
+   "lon": -0.9886,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "pointeDeLaPercee",
+   "lat": 49.3884,
+   "lon": -0.9343,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "exitD1_Vierville",
+   "lat": 49.3793,
+   "lon": -0.9037,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "exitD3_LesMoulins",
+   "lat": 49.3716,
+   "lon": -0.8803,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "exitE1_StLaurent",
+   "lat": 49.3657,
+   "lon": -0.8627,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "exitE3_Colleville",
+   "lat": 49.36,
+   "lon": -0.8495,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "exitF1",
+   "lat": 49.3573,
+   "lon": -0.83,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "portEnBessin",
+   "lat": 49.3485,
+   "lon": -0.756,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "longuesBattery",
+   "lat": 49.3424,
+   "lon": -0.6936,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  },
+  {
+   "id": "americanCemetery",
+   "lat": 49.3594,
+   "lon": -0.8553,
+   "confidence": "medium",
+   "basis": "Researcher's coordinates of the landmark (draw mouth at the beach / headland / harbour entrance), about +-150 m; check against RGE ALTI/BD ORTHO."
+  }
+ ],
+ "ships": [
+  {
+   "id": "texas",
+   "name": "USS Texas",
+   "hull": "BB-35",
+   "nation": "US",
+   "type": "battleship",
+   "class": "New York class",
+   "group": "Bombardment Group, Force O; flagship of Rear Admiral Carleton F. Bryant (Commander, Bombardment Group)",
+   "lengthM": 174.7,
+   "lengthFt": "573 ft",
+   "beamM": 32.4,
+   "beamFt": "106 ft 1 in",
+   "displacementT": "about 27,000 t standard / 32,000 t full load",
+   "armament": "10 x 14in/45 in five twin turrets (2 forward, No.3 amidships behind the funnel, 2 aft); 6 x 5in/51 casemate guns; 10 x 3in/50 AA; 40 mm quadruple Bofors and 20 mm Oerlikons (1944 fit; numbers from memory)",
+   "silhouette": "Single tall funnel amidships; heavy tripod foremast with large fire-control top and a tripod mainmast abaft the funnel (fitted 1925-27); boat cranes either side of the funnel; casemate gun ports low on the hull side; anti-torpedo bulges. Radar (SK/SG, Mk 3/Mk 8 FC) on the foretop.",
+   "camouflage": "Measure 22 at Normandy (Navy Blue 5-N hull up to a horizontal line at the lowest point of the main-deck sheer; Haze Gray 5-H above, including all superstructure; decks Deck Blue 20-B). The well-known dazzle 31a/8B and Measure 33 date from her autumn 1944 refit, not June 1944.",
+   "camouflageConfidence": "medium",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4917,
+     "lon": -0.9493,
+     "basis": "ESTIMATE: 12,000 yd off Pointe du Hoc (sources give 12,000-13,000 yd) on an assumed bearing 015 deg in the western fire-support lane.",
+     "confidence": "low"
+    },
+    "closeIn_about1223": {
+     "lat": 49.4017,
+     "lon": -0.8879,
+     "basis": "ESTIMATE: 3,000 yd seaward of exitD1_Vierville on the beach normal (25 deg). Reported closing to about 3,000 yd to fire into the Vierville (D-1) draw around midday; time and range low confidence.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "03:00",
+     "event": "With HMS Glasgow enters the western fire-support lane of Omaha and proceeds to her initial firing position.",
+     "confidence": "medium"
+    },
+    {
+     "t": "05:50",
+     "event": "Opens fire on the Pointe du Hoc battery (6 x 155 mm, guns in fact removed inland). NHHC firing-plan page gives 06:00 on target T1; 05:50 is the more widely cited time.",
+     "target": "Pointe du Hoc",
+     "confidence": "medium"
+    },
+    {
+     "t": "06:24",
+     "event": "Ceases fire on Pointe du Hoc: 255 x 14-inch rounds in 34 minutes. Shifts to targets at the western end of Omaha (Vierville draw D-1) and inland.",
+     "confidence": "medium"
+    },
+    {
+     "t": "about 12:23",
+     "event": "Closes to roughly 3,000 yd and fires heavy salvos into the Vierville (D-1) draw strongpoints; the defenders there surrender/withdraw early afternoon and the exit opens. (Morison XI as commonly quoted; not verified this session.)",
+     "target": "WN71/WN72, exit D-1",
+     "confidence": "low"
+    }
+   ],
+   "sources": [
+    "battleshiptexas.info, 6 June 1944 page https://battleshiptexas.info/html/History/1944-06-06.html ; Battleship Texas Foundation https://battleshiptexas.org/d-day/",
+    "Back to Normandy, USS Texas BB-35 https://www.backtonormandy.org/the-history/navy-operations/western-task-force/western-task-force-assault-force-o/western-task-force-bombarding-force-c-omaha/battleship-texas-usa/100707-uss-texas-bb-35.html",
+    "NHHC, 'USS Texas (BB-35) Firing Plan for D-Day Invasion' https://history.navy.mil/our-collections/artifacts/exhibits/artifacts-related-to-d-day/uss-texas-d-day-map.html",
+    "COMINCH, 'Amphibious Operations: Invasion of Northern France, Western Task Force, June 1944' (1944), ch.II https://www.ibiblio.org/hyperwar/USN/rep/Normandy/Cominch/Neptune2.html",
+    "usndazzle.com Texas entry (31a/8B dated 14 Oct 1944) https://www.usndazzle.com/ship.php?id=107 ; modeller sources for Measure 22 at Normandy: https://imodeler.com/2025/03/1-700-uss-texas-bb-35/ , https://forum.finescale.com/t/for-you-bb-35-uss-texas-fans/230509",
+    "Morison, S.E., History of US Naval Operations in WWII, vol. XI 'The Invasion of France and Germany 1944-1945' (1957) - cited indirectly via NHHC/USNI; not consulted directly this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "arkansas",
+   "name": "USS Arkansas",
+   "hull": "BB-33",
+   "nation": "US",
+   "type": "battleship",
+   "class": "Wyoming class",
+   "group": "Bombardment Group, Force O",
+   "lengthM": 171.3,
+   "lengthFt": "562 ft",
+   "beamM": 32.4,
+   "beamFt": "106 ft (over bulges)",
+   "displacementT": "about 26,100 t standard",
+   "armament": "12 x 12in/50 in six twin turrets (2 forward, 2 amidships - one each side of/behind the funnel on the centre-line, 2 aft); 6 x 5in/51 casemate; 8 x 3in/50 AA; 40 mm and 20 mm AA (1944)",
+   "silhouette": "Oldest US battleship in service. Single funnel (two uptakes trunked in 1925-27), tripod foremast (replaced the cage mast in 1942), short pole/light mainmast aft; six turrets give a long, gun-crowded deck - the easiest way to tell her from Texas (five turrets).",
+   "camouflage": "Probably Measure 22 (Navy Blue lower hull / Haze Gray) or overall Measure 21 at Normandy - not confirmed. The dazzle 31a/7B drawing is dated 11 Oct 1944 and was applied after Normandy, then replaced by Measure 21 by early 1945.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.3956,
+     "lon": -0.8417,
+     "basis": "ESTIMATE: 4,000 yd seaward of exitE1_StLaurent on the beach normal (25 deg). Several secondary sources and DANFS-style histories say she took position 4,000 yd off Omaha; this is unusually close for a battleship at H-40 and may conflate later positions. Arkansas covered the eastern/central sector.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:52",
+     "event": "Opens fire (some accounts say on the Longues/Port-en-Bessin area battery that had fired on her and the French cruisers); then pre-H-hour bombardment of the beach defences.",
+     "confidence": "medium"
+    },
+    {
+     "t": "05:52-06:30",
+     "event": "About 70 x 12-inch rounds on the fortified area of Les Moulins (D-3 draw).",
+     "target": "Les Moulins, exit D-3 (WN66/WN68)",
+     "confidence": "medium"
+    },
+    {
+     "t": "later D-Day",
+     "event": "Call fire on inland targets and counter-battery as spotters/communications allowed.",
+     "confidence": "medium"
+    }
+   ],
+   "sources": [
+    "USNI Naval History, June 2009, 'Action Day Days' https://m.usni.org/magazines/naval-history-magazine/2009/june/action-day-days",
+    "dday-overlord.com, USS Arkansas BB-33 https://www.dday-overlord.com/?p=136307",
+    "historyofwar.org, USS Arkansas (BB-33) https://www.historyofwar.org/articles/weapons_uss_arkansas.html",
+    "NHHC Online Library, Camouflage Measure 31a Design 7B for Arkansas, dated 11 Oct 1944 https://ibiblio.org/hyperwar/OnlineLibrary/photos/sh-co-mk/camouflg/usn-wwii/31a-7b.htm",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "glasgow",
+   "name": "HMS Glasgow",
+   "hull": "C21",
+   "nation": "UK",
+   "type": "light cruiser",
+   "class": "Town class (Southampton group)",
+   "group": "Bombardment Group, Force O (western lane with Texas)",
+   "lengthM": 180.3,
+   "lengthFt": "591 ft 6 in",
+   "beamM": 18.8,
+   "beamFt": "61 ft 8 in",
+   "displacementT": "about 9,100 t standard",
+   "armament": "Main battery 6in BL Mk XXIII in triple turrets (4 turrets as built: A, B forward, X, Y aft; whether X had been removed by June 1944 is unconfirmed), 8 x 4in HA in twin mounts, pom-poms and Oerlikons",
+   "silhouette": "Two widely spaced raked funnels with the aircraft hangar block between them (aircraft and catapult removed by 1944), tripod masts, high bridge block; classic 1930s RN cruiser profile.",
+   "camouflage": "Not established for June 1944. RN cruisers in home waters in 1944 typically wore Admiralty Standard Scheme (507C light grey with a darker hull panel) or a two/three-tone Admiralty disruptive scheme. Check dated photos.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4783,
+     "lon": -0.9158,
+     "basis": "ESTIMATE: near Texas in the western fire-support lane; placed 11,500 yd off Pointe du Hoc on bearing 030.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "03:00",
+     "event": "Enters the western fire-support lane with Texas.",
+     "confidence": "medium"
+    },
+    {
+     "t": "05:50 onward",
+     "event": "Pre-landing bombardment of western Omaha targets (assigned targets on, behind and on the flanks of the beaches per COMINCH); praised for quick, accurate support later in the day.",
+     "confidence": "medium"
+    }
+   ],
+   "sources": [
+    "COMINCH, 'Amphibious Operations: Invasion of Northern France, Western Task Force, June 1944' (1944), ch.II https://www.ibiblio.org/hyperwar/USN/rep/Normandy/Cominch/Neptune2.html",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Back to Normandy, USS Texas BB-35 https://www.backtonormandy.org/the-history/navy-operations/western-task-force/western-task-force-assault-force-o/western-task-force-bombarding-force-c-omaha/battleship-texas-usa/100707-uss-texas-bb-35.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "montcalm",
+   "name": "Montcalm",
+   "hull": "-",
+   "nation": "Free French (FNFL)",
+   "type": "light cruiser",
+   "class": "La Galissonnière class",
+   "group": "Bombardment Group, Force O (eastern flank); French cruiser division under Contre-amiral Jaujard",
+   "lengthM": 179.5,
+   "lengthFt": "589 ft",
+   "beamM": 17.5,
+   "beamFt": "57 ft 4 in",
+   "displacementT": "about 7,600 t standard",
+   "armament": "9 x 152 mm/55 Mle 1930 in three triple turrets (two forward, one aft), 90 mm HA twins; US 40 mm and 20 mm added at the 1943 Philadelphia refit",
+   "silhouette": "Long, low hull; two funnels close together; tall tower bridge; after the US refit the large aft hangar/catapult arrangement was removed and US-style light AA and radar added.",
+   "camouflage": "Unknown for June 1944. Refitted in the USA in 1943, so a US-style scheme (Measure 21/22-type dark blue-grey) is plausible but unconfirmed.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4223,
+     "lon": -0.7864,
+     "basis": "ESTIMATE: French cruisers were 'barely 8,000 m' from the Port-en-Bessin jetty; Montcalm placed 8.5 km on bearing 345 deg (eastern flank of the Omaha area).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "about 05:37-05:50",
+     "event": "Opens fire with the division on the Port-en-Bessin / Longues area batteries and on eastern Omaha targets (WN west of Port-en-Bessin, Huppain).",
+     "confidence": "medium"
+    },
+    {
+     "t": "D-Day",
+     "event": "With Georges Leygues and Arkansas engages the Longues battery, which fired about 115 rounds on D-Day; one casemate knocked out, two damaged (shared with HMS Ajax et al. in Gold sector).",
+     "confidence": "medium"
+    }
+   ],
+   "sources": [
+    "French Ministère des Armées, Chemins de mémoire, 'croiseurs' https://www.cheminsdememoire.gouv.fr/sites/default/files/2019-06/croiseurs.pdf ; dday-overlord.com Georges Leygues https://www.dday-overlord.com/?p=136451 ; Montcalm https://www.dday-overlord.com/?p=136450",
+    "Wikipedia, 'Longues-sur-Mer battery' https://en.wikipedia.org/wiki/Longues-sur-Mer_battery",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "COMINCH, 'Amphibious Operations: Invasion of Northern France, Western Task Force, June 1944' (1944), ch.II https://www.ibiblio.org/hyperwar/USN/rep/Normandy/Cominch/Neptune2.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "georgesLeygues",
+   "name": "Georges Leygues",
+   "hull": "-",
+   "nation": "Free French (FNFL)",
+   "type": "light cruiser",
+   "class": "La Galissonnière class",
+   "group": "Bombardment Group, Force O (eastern flank)",
+   "lengthM": 179.5,
+   "lengthFt": "589 ft",
+   "beamM": 17.5,
+   "beamFt": "57 ft 4 in",
+   "displacementT": "about 7,600 t standard",
+   "armament": "as Montcalm",
+   "silhouette": "as Montcalm",
+   "camouflage": "Unknown for June 1944; refitted at Philadelphia 1943. Plausibly a US-style dark scheme - unconfirmed.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4204,
+     "lon": -0.756,
+     "basis": "ESTIMATE: 8,000 m from the Port-en-Bessin jetty (French source), bearing 000 deg.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:37",
+     "event": "Opens fire with all 152 mm guns on the Longues battery per the Neptune fire plan (French source).",
+     "target": "Longues-sur-Mer battery (4 x 150 mm)",
+     "confidence": "medium"
+    },
+    {
+     "t": "D-Day",
+     "event": "Fire on Port-en-Bessin defences and eastern Omaha targets; praised by COMINCH report for quick, accurate support.",
+     "confidence": "medium"
+    }
+   ],
+   "sources": [
+    "French Ministère des Armées, Chemins de mémoire, 'croiseurs' https://www.cheminsdememoire.gouv.fr/sites/default/files/2019-06/croiseurs.pdf ; dday-overlord.com Georges Leygues https://www.dday-overlord.com/?p=136451 ; Montcalm https://www.dday-overlord.com/?p=136450",
+    "Wikipedia, 'Longues-sur-Mer battery' https://en.wikipedia.org/wiki/Longues-sur-Mer_battery",
+    "COMINCH, 'Amphibious Operations: Invasion of Northern France, Western Task Force, June 1944' (1944), ch.II https://www.ibiblio.org/hyperwar/USN/rep/Normandy/Cominch/Neptune2.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "satterlee",
+   "name": "USS Satterlee",
+   "hull": "DD-626",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4211,
+     "lon": -0.9886,
+     "basis": "ESTIMATE: 3,000 yd north of Pointe du Hoc (Fire Support Area 3, west).",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.4085,
+     "lon": -0.9853,
+     "basis": "ESTIMATE: 1,500 yd off the Pointe while supporting the Rangers.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:50-06:30",
+     "event": "Pre-landing fire on Pointe du Hoc with Texas; when the Rangers arrive late (about 07:10) she fires on the cliff top to keep the defenders down.",
+     "confidence": "medium"
+    },
+    {
+     "t": "D-Day, all day",
+     "event": "Direct fire support for 2nd Ranger Battalion on Pointe du Hoc, called by Ranger signals (incl. blinker lamp); relieved later by Thompson (and Harding on 7 June per some accounts).",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html",
+    "US War Dept, 'Small Unit Actions' (1946), Pointe du Hoe https://ibiblio.org/hyperwar/USA/USA-A-Small/USA-A-Small-1.html ; Isle of Man 'D-Day 80: Ben My Chree' https://culturevannin.im/media/Resources/D-Day/D-Day80_BenMyChree.pdf"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "talybont",
+   "name": "HMS Talybont",
+   "hull": "L18",
+   "nation": "UK",
+   "type": "escort destroyer",
+   "group": "Bombardment Force C (Force O), western flank",
+   "class": "Hunt class Type III escort destroyer (RN)",
+   "lengthM": 85.3,
+   "lengthFt": "280 ft",
+   "beamM": 9.6,
+   "beamFt": "31 ft 6 in",
+   "displacementT": "about 1,050 t standard",
+   "armament": "4 x 4in QF Mk XVI in two twin mounts (A and X positions), quadruple 2-pdr pom-pom, 20 mm Oerlikons, 2 x 21in torpedo tubes amidships",
+   "silhouette": "Small single-funnel escort; Type III recognisable by the upright (unraked) funnel and mast and the torpedo tubes amidships; only two gun mounts (fore and aft).",
+   "camouflage": "Not established. Home-waters escorts in 1944 commonly wore the Admiralty Standard Scheme (light grey 507C overall with a darker B5/B6 panel along the hull) or a Western Approaches-type light scheme. Check photos.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4234,
+     "lon": -1.0037,
+     "basis": "ESTIMATE: off Pointe du Hoc / Pointe de la Percée.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:50 onward",
+     "event": "Bombards Pointe du Hoc and Pointe et Raz de la Percée with Satterlee; Kirkland notes the British destroyers withdrew from close support after about the first hour.",
+     "confidence": "medium"
+    }
+   ],
+   "sources": [
+    "naval-history.net ship chronologies: Melbreak https://naval-history.net/xGM-Chrono-10DE-HMS_Melbreak.htm , Talybont https://www.naval-history.net/xGM-Chrono-10DE-HMS_Talybont.htm , Tanatside https://naval-history.net/xGM-Chrono-10DE-HMS_Tanatside.htm",
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "uboat.net Allied Warships https://uboat.net/allies/warships/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "thompson",
+   "name": "USS Thompson",
+   "hull": "DD-627",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4183,
+     "lon": -0.9133,
+     "basis": "ESTIMATE: 4,000 yd seaward of pointeDeLaPercee on the beach normal (25 deg). FSA 3, western-most of Thompson/McCook/Carmick.",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3996,
+     "lon": -0.9264,
+     "basis": "ESTIMATE: 1,500 yd seaward of pointeDeLaPercee on the beach normal (25 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:50-06:25",
+     "event": "Pre-H-hour fire on Pointe et Raz de la Percée defences (WN73/WN74 area) - Kirkland names Thompson for some 'outside-the-zone' shooting.",
+     "confidence": "medium"
+    },
+    {
+     "t": "afternoon",
+     "event": "Relieves Satterlee off Pointe du Hoc (per some accounts).",
+     "confidence": "low"
+    }
+   ],
+   "notes": "",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "mccook",
+   "name": "USS McCook",
+   "hull": "DD-496",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4092,
+     "lon": -0.8827,
+     "basis": "ESTIMATE: 4,000 yd seaward of exitD1_Vierville on the beach normal (25 deg). FSA 3, centre.",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3868,
+     "lon": -0.8984,
+     "basis": "ESTIMATE: 1,000 yd seaward of exitD1_Vierville on the beach normal (25 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:50-06:25",
+     "event": "Scheduled fire on targets from Pointe de la Percée across the Dog beaches.",
+     "confidence": "medium"
+    },
+    {
+     "t": "mid-morning to midday",
+     "event": "Closes the beach and engages guns at Pointe de la Percée and positions in the D-1 draw; witnesses reported a German gun toppling down the cliff (ship attribution varies).",
+     "confidence": "low"
+    }
+   ],
+   "notes": "Allocated to support the 116th RCT (Dog Green/Easy Green) with Carmick.",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "carmick",
+   "name": "USS Carmick",
+   "hull": "DD-493",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4015,
+     "lon": -0.8593,
+     "basis": "ESTIMATE: 4,000 yd seaward of exitD3_LesMoulins on the beach normal (25 deg). FSA 3, eastern-most.",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3791,
+     "lon": -0.875,
+     "basis": "ESTIMATE: 1,000 yd seaward of exitD3_LesMoulins on the beach normal (25 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:50-06:25",
+     "event": "Scheduled pre-landing fire on Dog/Easy beach targets.",
+     "confidence": "medium"
+    },
+    {
+     "t": "about 08:00-11:00",
+     "event": "Closes to roughly 1,000 yd or less; with no shore fire-control parties working, follows the fall of tank fire and the movement of troops to pick targets in the D-1/D-3 draws and the bluffs. Fired 1,127 of her ~1,500 5-inch rounds (source says in under an hour).",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Kirkland singles out 'the one clear target afforded Carmick' before the close-in phase.",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "harding",
+   "name": "USS Harding",
+   "hull": "DD-625",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.3993,
+     "lon": -0.839,
+     "basis": "ESTIMATE: 4,500 yd seaward of exitE1_StLaurent on the beach normal (25 deg). FSA 4 after minesweepers cleared it.",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3747,
+     "lon": -0.8564,
+     "basis": "ESTIMATE: 1,200 yd seaward of exitE1_StLaurent on the beach normal (25 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "after FSA 4 swept (early morning)",
+     "event": "Joins Baldwin, Tanatside and Melbreak in Fire Support Area 4.",
+     "confidence": "medium"
+    },
+    {
+     "t": "D-Day",
+     "event": "With Baldwin engages German guns near Port-en-Bessin; often credited with knocking down the Vierville church steeple (suspected observation post) - attribution unverified.",
+     "confidence": "low"
+    }
+   ],
+   "notes": "",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "baldwin",
+   "name": "USS Baldwin",
+   "hull": "DD-624",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.3909,
+     "lon": -0.8063,
+     "basis": "ESTIMATE: 4,500 yd seaward of exitF1 on the beach normal (25 deg).",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3685,
+     "lon": -0.8221,
+     "basis": "ESTIMATE: 1,500 yd seaward of exitF1 on the beach normal (25 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "D-Day",
+     "event": "Counter-battery fire on guns near Port-en-Bessin; hit twice by light artillery, silenced her opponent after several salvoes.",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "doyle",
+   "name": "USS Doyle",
+   "hull": "DD-494",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.3899,
+     "lon": -0.8285,
+     "basis": "ESTIMATE: 4,000 yd seaward of exitE3_Colleville on the beach normal (25 deg).",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3675,
+     "lon": -0.8442,
+     "basis": "ESTIMATE: 1,000 yd seaward of exitE3_Colleville on the beach normal (25 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "05:50-06:25",
+     "event": "Pre-landing fire on the eastern beach (Easy Red / Fox Green, E-3 area); Kirkland notes some 'outside-the-zone' shooting.",
+     "confidence": "medium"
+    },
+    {
+     "t": "mid-morning onward",
+     "event": "Closes the beach; with Emmons comes under fire from artillery near Port-en-Bessin and replies; fires into E-3 and F-1 strongpoints.",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "emmons",
+   "name": "USS Emmons",
+   "hull": "DD-457",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.381,
+     "lon": -0.8049,
+     "basis": "ESTIMATE: 3,500 yd seaward of exitF1 on the beach normal (35 deg).",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3695,
+     "lon": -0.8374,
+     "basis": "ESTIMATE: 1,500 yd seaward of exitE3_Colleville on the beach normal (40 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "D-Day",
+     "event": "Fires on targets at the east end; demolishes the Colleville-sur-Mer church steeple believed to be an observation post.",
+     "target": "Colleville church",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Gleaves (Livermore) group ship from Bath Iron Works, round funnels; replaced the damaged Endicott in DesRon 18 (Herrick).",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html",
+    "Charles Herrick, Omaha naval bombardment blog series (plan; destroyers' inshore support) https://www.charlesherrickbooks.com/blog-1-1"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "frankford",
+   "name": "USS Frankford",
+   "hull": "DD-497",
+   "nation": "US",
+   "type": "destroyer",
+   "group": "Bombardment Group, Force O (DesRon 18 / DesDiv 36 / DesDiv 33)",
+   "class": "Gleaves class (Bristol group) destroyer",
+   "lengthM": 106.2,
+   "lengthFt": "348 ft 3 in",
+   "beamM": 11.0,
+   "beamFt": "36 ft 1 in",
+   "displacementT": "about 1,630 t standard / 2,395 t full load",
+   "armament": "4 x 5in/38 in enclosed single mounts (2 forward superfiring, 2 aft), 40 mm Bofors twin mounts and 20 mm Oerlikons, depth charges; torpedo tubes (one quintuple bank in most Bristol-group ships by 1944)",
+   "silhouette": "Flush-decked hull with a sheer forward; two funnels (Seattle-Tacoma-built ships of this group are usually shown with flat-sided Benson-type funnels, Bath/Federal ships with round ones - check photos per ship); pole foremast with SG/SC radar; Mk 37 director on the bridge.",
+   "camouflage": "Not established per ship. Most US destroyers in the Atlantic in mid-1944 wore Measure 21 (overall Navy Blue 5-N) or Measure 22 (Navy Blue 5-N hull to the lowest sheer line, Haze Gray 5-H above). Default to Measure 22 unless a dated photo shows otherwise.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.4031,
+     "lon": -0.8364,
+     "basis": "ESTIMATE: 5,000 yd seaward of exitE1_StLaurent on the beach normal (25 deg).",
+     "confidence": "low"
+    },
+    "closeInStation": {
+     "lat": 49.3724,
+     "lon": -0.858,
+     "basis": "ESTIMATE: 900 yd seaward of exitE1_StLaurent on the beach normal (25 deg).",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "D-Day",
+     "event": "Flagship of DesRon 18 (Capt. Harry Sanders). Hits the eastern exits hard; late morning closes to about 1,000 yd or less; Army spotters later direct her fire onto German troop concentrations. The often-told story of a disabled tank on the beach 'spotting' for her by firing at targets is not verified here.",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Squadron commander's ship; roamed the whole beach rather than holding one station.",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+    "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "tanatside",
+   "name": "HMS Tanatside",
+   "hull": "L69",
+   "nation": "UK",
+   "type": "escort destroyer",
+   "group": "Bombardment Force C (Force O), FSA 4 (east)",
+   "class": "Hunt class Type III escort destroyer (RN)",
+   "lengthM": 85.3,
+   "lengthFt": "280 ft",
+   "beamM": 9.6,
+   "beamFt": "31 ft 6 in",
+   "displacementT": "about 1,050 t standard",
+   "armament": "4 x 4in QF Mk XVI in two twin mounts (A and X positions), quadruple 2-pdr pom-pom, 20 mm Oerlikons, 2 x 21in torpedo tubes amidships",
+   "silhouette": "Small single-funnel escort; Type III recognisable by the upright (unraked) funnel and mast and the torpedo tubes amidships; only two gun mounts (fore and aft).",
+   "camouflage": "Not established. Home-waters escorts in 1944 commonly wore the Admiralty Standard Scheme (light grey 507C overall with a darker B5/B6 panel along the hull) or a Western Approaches-type light scheme. Check photos.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.3807,
+     "lon": -0.7945,
+     "basis": "ESTIMATE: 4,000 yd seaward of exitF1 on the beach normal (45 deg). FSA 4.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "early morning",
+     "event": "Joins Fire Support Area 4 once swept; closes the beach to engage defences.",
+     "confidence": "medium"
+    }
+   ],
+   "sources": [
+    "naval-history.net ship chronologies: Melbreak https://naval-history.net/xGM-Chrono-10DE-HMS_Melbreak.htm , Talybont https://www.naval-history.net/xGM-Chrono-10DE-HMS_Talybont.htm , Tanatside https://naval-history.net/xGM-Chrono-10DE-HMS_Tanatside.htm",
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "uboat.net Allied Warships https://uboat.net/allies/warships/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "melbreak",
+   "name": "HMS Melbreak",
+   "hull": "L73",
+   "nation": "UK",
+   "type": "escort destroyer",
+   "group": "Bombardment Force C (Force O), FSA 4 (east)",
+   "class": "Hunt class Type III escort destroyer (RN)",
+   "lengthM": 85.3,
+   "lengthFt": "280 ft",
+   "beamM": 9.6,
+   "beamFt": "31 ft 6 in",
+   "displacementT": "about 1,050 t standard",
+   "armament": "4 x 4in QF Mk XVI in two twin mounts (A and X positions), quadruple 2-pdr pom-pom, 20 mm Oerlikons, 2 x 21in torpedo tubes amidships",
+   "silhouette": "Small single-funnel escort; Type III recognisable by the upright (unraked) funnel and mast and the torpedo tubes amidships; only two gun mounts (fore and aft).",
+   "camouflage": "Not established. Home-waters escorts in 1944 commonly wore the Admiralty Standard Scheme (light grey 507C overall with a darker B5/B6 panel along the hull) or a Western Approaches-type light scheme. Check photos.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "initialStation": {
+     "lat": 49.3787,
+     "lon": -0.7837,
+     "basis": "ESTIMATE: 4,500 yd seaward of exitF1 on the beach normal (55 deg). FSA 4.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "early morning",
+     "event": "In Fire Support Area 4 with Harding, Baldwin and Tanatside. One source says she was originally assigned to the Pointe du Hoc group and replaced there by HMS Stevenstone - unconfirmed.",
+     "confidence": "low"
+    }
+   ],
+   "sources": [
+    "naval-history.net ship chronologies: Melbreak https://naval-history.net/xGM-Chrono-10DE-HMS_Melbreak.htm , Talybont https://www.naval-history.net/xGM-Chrono-10DE-HMS_Talybont.htm , Tanatside https://naval-history.net/xGM-Chrono-10DE-HMS_Tanatside.htm",
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "uboat.net Allied Warships https://uboat.net/allies/warships/"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "ancon",
+   "name": "USS Ancon",
+   "hull": "AGC-4",
+   "nation": "US",
+   "type": "amphibious force flagship",
+   "class": "converted Panama Railroad liner",
+   "group": "Force O flagship: Rear Admiral John L. Hall (Commander Assault Force O) and Maj. Gen. Leonard T. Gerow (V Corps)",
+   "lengthM": 150.3,
+   "lengthFt": "493 ft",
+   "beamM": 19.2,
+   "beamFt": "64 ft",
+   "silhouette": "Liner hull with single funnel and an unusual forest of radio masts/antenna arrays for the command role; LCVP davits retained.",
+   "camouflage": "Not established (low).",
+   "camouflageConfidence": "low",
+   "positions": {
+    "anchorage": {
+     "lat": 49.555,
+     "lon": -0.8209,
+     "basis": "ESTIMATE: 23,000 yd (21.0 km) from the beach centre (between D-3 and E-1) on an assumed bearing 10 deg. Distance documented, bearing assumed.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "02:51",
+     "event": "Anchors in the transport area, 23,000 yd off Omaha Beach.",
+     "confidence": "high"
+    },
+    {
+     "t": "about 03:00-04:30",
+     "event": "Transports lower boats; first waves load by scrambling nets (LCVPs) or are lowered already loaded (British LCAs from LSIs); run-in of about 3 hours in a heavy sea.",
+     "confidence": "medium"
+    }
+   ],
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "USNI Naval History, June 2009, 'Action Day Days' https://m.usni.org/magazines/naval-history-magazine/2009/june/action-day-days"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "samuelChase",
+   "name": "USS Samuel Chase",
+   "hull": "APA-26",
+   "nation": "US (USCG-manned)",
+   "type": "attack transport",
+   "class": "Arthur Middleton class",
+   "group": "Assault Group O-1 (16th RCT, 1st Inf Div)",
+   "lengthM": 149.4,
+   "lengthFt": "489 ft",
+   "beamM": 21.2,
+   "beamFt": "69 ft 6 in",
+   "silhouette": "C2/C3-type cargo-liner hull converted to attack transport: high freeboard, single funnel amidships, heavy davits along both sides carrying LCVPs (two to three tiers), kingposts and booms fore and aft for LCMs.",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5522,
+     "lon": -0.7963,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset +1800 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "about 03:15 onward",
+     "event": "Lowers LCVPs for 16th RCT assault waves (Easy Red / Fox Green).",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Coast Guard-manned; Robert F. Sargent's photograph 'Into the Jaws of Death' was taken from one of her LCVPs (Easy Red, about 07:40).",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "henrico",
+   "name": "USS Henrico",
+   "hull": "APA-45",
+   "nation": "US",
+   "type": "attack transport",
+   "class": "Bayfield class (C3-S-A2)",
+   "group": "Assault Group O-1 (16th RCT)",
+   "lengthM": 150.0,
+   "lengthFt": "492 ft",
+   "beamM": 21.2,
+   "beamFt": "69 ft 6 in",
+   "silhouette": "C2/C3-type cargo-liner hull converted to attack transport: high freeboard, single funnel amidships, heavy davits along both sides carrying LCVPs (two to three tiers), kingposts and booms fore and aft for LCMs.",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5494,
+     "lon": -0.7718,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset +3600 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "empireAnvil",
+   "name": "HMS Empire Anvil",
+   "hull": "-",
+   "nation": "UK (Ministry of War Transport ship, RN LSI(L))",
+   "type": "landing ship infantry (large)",
+   "class": "US C1-S-AY1 hull completed as LSI(L)",
+   "group": "Assault Group O-1 (16th RCT companies in LCAs)",
+   "lengthM": 121.0,
+   "lengthFt": "about 397 ft (C1-S-AY1, estimate)",
+   "beamM": 18.3,
+   "beamFt": "60 ft",
+   "silhouette": "Smaller single-funnel C1 hull with LCA davits; carried LCAs rather than LCVPs.",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5508,
+     "lon": -0.784,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset +2700 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "thomasJefferson",
+   "name": "USS Thomas Jefferson",
+   "hull": "APA-30",
+   "nation": "US",
+   "type": "attack transport",
+   "class": "President Jackson class (ex-President Garfield)",
+   "group": "Assault Group O-2 (116th RCT, 29th Inf Div)",
+   "lengthM": 150.0,
+   "lengthFt": "492 ft",
+   "beamM": 21.2,
+   "beamFt": "69 ft 6 in",
+   "silhouette": "C2/C3-type cargo-liner hull converted to attack transport: high freeboard, single funnel amidships, heavy davits along both sides carrying LCVPs (two to three tiers), kingposts and booms fore and aft for LCMs.",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5578,
+     "lon": -0.8455,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset -1800 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "charlesCarroll",
+   "name": "USS Charles Carroll",
+   "hull": "APA-28",
+   "nation": "US",
+   "type": "attack transport",
+   "class": "ex-Del Uruguay (C3-P)",
+   "group": "Assault Group O-2 (116th RCT)",
+   "lengthM": 149.0,
+   "lengthFt": "about 491 ft",
+   "beamM": 21.2,
+   "beamFt": "69 ft 6 in",
+   "silhouette": "C2/C3-type cargo-liner hull converted to attack transport: high freeboard, single funnel amidships, heavy davits along both sides carrying LCVPs (two to three tiers), kingposts and booms fore and aft for LCMs.",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5592,
+     "lon": -0.8578,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset -2700 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "empireJavelin",
+   "name": "HMS Empire Javelin",
+   "hull": "-",
+   "nation": "UK (LSI(L))",
+   "type": "landing ship infantry (large)",
+   "class": "US C1-S-AY1 hull completed as LSI(L)",
+   "group": "Assault Group O-2: 1st Bn 116th Infantry (incl. Co. A, Dog Green) in LCAs",
+   "lengthM": 121.0,
+   "lengthFt": "about 397 ft (estimate)",
+   "beamM": 18.3,
+   "beamFt": "60 ft",
+   "silhouette": "Single-funnel C1 hull; LCA davits (six LCAs, one LCM, two LCP(S) listed).",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5606,
+     "lon": -0.8701,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset -3600 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [
+    {
+     "t": "about 04:00-04:30",
+     "event": "Lowers 1/116 assault companies in LCAs, about 10-11 miles out.",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Company A, 116th Infantry, went in in her LCAs to Dog Green.",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "princeCharles",
+   "name": "HMS Prince Charles",
+   "hull": "-",
+   "nation": "UK (Belgian ferry, LSI(S))",
+   "type": "landing ship infantry (small)",
+   "class": "Belgian cross-Channel ferry",
+   "group": "Ranger Force C (5th Rangers, Co. C 2nd Rangers) - Dog Green / Charlie",
+   "lengthM": 110.0,
+   "lengthFt": "about 360 ft (estimate)",
+   "beamM": 14.0,
+   "beamFt": "about 46 ft (estimate)",
+   "silhouette": "Fast twin-funnel (or single) ferry with LCA davits - check photos.",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.562,
+     "lon": -0.8823,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset -4500 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html",
+    "US War Dept, 'Small Unit Actions' (1946), Pointe du Hoe https://ibiblio.org/hyperwar/USA/USA-A-Small/USA-A-Small-1.html ; Isle of Man 'D-Day 80: Ben My Chree' https://culturevannin.im/media/Resources/D-Day/D-Day80_BenMyChree.pdf"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "princeLeopold",
+   "name": "HMS Prince Leopold",
+   "hull": "-",
+   "nation": "UK (Belgian ferry, LSI(S))",
+   "type": "landing ship infantry (small)",
+   "class": "Belgian cross-Channel ferry",
+   "group": "Ranger Force C (5th Rangers)",
+   "lengthM": 110.0,
+   "lengthFt": "about 360 ft (estimate)",
+   "beamM": 14.0,
+   "beamFt": "about 46 ft (estimate)",
+   "silhouette": "",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5634,
+     "lon": -0.8946,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset -5400 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html",
+    "US War Dept, 'Small Unit Actions' (1946), Pointe du Hoe https://ibiblio.org/hyperwar/USA/USA-A-Small/USA-A-Small-1.html ; Isle of Man 'D-Day 80: Ben My Chree' https://culturevannin.im/media/Resources/D-Day/D-Day80_BenMyChree.pdf"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "benMachree",
+   "name": "HMS Ben Machree (Ben-my-Chree)",
+   "hull": "-",
+   "nation": "UK (Isle of Man ferry, LSI(H))",
+   "type": "landing ship infantry (hand hoisting)",
+   "class": "Isle of Man Steam Packet ferry",
+   "group": "Ranger Force A (Cos. D/E/F, 2nd Rangers) for Pointe du Hoc",
+   "lengthM": 110.0,
+   "lengthFt": "about 360 ft (estimate)",
+   "beamM": 14.0,
+   "beamFt": "estimate",
+   "silhouette": "",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5648,
+     "lon": -0.9069,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset -6300 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html",
+    "US War Dept, 'Small Unit Actions' (1946), Pointe du Hoe https://ibiblio.org/hyperwar/USA/USA-A-Small/USA-A-Small-1.html ; Isle of Man 'D-Day 80: Ben My Chree' https://culturevannin.im/media/Resources/D-Day/D-Day80_BenMyChree.pdf"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "amsterdam",
+   "name": "HMS Amsterdam",
+   "hull": "-",
+   "nation": "UK (LNER ferry, LSI(H))",
+   "type": "landing ship infantry (hand hoisting)",
+   "class": "LNER Harwich ferry",
+   "group": "Ranger Force A (2nd Rangers) for Pointe du Hoc",
+   "lengthM": 106.0,
+   "lengthFt": "about 350 ft (estimate)",
+   "beamM": 15.0,
+   "beamFt": "estimate",
+   "silhouette": "",
+   "camouflage": "Not established; US transports in the ETO in 1944 mostly wore Measure 22 or overall Ocean Gray/Haze Gray. Low confidence.",
+   "camouflageConfidence": "low",
+   "positions": {
+    "lowering": {
+     "lat": 49.5662,
+     "lon": -0.9192,
+     "basis": "ESTIMATE: Ancon anchorage (23,000 yd from beach centre on an assumed bearing 10 deg) offset -7200 m along the transport line; O-1 ships east, O-2 ships west. Actual berths not found.",
+     "confidence": "low"
+    }
+   },
+   "events": [],
+   "notes": "",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+    "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+    "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html",
+    "US War Dept, 'Small Unit Actions' (1946), Pointe du Hoe https://ibiblio.org/hyperwar/USA/USA-A-Small/USA-A-Small-1.html ; Isle of Man 'D-Day 80: Ben My Chree' https://culturevannin.im/media/Resources/D-Day/D-Day80_BenMyChree.pdf"
+   ],
+   "confidence": "low"
+  }
+ ],
+ "fireSupportCraft": [
+  {
+   "id": "lctR",
+   "name": "LCT(R) - Landing Craft Tank (Rocket)",
+   "nation": "UK (RN-manned)",
+   "number": "9 at Omaha (most sources); some say 8 or 14",
+   "numberConfidence": "low",
+   "description": "LCT Mk 2/3 hull with the tank deck roofed over by banks of launch rails; about 1,000-1,100 x 'five-inch' (3in motor, 29 lb HE head) rockets per craft (Mk 3 conversion: 1,064 rails as usually quoted). Range fixed at roughly 3,500 yd, set by the craft's distance from shore: the craft was aimed by pointing the hull and firing on radar/plotted range.",
+   "lengthM": 58.5,
+   "dimensions": "LCT Mk 3 hull about 192 ft x 31 ft (58.5 m x 9.4 m) - estimate from Mk 3 data",
+   "position": {
+    "note": "Fired from about 3,000-3,500 yd off the beach in the boat lanes, ahead of the first wave.",
+    "confidence": "low"
+   },
+   "events": [
+    {
+     "t": "about 06:15-06:27",
+     "event": "Rocket salvos timed to fall just before touchdown. NHHC: barrage began 06:17; Combined Ops: British craft fired at H-10, US-manned craft at H-2. Many rockets fell short into the sea or on the tidal flat; few hit the bluffs.",
+     "confidence": "medium"
+    }
+   ],
+   "sound": "Each ripple is a continuous rushing roar lasting seconds; salvos visible as a dense cloud of smoke trails and a wall of spray/flame, then hundreds of small detonations as a rolling crackle on the flat.",
+   "sources": [
+    "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+    "combinedops.com, 'US Landing Craft Tank (Rocket)' https://www.combinedops.com/US%20LANDING%20CRAFT%20ROCKET.htm",
+    "historyofwar.org, 'Omaha Beach, 6 June 1944' https://www.historyofwar.org/articles/battles_omaha_beach.html",
+    "Charles Herrick, Omaha naval bombardment blog series (plan; destroyers' inshore support) https://www.charlesherrickbooks.com/blog-1-1"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "lcgL",
+   "name": "LCG(L) - Landing Craft Gun (Large)",
+   "nation": "UK (RN, Royal Marine gunners)",
+   "number": "about 5 planned for Omaha (Herrick)",
+   "numberConfidence": "low",
+   "description": "LCT Mk 3/4 hull decked over with two 4.7in QF guns in shielded single mounts and 20 mm Oerlikons; armoured bridge.",
+   "lengthM": 58.5,
+   "events": [
+    {
+     "t": "H-hour period",
+     "event": "Direct fire at beach strongpoints during the run-in; continued close support.",
+     "confidence": "low"
+    }
+   ],
+   "sources": [
+    "Charles Herrick, Omaha naval bombardment blog series (plan; destroyers' inshore support) https://www.charlesherrickbooks.com/blog-1-1"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "lctA",
+   "name": "LCT(A) / LCT(HE) - armoured LCTs carrying tanks of 741st/743rd Tank Bns",
+   "nation": "US/UK",
+   "number": "16 (Herrick)",
+   "numberConfidence": "low",
+   "description": "LCT Mk 5 with extra armour on the wheelhouse/sides, carrying (typically) 2 Sherman tanks and an armoured bulldozer; the tanks were meant to fire over the bow ramp during the run-in.",
+   "sources": [
+    "Charles Herrick, Omaha naval bombardment blog series (plan; destroyers' inshore support) https://www.charlesherrickbooks.com/blog-1-1",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "lctF",
+   "name": "LCT(F) - flak LCTs",
+   "nation": "UK",
+   "number": "7 (Herrick)",
+   "numberConfidence": "low",
+   "description": "Anti-aircraft LCTs (2-pdr pom-poms and Oerlikons) on a decked LCT hull.",
+   "sources": [
+    "Charles Herrick, Omaha naval bombardment blog series (plan; destroyers' inshore support) https://www.charlesherrickbooks.com/blog-1-1"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "lcsS",
+   "name": "LCS(S) - Landing Craft Support (Small), US Navy 'support boats'",
+   "nation": "US",
+   "number": "unknown",
+   "numberConfidence": "low",
+   "description": "36 ft LCVP-sized hull with two .50 cal MGs in turrets/rings and racks of 4.5in rockets; accompanied the first waves to fire rockets at the beach just before touchdown. Exact Omaha number and allocation not found.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "artilleryOnLct",
+   "name": "M7 105 mm self-propelled howitzers firing from LCTs during the run-in (58th and 62nd Armored FA Bns)",
+   "nation": "US",
+   "description": "Planned 'drenching' fire: M7s chained down on LCT tank decks fired over the bow during the approach. The 62nd AFA Bn received a unit citation for D-Day at Omaha; elements carried by USS LCT-209. Times and effect not established here.",
+   "sources": [
+    "Wikipedia, '62nd Armored Field Artillery Battalion' https://en.wikipedia.org/wiki/62nd_Armored_Field_Artillery_Battalion ; '111th Field Artillery Battalion' https://en.wikipedia.org/wiki/111th_Field_Artillery_Battalion",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "low"
+  }
+ ],
+ "air": [
+  {
+   "id": "b24_omaha",
+   "what": "Heavy-bomber strike on the Omaha defences",
+   "unit": "Eighth Air Force, 2nd Bombardment Division (B-24 Liberator); 446th Bomb Group led",
+   "numbers": "446 B-24s dispatched, 329 attacked (USAF Historical Division / Omaha Beachhead); other figures quoted: about 450-480",
+   "numbersConfidence": "medium",
+   "time": "Bombs released between about 05:55 and 06:14 (329 B-24s 'between 0555 and 0614 hours')",
+   "bombs": "Over 13,000 bombs; light/medium HE and fragmentation chosen to avoid cratering the beach (detail medium confidence)",
+   "result": "Solid overcast forced radar (H2X Pathfinder) aiming; crews were ordered to delay release by several seconds (often quoted as up to 30 s) to avoid hitting the approaching landing craft. Bombs fell from a few hundred yards to about 3 miles inland; the beach defences were essentially untouched, and craters the infantry expected to use for cover did not exist.",
+   "modelling": "Not visible from the beach as aircraft: they were above a cloud deck (base roughly 4,000-5,000 ft? - not verified). Audible as a heavy, long-lasting drone from about 05:50; the bomb carpet inland is a distant rolling thunder with flashes reflecting on the cloud base, 2-5 km behind the bluffs.",
+   "sources": [
+    "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+    "USAF Historical Division, 'Tactical Operations of the Eighth Air Force, 6 June 1944' (quoted) ; Craven & Cate, AAF in WWII vol. III https://ibiblio.org/hyperwar/AAF/III/AAF-III-6.html",
+    "IWM American Air Museum, 8th AF mission 394 (6 June 1944) https://americanarchive.iwm.org.uk/archive/mission/394"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "fighterCover",
+   "what": "Fighter cover",
+   "detail": "Beach cover: RAF/USAAF fighters in layers - Spitfires low over the beaches, P-47 Thunderbolts above; shipping-lane cover: relays of P-38 Lightnings (chosen because their twin-boom shape was unmistakable to naval gunners). Western Task Force report: continuous patrols over the beach area at three levels between 5,000 and 32,000 ft. On D-Day 15 squadrons flew shipping cover, 54 beach cover, 33 escort/sweeps.",
+   "markings": "Invasion stripes on all Allied tactical aircraft from 5 June: three white and two black bands around wings and rear fuselage; 18 in wide each on single-engine fighters, 24 in on twin-engine types (standard order; stripes often hand-painted and rough).",
+   "luftwaffe": "Daylight Luftwaffe activity over Omaha on D-Day was negligible; a Ju 88 was claimed by the 320th balloon battalion's cables over Omaha (evening).",
+   "sources": [
+    "AAF Historical Office D-Day study https://ibiblio.org/hyperwar/AAF/AAF-H-DDay/index.html ; Wings at War no.2 https://ibiblio.org/hyperwar/AAF/AAF-W-Normandy/index.html",
+    "US Army, '320th Very Low Altitude balloon unit served with distinction on D-Day' https://www.army.mil/article/119639 ; Smithsonian NASM https://airandspace.si.edu/stories/editorial/protecting-beaches-balloons-d-day-and-320th-barrage-balloon-battalion",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "balloons",
+   "what": "Barrage balloons",
+   "detail": "320th Barrage Balloon Battalion (Very Low Altitude), a segregated African-American unit, landed mainly on Omaha from the morning of D-Day with small VLA hydrogen balloons (about 35 ft long, flown on a steel cable up to roughly 2,000 ft, with explosive cable fittings) to deter low strafing. Most were lost to fire; about 20 got ashore at Omaha, the first aloft about 23:15 on D-Day, 11 more by next morning. Many ships, LSTs and LCTs also flew their own balloons on the crossing and off the beach.",
+   "modelling": "Silver-grey/dull aluminium-doped fabric, three tail fins, low over the beach late on D-Day only; dozens over the anchorage from D+1. Balloon specification figures from memory - low confidence.",
+   "sources": [
+    "US Army, '320th Very Low Altitude balloon unit served with distinction on D-Day' https://www.army.mil/article/119639 ; Smithsonian NASM https://airandspace.si.edu/stories/editorial/protecting-beaches-balloons-d-day-and-320th-barrage-balloon-battalion",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "craft": [
+  {
+   "id": "lcvp",
+   "name": "LCVP (Landing Craft, Vehicle, Personnel) - 'Higgins boat'",
+   "users": "US Navy / Coast Guard from APAs; first waves of 16th and 116th RCT (except companies in British LCAs)",
+   "dimensions": {
+    "lengthM": 11.05,
+    "length": "36 ft 3 in",
+    "beamM": 3.3,
+    "beam": "10 ft 10 in",
+    "draftLoaded": "about 3 ft aft, 2 ft 2 in forward (from memory)",
+    "displacementLight": "18,000 lb (8.2 t)"
+   },
+   "capacity": "36 troops, or one 6,000 lb vehicle, or 8,100 lb cargo",
+   "crew": "4: coxswain, motor machinist (engineer), bowman, sternman (two also man the machine guns)",
+   "propulsion": {
+    "engine": "Gray Marine 6-71 two-stroke diesel (GM Detroit 6-71 with Roots blower), 225 hp max (about 165 hp continuous); some boats with Hall-Scott petrol, 250 hp",
+    "propeller": "single screw, tunnel stern",
+    "speed": "about 9-12 kn light (12 kn quoted), 8-9 kn loaded in a seaway"
+   },
+   "armour": "1/4 in special treatment steel on the ramp and on the sides of the aft gun/coxswain area only; the plywood hull sides of the troop well are unarmoured.",
+   "armament": "2 x .30 cal Browning M1919 on pintle/ring mounts at the aft corners",
+   "layout": "Square bow is a single steel ramp, hinged at the bottom, lowered by a hand winch and cable from the stern; troop well amidships open to the sky; engine compartment aft under a low deck; coxswain stands aft on the centre-line/starboard with the wheel, head and shoulders above the gunwale; the two gunners stand in small cockpits aft port and starboard. Hull is mostly plywood (oak frames, mahogany/fir planking) with steel ramp.",
+   "look": "Navy grey (Ocean/Haze gray) or dark grey; bow numbers show the parent ship and boat number (e.g. 'PA26-xx' for Samuel Chase). Usually soaked: heavy spray over the ramp, troops crouched below gunwale level, seasick. Many had sandbags or extra plating added.",
+   "sound": "Unmistakable two-stroke diesel: a harsh, flat, buzzing roar with a supercharger whine on top; exhaust exits aft near the waterline/stern so the note is wet and burbling at low revs. At full throttle about 2,100 rpm. The ramp drop is a loud clank of steel and a slap on the water; the hull bangs and booms on every wave.",
+   "sources": [
+    "Wikipedia, 'LCVP (United States)' https://en.wikipedia.org/wiki/LCVP_(United_States) ; ibiblio ONI LCVP data https://ibiblio.org/hyperwar/USN/ships/LCVP.html",
+    "Wikipedia, 'Gray Marine 6-71 Diesel Engine' https://en.wikipedia.org/wiki/Gray_Marine_6-71_Diesel_Engine",
+    "ONI 226, 'Allied Landing Craft and Ships' (1944) https://www.ibiblio.org/hyperwar/USN/ref/ONI/ONI-226/ONI-226.pdf"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "lca",
+   "name": "LCA (Landing Craft Assault)",
+   "users": "RN flotillas from British LSIs: Co. A and others of 116th Infantry (Empire Javelin), Rangers (Prince Charles, Prince Leopold, Ben Machree, Amsterdam), some 16th RCT companies (Empire Anvil)",
+   "dimensions": {
+    "lengthM": 12.65,
+    "length": "41 ft 6 in",
+    "beamM": 3.05,
+    "beam": "10 ft",
+    "draft": "about 1 ft 9 in forward / 2 ft 3 in aft (from memory)",
+    "displacement": "about 9 long tons light"
+   },
+   "capacity": "36 troops (a 31-man platoon plus 5 attached) or 800 lb of stores",
+   "crew": "4 (coxswain, two seamen, stoker); an officer per three boats",
+   "propulsion": {
+    "engine": "two Ford V-8 petrol engines, 65 hp each (often silenced)",
+    "speed": "about 7 kn loaded, 10 kn light"
+   },
+   "armour": "Armoured (10 lb/in2 D1 steel) bulkheads and sides around the troop well; partial armoured canopy (folding/hinged covers) over the troop well; armoured doors behind the ramp; coxswain in a small armoured conning position forward on the starboard side (some sources: armoured shelter with a Bren on the port side forward)",
+   "armament": "Bren LMG; sometimes 2-inch mortar or Lewis guns",
+   "layout": "Low, long, almost flat silhouette; troops sit on benches in three files (two along the sides under the side decks, one down the centre); bow has armoured doors plus a ramp; engines aft.",
+   "look": "Low profile - barely above the waves; RN light grey with darker grey/green disruptive patches common (check flotilla photos).",
+   "sound": "Much quieter than an LCVP: two petrol V-8s with a smooth, muted rumble (no diesel rasp). The doors clang open, ramp drops with a thud.",
+   "sources": [
+    "Wikipedia, 'Landing Craft Assault' https://en.wikipedia.org/wiki/Landing_Craft_Assault ; dday-overlord.com LCA https://www.dday-overlord.com/en/material/warships/landing-craft/lca",
+    "ONI 226, 'Allied Landing Craft and Ships' (1944) https://www.ibiblio.org/hyperwar/USN/ref/ONI/ONI-226/ONI-226.pdf",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "lcm3",
+   "name": "LCM(3) (Landing Craft Mechanized Mk 3)",
+   "users": "Gap assault teams (Special Engineer Task Force, Army + Navy NCDUs), vehicles, artillery",
+   "dimensions": {
+    "lengthM": 15.2,
+    "length": "50 ft",
+    "beamM": 4.3,
+    "beam": "14 ft 1 in"
+   },
+   "capacity": "one 30-ton medium tank, or 60 troops, or 60,000 lb cargo",
+   "crew": "4",
+   "propulsion": {
+    "engine": "2 x Gray Marine 6-71 diesels (225 hp each), twin screws",
+    "speed": "about 8-9 kn"
+   },
+   "armour": "Light armour on the coxswain's station aft",
+   "armament": "2 x .50 cal (often)",
+   "layout": "Steel well-deck boat; bow ramp; raised coxswain's station at the stern.",
+   "look": "As LCVP colours; heavily laden with explosive packs and rubber boats for the gap teams.",
+   "sound": "Twin 6-71 two-strokes: deeper, louder version of the LCVP note.",
+   "sources": [
+    "ONI 226, 'Allied Landing Craft and Ships' (1944) https://www.ibiblio.org/hyperwar/USN/ref/ONI/ONI-226/ONI-226.pdf",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "lct5",
+   "name": "LCT Mk 5",
+   "users": "US Navy (Omaha DD-tank and tank/dozer LCTs, LCT(A))",
+   "dimensions": {
+    "lengthM": 35.8,
+    "length": "117 ft 6 in",
+    "beamM": 9.75,
+    "beam": "32 ft",
+    "draftLoaded": "about 3 ft 6 in to 4 ft 2 in"
+   },
+   "capacity": "4-5 medium tanks (4 DD tanks with screens) or about 150 tons",
+   "crew": "12-13 (1-2 officers)",
+   "propulsion": {
+    "engine": "3 x Gray Marine 6-71 diesels, 225 hp each, three shafts",
+    "speed": "7-8 kn (sources give 7-10)"
+   },
+   "armament": "2 x 20 mm Oerlikon",
+   "layout": "Open tank deck forward of a small stern superstructure: wheelhouse/conn to one side (starboard) aft, crew deckhouse aft; bow ramp is the full width of the deck. Built in three sections so it could be carried on an LST deck.",
+   "look": "Low, slab-sided, the ramp up like a wall. US LCTs in Normandy commonly dark grey/blue-grey; many flew a small barrage balloon.",
+   "sound": "Three 6-71 diesels: steady heavy drone; ramp chains rattling; tank engines idling in the well.",
+   "sources": [
+    "Wikipedia, 'Landing craft tank' https://en.wikipedia.org/wiki/Landing_craft_tank ; NavSource LCT archives https://navsource.org/archives/10/18/180006.htm",
+    "ONI 226, 'Allied Landing Craft and Ships' (1944) https://www.ibiblio.org/hyperwar/USN/ref/ONI/ONI-226/ONI-226.pdf"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "lct6",
+   "name": "LCT Mk 6",
+   "users": "US Navy",
+   "dimensions": {
+    "lengthM": 36.3,
+    "length": "119 ft 1 in",
+    "beamM": 9.96,
+    "beam": "32 ft 8 in"
+   },
+   "capacity": "4-5 medium tanks",
+   "crew": "12-13",
+   "propulsion": {
+    "engine": "3 x Gray Marine 6-71 diesels (225 hp each)",
+    "speed": "7-10 kn"
+   },
+   "armament": "2 x 20 mm",
+   "layout": "Like the Mk 5 but with the superstructure split to port and starboard aft and a stern gate/ramp, allowing drive-through loading from another LCT/LST; reported lengths vary (116 ft 5 in to 120 ft quoted).",
+   "sound": "As Mk 5.",
+   "sources": [
+    "Wikipedia, 'Landing craft tank' https://en.wikipedia.org/wiki/Landing_craft_tank ; NavSource LCT archives https://navsource.org/archives/10/18/180006.htm"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "lciL",
+   "name": "LCI(L) (Landing Craft Infantry, Large)",
+   "users": "US Navy and USCG (e.g. LCI(L)-85, -91, -92, -93, -94, -553 at Omaha); later-wave infantry and HQ groups",
+   "dimensions": {
+    "lengthM": 48.3,
+    "length": "158 ft 5.5 in - 158 ft 6 in",
+    "beamM": 7.1,
+    "beam": "23 ft 3 in",
+    "draftLoaded": "about 5 ft 4 in aft / 2 ft 8 in forward (from memory)"
+   },
+   "capacity": "about 188-200 troops (from memory)",
+   "crew": "about 24-28",
+   "propulsion": {
+    "engine": "8 x GM 6-71 diesels in two banks of four ('quads'), about 1,600 hp, twin variable-pitch propellers",
+    "speed": "about 14-16 kn"
+   },
+   "armament": "4-5 x 20 mm Oerlikon in gun tubs",
+   "layout": "Ship-shaped hull; two narrow gangway ramps lowered on either side of the bow from booms; earlier hulls (incl. most at Omaha) had a rectangular conning tower, later ones (LCI(L)-351 on) a round tower; a kedge anchor is dropped astern on the run-in to winch off.",
+   "look": "Grey; numbers large on the bow and the tower.",
+   "sound": "Eight two-stroke diesels together: a deep, throbbing roar; the gangways squeal and clatter down.",
+   "notes": "LCI(L)-85 (USCG) was holed by fire and mines on Easy Red/Fox Green and sank later; LCI(L)-92 struck a mine and burned on Dog White; LCI(L)-91 also burned.",
+   "sources": [
+    "USCG History, LCI(L)-92 https://www.history.uscg.mil/Browse-by-Topic/Assets/Water/All/Article/1830351/uss-lcil-92/ ; NavSource LCI(L)-85 https://www.navsource.net/archives/10/15/150085.htm",
+    "ONI 226, 'Allied Landing Craft and Ships' (1944) https://www.ibiblio.org/hyperwar/USN/ref/ONI/ONI-226/ONI-226.pdf",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "lst2",
+   "name": "LST Mk 2 (offshore, then beached from the evening/D+1)",
+   "dimensions": {
+    "lengthM": 100.0,
+    "length": "328 ft",
+    "beamM": 15.2,
+    "beam": "50 ft"
+   },
+   "propulsion": {
+    "engine": "2 x GM 12-567 diesels, about 1,700 bhp total",
+    "speed": "about 10-11 kn"
+   },
+   "look": "Big slab-sided ship with bow doors, LCT sometimes carried on deck, barrage balloon flown from the stern.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "rhino",
+   "name": "Rhino ferry",
+   "description": "Powered pontoon raft (Navy pontoon cubes, about 175 ft x 43 ft) driven by large outboard 'Rhino tugs'; ferried vehicles from LSTs from D-Day afternoon.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "low"
+  }
+ ],
+ "vehicles": [
+  {
+   "id": "dukw",
+   "name": "DUKW (GMC 2.5-ton 6x6 amphibian)",
+   "users": "111th FA Bn (29th Div) and 7th FA Bn (1st Div) carrying 105 mm howitzers; Engineer Special Brigades; Rangers' ladder DUKWs at Pointe du Hoc",
+   "dimensions": {
+    "lengthM": 9.45,
+    "length": "31 ft",
+    "widthM": 2.51,
+    "width": "8 ft 3 in",
+    "heightM": "about 2.7 (8 ft 10 in) to top of canvas/frame; lower with windscreen and bows down",
+    "weightEmpty": "about 14,900 lb (6.75 t)",
+    "payload": "5,000 lb nominal"
+   },
+   "propulsion": "GMC 270 cu in six-cylinder petrol, about 91-94 hp; water: single propeller in a tunnel and rudder; about 5-6 kn afloat, 50 mph on roads",
+   "omahaNotes": "Each 111th FA DUKW carried a 105 mm howitzer, 14 men, ammunition and sandbags: grossly overloaded in a heavy sea; most of the battalion's howitzers foundered. At Pointe du Hoc, four DUKWs carried extension ladders borrowed from the London Fire Brigade (80 ft and 100 ft both quoted) with Lewis/Vickers guns at the top; they could not get close enough on the rocky foreshore.",
+   "look": "Boat-shaped hull on six wheels, olive drab, low freeboard when loaded; white star on the bow and sides.",
+   "sound": "Petrol six with a whining propeller drive; waterlogged spluttering when shipping water.",
+   "sources": [
+    "Wikipedia, '62nd Armored Field Artillery Battalion' https://en.wikipedia.org/wiki/62nd_Armored_Field_Artillery_Battalion ; '111th Field Artillery Battalion' https://en.wikipedia.org/wiki/111th_Field_Artillery_Battalion",
+    "US War Dept, 'Small Unit Actions' (1946), Pointe du Hoe https://ibiblio.org/hyperwar/USA/USA-A-Small/USA-A-Small-1.html ; Isle of Man 'D-Day 80: Ben My Chree' https://culturevannin.im/media/Resources/D-Day/D-Day80_BenMyChree.pdf",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "shermanDD",
+   "name": "M4A1 (and M4) Sherman DD (Duplex Drive)",
+   "users": "741st Tank Bn (Cos B and C, eastern sector), 743rd Tank Bn (Cos B and C, western sector)",
+   "dimensions": {
+    "hullLengthM": 5.84,
+    "hullLength": "19 ft 2 in (M4A1)",
+    "widthM": 2.62,
+    "heightM": 2.74,
+    "weight": "about 32-33 t"
+   },
+   "screen": "Waterproofed canvas flotation screen attached to a boat-shaped steel deck around the hull at track-guard level, raised by 36 vertical rubber air tubes inflated from compressed-air bottles and held by horizontal hoops and hinged steel struts. With the screen up the whole tank sits below the waterline and only the screen (about 3 ft of freeboard in calm water - unverified) shows; the commander stands on the turret deck behind the screen to steer. Two propellers at the rear driven from the tracks/final drive (Sherman installation, about 28 in diameter). Swimming speed about 4 kn.",
+   "screenStates": {
+    "up": "Tall grey-green canvas 'bath tub' with only the commander's head visible; looks like a small boat, not a tank. Very low freeboard - waves break over it in the 6 June sea state.",
+    "down": "Collapsed canvas folded around the hull at deck level, struts lying flat; propellers raised; gun can then fire. Screens were dropped at or just after touchdown."
+   },
+   "omahaNotes": "741st launched 29 (of 32) at about 6,000 yd (5,500 yd also quoted, ~5 km) around 05:35-05:45; 27 sank, 2 swam ashore, 3 more landed directly by an LCT that could not lower its ramp at sea. 743rd's LCTs took their DDs straight onto the beach. DRASSM has confirmed 22 tank wrecks off Omaha; one Sherman lies in about 19 m of water about 4 km out, pointing at the beach.",
+   "engine": "M4A1 and M4: Continental R975 nine-cylinder radial petrol, about 400 hp",
+   "sound": "Radial aero-type engine: a throaty, uneven, high-revving roar distinct from a diesel; on the beach, track squeal and clatter over shingle, idling burble. In water the engine note is muffled by the screen.",
+   "sources": [
+    "Wikipedia, 'DD tank' https://en.wikipedia.org/wiki/DD_tank ; Tank Museum 'How to invent a DD tank' https://tankmuseum.org/?p=48478",
+    "Wikipedia, '741st Tank Battalion (United States)' https://en.wikipedia.org/wiki/741st_Tank_Battalion_(United_States) ; dday-overlord 'Did all the American amphibious tanks really sink at Omaha?' https://www.dday-overlord.com/?p=220359",
+    "DRASSM / Ministère de la Culture, 'Épaves du Débarquement' https://archeologie.culture.gouv.fr/epaves-debarquement/en/des-chars-qui-flottent ; UNH CCOM D-Day survey https://www.ccom.unh.edu/research/research-projects/d-day/results-discussion/dd-tank"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "shermanWading",
+   "name": "M4 / M4A1 Sherman with deep-wading trunks (non-DD tanks of 741st/743rd, Co. A)",
+   "description": "Sealed hull plus two tall sheet-metal trunks on the engine deck: a box-section air-intake stack and an exhaust stack angled back from the rear plate, reaching above head height so the tank can drive off a ramp into about 6 ft of water. Stacks were usually jettisoned with a small charge or knocked off after landing. Turret ring and gun mantlet sealed with waterproofing compound/tape.",
+   "look": "Olive drab, white star (often over-painted or reduced), extra track links or sandbags on hull front in some units; the stacks give a 'chimney' silhouette.",
+   "sound": "As other Shermans; exhaust note boomy and hollow through the stack.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "tankDozer",
+   "name": "M4 tank dozer (M1 dozer blade)",
+   "description": "Sherman with a hydraulically lifted bulldozer blade (about 10 ft wide) on the hull front; used to clear obstacles and cut through the shingle bank/sea wall. Tank battalions each had a few, and the Special Engineer Task Force planned 16 armoured dozers; only a handful (often quoted 6) survived to work on the beach.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session",
+    "Wikipedia, '741st Tank Battalion (United States)' https://en.wikipedia.org/wiki/741st_Tank_Battalion_(United_States) ; dday-overlord 'Did all the American amphibious tanks really sink at Omaha?' https://www.dday-overlord.com/?p=220359"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "armouredDozer",
+   "name": "Caterpillar D7 armoured bulldozer",
+   "description": "Engineer D7 with improvised armour plate around the driver; landed with the gap assault teams; many knocked out.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "m7",
+   "name": "M7 Priest 105 mm howitzer motor carriage",
+   "users": "58th and 62nd Armored FA Bns (fired from LCTs during the run-in; landed later in the day)",
+   "dimensions": {
+    "lengthM": 6.02,
+    "widthM": 2.88,
+    "heightM": 2.54,
+    "weight": "about 23 t"
+   },
+   "description": "Sherman chassis with an open-topped fighting compartment, 105 mm M2A1 howitzer offset to the right and a round 'pulpit' AA mount for a .50 cal on the right front (the source of the 'Priest' name). Continental R975 radial engine.",
+   "sources": [
+    "Wikipedia, '62nd Armored Field Artillery Battalion' https://en.wikipedia.org/wiki/62nd_Armored_Field_Artillery_Battalion ; '111th Field Artillery Battalion' https://en.wikipedia.org/wiki/111th_Field_Artillery_Battalion",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "jeep",
+   "name": "Willys MB / Ford GPW 1/4-ton truck (jeep)",
+   "dimensions": {
+    "lengthM": 3.36,
+    "length": "132 in",
+    "widthM": 1.57,
+    "width": "62 in",
+    "heightM": 1.77,
+    "height": "69.75 in with top up (about 52 in with windscreen folded)",
+    "wheelbase": "80 in"
+   },
+   "engine": "Willys 'Go Devil' 134 cu in four-cylinder petrol, 60 hp",
+   "omahaNotes": "Deep-water fording kit: sealed ignition and an exhaust extension pipe plus air-intake snorkel; many carried radio sets and wire reels; windscreen covered or folded.",
+   "sound": "Light four-cylinder buzz, gearbox whine.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "cckw",
+   "name": "GMC CCKW 2.5-ton 6x6 truck (later waves)",
+   "description": "Waterproofed with tall exhaust stacks; landed from LSTs/Rhino ferries later on D-Day/D+1.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  }
+ ],
+ "usKit": {
+  "helmetsAndMarkings": [
+   {
+    "item": "M1 helmet",
+    "detail": "Steel shell (Hadfield manganese steel) plus fibre liner, about 2.85 lb (1.3 kg) together; OD finish with a coarse textured paint; chinstraps commonly unbuckled or looped over the rear brim. Large-mesh (British-made) or small-mesh US/British nets very common in the ETO, sometimes with hessian scrim; first-aid packet or field dressing tucked in the net.",
+    "sources": [
+     "sproe.com 'Helmet markings' (reenactor research page) http://www.sproe.com/h/helmet-markings.html ; warandwarfare.uk 'US Ranger uniform' https://warandwarfare.uk/home/us-army-uniforms-europe/us-ranger-uniform/",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "item": "29th Infantry Division",
+    "detail": "Division insignia - the blue and grey 'yin-yang' (monad) of the Blue and Gray Division - painted on the FRONT of the helmet (divisional order); about 1.5-2 in diameter (size from reenactor research).",
+    "sources": [
+     "sproe.com 'Helmet markings' (reenactor research page) http://www.sproe.com/h/helmet-markings.html ; warandwarfare.uk 'US Ranger uniform' https://warandwarfare.uk/home/us-army-uniforms-europe/us-ranger-uniform/",
+     "Warfare History Network, 'Blue and Gray at Omaha Beach' https://warfarehistorynetwork.com/article/blue-and-gray-at-omaha-beach/"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "1st Infantry Division ('Big Red One')",
+    "detail": "Red '1' on an OD shield is the shoulder sleeve insignia; helmets were generally NOT painted with it in Normandy (photographs show plain helmets; some units used unit-specific symbols). Model 1st Div helmets plain with nets.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "2nd and 5th Ranger Battalions",
+    "detail": "Orange (yellow-orange) diamond painted on the REAR of the helmet with the battalion number '2' or '5' in black; officers additionally a vertical white bar, NCOs a horizontal white bar (Ranger officers often also had the bar on the back through the diamond).",
+    "sources": [
+     "sproe.com 'Helmet markings' (reenactor research page) http://www.sproe.com/h/helmet-markings.html ; warandwarfare.uk 'US Ranger uniform' https://warandwarfare.uk/home/us-army-uniforms-europe/us-ranger-uniform/"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "Leadership marks (ETO)",
+    "detail": "White vertical bar on the back of the helmet for officers, white horizontal bar for NCOs (sergeant and up); rank insignia painted on the front less common by 1944.",
+    "sources": [
+     "sproe.com 'Helmet markings' (reenactor research page) http://www.sproe.com/h/helmet-markings.html ; warandwarfare.uk 'US Ranger uniform' https://warandwarfare.uk/home/us-army-uniforms-europe/us-ranger-uniform/"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "Engineer Special Brigades (5th and 6th ESB, beach parties)",
+    "detail": "White or grey semicircular arc painted around the helmet (open at the bottom) - recalled from photographs; not confirmed by a source this session. Navy beach battalion: red/grey bands.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "low"
+   },
+   {
+    "item": "Medics",
+    "detail": "Red cross on white disc on front, sides and back of the helmet; red-cross brassard on the left arm.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   }
+  ],
+  "clothing": [
+   {
+    "item": "Gas-impregnated uniform",
+    "detail": "First waves wore wool OD shirt and trousers (and often the HBT/fatigue or field jacket) chemically treated against blister gas (CC-2 chloroamide impregnation in a wax binder): stiff, clammy, poorly breathing cloth that smelled acrid/chemical and stayed cold once wet. Impregnated wool shirt + trousers + leggings + gloves and a protective hood were issued.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "M1941 field jacket",
+    "detail": "Light OD (khaki-tan, Shade 2/3) cotton poplin windcheater with flannel lining, zip/button front, slash pockets; worn by most 1st and 29th Div infantry and many Rangers (some Rangers wore HBT).",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "item": "Assault vest ('Jacket/vest, assault')",
+    "detail": "One-off pattern issued days before D-Day to first-wave units of the 1st, 4th and 29th Divisions and Rangers, replacing the haversack: an OD cotton canvas vest with large front pockets for ammunition, grenades, TNT and rations and a rear pouch; about 14,000 made, never issued again. Many men cut them off in the water because the soaked straps swelled.",
+    "sources": [
+     "The Conversation, 'A jacket, a coin, a letter: relics of Omaha Beach' (2024) https://theconversation.com/a-jacket-a-coin-a-letter-relics-of-omaha-beach-battle-tell-the-story-of-d-day-80-years-later-225127"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "Leggings and boots",
+    "detail": "M1938 canvas leggings (laced, OD) over russet/rough-out service shoes; officers sometimes in paratrooper-style boots.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "item": "Gas detector brassard",
+    "detail": "M1 detector armband (OD paper-impregnated band that changes colour with blister agent) on the upper arm, very visible on first-wave soldiers.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   }
+  ],
+  "equipment": [
+   {
+    "item": "Life belt (US Navy inflatable, often called M1926)",
+    "detail": "Rubberised two-cell belt with two CO2 cartridges and a pull-tab; meant to be worn high under the armpits. Worn round the waist with a heavy load it could tip a man face-down; often punctured or not inflated.",
+    "weight": "about 1 lb",
+    "sources": [
+     "The Conversation, 'A jacket, a coin, a letter: relics of Omaha Beach' (2024) https://theconversation.com/a-jacket-a-coin-a-letter-relics-of-omaha-beach-battle-tell-the-story-of-d-day-80-years-later-225127",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "Assault gas mask M5-11-7 in M7 bag",
+    "detail": "Lightweight assault respirator in a black/OD rubberised waterproof bag worn on the chest or left hip - a characteristic D-Day silhouette item. Many were discarded on the beach.",
+    "weight": "about 3.5 lb",
+    "sources": [
+     "The Conversation, 'A jacket, a coin, a letter: relics of Omaha Beach' (2024) https://theconversation.com/a-jacket-a-coin-a-letter-relics-of-omaha-beach-battle-tell-the-story-of-d-day-80-years-later-225127",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "Web gear",
+    "detail": "M1923 cartridge belt (10 pockets, 80 rounds in 8-round clips) on M1936 suspenders, or M1936 pistol belt for carbine/pistol men; M1910 canteen, first-aid pouch, M1910/M1943 entrenching tool, M1905/M1942 bayonet; cotton bandoliers (6 clips, 48 rounds each) slung around the neck; Mk II fragmentation grenades hooked on straps; half-pound TNT blocks; D and K rations.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "item": "Waterproofing",
+    "detail": "Rifles carried in clear plastic (Pliofilm) bags, muzzles covered (condoms, tape); radios and explosives in rubberised bags.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "Total load",
+    "detail": "Typically 60-70 lb on a rifleman; 80-90 lb or more for BAR men, mortar and machine-gun crews and engineers; sources range from 'over 60' to '60-90 lb'.",
+    "sources": [
+     "The Conversation, 'A jacket, a coin, a letter: relics of Omaha Beach' (2024) https://theconversation.com/a-jacket-a-coin-a-letter-relics-of-omaha-beach-battle-tell-the-story-of-d-day-80-years-later-225127",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "usWeapons": [
+  {
+   "id": "m1Garand",
+   "name": "M1 rifle (Garand)",
+   "calibre": ".30-06 (7.62x63 mm), M2 ball",
+   "weight": "9.5 lb (4.3 kg) unloaded",
+   "length": "43.6 in (1,107 mm)",
+   "feed": "8-round en-bloc clip",
+   "rate": "semi-automatic; 16-24 aimed shots/min practical",
+   "muzzleVelocity": "about 2,800 ft/s (850 m/s) - supersonic",
+   "carry": "Slung, often in a plastic bag; bayonet on belt; M7 grenade launcher for rifle grenades in each squad",
+   "sound": "Sharp, heavy report; at the firer a hard slap. The empty clip is ejected with a high metallic 'ping/ptank' after the 8th shot - audible only within a few metres in battle (the idea that Germans listened for it is mostly folklore). Downrange: loud supersonic crack followed by the muzzle thump.",
+   "sources": [
+    "US War Dept technical manuals (e.g. FM 23-5 M1 rifle, FM 23-15 BAR, TM 9-1985 / TM E9-..., FM 5-25 Explosives and Demolitions 1943) - standard figures recalled, not re-read this session",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "m1Carbine",
+   "name": "M1 carbine",
+   "calibre": ".30 Carbine",
+   "weight": "5.2 lb (2.4 kg) empty",
+   "length": "35.6 in",
+   "feed": "15-round box",
+   "muzzleVelocity": "about 1,990 ft/s (600 m/s) - supersonic",
+   "carry": "Officers, NCOs, crew-served weapon men, radiomen; magazine pouch on the stock",
+   "sound": "Lighter, sharper 'pop-crack' than the Garand; weak crack downrange.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "bar",
+   "name": "Browning Automatic Rifle M1918A2",
+   "calibre": ".30-06",
+   "weight": "about 19.4 lb (8.8 kg) empty with bipod (often quoted 20 lb; many crews removed the bipod)",
+   "length": "47.8 in",
+   "feed": "20-round box",
+   "rate": "two cyclic rates: slow about 300-450 rpm, fast about 500-650 rpm (no semi-auto)",
+   "carry": "BAR gunner wore the M1937 BAR belt (6 pockets, 12 magazines = 240 rounds); assistant carried more magazines",
+   "sound": "Deliberate, heavy 'chug-chug-chug' - individual shots clearly separable (5-10 per second); much slower and deeper than the MG42.",
+   "sources": [
+    "US War Dept technical manuals (e.g. FM 23-5 M1 rifle, FM 23-15 BAR, TM 9-1985 / TM E9-..., FM 5-25 Explosives and Demolitions 1943) - standard figures recalled, not re-read this session",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "thompson",
+   "name": "Thompson submachine gun M1A1",
+   "calibre": ".45 ACP",
+   "weight": "10.45 lb (4.7 kg) empty",
+   "length": "32 in",
+   "feed": "20 or 30-round box",
+   "rate": "about 600-700 rpm",
+   "muzzleVelocity": "about 920 ft/s (280 m/s) - SUBSONIC",
+   "carry": "NCOs, Rangers; magazines in 5-cell pouches or the assault vest",
+   "sound": "Heavy, thudding rattle; no supersonic crack downrange (bullets are subsonic) - you hear the gun and a soft whizz/snap of passing rounds only very close.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "m1919a4",
+   "name": "Browning M1919A4 .30 cal light machine gun",
+   "calibre": ".30-06",
+   "weight": "31 lb (14 kg) gun + 14 lb (6.4 kg) M2 tripod",
+   "feed": "250-round fabric belt in M1 steel ammo box (box about 21 lb loaded)",
+   "rate": "400-600 rpm",
+   "carry": "Weapons platoon of each rifle company; gun and tripod carried separately",
+   "sound": "Steady, mechanical 'tat-tat-tat' at about 8 rounds/s - clearly distinguishable from the German guns' tearing sound.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "m1919a6",
+   "name": "Browning M1919A6",
+   "calibre": ".30-06",
+   "weight": "32.5 lb with bipod, buttstock and flash hider",
+   "rate": "400-600 rpm",
+   "notes": "Standardised 1943; whether any reached the Omaha assault units by June 1944 is uncertain - do not show unless a source is found.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "low"
+  },
+  {
+   "id": "m2_60mm",
+   "name": "M2 60 mm mortar",
+   "weight": "42 lb (19 kg) complete",
+   "range": "about 1,985 yd (1,815 m) max with M49A2",
+   "shell": "M49A2 HE about 3 lb",
+   "carry": "Weapons platoon; bombs in canvas carrier vests/bags of 3-tube carriers",
+   "sound": "Launch: hollow 'thunk/pomp'; incoming: brief rising whistle in the last second, then a sharp crack-bang.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "m1_81mm",
+   "name": "M1 81 mm mortar",
+   "weight": "136 lb (62 kg) in three loads (tube about 44.5 lb, bipod 46.5 lb, baseplate 45 lb)",
+   "range": "about 3,290 yd with M43A1 light HE; 2,560 yd with M56 heavy",
+   "carry": "Heavy weapons companies (D, H, M); later waves",
+   "sound": "Louder, deeper launch 'whump'; heavy detonation.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "bazooka",
+   "name": "2.36 in rocket launcher M1A1 'bazooka'",
+   "weight": "12.75 lb (5.8 kg)",
+   "length": "54 in",
+   "ammunition": "M6A1 HEAT rocket, about 3.4 lb, launched at about 270-300 ft/s; effective about 150 yd",
+   "carry": "Two-man team; rockets in cardboard/fibre tubes in carrying bags",
+   "sound": "Sharp 'whoosh-bang' with a back-blast hiss; slow rocket audible in flight as a fizzing swish; HEAT warhead detonation flat and cracking.",
+   "sources": [
+    "Wikipedia, 'Bazooka' https://en.wikipedia.org/wiki/Bazooka",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "bangalore",
+   "name": "Bangalore torpedo M1A1",
+   "description": "Steel tube 5 ft long, 2-1/8 in diameter, about 13 lb with about 9 lb of explosive (amatol/TNT with TNT booster ends); sections joined by connecting sleeves, a rounded nose sleeve on the lead section; issued 10 sections to a kit.",
+   "carry": "Carried by engineers and rifle squads in the first waves (bundles of sections on the shoulder); pushed under wire on the shingle/bluff",
+   "sound": "Very loud, flat blast with flying wire and stones.",
+   "sources": [
+    "FAS, 'Bangalore torpedo' https://man.fas.org/dod-101/sys/land/bangalore.htm ; dday-overlord M1A1 Bangalore https://www.dday-overlord.com/?p=134125"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "flamethrower",
+   "name": "M1A1 portable flamethrower",
+   "weight": "about 65-72 lb filled (70 lb usually quoted)",
+   "fuel": "two fuel tanks plus a central nitrogen/compressed-air pressure tank; about 4-5 US gal of thickened (napalm) fuel",
+   "range": "about 40-50 yd with thickened fuel (up to ~45 m quoted)",
+   "duration": "about 8-10 seconds of fire total",
+   "carry": "Assault sections of the 1st and 29th Div first waves and engineers; very few reached the shingle in working order",
+   "sound": "Hissing roar of the jet plus the low 'whump' of ignition; dense oily black smoke.",
+   "sources": [
+    "Wikipedia, 'M1 flamethrower' https://en.wikipedia.org/wiki/M1_flamethrower",
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "demolitions",
+   "name": "Demolition charges: TNT blocks, Hagensen packs, satchel charges",
+   "description": "Half-pound and 1 lb TNT blocks; M2 tetrytol 2.5 lb blocks (M1 chain demolition = 8 blocks); Navy NCDU 'Hagensen pack' (about 2 lb of C-2 plastic in a canvas sack with a hook and line, for lashing to obstacles); improvised satchel charges of 10-30 lb carried by assault sections. Gap teams also carried primacord reels and pull-type fuse igniters.",
+   "sound": "Gap teams cleared obstacle lanes with large, single blasts announced by purple smoke and warning whistles (planned signals).",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "medium"
+  },
+  {
+   "id": "grenades",
+   "name": "Mk II fragmentation grenade / smoke and rifle grenades",
+   "description": "Mk II 'pineapple' about 21 oz (595 g), 4-5 s fuse; M15 WP and M8 HC smoke; rifle grenades via M7 launcher on the Garand.",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  },
+  {
+   "id": "pistol",
+   "name": "M1911A1 pistol",
+   "calibre": ".45 ACP",
+   "weight": "2.4 lb",
+   "sources": [
+    "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+   ],
+   "confidence": "high"
+  }
+ ],
+ "germanKit": {
+  "uniforms": [
+   {
+    "item": "Helmet",
+    "detail": "M35, M40 and M42 Stahlhelm in use; M42 has a raw, unrolled rim edge; finished in field-grey/slate-grey (smooth or textured), decals mostly removed or painted over by 1944; often covered with chicken wire, net, a bread-bag strap or rubber band for foliage; weight about 1.0-1.2 kg.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "item": "Tunic",
+    "detail": "Mix of Feldbluse M40 (pleated patch pockets with scalloped flaps, field-grey collar) and M43 (unpleated pockets, straight flaps) in feldgrau wool whose shade varied from green-grey to brown-grey with wear and wartime dyes; breast eagle; shoulder straps with Waffenfarbe piping (white for infantry). Many coastal troops wore the Zeltbahn 31 splinter-pattern shelter quarter as a rain cape.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "item": "Trousers and footwear",
+    "detail": "M40 straight trousers with Marschstiefel (jackboots) on older soldiers, and/or M43 Keilhose with ankle boots and canvas/leather Gamaschen (anklets) on many younger 1944 recruits.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "item": "Field equipment",
+    "detail": "Black leather belt with Y-straps, two three-cell Kar98k ammunition pouches (60 rounds total), M31 bread bag and canteen, fluted gas-mask canister (often slung), entrenching tool and bayonet (S84/98) on the hip; MG gunners carry a tool pouch and pistol (P08/P38), barrel bags and Patronenkasten.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   }
+  ],
+  "personnel": [
+   {
+    "item": "Units at the beach",
+    "detail": "Companies of II./Grenadier-Regiment 916 (352. Infanterie-Division) and of Grenadier-Regiment 726 (716. Infanterie-Division, attached to and commanded by 352. ID) manned the WN strongpoints; sources disagree on which regiment held which WN. 352. ID mixed Eastern Front veterans, young conscripts and a significant number of Ost volunteers, mainly in support roles.",
+    "sources": [
+     "Wikipedia '352nd Infantry Division' https://en.wikipedia.org/wiki/352nd_Infantry_Division ; 352-inf-div.org https://www.352-inf-div.org/history ; Axis History Forum GR 726/916 thread https://forum.axishistory.com/viewtopic.php?t=1406"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "item": "Osttruppen",
+    "detail": "Ost-Bataillon 439 was attached to GR 726 and came under 352. ID; 'Hiwis' (volunteer auxiliaries from the USSR) served in 352. ID support units. Direct evidence of Osttruppen manning Omaha WNs on 6 June is thin; some first-person US accounts mention capturing Poles/Russians, but no source here breaks down the beach units' nationality. Model mostly German soldiers in the WNs, with a few eastern auxiliaries possible.",
+    "sources": [
+     "Wikipedia '352nd Infantry Division' https://en.wikipedia.org/wiki/352nd_Infantry_Division ; 352-inf-div.org https://www.352-inf-div.org/history ; Axis History Forum GR 726/916 thread https://forum.axishistory.com/viewtopic.php?t=1406"
+    ],
+    "confidence": "low"
+   }
+  ],
+  "weapons": [
+   {
+    "id": "mg42",
+    "name": "MG 42",
+    "calibre": "7.92x57 mm sS",
+    "weight": "11.6 kg (25.5 lb) with bipod",
+    "length": "1,220 mm",
+    "rate": "cyclic about 1,200 rpm (900-1,500 depending on bolt/recoil booster); practical about 150 rpm in bursts",
+    "feed": "Non-disintegrating metal Gurt 34/41 belts in 50-round sections, joined into 250-round belts; Patronenkasten holding about 300 rounds; 50-round Gurttrommel drum for assault use",
+    "barrel": "Quick-change barrel: open the side hatch and swing out in about 5-10 s with a protective glove; change after roughly 150-250 rounds of sustained fire; spare barrels in barrel carriers (2 per gun on tripod)",
+    "mount": "Bipod (light role) or Lafette 42 tripod (about 20.5 kg) with MGZ 34 optical sight for long-range/sustained fire; also in Tobruk ring-mounts and embrasures",
+    "muzzleVelocity": "about 740-760 m/s (supersonic)",
+    "sound": "At 20 rounds per second individual shots fuse into one continuous tone: a tearing, ripping 'brrrrp' - the sound of canvas or linoleum being torn - that US troops called 'Hitler's buzz saw' (German slang 'Hitlersäge'). Typical bursts are short (5-10 rounds, under half a second) so it comes as short rips. Downrange the bullets' supersonic cracks also merge into a continuous snapping hiss overhead, arriving before the gun's own sound. Strike on water: lines of small splashes walking across the surf; on a steel ramp: a hail-like clanging.",
+    "omahaNotes": "Many MG 42s and MG 34s in the WNs; the best-known is Gefreiter Heinrich Severloh's at WN62 (his claim of about 12,000 rounds fired is disputed).",
+    "sources": [
+     "Wikipedia 'MG 42' https://en.wikipedia.org/wiki/MG_42 ; Lone Sentry, Tactical and Technical Trends on the MG 42 (1943) https://lonesentry.com/articles/ttt/mg42.html ; IMFDB https://www.imfdb.org/wiki/MG_42"
+    ],
+    "confidence": "high"
+   },
+   {
+    "id": "mg34",
+    "name": "MG 34",
+    "calibre": "7.92x57 mm",
+    "weight": "12.1 kg with bipod",
+    "rate": "about 800-900 rpm",
+    "feed": "50-round belts/drum, 250-round belts, 75-round saddle drum",
+    "mount": "Bipod, Lafette 34 tripod, Tobruk pintle",
+    "sound": "Faster than any Allied MG but slower than the MG 42: a very rapid rattle (~14 shots/s) at the edge of being individually audible - a 'zipping' rather than tearing sound.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "id": "kar98k",
+    "name": "Karabiner 98k",
+    "calibre": "7.92x57 mm",
+    "weight": "3.7-4.1 kg",
+    "length": "1,110 mm",
+    "feed": "5-round stripper clip, internal magazine",
+    "muzzleVelocity": "about 760 m/s",
+    "sound": "Sharp crack, bolt cycling between shots (about 1 shot every 3-4 s aimed).",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "id": "mp40",
+    "name": "MP 40",
+    "calibre": "9x19 mm",
+    "weight": "4.0 kg",
+    "feed": "32-round box",
+    "rate": "about 500-550 rpm",
+    "muzzleVelocity": "about 380-400 m/s (marginally supersonic)",
+    "sound": "Slow, even 'brrrt' - individual shots audible (about 9/s); thin crack downrange.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "id": "stielhandgranate",
+    "name": "Stielhandgranate 24 ('potato masher')",
+    "weight": "about 595 g",
+    "length": "365 mm",
+    "filling": "about 170 g TNT/Donarit",
+    "fuse": "4-5 s friction fuse, pull-cord under the screw cap at the end of the handle",
+    "sound": "Blast grenade: loud flat bang, little fragmentation.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "id": "grW34",
+    "name": "8 cm schwerer Granatwerfer 34",
+    "weight": "about 62 kg complete",
+    "range": "about 2,400 m",
+    "shell": "3.5 kg HE",
+    "muzzleVelocity": "about 174 m/s max",
+    "sound": "Launch: muffled 'plop'; bombs arrive almost silently with a short swish/whistle in the last moment. Pre-registered on the beach and the shingle; the most feared killer at Omaha after the MGs.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "id": "grW36",
+    "name": "5 cm leichter Granatwerfer 36 and captured 5 cm mortars in Tobruks",
+    "description": "Light mortars in ring-stand Tobruk pits in several WNs (incl. 5 cm Gr.W 201(f)? listed for WN61).",
+    "sources": [
+     "dday-overlord.com strongpoint pages WN72 https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints/wn-72 , WN61 https://www.dday-overlord.com/?p=136021 ; National WWII Museum, McManus, 'The Taking of WN61' https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "pak40",
+    "name": "7.5 cm Pak 40",
+    "weight": "about 1,425 kg",
+    "muzzleVelocity": "about 790 m/s APCBC, 550 m/s HE",
+    "sound": "Sharp, high-velocity crack and almost instantaneous impact at beach ranges.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "id": "pak43_41",
+    "name": "8.8 cm Pak 43/41",
+    "weight": "about 4,400 kg on carriage; installed in H677 (some say H667) flanking casemates",
+    "muzzleVelocity": "about 1,000 m/s APCBC, about 750 m/s HE",
+    "omahaNotes": "One in the casemate at WN72 (Vierville, D-1), firing east along the beach; one at WN61 (Fox Green/Colleville) - together they enfiladed the whole beach. WN61's was knocked out early by a 741st DD tank (time not verified here); WN72's survives in the National Guard memorial bunker.",
+    "sound": "At beach ranges the shell (supersonic) arrives before the sound of the gun: crack of the passing shell and impact, then the heavy, flat report of the gun a second or two later; listeners described 'no warning'.",
+    "sources": [
+     "dday-overlord.com strongpoint pages WN72 https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints/wn-72 , WN61 https://www.dday-overlord.com/?p=136021 ; National WWII Museum, McManus, 'The Taking of WN61' https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "otherGuns",
+    "name": "Other guns at Omaha WNs",
+    "description": "5 cm KwK L/42 on pedestals, 7.5 cm FK and Pak 97/38, captured French 75s, Renault tank turrets on Tobruks (with 37 mm or MG), 2 cm Flak; inland 352. ID artillery (10.5 cm leFH, 15 cm sFH) pre-registered on the beach. Detailed WN armament belongs to the defences dossier.",
+    "sources": [
+     "dday-overlord.com strongpoint pages WN72 https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints/wn-72 , WN61 https://www.dday-overlord.com/?p=136021 ; National WWII Museum, McManus, 'The Taking of WN61' https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "soundPhysics": {
+  "speedOfSound": "about 338-341 m/s in air at 11-15 deg C (1 s per 340 m; about 3 s per km).",
+  "crackThump": "A supersonic bullet or shell passing near a listener produces a sharp crack (its shock wave) that arrives BEFORE the muzzle report. Gap between crack and thump grows with range: for a 7.92 mm or .30-06 bullet (average ~650-700 m/s over 300-500 m) it is about 0.4 s at 300 m and about 0.75 s at 500 m. The crack seems to come from beside/overhead, the thump from the gun - so soldiers on the beach located German guns by the thump.",
+  "rateToTone": "Shots fired faster than roughly 15-20 per second fuse into a continuous tone. MG 42 = 20/s (tearing), MG 34 = 13-15/s (very fast rattle), Thompson 10-12/s, MP 40 about 9/s, M1919 7-10/s, BAR 5-11/s: only the MG 42 'tears'.",
+  "navalShells": "Texas at about 11 km: the muzzle flash is seen instantly, the shell (MV about 790 m/s, average perhaps 550-600 m/s) lands about 18-20 s later, and the gun's report arrives about 32-33 s after the flash - i.e. well after the impact. Men in landing craft under the trajectory heard 14-inch shells as a heavy, low rushing rumble passing overhead (the 'freight train' simile is a common WWII description, not found specifically for Omaha in this research) and felt the muzzle blast as a pressure thump when close to the ship. Destroyers at 1,000 yd: 5-inch muzzle flash and crack about 2.7 s before the report reaches the beach; their shells arrive about 1.3 s after firing. Rate of fire of a 5in/38 about 12-15 rounds/min per gun: a fast, hammering 'pom-pom-pom' cadence from each ship.",
+  "distances": "From the waterline at about 06:30 (low tide; the waterline was roughly 300-400 m seaward of the shingle - check the environment dossier) to the bluff-top WNs: 400-700 m. MG fire from the WNs: cracks overhead plus thump 0.5-1 s later. Mortar bombs: no warning beyond a short swish.",
+  "ambient": "Surf noise and wind on a 4-5 Beaufort NW wind (see environment dossier); engines of hundreds of craft; continuous naval gunfire to seaward from 05:50; the B-24 drone above the cloud 05:55-06:15.",
+  "sources": [
+   "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session",
+   "Wikipedia 'MG 42' https://en.wikipedia.org/wiki/MG_42 ; Lone Sentry, Tactical and Technical Trends on the MG 42 (1943) https://lonesentry.com/articles/ttt/mg42.html ; IMFDB https://www.imfdb.org/wiki/MG_42"
+  ],
+  "confidence": "medium"
+ },
+ "terrain": {
+  "elevation": [
+   {
+    "id": "rgeAlti1m",
+    "name": "IGN RGE ALTI 1 m (v2.0)",
+    "type": "DTM (bare earth), 1 m grid, 1 km x 1 km ASC tiles; Lambert-93 (EPSG:2154), heights IGN69",
+    "licence": "Licence Ouverte / Etalab 2.0 (IGN data free since 1 Jan 2021; GEE lists etalab-2.0)",
+    "download": "https://geoservices.ign.fr/rgealti (department packages on data.geopf.fr, file pattern RGEALTI_2-0_1M_ASC_LAMB93-IGN69_D014_<date>.7z - the Calvados (D014) link and date could not be confirmed this session)",
+    "api": "Géoplateforme elevation REST: https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=-0.8724&lat=49.3687&resource=ign_rge_alti_wld&zonly=true (seen in a client library; IGN docs may list this path as deprecated - test before relying). WMTS/WMS: https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetCapabilities and https://data.geopf.fr/wms-r/wms?SERVICE=WMS&REQUEST=GetCapabilities (elevation layers e.g. ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES). Also Google Earth Engine asset IGN/RGE_ALTI/1M/2_0.",
+    "notes": "Best general choice for the bluffs and draws. Updates stopped in 2024 pending LiDAR HD. Vertical accuracy about 0.2-0.7 m where from lidar.",
+    "sources": [
+     "IGN geoservices RGE ALTI https://geoservices.ign.fr/rgealti ; data.gouv.fr RGE ALTI https://www.data.gouv.fr/fr/datasets/rge-alti/ ; Google Earth Engine IGN/RGE_ALTI/1M/2_0 (licence etalab-2.0) https://developers.google.com/earth-engine/datasets/catalog/IGN_RGE_ALTI_1M_2_0",
+     "geocontext (mborne) altitude client showing the Géoplateforme REST call https://glama.ai/mcp/servers/@mborne/geocontext/blob/06a54dd54775d3343770234118aa6d22502bd874/src/gpf/altitude.js"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "rgeAlti5m",
+    "name": "IGN RGE ALTI 5 m",
+    "type": "DTM 5 m resample of the above",
+    "licence": "Licence Ouverte / Etalab 2.0",
+    "download": "https://geoservices.ign.fr/rgealti",
+    "sources": [
+     "IGN geoservices RGE ALTI https://geoservices.ign.fr/rgealti ; data.gouv.fr RGE ALTI https://www.data.gouv.fr/fr/datasets/rge-alti/ ; Google Earth Engine IGN/RGE_ALTI/1M/2_0 (licence etalab-2.0) https://developers.google.com/earth-engine/datasets/catalog/IGN_RGE_ALTI_1M_2_0"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "lidarHd",
+    "name": "IGN LiDAR HD - MNT (DTM) 50 cm, MNS (DSM), point clouds",
+    "type": "Classified lidar point clouds (10 pts/m2+) and derived 50 cm DTM/DSM in 1 km tiles (GeoTIFF)",
+    "licence": "Licence Ouverte / Etalab 2.0",
+    "download": "https://www.data.gouv.fr/datasets/mnt-lidar-hd ; delivery-status map https://macarte.ign.fr/carte/mThSup/diffusionMNxLiDARHD ; IGN download portal (cartes.gouv.fr / geoservices.ign.fr/lidarhd)",
+    "notes": "Highest-resolution option; Calvados delivery status not confirmed this session - check the map. Removes modern buildings in the DTM; the DSM shows the modern villas, trees and cemetery that did not exist in 1944.",
+    "sources": [
+     "data.gouv.fr 'MNT LiDAR HD' https://www.data.gouv.fr/datasets/mnt-lidar-hd ; IGN delivery map https://macarte.ign.fr/carte/mThSup/diffusionMNxLiDARHD"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "litto3d",
+    "name": "Litto3D Normandie & Hauts-de-France 2016-2018 (marine part, SHOM) + land part (IGN)",
+    "type": "Seamless topo-bathymetric lidar DEM of the coastal strip (1 m / 5 m products), HawkEye III bathymetric lidar offshore",
+    "licence": "Licence Ouverte 2.0 (SHOM catalogue)",
+    "download": "SHOM catalogue record BATHYMETRIE_L3D_MAR_NHDF_2016_2018 https://services.data.shom.fr/geonetwork/ws/api/records/BATHYMETRIE_L3D_MAR_NHDF_2016_2018.xml ; download via https://diffusion.shom.fr ; view at https://data.shom.fr",
+    "notes": "The only open source that gives the intertidal flat and shallow seabed at metre scale - essential for the low-tide beach and runnels/sandbars, though modern bar positions differ from 1944.",
+    "sources": [
+     "SHOM catalogue, 'Partie maritime Litto3D Normandie et Hauts-de-France 2016-2018' (Licence Ouverte 2.0) https://services.data.shom.fr/geonetwork/ws/api/records/BATHYMETRIE_L3D_MAR_NHDF_2016_2018.xml"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "shomBathy",
+    "name": "SHOM coastal bathymetric DEMs (e.g. MNT bathymétrique de façade Manche, 100 m / 20 m HOMONIM products)",
+    "licence": "Licence Ouverte (most SHOM DEMs; check each)",
+    "download": "https://data.shom.fr / https://diffusion.shom.fr",
+    "notes": "For the 5-20 km offshore zone where ships lie (depths about 10-30 m).",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "low"
+   },
+   {
+    "id": "emodnet",
+    "name": "EMODnet Bathymetry DTM (1/16 arc-minute, ~115 m)",
+    "licence": "CC BY 4.0 (from memory)",
+    "download": "https://emodnet.ec.europa.eu/geoviewer/ (tile downloads)",
+    "notes": "Coarse; adequate for the far anchorage.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "low"
+   },
+   {
+    "id": "copdem30",
+    "name": "Copernicus DEM GLO-30",
+    "type": "DSM (includes buildings and trees), 1 arc-second (~30 m)",
+    "licence": "Copernicus DEM licence: free worldwide use with attribution ('produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA')",
+    "download": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N49_00_W001_00_DEM/Copernicus_DSM_COG_10_N49_00_W001_00_DEM.tif (tile covering 49-50 N, 1 W-0; whole Omaha sector incl. Pointe du Hoc)",
+    "sources": [
+     "Copernicus DEM on AWS Open Data https://registry.opendata.aws/copernicus-dem/ ; ESA Copernicus DEM licence https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "srtm",
+    "name": "SRTM GL1 v003 (1 arc-second)",
+    "licence": "Public domain (NASA/USGS)",
+    "download": "https://e4ftl01.cr.usgs.gov/MEASURES/SRTMGL1.003/2000.02.11/N49W001.SRTMGL1.hgt.zip (NASA Earthdata login required)",
+    "notes": "Obsolete for this purpose; use only as a fallback.",
+    "sources": [
+     "NASA LP DAAC, SRTMGL1 v003 https://lpdaac.usgs.gov/products/srtmgl1v003/"
+    ],
+    "confidence": "medium"
+   }
+  ],
+  "imagery": [
+   {
+    "id": "bdOrtho",
+    "name": "IGN BD ORTHO 20 cm (and 50 cm)",
+    "licence": "Licence Ouverte / Etalab 2.0",
+    "download": "https://geoservices.ign.fr/bdortho ; WMTS layer ORTHOIMAGERY.ORTHOPHOTOS at https://data.geopf.fr/wmts",
+    "sources": [
+     "IGN geoservices BD ORTHO https://geoservices.ign.fr/bdortho ; data.gouv.fr 'BD ORTHO Historique - Calvados - 1955' https://www.data.gouv.fr/datasets/photographie-aerienne-bd-ortho-r-historique-ign-f-departement-du-calvados-1955"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "bdOrthoHist",
+    "name": "IGN BD ORTHO Historique (Calvados 1955, also 1972, 1984, 1991) and the national 1950-1965 orthophoto layer",
+    "licence": "Licence Ouverte / Etalab 2.0",
+    "download": "https://www.data.gouv.fr/datasets/photographie-aerienne-bd-ortho-r-historique-ign-f-departement-du-calvados-1955 ; WMTS layer ORTHOIMAGERY.ORTHOPHOTOS.1950-1965",
+    "notes": "Closest open orthophoto to 1944: shows the post-war beach before most modern building; Mulberry remnants and some bunkers visible. Village layouts largely as rebuilt.",
+    "sources": [
+     "IGN geoservices BD ORTHO https://geoservices.ign.fr/bdortho ; data.gouv.fr 'BD ORTHO Historique - Calvados - 1955' https://www.data.gouv.fr/datasets/photographie-aerienne-bd-ortho-r-historique-ign-f-departement-du-calvados-1955"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "remonterLeTemps",
+    "name": "IGN 'Remonter le temps' / photothèque nationale (historic vertical air photos, 1947 onward; some earlier)",
+    "licence": "IGN historic photos free to consult and download; reuse terms to be checked (likely Licence Ouverte)",
+    "download": "https://remonterletemps.ign.fr",
+    "notes": "1944 coverage on this portal not confirmed.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "low"
+   },
+   {
+    "id": "ncap",
+    "name": "NCAP (Historic Environment Scotland) - Allied reconnaissance of 1944, incl. USAAF 7th PRG / 10th PRG sorties over Omaha (e.g. US7/1744 frame 4013, 6 June 1944, vertical)",
+    "licence": "NOT public domain as supplied: NCAP licenses copies (subscription for zoomable images). The US-flown originals are US federal works (public domain) if obtained from NARA.",
+    "download": "https://ncap.org.uk (search Omaha Beach / Vierville / Colleville)",
+    "sources": [
+     "NCAP (Historic Environment Scotland) Omaha Beach frames, e.g. sortie US7/1744 frame 4013, 6 June 1944 https://ncap.org.uk/frame/1-1-70-3-14"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "nara",
+    "name": "US National Archives - aerial and ground photographs (RG 342 USAF, RG 373 DIA aerial film, RG 80/26 Navy/USCG, RG 111 Signal Corps)",
+    "licence": "Public domain (US federal government works)",
+    "download": "https://catalog.archives.gov ; many on Wikimedia Commons with PD-USGov tags",
+    "notes": "Includes the 10th Photo Reconnaissance Group low-level obliques of beach obstacles flown from 6 May 1944. RG numbers from memory.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "iwmCrown",
+    "name": "IWM / RAF reconnaissance and press photos",
+    "licence": "UK Crown copyright photographs taken before 1 June 1957 are out of copyright (public domain in the UK); IWM may still impose its own licence on supplied files.",
+    "download": "https://www.iwm.org.uk/collections",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "id": "maps1944",
+    "name": "1944 maps: GSGS 4250 1:50,000 sheet 6E/6 Isigny (covers Omaha/Utah); GSGS 4347 1:25,000 defence-overprint sheets; US 'BIGOT' Omaha 1:7,920 and 1:25,000 maps; maps in 'Omaha Beachhead' (1945)",
+    "licence": "GSGS: Crown copyright expired (published 1943-44); US maps public domain",
+    "download": "https://www.normandywarguide.com/articles/gsgs-4250-map-series ; https://library.mcmaster.ca/wwii-topographic-map-series ; https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/",
+    "notes": "Best source for the 1944 road net, houses and the German defence overprint (WN positions).",
+    "sources": [
+     "Normandy War Guide, GSGS 4250 / GSGS 4347 series https://www.normandywarguide.com/articles/gsgs-4250-map-series ; McMaster University Library WWII Topographic Map Series https://library.mcmaster.ca/wwii-topographic-map-series",
+     "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html"
+    ],
+    "confidence": "medium"
+   }
+  ],
+  "changes1944vsToday": [
+   {
+    "feature": "Shingle bank",
+    "detail": "In 1944 a bank of rounded stones (galets) up to about 8 ft (2.5 m) high and up to ~15 m wide ran along the top of the beach, against the sea wall in the west and against a low sand embankment in the east; it was impassable for vehicles and gave the only cover to the first waves. Most of it is gone today (taken for road and harbour construction during/after the battle and by later quarrying/erosion - reason not confirmed). Model it from photographs; it is NOT in any modern DEM.",
+    "sources": [
+     "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "feature": "Sea wall and beach road",
+    "detail": "Western third (Vierville to Les Moulins) backed by a sea wall (masonry, partly wooden) 4-12 ft high with a paved promenade road behind it linking Vierville and Les Moulins; the eastern two-thirds had no road - a sandy flat with marsh and the low embankment. Today's Boulevard de Cauvigny / D514 coastal road continues further east than in 1944 and the sea wall has been rebuilt.",
+    "sources": [
+     "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "feature": "Villas",
+    "detail": "A line of summer villas spaced 50-100 yd apart along the road at Hamel-au-Prêtre and Les Moulins (Dog White/Dog Red) - most were demolished by the Germans in 1943-44 to clear fields of fire (materials reused in bunkers); some survivors and ruins stood on 6 June and were destroyed in the battle or cleared afterwards. Modern holiday houses at Les Moulins/St-Laurent and Vierville are post-war.",
+    "sources": [
+     "atlantikwall.co.uk, WN70 Hamel-au-Pretre https://atlantikwall.co.uk/location/wn70-hamel-au-pretre-omaha-beach",
+     "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "feature": "Draw roads",
+    "detail": "D-1 (Vierville) was a paved road blocked on 6 June by an anti-tank wall at the beach end; D-3 (Les Moulins) and E-1/E-3 were dirt tracks; F-1 a track. US engineers bulldozed/rebuilt them from D-Day afternoon. Modern roads follow the draws but are wider and graded.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "feature": "Vegetation",
+    "detail": "Bluffs (30-50 m) covered in long grass, gorse and bramble, few trees; brush fires started by the bombardment produced smoke that drifted along the bluffs. Today many slopes are more overgrown with scrub and trees.",
+    "sources": [
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "feature": "Mulberry A",
+    "detail": "Artificial harbour built off St-Laurent/Vierville from D+1 (blockship 'Gooseberry' line from 7 June, Phoenix caissons, Lobnitz pierheads, Whale roadways); wrecked by the NE gale of 19-22 June 1944. Did NOT exist on 6 June. Remnants (blockship and caisson wrecks) visible offshore today.",
+    "sources": [
+     "NHHC art exhibit 'The Storm of 19-20 June 1944' https://www.history.navy.mil/our-collections/art/exhibits/conflicts-and-operations/wwii/the-invasion-of-normandy/the-storm-of-19-20-june-1944.html ; Wikipedia 'Mulberry harbour'"
+    ],
+    "confidence": "high"
+   },
+   {
+    "feature": "Normandy American Cemetery",
+    "detail": "Temporary St-Laurent cemetery opened 7/8 June 1944; the permanent cemetery and memorial on the bluff above Easy Red (between E-1 and E-3, Colleville) were dedicated 19 July 1956. On 6 June the bluff there was open farmland/rough grass with the WN62/WN64/WN65 area nearby. Remove it entirely for 1944.",
+    "sources": [
+     "ABMC, 'Discover the history of Normandy American Cemetery' https://www.abmc.gov/history/discover-the-history-of-normandy-american-cemetery"
+    ],
+    "confidence": "high"
+   },
+   {
+    "feature": "Memorials and visitor infrastructure",
+    "detail": "Les Braves sculpture (2004), the National Guard memorial on the WN72 casemate, Omaha Beach Museum and car parks, the Overlord Museum, the modern beach-front at Vierville: all post-war.",
+    "sources": [
+     "dday-overlord.com strongpoint pages WN72 https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints/wn-72 , WN61 https://www.dday-overlord.com/?p=136021 ; National WWII Museum, McManus, 'The Taking of WN61' https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "high"
+   },
+   {
+    "feature": "Coastline and intertidal",
+    "detail": "Overall bluff and cliff topography is essentially unchanged; the intertidal sand flat with its runnels and sandbars changes every season, so modern Litto3D bars are only indicative. Cliff retreat at Pointe du Hoc / Pointe de la Percée since 1944 is metres to tens of metres locally (shell damage accelerated it).",
+    "sources": [
+     "SHOM catalogue, 'Partie maritime Litto3D Normandie et Hauts-de-France 2016-2018' (Licence Ouverte 2.0) https://services.data.shom.fr/geonetwork/ws/api/records/BATHYMETRIE_L3D_MAR_NHDF_2016_2018.xml",
+     "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "positionNotes": [
+  "Positions of all ships are ESTIMATES built from documented distances (where they exist) and an assumed bearing; no lat/lon fix for any Force O warship was found in this session. Treat them as layout guides.",
+  "The transport-area bearing (010 deg from the beach centre) is an assumption chosen to keep the Omaha anchorage west of the Port-en-Bessin meridian (the inter-force boundary ran roughly north from Port-en-Bessin); Ancon's distance (23,000 yd) is documented.",
+  "Fire-support-area destroyer stations: FSA 3 (west) Thompson-McCook-Carmick west to east is documented (Kirkland); FSA 4 (east) membership (Harding, Baldwin, Tanatside, Melbreak; also Doyle, Emmons; Frankford roaming) is documented but its order is not."
+ ],
+ "sourceList": {
+  "NHHC_DD": "Kirkland, W.B., 'Destroyers at Normandy: Naval Gunfire Support at Omaha Beach' (Naval Historical Foundation / NHHC, 1994) https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/d/destroyers-at-normandy.html",
+  "OMAHA45": "US War Dept, 'Omaha Beachhead (6 June-13 June 1944)', American Forces in Action, 1945; ch.3 https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html",
+  "COMINCH": "COMINCH, 'Amphibious Operations: Invasion of Northern France, Western Task Force, June 1944' (1944), ch.II https://www.ibiblio.org/hyperwar/USN/rep/Normandy/Cominch/Neptune2.html",
+  "MORISON": "Morison, S.E., History of US Naval Operations in WWII, vol. XI 'The Invasion of France and Germany 1944-1945' (1957) - cited indirectly via NHHC/USNI; not consulted directly this session",
+  "NHHC_TX_PLAN": "NHHC, 'USS Texas (BB-35) Firing Plan for D-Day Invasion' https://history.navy.mil/our-collections/artifacts/exhibits/artifacts-related-to-d-day/uss-texas-d-day-map.html",
+  "TX_INFO": "battleshiptexas.info, 6 June 1944 page https://battleshiptexas.info/html/History/1944-06-06.html ; Battleship Texas Foundation https://battleshiptexas.org/d-day/",
+  "BTN_TX": "Back to Normandy, USS Texas BB-35 https://www.backtonormandy.org/the-history/navy-operations/western-task-force/western-task-force-assault-force-o/western-task-force-bombarding-force-c-omaha/battleship-texas-usa/100707-uss-texas-bb-35.html",
+  "USNI_2009": "USNI Naval History, June 2009, 'Action Day Days' https://m.usni.org/magazines/naval-history-magazine/2009/june/action-day-days",
+  "USNI_2014": "USNI Naval History, June 2014, ''The Navy Saved Our Hides'' https://www.usni.org/magazines/naval-history-magazine/2014/june/navy-saved-our-hides",
+  "WIKI_BOMB": "Wikipedia, 'List of ships in Omaha Bombardment Group' https://en.wikipedia.org/wiki/List_of_ships_in_Omaha_Bombardment_Group",
+  "WIKI_TFO": "Wikipedia, 'List of ships and craft of Task Force O' https://en.wikipedia.org/wiki/List_of_ships_and_craft_of_Task_Force_O",
+  "DDAY_OV_ARK": "dday-overlord.com, USS Arkansas BB-33 https://www.dday-overlord.com/?p=136307",
+  "HOW_ARK": "historyofwar.org, USS Arkansas (BB-33) https://www.historyofwar.org/articles/weapons_uss_arkansas.html",
+  "NHHC_ARK_CAMO": "NHHC Online Library, Camouflage Measure 31a Design 7B for Arkansas, dated 11 Oct 1944 https://ibiblio.org/hyperwar/OnlineLibrary/photos/sh-co-mk/camouflg/usn-wwii/31a-7b.htm",
+  "TX_CAMO": "usndazzle.com Texas entry (31a/8B dated 14 Oct 1944) https://www.usndazzle.com/ship.php?id=107 ; modeller sources for Measure 22 at Normandy: https://imodeler.com/2025/03/1-700-uss-texas-bb-35/ , https://forum.finescale.com/t/for-you-bb-35-uss-texas-fans/230509",
+  "FR_CRUISERS": "French Ministère des Armées, Chemins de mémoire, 'croiseurs' https://www.cheminsdememoire.gouv.fr/sites/default/files/2019-06/croiseurs.pdf ; dday-overlord.com Georges Leygues https://www.dday-overlord.com/?p=136451 ; Montcalm https://www.dday-overlord.com/?p=136450",
+  "LONGUES": "Wikipedia, 'Longues-sur-Mer battery' https://en.wikipedia.org/wiki/Longues-sur-Mer_battery",
+  "NH_HUNTS": "naval-history.net ship chronologies: Melbreak https://naval-history.net/xGM-Chrono-10DE-HMS_Melbreak.htm , Talybont https://www.naval-history.net/xGM-Chrono-10DE-HMS_Talybont.htm , Tanatside https://naval-history.net/xGM-Chrono-10DE-HMS_Tanatside.htm",
+  "UBOAT": "uboat.net Allied Warships https://uboat.net/allies/warships/",
+  "DESHIST": "destroyerhistory.org, Gleaves/Bristol class and DesRon 18 https://destroyerhistory.org/benson-gleavesclass/desron18/",
+  "HERRICK": "Charles Herrick, Omaha naval bombardment blog series (plan; destroyers' inshore support) https://www.charlesherrickbooks.com/blog-1-1",
+  "USCG": "US Coast Guard History, 'The U.S. Coast Guard at Normandy' https://history.uscg.mil/Browse-by-Topic/Conflicts/World-War-II/D-Day-June-6-1944-Normandy",
+  "DANFS": "Dictionary of American Naval Fighting Ships (NHHC), individual ship entries https://www.history.navy.mil/research/histories/ship-histories/danfs.html",
+  "COMBOPS_LCTR": "combinedops.com, 'US Landing Craft Tank (Rocket)' https://www.combinedops.com/US%20LANDING%20CRAFT%20ROCKET.htm",
+  "HOW_OMAHA": "historyofwar.org, 'Omaha Beach, 6 June 1944' https://www.historyofwar.org/articles/battles_omaha_beach.html",
+  "IWM_394": "IWM American Air Museum, 8th AF mission 394 (6 June 1944) https://americanarchive.iwm.org.uk/archive/mission/394",
+  "AAF_DDAY": "USAF Historical Division, 'Tactical Operations of the Eighth Air Force, 6 June 1944' (quoted) ; Craven & Cate, AAF in WWII vol. III https://ibiblio.org/hyperwar/AAF/III/AAF-III-6.html",
+  "AAF_PLAN": "AAF Historical Office D-Day study https://ibiblio.org/hyperwar/AAF/AAF-H-DDay/index.html ; Wings at War no.2 https://ibiblio.org/hyperwar/AAF/AAF-W-Normandy/index.html",
+  "320BBB": "US Army, '320th Very Low Altitude balloon unit served with distinction on D-Day' https://www.army.mil/article/119639 ; Smithsonian NASM https://airandspace.si.edu/stories/editorial/protecting-beaches-balloons-d-day-and-320th-barrage-balloon-battalion",
+  "LCVP_WIKI": "Wikipedia, 'LCVP (United States)' https://en.wikipedia.org/wiki/LCVP_(United_States) ; ibiblio ONI LCVP data https://ibiblio.org/hyperwar/USN/ships/LCVP.html",
+  "ONI226": "ONI 226, 'Allied Landing Craft and Ships' (1944) https://www.ibiblio.org/hyperwar/USN/ref/ONI/ONI-226/ONI-226.pdf",
+  "LCA_WIKI": "Wikipedia, 'Landing Craft Assault' https://en.wikipedia.org/wiki/Landing_Craft_Assault ; dday-overlord.com LCA https://www.dday-overlord.com/en/material/warships/landing-craft/lca",
+  "LCT_WIKI": "Wikipedia, 'Landing craft tank' https://en.wikipedia.org/wiki/Landing_craft_tank ; NavSource LCT archives https://navsource.org/archives/10/18/180006.htm",
+  "LCI_USCG": "USCG History, LCI(L)-92 https://www.history.uscg.mil/Browse-by-Topic/Assets/Water/All/Article/1830351/uss-lcil-92/ ; NavSource LCI(L)-85 https://www.navsource.net/archives/10/15/150085.htm",
+  "GM671": "Wikipedia, 'Gray Marine 6-71 Diesel Engine' https://en.wikipedia.org/wiki/Gray_Marine_6-71_Diesel_Engine",
+  "DD_WIKI": "Wikipedia, 'DD tank' https://en.wikipedia.org/wiki/DD_tank ; Tank Museum 'How to invent a DD tank' https://tankmuseum.org/?p=48478",
+  "741": "Wikipedia, '741st Tank Battalion (United States)' https://en.wikipedia.org/wiki/741st_Tank_Battalion_(United_States) ; dday-overlord 'Did all the American amphibious tanks really sink at Omaha?' https://www.dday-overlord.com/?p=220359",
+  "DRASSM": "DRASSM / Ministère de la Culture, 'Épaves du Débarquement' https://archeologie.culture.gouv.fr/epaves-debarquement/en/des-chars-qui-flottent ; UNH CCOM D-Day survey https://www.ccom.unh.edu/research/research-projects/d-day/results-discussion/dd-tank",
+  "62AFA": "Wikipedia, '62nd Armored Field Artillery Battalion' https://en.wikipedia.org/wiki/62nd_Armored_Field_Artillery_Battalion ; '111th Field Artillery Battalion' https://en.wikipedia.org/wiki/111th_Field_Artillery_Battalion",
+  "PDH": "US War Dept, 'Small Unit Actions' (1946), Pointe du Hoe https://ibiblio.org/hyperwar/USA/USA-A-Small/USA-A-Small-1.html ; Isle of Man 'D-Day 80: Ben My Chree' https://culturevannin.im/media/Resources/D-Day/D-Day80_BenMyChree.pdf",
+  "SPROE": "sproe.com 'Helmet markings' (reenactor research page) http://www.sproe.com/h/helmet-markings.html ; warandwarfare.uk 'US Ranger uniform' https://warandwarfare.uk/home/us-army-uniforms-europe/us-ranger-uniform/",
+  "CONV_2024": "The Conversation, 'A jacket, a coin, a letter: relics of Omaha Beach' (2024) https://theconversation.com/a-jacket-a-coin-a-letter-relics-of-omaha-beach-battle-tell-the-story-of-d-day-80-years-later-225127",
+  "WHN_29": "Warfare History Network, 'Blue and Gray at Omaha Beach' https://warfarehistorynetwork.com/article/blue-and-gray-at-omaha-beach/",
+  "TM_9_1990": "US War Dept technical manuals (e.g. FM 23-5 M1 rifle, FM 23-15 BAR, TM 9-1985 / TM E9-..., FM 5-25 Explosives and Demolitions 1943) - standard figures recalled, not re-read this session",
+  "FLAME": "Wikipedia, 'M1 flamethrower' https://en.wikipedia.org/wiki/M1_flamethrower",
+  "BANG": "FAS, 'Bangalore torpedo' https://man.fas.org/dod-101/sys/land/bangalore.htm ; dday-overlord M1A1 Bangalore https://www.dday-overlord.com/?p=134125",
+  "BAZ": "Wikipedia, 'Bazooka' https://en.wikipedia.org/wiki/Bazooka",
+  "MG42": "Wikipedia 'MG 42' https://en.wikipedia.org/wiki/MG_42 ; Lone Sentry, Tactical and Technical Trends on the MG 42 (1943) https://lonesentry.com/articles/ttt/mg42.html ; IMFDB https://www.imfdb.org/wiki/MG_42",
+  "352": "Wikipedia '352nd Infantry Division' https://en.wikipedia.org/wiki/352nd_Infantry_Division ; 352-inf-div.org https://www.352-inf-div.org/history ; Axis History Forum GR 726/916 thread https://forum.axishistory.com/viewtopic.php?t=1406",
+  "WN": "dday-overlord.com strongpoint pages WN72 https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints/wn-72 , WN61 https://www.dday-overlord.com/?p=136021 ; National WWII Museum, McManus, 'The Taking of WN61' https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector",
+  "ABMC": "ABMC, 'Discover the history of Normandy American Cemetery' https://www.abmc.gov/history/discover-the-history-of-normandy-american-cemetery",
+  "MULB": "NHHC art exhibit 'The Storm of 19-20 June 1944' https://www.history.navy.mil/our-collections/art/exhibits/conflicts-and-operations/wwii/the-invasion-of-normandy/the-storm-of-19-20-june-1944.html ; Wikipedia 'Mulberry harbour'",
+  "ATW70": "atlantikwall.co.uk, WN70 Hamel-au-Pretre https://atlantikwall.co.uk/location/wn70-hamel-au-pretre-omaha-beach",
+  "IGN_ALTI": "IGN geoservices RGE ALTI https://geoservices.ign.fr/rgealti ; data.gouv.fr RGE ALTI https://www.data.gouv.fr/fr/datasets/rge-alti/ ; Google Earth Engine IGN/RGE_ALTI/1M/2_0 (licence etalab-2.0) https://developers.google.com/earth-engine/datasets/catalog/IGN_RGE_ALTI_1M_2_0",
+  "IGN_LIDAR": "data.gouv.fr 'MNT LiDAR HD' https://www.data.gouv.fr/datasets/mnt-lidar-hd ; IGN delivery map https://macarte.ign.fr/carte/mThSup/diffusionMNxLiDARHD",
+  "IGN_ORTHO": "IGN geoservices BD ORTHO https://geoservices.ign.fr/bdortho ; data.gouv.fr 'BD ORTHO Historique - Calvados - 1955' https://www.data.gouv.fr/datasets/photographie-aerienne-bd-ortho-r-historique-ign-f-departement-du-calvados-1955",
+  "SHOM_L3D": "SHOM catalogue, 'Partie maritime Litto3D Normandie et Hauts-de-France 2016-2018' (Licence Ouverte 2.0) https://services.data.shom.fr/geonetwork/ws/api/records/BATHYMETRIE_L3D_MAR_NHDF_2016_2018.xml",
+  "COPDEM": "Copernicus DEM on AWS Open Data https://registry.opendata.aws/copernicus-dem/ ; ESA Copernicus DEM licence https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model",
+  "SRTM": "NASA LP DAAC, SRTMGL1 v003 https://lpdaac.usgs.gov/products/srtmgl1v003/",
+  "NCAP": "NCAP (Historic Environment Scotland) Omaha Beach frames, e.g. sortie US7/1744 frame 4013, 6 June 1944 https://ncap.org.uk/frame/1-1-70-3-14",
+  "GSGS": "Normandy War Guide, GSGS 4250 / GSGS 4347 series https://www.normandywarguide.com/articles/gsgs-4250-map-series ; McMaster University Library WWII Topographic Map Series https://library.mcmaster.ca/wwii-topographic-map-series",
+  "GEOCONTEXT": "geocontext (mborne) altitude client showing the Géoplateforme REST call https://glama.ai/mcp/servers/@mborne/geocontext/blob/06a54dd54775d3343770234118aa6d22502bd874/src/gpf/altitude.js",
+  "MEM": "From the researcher's prior knowledge of the standard literature (Zaloga, Balkoski, Harrison 'Cross-Channel Attack', Morison XI, Osprey titles); NOT re-verified this session"
+ }
+}

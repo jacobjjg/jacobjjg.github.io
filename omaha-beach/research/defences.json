@@ -1,0 +1,2403 @@
+{
+  "meta": {
+    "title": "Omaha Beach, 6 June 1944 - German defences, beach, tide and weather dossier",
+    "compiled": "2026-12-01",
+    "scope": "German defences (WN 60-74, WN 74/75 at the Pointe de la Percee end), beach profile, obstacles, tide, weather, light. American assault and naval equipment are covered elsewhere.",
+    "time_convention": "All clock times are British Double Summer Time (BDST = GMT+2 = UTC+2), the H-Hour clock (H-Hour Omaha = 06:30). German clocks (MEZ summer time) also read UTC+2, so German and Allied times coincide.",
+    "coordinate_convention": "WGS84 decimal degrees, negative longitude = west. Positions are the approximate centre of the strongpoint (or of the named key bunker where stated). Most WN sites are spread over 100-300 m; treat coordinates as anchor points, not footprints.",
+    "datum_for_heights": "Tide heights are metres above the morning low water of 6 June 1944 at Omaha (not chart datum). Beach elevations in beach_profile use the same zero.",
+    "research_limitations": "Direct page fetches were blocked by this environment's network policy for dday-overlord.com and en.wikipedia.org; data were gathered from search-engine extracts of the cited pages plus the compiler's knowledge of the cited books (Zaloga, Omaha Beachhead, Harrison, Balkoski). Every item carries a confidence; anything marked 'low' must be checked against the original source or a georeferenced 1944 BIGOT map before final modelling.",
+    "confidence_scale": {
+      "high": "two or more independent good sources agree, or a primary source states it directly",
+      "medium": "one good source, or several secondary sources roughly agreeing",
+      "low": "estimate, single enthusiast source, or sources conflict"
+    }
+  },
+  "sources_index": {
+    "OB": "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+    "DDO": "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+    "JVL": "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+    "SOF": "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+    "TOW": "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+    "AWUK": "atlantikwall.co.uk (Richard Drew) Wn location pages",
+    "NWG": "normandywarguide.com place pages",
+    "HMDB": "hmdb.org historical marker entries (WN62 marker m=290812; Les Braves m=92031)",
+    "MCM": "John C. McManus, 'Forgotten Fights: The Taking of WN61, Omaha Beach Fox Green Sector', National WWII Museum - https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector",
+    "SEV": "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+    "ZAL": "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources",
+    "ST": "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+    "TAT": "tide-and-time.uk, 'Tidal predictions for the D-Day landings' (Doodson / Liverpool Tidal Institute)",
+    "PARKER": "Bruce Parker, 'The tide predictions for D-Day', Physics Today 64(9), 2011",
+    "BRIT": "Encyclopaedia Britannica, 'Omaha Beach typical cross-section' - https://www.britannica.com/story/omaha-beach-typical-cross-section",
+    "WHN": "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'",
+    "BALK": "Joseph Balkoski, Omaha Beach: D-Day June 6, 1944 (2004) - via quoted excerpt",
+    "NHHC": "Naval History and Heritage Command, 'D-Day: Omaha Beach'",
+    "WIKI_OB": "Wikipedia 'Omaha Beach' (obstacle belt description citing Zaloga / Badsey & Bean) - not fetched directly in this session; verify",
+    "CALC": "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+  },
+  "overview": {
+    "beach_length": {
+      "value": "about 7,000 yards (6.4 km) from the Pointe de la Percee cliffs/Charlie sector to the WN60 headland east of the F-1 draw; ~5.6 km between the D-1 (Vierville) and F-1 (Colleville) draws",
+      "confidence": "medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+      ]
+    },
+    "strongpoint_count": {
+      "value": "15 Widerstandsnester numbered WN60 (east) to WN74 (west), clustered at the five draws (D-1, D-3, E-1, E-3, F-1)",
+      "confidence": "high",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+      ]
+    },
+    "aggregate_weapons_omaha_sector": {
+      "value": {
+        "concrete_bunkers_with_75mm_or_larger": 8,
+        "pillboxes": 35,
+        "antitank_guns": 18,
+        "mortar_pits": 6,
+        "rocket_launchers_Nebelwerfer_type": 35,
+        "machine_gun_nests": 85,
+        "tank_turret_positions": 6
+      },
+      "confidence": "medium",
+      "notes": "Widely quoted figure (Wikipedia Severloh/Omaha Beach articles), generally attributed to Zaloga / US Army post-battle survey. Not page-checked.",
+      "sources": [
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources",
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)"
+      ]
+    },
+    "design_principle": "Guns were sited in flanking (enfilade) casemates at the mouths of the draws, with the embrasure facing along the beach and a thick wing wall (Schartenwand) shielding it from the sea; they were therefore hard to hit from naval ships offshore and swept the beach sideways. Mortars and MGs in Tobruks covered the tidal flat and shingle; artillery inland was pre-registered on the beach.",
+    "design_principle_confidence": "high",
+    "design_principle_sources": [
+      "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+      "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources",
+      "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+    ]
+  },
+  "allied_intelligence": {
+    "summary": "Allied BIGOT defence-overprint maps (from photo reconnaissance and French Resistance reports) showed the WN layout, casemates and obstacle belts with good accuracy as of May 1944. Intelligence believed the coast was held by elements of the 716th Infantry Division (726th Grenadier Regiment) with the 352nd Infantry Division in reserve near St-Lo; in fact the 352nd had taken over the Omaha sector in March 1944 and its units were interleaved with the 726th companies in and behind the WNs. Late indications of this did not reach the assault troops.",
+    "confidence": "medium",
+    "sources": [
+      "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+      "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources",
+      "Joseph Balkoski, Omaha Beach: D-Day June 6, 1944 (2004) - via quoted excerpt"
+    ],
+    "notes": "Exact content of individual BIGOT map sheets not consulted in this study; recommended as the master reference for georeferencing positions (NARA / Hyperwar copies)."
+  },
+  "units": [
+    {
+      "unit": "Grenadier-Regiment 726 (716. Infanterie-Division, static)",
+      "role": "Original coastal garrison; its companies manned most WNs on 6 June (e.g. 3./GR 726 at WN 60-64 Colleville; 11./GR 726 cited for WN 71-73 Vierville). Placed under tactical command of the 352nd ID / GR 916 in the Omaha sector.",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ],
+      "disagreements": "Company assignments per WN vary between sources (3./726 vs others)."
+    },
+    {
+      "unit": "Grenadier-Regiment 916 (352. Infanterie-Division)",
+      "role": "Sector regiment for Omaha. Commander Oberst Ernst Goth, HQ Trevieres. Its II. Bataillon was deployed in and behind the WNs; elements reinforced the WN garrisons.",
+      "confidence": "medium",
+      "sources": [
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "unit": "Artillerie-Regiment 352",
+      "role": "Divisional artillery (3 battalions 10.5 cm leFH 18, 1 battalion 15 cm sFH 18). I. Abteilung (Maj. Werner Pluskat, HQ Chateau d'Etreham) supported the Omaha coast; 1. Batterie (4 x 10.5 cm leFH 18) north of Houtteville had its forward observers (Oblt. Bernhard Frerking) in WN62. Pre-registered on the beach; reported to have fired most of its first-line ammunition by midday.",
+      "confidence": "medium",
+      "sources": [
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    {
+      "unit": "Nebelwerfer / rocket detachment (often given as Werfer-Regiment 84 or a 352nd unit)",
+      "role": "Wooden-frame launchers for 28/32 cm Wurfkoerper rockets at WN67 behind St-Laurent",
+      "confidence": "low",
+      "sources": [
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+      ]
+    },
+    {
+      "unit": "Grenadier-Regiment 915 and Fusilier-Bataillon 352 (Kampfgruppe Meyer)",
+      "role": "Divisional reserve near St-Lo/Bayeux area; sent against airborne reports early on 6 June, later partly redirected - not in the beach defences at H-Hour",
+      "confidence": "medium",
+      "sources": [
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    }
+  ],
+  "people": [
+    {
+      "name": "Gefreiter Heinrich Severloh (1923-2006)",
+      "unit": "1./Artillerie-Regiment 352 (observer party / orderly to Frerking)",
+      "position": "WN62, MG position in the upper part of the strongpoint near Frerking's observation bunker",
+      "weapon": "MG 42 (some accounts MG 34) plus two rifles",
+      "claim": "Claimed c. 12,000 MG rounds (some versions 13,500) and ~400 rifle rounds fired by ~15:00-15:30; claimed very high US casualties.",
+      "confidence": "medium (presence and role); low (round and casualty counts)",
+      "notes": "Claims rest on his memoir and later interviews; historians regard the casualty claims as implausible and doubt the round count. Use him as a character, not as a statistic.",
+      "sources": [
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "name": "Oberleutnant (or Leutnant) Bernhard Frerking",
+      "unit": "1./Artillerie-Regiment 352",
+      "position": "WN62 artillery observation bunker",
+      "role": "Directed the 4 x 10.5 cm howitzers of 1./AR 352 at Houtteville onto the beach by radio/telephone; killed while withdrawing from WN62 in the afternoon.",
+      "confidence": "medium",
+      "disagreements": "Rank given as Leutnant or Oberleutnant.",
+      "sources": [
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "name": "Grenadier Franz Gockel (1925-2005)",
+      "unit": "3./GR 726",
+      "position": "WN62 machine-gun position",
+      "role": "18-year-old MG gunner; wounded in the hand during the morning; wrote memoir (German title reported as 'Das Tor zur Hoelle', English excerpts trans. D. Zumbro).",
+      "confidence": "medium (memoir title low)",
+      "sources": [
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+      ]
+    },
+    {
+      "name": "Leutnant Edmund Bauch",
+      "unit": "3./GR 726",
+      "position": "WN63 command post, Colleville",
+      "role": "Commanded WN59-64 group from the underground CP",
+      "confidence": "low",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+      ]
+    },
+    {
+      "name": "Major Ernst-August Lohmann",
+      "unit": "battalion commander (battalion attribution varies)",
+      "position": "Command post in/near WN63 Colleville",
+      "confidence": "low",
+      "sources": [
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)"
+      ]
+    },
+    {
+      "name": "Stabsfeldwebel/Hauptfeldwebel 'Schnuell' (spelling uncertain)",
+      "unit": "726th",
+      "position": "WN61, garrison commander of c. 12 men",
+      "confidence": "low",
+      "sources": [
+        "John C. McManus, 'Forgotten Fights: The Taking of WN61, Omaha Beach Fox Green Sector', National WWII Museum - https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector"
+      ]
+    },
+    {
+      "name": "Oberst Ernst Goth",
+      "unit": "GR 916",
+      "position": "Regimental HQ Trevieres (inland)",
+      "confidence": "high",
+      "sources": [
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "name": "Major Werner Pluskat",
+      "unit": "I./AR 352",
+      "position": "Battalion HQ Chateau d'Etreham; observation post at WN59 (Ste-Honorine-des-Pertes) east of Omaha",
+      "confidence": "medium",
+      "notes": "Popularised by 'The Longest Day'; his account is partly unreliable.",
+      "sources": [
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    }
+  ],
+  "strongpoints": [
+    {
+      "id": "WN60",
+      "commune": "Colleville-sur-Mer (Le Cabourg)",
+      "lat": 49.3566,
+      "lon": -0.8311,
+      "coord_confidence": "medium",
+      "coord_basis": "TracesOfWar 49.356658,-0.831056 and atlantikwall.org.uk 49 21 23.4N 0 49 50.6W agree; normandywarguide gives 49.35653,-0.83437 (~240 m west).",
+      "draw": "F-1 (east side) and the eastern headland",
+      "sectors_covered": [
+        "Fox Red",
+        "Fox Green"
+      ],
+      "setting": "On the high ground/cliff at the east end of Omaha, the most easterly WN; overlooks the whole beach to the west. Protected to the rear by minefield and wire.",
+      "weapons": [
+        {
+          "type": "7.5 cm FK 235(b) (ex-Belgian 75 mm field gun)",
+          "count": 2,
+          "confidence": "low",
+          "calibre_mm": 75,
+          "emplacement": "open/field emplacements",
+          "notes": "Other sources: one 7.5 cm gun in open emplacement."
+        },
+        {
+          "type": "2 cm Flak 30/38",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 20,
+          "emplacement": "open",
+          "notes": "DDO text '20 cm' is an obvious typo for 2 cm."
+        },
+        {
+          "type": "5 cm le. Granatwerfer (listed as Gr.W 211(f)/201(f))",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "Tobruk (Ringstand)",
+          "notes": "Another source: four mortars."
+        },
+        {
+          "type": "Renault R35 turret (37 mm SA18 + MG) on Tobruk",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 37,
+          "emplacement": "Tobruk with tank turret"
+        },
+        {
+          "type": "Flamethrowers (static Abwehrflammenwerfer)",
+          "count": "several",
+          "confidence": "low"
+        },
+        {
+          "type": "MG 34 / MG 42",
+          "count": "unknown - estimate 4-6",
+          "confidence": "low",
+          "calibre_mm": 7.92,
+          "emplacement": "field positions and Tobruks"
+        }
+      ],
+      "bunker_types": [
+        "Tobruks (Ringstand) for mortars and turret",
+        "shelters; mainly field works"
+      ],
+      "garrison": {
+        "count": "about 40 (range 28-40)",
+        "unit": "3./GR 726 (716. ID)",
+        "confidence": "medium"
+      },
+      "d_day": "Engaged L/16th and I/16th at Fox Red/Fox Green; taken from the flank/rear by elements of 3rd Bn 16th Infantry climbing the bluff to the east during the morning (~09:00-11:00).",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "normandywarguide.com place pages",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ],
+      "disagreements": "Armament lists conflict (2 x 75 mm vs 1 x 75 mm; 2 vs 4 mortars)."
+    },
+    {
+      "id": "WN61",
+      "commune": "Colleville-sur-Mer",
+      "lat": 49.36,
+      "lon": -0.8425,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: east shoulder of the E-3 (Colleville) draw at beach level, ~300-400 m east of WN62; no published coordinates found. The H677 casemate survives as part of a private house.",
+      "draw": "E-3 (east side)",
+      "sectors_covered": [
+        "Fox Green",
+        "Easy Red (east)"
+      ],
+      "setting": "Low on the beach flat/foot of the bluff north of the plateau above the 'vallon de la Revolution'; its 88 mm casemate fired west along the beach.",
+      "weapons": [
+        {
+          "type": "8.8 cm Pak 43/41",
+          "count": 1,
+          "confidence": "high",
+          "calibre_mm": 88,
+          "emplacement": "H677 flanking casemate, embrasure facing west along the beach",
+          "notes": "Knocked out early (within ~30 min of H-Hour) by Sherman DD tank(s) of the 741st Tank Bn."
+        },
+        {
+          "type": "5 cm KwK L/42 on pedestal mount",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "open/concrete pit",
+          "notes": "Some sources give one 50 mm Pak in a concrete emplacement."
+        },
+        {
+          "type": "5 cm le. Granatwerfer (Gr.W 201(f))",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "Tobruk"
+        },
+        {
+          "type": "Renault R35 turret on Tobruk",
+          "count": 1,
+          "confidence": "high",
+          "calibre_mm": 37,
+          "emplacement": "Tobruk with tank turret"
+        },
+        {
+          "type": "MG (MG 34 / MG 42)",
+          "count": "2 (in Tobruks)",
+          "confidence": "medium",
+          "calibre_mm": 7.92,
+          "emplacement": "Tobruks",
+          "notes": "McManus: two Tobruks with MGs and flamethrowers."
+        },
+        {
+          "type": "Flamethrowers",
+          "count": "several",
+          "confidence": "medium",
+          "emplacement": "Tobruks/buried"
+        }
+      ],
+      "bunker_types": [
+        "H677 (Schartenstand fuer 8.8 cm Pak 43/41 ohne Nebenraeume)",
+        "3 Tobruks (Vf 221/223 Ringstand per TracesOfWar)",
+        "shelters"
+      ],
+      "garrison": {
+        "count": "about 12",
+        "unit": "726th (commander given as Sgt Maj 'Schnuell')",
+        "confidence": "low"
+      },
+      "d_day": "88 mm silenced early by DD tanks; strongpoint largely neutralised by S/Sgt Raymond Strojny (L Co 16th Inf) and others during the morning.",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "John C. McManus, 'Forgotten Fights: The Taking of WN61, Omaha Beach Fox Green Sector', National WWII Museum - https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ],
+      "disagreements": "Casemate type written H667 in some captions; H677 is the 88 mm type and is correct for an 88. Tobruk count 1-3."
+    },
+    {
+      "id": "WN62",
+      "commune": "Colleville-sur-Mer",
+      "lat": 49.36,
+      "lon": -0.8475,
+      "coord_confidence": "high",
+      "coord_basis": "atlantikwall.co.uk 49.359975,-0.847592; germanbunkers.com 49.360472,-0.847135 (H669); cirkwi 49.3610,-0.8468; fr.wikipedia 49 21 35N 0 50 51W. 1st Inf Div monument (top of WN62) 49.3592,-0.8482. HMDB marker 49.3582,-0.8496 (trail marker, not bunker).",
+      "draw": "E-3 (west shoulder)",
+      "sectors_covered": [
+        "Easy Red (east half)",
+        "Fox Green"
+      ],
+      "setting": "Spread up the bluff face from just above the beach road to the crest (c. 40-50 m). Two gun casemates low on the slope, observation bunker and MG/mortar positions higher up. Today: 5th Engineer Special Brigade memorial on the lower casemate, 1st Infantry Division monument at the top.",
+      "weapons": [
+        {
+          "type": "7.5 cm field gun (given as FK 235(b) by DDO; as 76.5 mm FK 17(t)/M17 Czech by others)",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 75,
+          "emplacement": "H669 casemates (one on R612 per TracesOfWar), flanking",
+          "notes": "Some sources say the casemates were not fully finished on 6 June."
+        },
+        {
+          "type": "5 cm KwK L/42 on pedestal",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "H667 casemate (DDO) / open pedestal covering the road to Colleville"
+        },
+        {
+          "type": "5 cm le. Granatwerfer (Gr.W 201(f))",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "Tobruk",
+          "notes": "Some accounts: two 50 mm mortars."
+        },
+        {
+          "type": "8 cm s.Gr.W 34 mortar",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 81,
+          "emplacement": "Vf 69 Ringstand fuer schweren Granatwerfer 34 (TracesOfWar)"
+        },
+        {
+          "type": "MG 42 (Severloh)",
+          "count": 1,
+          "confidence": "high",
+          "calibre_mm": 7.92,
+          "emplacement": "open MG position upper WN"
+        },
+        {
+          "type": "MG 34",
+          "count": "2-3",
+          "confidence": "low",
+          "calibre_mm": 7.92,
+          "emplacement": "Tobruks/field positions"
+        },
+        {
+          "type": "Water-cooled MG (Polish wz.08/MG 08 type)",
+          "count": 2,
+          "confidence": "low",
+          "calibre_mm": 7.92,
+          "emplacement": "field positions"
+        },
+        {
+          "type": "Flamethrowers",
+          "count": "several",
+          "confidence": "low"
+        }
+      ],
+      "bunker_types": [
+        "H669 x2 (or R612)",
+        "H667 x1",
+        "Vf 69 mortar Tobruk",
+        "Ringstand MG Tobruks",
+        "artillery observation bunker",
+        "shelters/ammunition bunker ('FA Munition')"
+      ],
+      "garrison": {
+        "count": "25-31 infantry plus 13 artillery observers/signallers (c. 40 total)",
+        "unit": "3./GR 726 + observer party 1./AR 352",
+        "confidence": "medium"
+      },
+      "notable_people": [
+        "Heinrich Severloh (MG 42)",
+        "Lt/Oblt Bernhard Frerking (artillery observer)",
+        "Franz Gockel (MG gunner)"
+      ],
+      "d_day": "The most effective WN on the eastern half: flanking 75 mm fire and MGs on Easy Red/Fox Green; abandoned c. 15:00-15:30 after being outflanked from the bluff top.",
+      "confidence": "high",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "atlantikwall.co.uk (Richard Drew) Wn location pages",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "hmdb.org historical marker entries (WN62 marker m=290812; Les Braves m=92031)",
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ],
+      "disagreements": "Gun calibre 75 vs 76.5 mm; casemate H669 vs R612; garrison 20-31."
+    },
+    {
+      "id": "WN63",
+      "commune": "Colleville-sur-Mer (village)",
+      "lat": 49.349,
+      "lon": -0.843,
+      "coord_confidence": "low",
+      "coord_basis": "In Colleville village, about 1 km inland; village centre 49.3492,-0.8422.",
+      "draw": "inland of E-3/F-1",
+      "sectors_covered": [],
+      "setting": "Underground command post (single building, three rooms incl. radio room, two exits).",
+      "weapons": [
+        {
+          "type": "Small arms only (no heavy weapons recorded)",
+          "count": null,
+          "confidence": "medium"
+        }
+      ],
+      "bunker_types": [
+        "Underground CP (type not established)"
+      ],
+      "garrison": {
+        "count": "CP staff - unknown",
+        "unit": "3./GR 726 company CP (Lt Bauch) for WN 59-64; a battalion CP (Maj. Lohmann) also cited",
+        "confidence": "low"
+      },
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)"
+      ]
+    },
+    {
+      "id": "WN64",
+      "commune": "Saint-Laurent-sur-Mer / Colleville boundary",
+      "lat": 49.3648,
+      "lon": -0.86,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: bluff top on the east side of the E-1 (Ruquet) draw.",
+      "draw": "E-1 (east side)",
+      "sectors_covered": [
+        "Easy Red"
+      ],
+      "setting": "Weak, partly unfinished position on the bluff east of the Ruquet valley; only bunker an unfinished R612.",
+      "weapons": [
+        {
+          "type": "7.62 cm FK 296(r)-type gun (given as 76.2 mm; DDO labels FK 235(b))",
+          "count": 1,
+          "confidence": "low",
+          "calibre_mm": 76.2,
+          "emplacement": "unfinished R612 casemate / field position"
+        },
+        {
+          "type": "8 cm mortars (Gr.W 278(f) per DDO)",
+          "count": 2,
+          "confidence": "low",
+          "calibre_mm": 81,
+          "emplacement": "Tobruks",
+          "notes": "JVL: 2 grenade launchers in Tobruks."
+        },
+        {
+          "type": "2 cm Flak",
+          "count": 1,
+          "confidence": "low",
+          "calibre_mm": 20,
+          "emplacement": "open"
+        },
+        {
+          "type": "MG",
+          "count": "unknown - estimate 3-4",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        }
+      ],
+      "bunker_types": [
+        "R612 (unfinished)",
+        "Tobruks"
+      ],
+      "garrison": {
+        "count": "unknown - estimate 20-30",
+        "unit": "726th / 916th elements",
+        "confidence": "low"
+      },
+      "d_day": "Taken from the rear in the morning by Lt John Spalding's section of E Co 16th Inf (with others) after they climbed the bluff west of WN64; about 20 prisoners reported.",
+      "confidence": "low",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    {
+      "id": "WN65",
+      "commune": "Saint-Laurent-sur-Mer (Le Ruquet)",
+      "lat": 49.3662,
+      "lon": -0.8637,
+      "coord_confidence": "medium (lon) / low (lat)",
+      "coord_basis": "normandywarguide longitude -0.863681 for the casemate; latitude estimated from the beach line (~100 m inland of high water).",
+      "draw": "E-1 (Ruquet) - west side, at the mouth",
+      "sectors_covered": [
+        "Easy Red",
+        "Easy Green (east)"
+      ],
+      "setting": "At the beach mouth of the Ruquet valley; H667 casemate with embrasure facing east along Easy Red, wing wall to seaward. Completed late April 1944. Today carries the 467th AAA Bn plaque.",
+      "weapons": [
+        {
+          "type": "5 cm KwK L/42 / 5 cm Pak 38",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "one in H667 casemate, one in open emplacement",
+          "notes": "JVL: 50 mm AT in casemate + one additional 50 mm AT."
+        },
+        {
+          "type": "3.7 cm Pak 36",
+          "count": 1,
+          "confidence": "low",
+          "calibre_mm": 37,
+          "emplacement": "open"
+        },
+        {
+          "type": "7.5 cm gun",
+          "count": 1,
+          "confidence": "low",
+          "calibre_mm": 75,
+          "emplacement": "hidden in the woods up the draw covering the road to St-Laurent"
+        },
+        {
+          "type": "5 cm mortars",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "Tobruks"
+        },
+        {
+          "type": "MG",
+          "count": "unknown - estimate 4",
+          "confidence": "low",
+          "calibre_mm": 7.92,
+          "emplacement": "Tobruks/field"
+        }
+      ],
+      "bunker_types": [
+        "H667",
+        "Tobruks",
+        "shelters"
+      ],
+      "garrison": {
+        "count": "unknown - estimate 25-35",
+        "unit": "726th / 916th elements",
+        "confidence": "low"
+      },
+      "d_day": "Held out until c. 10:30-11:30 (naval gunfire, tanks and infantry of 2/16th and 18th Inf); E-1 then became the main US exit.",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "normandywarguide.com place pages",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)"
+      ],
+      "disagreements": "Casemate H667 (DDO) vs H677 (JVL); calibre of second gun."
+    },
+    {
+      "id": "WN66",
+      "commune": "Saint-Laurent-sur-Mer",
+      "lat": 49.3702,
+      "lon": -0.877,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: east side of the D-3 (Les Moulins) draw, on the bluff above Easy Green; Les Braves sculpture (beach, D-3) is 49.3710,-0.8795.",
+      "draw": "D-3 Les Moulins (east side)",
+      "sectors_covered": [
+        "Easy Green",
+        "Dog Red (east)"
+      ],
+      "setting": "North of St-Laurent village on the east flank of the Moulins valley. An anti-tank ditch ran between WN66 and WN68 across the draw.",
+      "weapons": [
+        {
+          "type": "5 cm KwK/Pak",
+          "count": 2,
+          "confidence": "low",
+          "calibre_mm": 50,
+          "emplacement": "one in unfinished casemate, one open on the bluff"
+        },
+        {
+          "type": "Renault turret on Tobruk",
+          "count": "possibly 1",
+          "confidence": "low",
+          "calibre_mm": 37,
+          "emplacement": "Tobruk"
+        },
+        {
+          "type": "Mortars",
+          "count": "unknown",
+          "confidence": "low",
+          "emplacement": "Tobruks"
+        },
+        {
+          "type": "MG",
+          "count": "unknown - estimate 4-6",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        }
+      ],
+      "bunker_types": [
+        "unfinished 50 mm casemate",
+        "Tobruks",
+        "shelters"
+      ],
+      "garrison": {
+        "count": "unknown - estimate 25-35",
+        "unit": "726th / 916th",
+        "confidence": "low"
+      },
+      "confidence": "low",
+      "sources": [
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "id": "WN67",
+      "commune": "Saint-Laurent-sur-Mer (inland)",
+      "lat": 49.364,
+      "lon": -0.874,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: on the plateau south of WN66, ~0.6-1 km inland, east of St-Laurent village.",
+      "draw": "behind D-3 / E-1",
+      "sectors_covered": [
+        "indirect fire over Dog Red, Easy Green, Easy Red"
+      ],
+      "setting": "Rocket-launcher position supporting WN66/WN68; launchers were wooden frames; one concrete structure only.",
+      "weapons": [
+        {
+          "type": "28/32 cm Wurfkoerper rockets in wooden launch frames ('Nebelwerfer')",
+          "count": "23-40 launch positions (aerial photos: 4 rows of 10)",
+          "confidence": "medium",
+          "calibre_mm": 320,
+          "emplacement": "wooden frames in field emplacements",
+          "notes": "JVL: 25-35 units, calibre 32 cm."
+        }
+      ],
+      "bunker_types": [
+        "one concrete casemate/shelter"
+      ],
+      "garrison": {
+        "count": "unknown",
+        "unit": "Werfer unit (attribution uncertain)",
+        "confidence": "low"
+      },
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "id": "WN68",
+      "commune": "Saint-Laurent-sur-Mer",
+      "lat": 49.3713,
+      "lon": -0.8828,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: west side of the D-3 draw at the beach/bluff foot, above Dog Red.",
+      "draw": "D-3 Les Moulins (west side)",
+      "sectors_covered": [
+        "Dog Red",
+        "Easy Green (west)"
+      ],
+      "setting": "Several shelters and Tobruks guarding the Moulins valley entrance; US planners rated WN68 and WN70 among the strongest positions.",
+      "weapons": [
+        {
+          "type": "5 cm KwK L/42",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "pedestal / emplacement"
+        },
+        {
+          "type": "4.7 cm Pak 181(f) (French 47 mm)",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 47,
+          "emplacement": "open/emplacement"
+        },
+        {
+          "type": "Renault R35 turret on Tobruk",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 37,
+          "emplacement": "Tobruks on the slope"
+        },
+        {
+          "type": "Panzer IV-type turret on Tobruk",
+          "count": "1 (reported)",
+          "confidence": "low",
+          "calibre_mm": 75,
+          "emplacement": "Tobruk behind the beach",
+          "notes": "JVL only; unconfirmed."
+        },
+        {
+          "type": "MG",
+          "count": "unknown - estimate 4-6",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        }
+      ],
+      "bunker_types": [
+        "Tobruks with tank turrets",
+        "shelters"
+      ],
+      "garrison": {
+        "count": "unknown - estimate 30",
+        "unit": "726th / 916th",
+        "confidence": "low"
+      },
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ]
+    },
+    {
+      "id": "WN69",
+      "commune": "Saint-Laurent-sur-Mer",
+      "lat": 49.3645,
+      "lon": -0.8815,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: south of the D-3 draw near the northern edge of St-Laurent village.",
+      "draw": "head of D-3",
+      "sectors_covered": [
+        "rear of D-3; AA defence"
+      ],
+      "setting": "Field position without concrete; also cited as a company CP. Since destroyed.",
+      "weapons": [
+        {
+          "type": "2 cm Flak 30",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 20,
+          "emplacement": "open"
+        },
+        {
+          "type": "Field guns (German origin)",
+          "count": 2,
+          "confidence": "low",
+          "emplacement": "open",
+          "notes": "From a 2003 veteran interview (JVL)."
+        },
+        {
+          "type": "Rocket launchers",
+          "count": "reported by some",
+          "confidence": "low",
+          "notes": "Hymel/WHN places Nebelwerfer tubes at WN69; DDO places rockets at WN67."
+        }
+      ],
+      "bunker_types": [
+        "none (field works)"
+      ],
+      "garrison": {
+        "count": "unknown",
+        "unit": "726th company CP cited",
+        "confidence": "low"
+      },
+      "confidence": "low",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)"
+      ],
+      "disagreements": "Role (AA / CP / rocket site) differs by source."
+    },
+    {
+      "id": "WN70",
+      "commune": "Saint-Laurent / Vierville (Hamel-au-Pretre)",
+      "lat": 49.3733,
+      "lon": -0.8905,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: on the bluff above Hamel-au-Pretre, midway between D-1 and D-3.",
+      "draw": "between D-1 and D-3 (no draw; bluff position)",
+      "sectors_covered": [
+        "Dog White",
+        "Dog Red"
+      ],
+      "setting": "Shelters and Tobruks on the heights east of Vierville; the beach villas of Hamel-au-Pretre lay below. Bluff here was obscured by heavy grass-fire smoke during the first waves.",
+      "weapons": [
+        {
+          "type": "8 cm FK 17(t) (Czech 76.5 mm field gun)",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 76.5,
+          "emplacement": "field emplacement",
+          "notes": "Some guides: two 75 mm guns."
+        },
+        {
+          "type": "2 cm Flak 30",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 20,
+          "emplacement": "open"
+        },
+        {
+          "type": "8 cm s.Gr.W 34 mortars",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 81,
+          "emplacement": "Tobruks/pits"
+        },
+        {
+          "type": "MG",
+          "count": "unknown - estimate 6",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        }
+      ],
+      "bunker_types": [
+        "Tobruks",
+        "shelters"
+      ],
+      "garrison": {
+        "count": "about 30",
+        "unit": "a platoon of GR 726 (battalion subordinated to GR 916)",
+        "confidence": "low"
+      },
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ]
+    },
+    {
+      "id": "WN71",
+      "commune": "Vierville-sur-Mer",
+      "lat": 49.3775,
+      "lon": -0.8985,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: on the bluff/plateau east of the D-1 draw, NE of Vierville village (village centre 49.3750,-0.9039).",
+      "draw": "D-1 Vierville (east side, high)",
+      "sectors_covered": [
+        "Dog Green",
+        "Dog White"
+      ],
+      "setting": "On the eastern plateau of the D-1 draw, overlooking Dog Green.",
+      "weapons": [
+        {
+          "type": "8 cm s.Gr.W 34 mortars",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 81,
+          "emplacement": "field positions"
+        },
+        {
+          "type": "s.MG 34 in Tobruks",
+          "count": 2,
+          "confidence": "low",
+          "calibre_mm": 7.92,
+          "emplacement": "Tobruks (SOF: type Ic116) - one covering the rear, one the eastern flank"
+        },
+        {
+          "type": "5 cm KwK / Pak 38 covering the D-1 draw",
+          "count": 1,
+          "confidence": "low",
+          "calibre_mm": 50,
+          "emplacement": "double-embrasure 5 cm KwK casemate (TracesOfWar lists 'WN 71 - 5cm KwK Doppelschartenstand')",
+          "notes": "The twin-embrasure casemate at the foot of D-1 is attributed to WN71 by TracesOfWar and to WN72 by DDO."
+        },
+        {
+          "type": "MG",
+          "count": "several",
+          "confidence": "medium",
+          "calibre_mm": 7.92
+        }
+      ],
+      "bunker_types": [
+        "Tobruks",
+        "possibly 5 cm KwK double-embrasure casemate"
+      ],
+      "garrison": {
+        "count": "20-25",
+        "unit": "11./GR 726",
+        "confidence": "low"
+      },
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "atlantikwall.co.uk (Richard Drew) Wn location pages"
+      ]
+    },
+    {
+      "id": "WN72",
+      "commune": "Vierville-sur-Mer",
+      "lat": 49.3791,
+      "lon": -0.9028,
+      "coord_confidence": "high (H677)",
+      "coord_basis": "National Guard Monument built on the WN72 H677 casemate: 49.37911,-0.90276 (normandywarguide).",
+      "draw": "D-1 Vierville (mouth)",
+      "sectors_covered": [
+        "Dog Green",
+        "Dog White",
+        "Dog Red",
+        "enfilade to Easy"
+      ],
+      "setting": "At the northern entrance of the Vierville valley on the beach road. The D-1 road was closed by a concrete anti-tank wall (~100 ft long) blown by US engineers c. 17:00. Considered the best-built WN at Omaha.",
+      "weapons": [
+        {
+          "type": "8.8 cm Pak 43/41",
+          "count": 1,
+          "confidence": "high",
+          "calibre_mm": 88,
+          "emplacement": "H677 flanking casemate, embrasure facing east along the whole beach"
+        },
+        {
+          "type": "5 cm KwK L/42",
+          "count": "1-2",
+          "confidence": "medium",
+          "calibre_mm": 50,
+          "emplacement": "double-embrasure anti-tank casemate (Doppelschartenstand) at the draw mouth"
+        },
+        {
+          "type": "7.5 cm gun",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 75,
+          "emplacement": "casemate/emplacement firing down onto the beach"
+        },
+        {
+          "type": "Renault R35 turret on Tobruk",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 37,
+          "emplacement": "Tobruk"
+        },
+        {
+          "type": "MG in SK (special construction) MG casemate and Tobruks",
+          "count": "several - estimate 6-8",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        },
+        {
+          "type": "Flamethrowers",
+          "count": "several",
+          "confidence": "low"
+        }
+      ],
+      "bunker_types": [
+        "H677",
+        "5 cm double-embrasure casemate",
+        "SK MG casemate",
+        "Tobruks",
+        "shelters",
+        "concrete anti-tank wall across D-1"
+      ],
+      "garrison": {
+        "count": "unknown - estimate 30-40",
+        "unit": "11./GR 726 elements",
+        "confidence": "low"
+      },
+      "d_day": "Devastated A Co 116th Inf on Dog Green at H-Hour; draw opened only in the afternoon after naval gunfire (incl. battleship Texas) and the wall's demolition.",
+      "confidence": "high",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "normandywarguide.com place pages",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ],
+      "disagreements": "Whether the 88 now in the casemate is original; JVL mislabels H667."
+    },
+    {
+      "id": "WN73",
+      "commune": "Vierville-sur-Mer (west)",
+      "lat": 49.3805,
+      "lon": -0.9072,
+      "coord_confidence": "low",
+      "coord_basis": "Estimated: on the bluff NW of the Vierville valley, ~300 m west of the H677.",
+      "draw": "D-1 Vierville (west side, high)",
+      "sectors_covered": [
+        "Dog Green",
+        "Charlie",
+        "D-1 mouth from the west"
+      ],
+      "setting": "Built around a house abandoned by its owners; task was to sweep the draw and beach from the west.",
+      "weapons": [
+        {
+          "type": "7.5 cm gun (FK 231(f) per DDO; Pak 97/38 per MOAA; French 75 per local sources)",
+          "count": 1,
+          "confidence": "medium",
+          "calibre_mm": 75,
+          "emplacement": "casemate in the bluff side ('FA PAK Schartenstand')"
+        },
+        {
+          "type": "8 cm s.Gr.W 34 mortars",
+          "count": 2,
+          "confidence": "medium",
+          "calibre_mm": 81,
+          "emplacement": "pits"
+        },
+        {
+          "type": "MG",
+          "count": "several - estimate 4-6",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        }
+      ],
+      "bunker_types": [
+        "gun casemate (type not established)",
+        "Tobruks",
+        "shelters"
+      ],
+      "garrison": {
+        "count": "unknown - estimate 30",
+        "unit": "11./GR 726",
+        "confidence": "low"
+      },
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)"
+      ]
+    },
+    {
+      "id": "WN74",
+      "commune": "Vierville-sur-Mer / Englesqueville-la-Percee ('Le Bec', towards Pointe de la Percee)",
+      "lat": 49.384,
+      "lon": -0.923,
+      "coord_confidence": "low (uncertainty ~1 km)",
+      "coord_basis": "atlantikwall.co.uk names it 'WN74 Le Bec et Baie du Mont'; DDO list places WN74 at Pointe de la Percee. Placed here on the clifftop between Charlie sector and Pointe de la Percee pending a map check.",
+      "draw": "none (cliff position, western flank)",
+      "sectors_covered": [
+        "Charlie",
+        "Dog Green (enfilade from the west)"
+      ],
+      "setting": "Clifftop position on the western flank firing east down the length of Omaha.",
+      "weapons": [
+        {
+          "type": "8 cm FK 17(t) (Skoda 76.5 mm field gun)",
+          "count": 2,
+          "confidence": "low",
+          "calibre_mm": 76.5,
+          "emplacement": "dug-in earth/timber emplacements roofed with corrugated iron and earth; one unfinished casemate also reported",
+          "notes": "Post-battle photo shows one gun blown over the cliff edge."
+        },
+        {
+          "type": "MG",
+          "count": "several",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        }
+      ],
+      "bunker_types": [
+        "unfinished gun casemate (reported)",
+        "field emplacements"
+      ],
+      "garrison": {
+        "count": "unknown",
+        "unit": "GR 726 / GR 916",
+        "confidence": "low"
+      },
+      "confidence": "low",
+      "sources": [
+        "atlantikwall.co.uk (Richard Drew) Wn location pages",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)"
+      ]
+    },
+    {
+      "id": "WN75 / StP 74a (Pointe de la Percee radar station)",
+      "commune": "Englesqueville-la-Percee",
+      "lat": 49.387,
+      "lon": -0.937,
+      "coord_confidence": "low (uncertainty ~500 m)",
+      "coord_basis": "Estimated clifftop of Pointe de la Percee; commune centre 49.3767,-0.9506.",
+      "draw": "none",
+      "sectors_covered": [
+        "observation over the whole Omaha bay"
+      ],
+      "setting": "Luftwaffe/Kriegsmarine radar site on the cliff, ~100 ft high cliffs. Numbering varies (WN 74a / WN 75); DDO has a 'Wn 75' page.",
+      "weapons": [
+        {
+          "type": "Radars: FuMG 80 Freya, FuMO 214 Wuerzburg-Riese x2, FuMO 2 Seetakt (reported)",
+          "count": null,
+          "confidence": "low"
+        },
+        {
+          "type": "Light Flak",
+          "count": 2,
+          "confidence": "low",
+          "calibre_mm": 20,
+          "emplacement": "open"
+        },
+        {
+          "type": "MG nests",
+          "count": "several",
+          "confidence": "low",
+          "calibre_mm": 7.92
+        }
+      ],
+      "garrison": {
+        "count": "unknown",
+        "unit": "Luftwaffe signals + infantry",
+        "confidence": "low"
+      },
+      "confidence": "low",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)"
+      ],
+      "relevance": "Visible landmark at the western end of every wide shot; marginal to the battle."
+    }
+  ],
+  "inland_positions": [
+    {
+      "name": "1./Artillerie-Regiment 352",
+      "location": "north of Houtteville, ~5 km inland of WN62",
+      "lat": null,
+      "lon": null,
+      "weapons": "4 x 10.5 cm leFH 18",
+      "fire_on": "Easy Red / Fox Green, directed from WN62",
+      "confidence": "medium",
+      "sources": [
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+        "atlantikwall.co.uk (Richard Drew) Wn location pages"
+      ]
+    },
+    {
+      "name": "I./AR 352 HQ",
+      "location": "Chateau d'Etreham (Maj. Pluskat)",
+      "weapons": "batteries of 10.5 cm leFH 18 incl. one NW of Formigny",
+      "confidence": "medium",
+      "sources": [
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    {
+      "name": "II. and III./AR 352",
+      "location": "near St-Clement and La Noe (further west/inland)",
+      "weapons": "12 x 10.5 cm each",
+      "confidence": "low",
+      "sources": [
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ]
+    },
+    {
+      "name": "IV./AR 352",
+      "location": "inland",
+      "weapons": "15 cm sFH 18",
+      "confidence": "low",
+      "sources": [
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ]
+    },
+    {
+      "name": "WN67 rocket position",
+      "see": "strongpoints WN67"
+    },
+    {
+      "name": "Flanking batteries outside Omaha",
+      "location": "Pointe du Hoc (guns removed inland), Maisy, Longues-sur-Mer",
+      "notes": "Out of scope; Longues (4 x 15 cm in M272) engaged ships off Omaha/Gold.",
+      "confidence": "high",
+      "sources": [
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    }
+  ],
+  "bunker_types": {
+    "H667": {
+      "name": "Schartenstand fuer 5 cm KwK (Sockellafette) ohne Nebenraeume",
+      "use": "flanking casemate for 5 cm KwK L/42 pedestal gun",
+      "walls_roof_m": 2.0,
+      "approx_footprint_m": "c. 8 x 7 (low)",
+      "confidence": "medium",
+      "examples": [
+        "WN65",
+        "WN62"
+      ],
+      "sources": [
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    "H669": {
+      "name": "Schartenstand fuer leichte Feldkanone ohne Nebenraeume",
+      "use": "flanking casemate for 7.5-7.65 cm field gun",
+      "walls_roof_m": 2.0,
+      "approx_footprint_m": "c. 9 x 9 (low)",
+      "confidence": "medium",
+      "examples": [
+        "WN62 (x2)"
+      ],
+      "sources": [
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    "H677": {
+      "name": "Schartenstand fuer 8.8 cm Pak 43/41 ohne Nebenraeume",
+      "use": "flanking casemate for 88 mm anti-tank gun; embrasure along the beach, seaward wing wall",
+      "walls_roof_m": 2.0,
+      "approx_footprint_m": "c. 11 x 10 (low)",
+      "confidence": "medium",
+      "examples": [
+        "WN61",
+        "WN72"
+      ],
+      "sources": [
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    "R612": {
+      "name": "Schartenstand fuer Infanteriegeschuetz/Feldkanone ohne Nebenraeume",
+      "use": "gun casemate, frontal or flanking",
+      "approx_footprint_m": "c. 9 x 8 (low)",
+      "confidence": "medium",
+      "examples": [
+        "WN64 (unfinished)",
+        "WN62 per TracesOfWar"
+      ],
+      "sources": [
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    "Tobruk / Ringstand": {
+      "name": "Ringstand (Vf 58c MG; Vf 61a 5 cm mortar; Vf 69 8 cm mortar; turret Tobruks with R35/FT turrets)",
+      "use": "small open-topped concrete pit with circular opening ~0.8-1.2 m, mostly below ground; MG on a rail/pintle, mortar, or tank turret mounted on the ring",
+      "confidence": "medium",
+      "examples": [
+        "all WNs"
+      ],
+      "sources": [
+        "TracesOfWar.com sight entries for WN 60-73 (bunker type designations)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    }
+  },
+  "fields_of_fire": [
+    {
+      "from": "WN72 8.8 cm (H677)",
+      "direction": "east along the beach",
+      "covers": [
+        "Dog Green",
+        "Dog White",
+        "Dog Red",
+        "Easy Green",
+        "toward Easy Red"
+      ],
+      "range_m": "effectively the whole western half; the 88 could reach any point of the beach (5+ km)",
+      "type": "enfilade",
+      "confidence": "high",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "normandywarguide.com place pages"
+      ]
+    },
+    {
+      "from": "WN61 8.8 cm (H677)",
+      "direction": "west along the beach",
+      "covers": [
+        "Fox Green",
+        "Easy Red"
+      ],
+      "type": "enfilade",
+      "notes": "With WN72's 88 it could cover the full beach in crossfire; silenced early.",
+      "confidence": "high",
+      "sources": [
+        "John C. McManus, 'Forgotten Fights: The Taking of WN61, Omaha Beach Fox Green Sector', National WWII Museum - https://www.nationalww2museum.org/war/articles/wn61-omaha-beach-fox-green-sector",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+      ]
+    },
+    {
+      "from": "WN73 7.5 cm",
+      "direction": "east",
+      "covers": [
+        "Dog Green",
+        "D-1 mouth"
+      ],
+      "type": "enfilade",
+      "confidence": "medium",
+      "sources": [
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+      ]
+    },
+    {
+      "from": "WN74 2 x 76.5 mm",
+      "direction": "east from the western cliffs",
+      "covers": [
+        "Charlie",
+        "Dog Green",
+        "Dog White"
+      ],
+      "type": "enfilade",
+      "confidence": "low",
+      "sources": [
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)",
+        "atlantikwall.co.uk (Richard Drew) Wn location pages"
+      ]
+    },
+    {
+      "from": "WN71 mortars + MGs",
+      "direction": "north/north-east down onto the beach",
+      "covers": [
+        "Dog Green",
+        "Dog White"
+      ],
+      "type": "plunging/frontal",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "worldwar2-sof.com, Omaha Beach German Defences / Widerstandsnest pages (enthusiast site; uneven)"
+      ]
+    },
+    {
+      "from": "WN70",
+      "direction": "north",
+      "covers": [
+        "Dog White",
+        "Dog Red"
+      ],
+      "type": "frontal/oblique",
+      "notes": "Partly blinded by grass-fire smoke during the first waves.",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    {
+      "from": "WN68 / WN66 50 mm guns, R35 turrets, MGs",
+      "direction": "cross-fire into the D-3 mouth and along the beach both ways",
+      "covers": [
+        "Dog Red",
+        "Easy Green"
+      ],
+      "type": "enfilade + draw defence",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "from": "WN67 rockets",
+      "direction": "indirect",
+      "covers": [
+        "beach between Les Moulins and E-1"
+      ],
+      "type": "area fire",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ]
+    },
+    {
+      "from": "WN65 5 cm (H667)",
+      "direction": "east along the beach",
+      "covers": [
+        "Easy Red"
+      ],
+      "type": "enfilade",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "normandywarguide.com place pages"
+      ]
+    },
+    {
+      "from": "WN64",
+      "direction": "north-west into the E-1 draw and down onto Easy Red",
+      "covers": [
+        "Easy Red",
+        "E-1"
+      ],
+      "type": "plunging",
+      "confidence": "low",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)"
+      ]
+    },
+    {
+      "from": "WN62 7.5 cm (H669 x2) + MGs (Severloh)",
+      "direction": "flanking along the beach and plunging from the bluff",
+      "covers": [
+        "Easy Red (east half)",
+        "Fox Green",
+        "E-3 mouth"
+      ],
+      "type": "enfilade + plunging",
+      "notes": "Embrasure orientation of each H669 not verified here; check site photos before modelling.",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+        "atlantikwall.co.uk (Richard Drew) Wn location pages"
+      ]
+    },
+    {
+      "from": "WN60",
+      "direction": "west",
+      "covers": [
+        "Fox Red",
+        "Fox Green",
+        "F-1"
+      ],
+      "type": "enfilade from the eastern headland",
+      "confidence": "medium",
+      "sources": [
+        "dday-overlord.com 'German strongpoints in Normandy' pages Wn 60-75 - https://www.dday-overlord.com/en/d-day/atlantic-wall/strongpoints (read via search-engine extracts; direct fetch blocked)",
+        "normandywarguide.com place pages"
+      ]
+    },
+    {
+      "from": "352nd artillery (10.5 cm, 15 cm)",
+      "direction": "indirect from 4-6 km inland",
+      "covers": [
+        "whole beach; pre-registered on obstacles, shingle and draws"
+      ],
+      "type": "observed indirect",
+      "confidence": "medium",
+      "sources": [
+        "Wikipedia 'Heinrich Severloh' and Severloh's memoir 'WN 62 - Erinnerungen an Omaha Beach' (claims disputed by historians)",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    {
+      "from": "All WNs: mortars in Tobruks",
+      "direction": "indirect",
+      "covers": [
+        "tidal flat and shingle in front of each WN"
+      ],
+      "type": "pre-registered",
+      "confidence": "medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    }
+  ],
+  "draws": [
+    {
+      "id": "D-1",
+      "name": "Vierville",
+      "beach_mouth_lat": 49.3795,
+      "beach_mouth_lon": -0.903,
+      "defended_by": [
+        "WN71",
+        "WN72",
+        "WN73"
+      ],
+      "obstruction": "concrete anti-tank wall across the paved road, ~100 ft long; blown c. 17:00",
+      "confidence": "medium",
+      "sources": [
+        "normandywarguide.com place pages",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    {
+      "id": "D-3",
+      "name": "Les Moulins (St-Laurent)",
+      "beach_mouth_lat": 49.3711,
+      "beach_mouth_lon": -0.8795,
+      "defended_by": [
+        "WN66",
+        "WN68",
+        "WN67",
+        "WN69"
+      ],
+      "obstruction": "anti-tank ditch between WN66 and WN68; road up the valley to St-Laurent lined with houses",
+      "confidence": "medium",
+      "sources": [
+        "hmdb.org historical marker entries (WN62 marker m=290812; Les Braves m=92031)",
+        "normandywarguide.com place pages",
+        "Jewish Virtual Library, 'Map of German Defenses at Omaha Beach' - https://www.jewishvirtuallibrary.org/map-of-german-defenses-at-omaha-beach (compiled map notes incl. 2003 veteran interviews; OCR-like errors)"
+      ]
+    },
+    {
+      "id": "E-1",
+      "name": "Le Ruquet (St-Laurent)",
+      "beach_mouth_lat": 49.3668,
+      "beach_mouth_lon": -0.864,
+      "defended_by": [
+        "WN64",
+        "WN65"
+      ],
+      "obstruction": "anti-tank ditch; track (not paved road) up the valley",
+      "confidence": "medium",
+      "sources": [
+        "normandywarguide.com place pages",
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    {
+      "id": "E-3",
+      "name": "Colleville",
+      "beach_mouth_lat": 49.3612,
+      "beach_mouth_lon": -0.845,
+      "defended_by": [
+        "WN61",
+        "WN62",
+        "WN63"
+      ],
+      "obstruction": "anti-tank ditch; track to Colleville",
+      "confidence": "low",
+      "sources": [
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes",
+        "atlantikwall.co.uk (Richard Drew) Wn location pages"
+      ]
+    },
+    {
+      "id": "F-1",
+      "name": "Cabourg (Colleville east)",
+      "beach_mouth_lat": 49.3578,
+      "beach_mouth_lon": -0.8345,
+      "defended_by": [
+        "WN60"
+      ],
+      "obstruction": "steep track",
+      "confidence": "low",
+      "sources": [
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes",
+        "normandywarguide.com place pages"
+      ]
+    }
+  ],
+  "beach_sectors": {
+    "order_west_to_east": [
+      "Charlie",
+      "Dog Green",
+      "Dog White",
+      "Dog Red",
+      "Easy Green",
+      "Easy Red",
+      "Fox Green",
+      "Fox Red"
+    ],
+    "approx_lon_ranges": {
+      "Charlie": [
+        -0.916,
+        -0.9065
+      ],
+      "Dog Green": [
+        -0.9065,
+        -0.897
+      ],
+      "Dog White": [
+        -0.897,
+        -0.887
+      ],
+      "Dog Red": [
+        -0.887,
+        -0.8795
+      ],
+      "Easy Green": [
+        -0.8795,
+        -0.8715
+      ],
+      "Easy Red": [
+        -0.8715,
+        -0.8475
+      ],
+      "Fox Green": [
+        -0.8475,
+        -0.838
+      ],
+      "Fox Red": [
+        -0.838,
+        -0.83
+      ]
+    },
+    "confidence": "low",
+    "sources": [
+      "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+      "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+    ],
+    "notes": "Boundaries inferred from draw positions and the commonly described relationships (D-1 in Dog Green, D-3 at the Dog Red/Easy Green boundary, E-1 in Easy Red, E-3/WN62 at the Easy Red/Fox Green boundary). Verify against the Neptune 1:25,000 sector map.",
+    "beach_line_polyline_high_water": {
+      "points_lat_lon": [
+        [
+          49.387,
+          -0.937
+        ],
+        [
+          49.383,
+          -0.916
+        ],
+        [
+          49.3795,
+          -0.903
+        ],
+        [
+          49.375,
+          -0.89
+        ],
+        [
+          49.3711,
+          -0.8795
+        ],
+        [
+          49.3668,
+          -0.864
+        ],
+        [
+          49.3616,
+          -0.8475
+        ],
+        [
+          49.3612,
+          -0.845
+        ],
+        [
+          49.3578,
+          -0.8345
+        ],
+        [
+          49.357,
+          -0.829
+        ]
+      ],
+      "confidence": "low-medium",
+      "notes": "Anchors: National Guard monument (D-1), Les Braves (D-3), WN62/WN60 coordinates; intermediate points interpolated. Replace with a modern coastline (IGN/OSM) for the terrain mesh; the 1944 shingle line was roughly where the modern sea wall/promenade runs at Vierville-St-Laurent.",
+      "sources": [
+        "normandywarguide.com place pages",
+        "hmdb.org historical marker entries (WN62 marker m=290812; Les Braves m=92031)",
+        "atlantikwall.co.uk (Richard Drew) Wn location pages",
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+      ]
+    }
+  },
+  "beach_profile": {
+    "tidal_flat": {
+      "value": "firm sand, average c. 300 yd (275 m) from low-water mark to the shingle/high-water mark; some sources 300-400 yd",
+      "gradient": "average about 1:50 (5.5 m over ~275 m); flatter on the lower beach, steeper near the top (concave). No measured gradient found.",
+      "features": "low sandbars and runnels (troughs) near the low-water line, parallel to the shore - craft grounded on bars and troops stepped into chest-deep runnels",
+      "cover": "none - no bomb craters (the air bombardment fell inland)",
+      "confidence": "high (width, bars/runnels); low (gradient)",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Encyclopaedia Britannica, 'Omaha Beach typical cross-section' - https://www.britannica.com/story/omaha-beach-typical-cross-section",
+        "Naval History and Heritage Command, 'D-Day: Omaha Beach'"
+      ]
+    },
+    "shingle_bank": {
+      "height": "up to c. 8 ft (2.4 m), sloping steeply up from the high-water mark",
+      "width": "up to c. 15 yd (14 m)",
+      "stone_size": "average about 3 in (7-8 cm) diameter, rounded grey/brown flint and limestone pebbles",
+      "trafficability": "impassable to vehicles; tracked/wheeled vehicles confined to the narrow strip of sand below it until bulldozed gaps were made (none existed at 08:00)",
+      "confidence": "high (OB figures); one popular source says only ~3 ft - treat 8 ft as maximum, typically lower",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    "sea_wall": {
+      "extent": "western third of the beach, Vierville (D-1) to about Les Moulins (D-3)",
+      "construction": "first stone masonry (sloping seaward) at the Vierville end, then wooden (timber breakwater/bulkhead) eastward toward Les Moulins",
+      "height": "4-12 ft (1.2-3.7 m); shingle piled against its foot",
+      "confidence": "high",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    "behind_sea_wall": {
+      "description": "A paved promenade/beach road ran behind the sea wall from Vierville toward Les Moulins, lined with seaside villas and cottages (Hamel-au-Pretre, Les Moulins). The Germans demolished many to clear fields of fire and fortified others; ruins and rubble. Barbed wire (concertina) along the top of the sea wall and the landward edge of the shingle.",
+      "confidence": "medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Encyclopaedia Britannica, 'Omaha Beach typical cross-section' - https://www.britannica.com/story/omaha-beach-typical-cross-section"
+      ]
+    },
+    "eastern_two_thirds": {
+      "description": "Shingle lay against a low sand embankment / dune line. Behind it a flat shelf of sand and marshy ground (up to c. 200 yd wide at the east) between the dunes and the foot of the bluffs; anti-tank ditches across the draw entrances (E-1, E-3), barbed wire and minefields.",
+      "confidence": "medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Warfare History Network articles: 'The Beast of Omaha' (A. Davidge); 'The Capture of Les Moulins Draw' (K. Hymel); 'Vierville-sur-Mer: Cracking a Critical Draw'"
+      ]
+    },
+    "bluffs": {
+      "height": "100-170 ft (30-52 m)",
+      "character": "steep near Vierville (Dog sectors), more gradual and broken on Easy Red with patches of brush; rough grass and scrub, not wooded; draws partly wooded and with houses in D-1 and D-3",
+      "vegetation_species": "gorse, bracken and bramble are plausible for the Bessin coast but no 1944 source naming species was found",
+      "fires": "grass/brush fires started by naval shells and rockets burned on the bluffs, heavily between D-1 and D-3 (west of Les Moulins)",
+      "confidence": "high (height); medium (character); low (species)",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Encyclopaedia Britannica, 'Omaha Beach typical cross-section' - https://www.britannica.com/story/omaha-beach-typical-cross-section"
+      ]
+    },
+    "minefields": {
+      "description": "Mines on the flat behind the shingle/sea wall, on the bluff slopes, along paths and in the draws; mixed real and dummy fields marked with 'Achtung Minen' signs; wire along the bluff edges. US troops found the bluff faces between draws lightly mined in places, which allowed the infiltration climbs.",
+      "confidence": "medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    "cross_section_for_modelling": {
+      "note": "Elevations above morning low water (z=0). Linear tidal flat; refine with a modern LIDAR beach profile if available.",
+      "points": [
+        {
+          "feature": "low-water mark 05:23",
+          "distance_from_shingle_toe_m": 275,
+          "z_m": 0.0
+        },
+        {
+          "feature": "sandbar/runnel zone",
+          "distance_from_shingle_toe_m": "230-300",
+          "z_m": "0 to 1, with runnels 0.5-1.5 m deep (low)"
+        },
+        {
+          "feature": "Element C band (250 yd)",
+          "distance_from_shingle_toe_m": 229,
+          "z_m": 0.92
+        },
+        {
+          "feature": "hedgehog band (130 yd, OB)",
+          "distance_from_shingle_toe_m": 119,
+          "z_m": 3.1
+        },
+        {
+          "feature": "shingle toe / morning high water 10:12",
+          "distance_from_shingle_toe_m": 0,
+          "z_m": 5.5
+        },
+        {
+          "feature": "shingle crest",
+          "distance_from_shingle_toe_m": "-5 to -14",
+          "z_m": "6.5-7.9"
+        },
+        {
+          "feature": "sea wall top (west third)",
+          "distance_from_shingle_toe_m": "-5 to -14",
+          "z_m": "6.7-9.2"
+        },
+        {
+          "feature": "flat/marsh behind shingle (east)",
+          "distance_from_shingle_toe_m": "-15 to -200",
+          "z_m": "6-8 (low)"
+        },
+        {
+          "feature": "bluff crest",
+          "distance_from_shingle_toe_m": "-150 to -350",
+          "z_m": "36-58 (30-52 m above the flat)"
+        }
+      ],
+      "confidence": "low-medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+      ]
+    }
+  },
+  "obstacles": {
+    "general": "Obstacles were placed between roughly mid-tide and high-water levels to catch craft landing at high tide; at the planned low-to-half tide H-Hour they stood dry above the water's edge. Belts were neither continuous nor uniform: they were densest in front of the draws and in some sectors only one or two bands existed. Work was still in progress in May 1944 (new bands were being added seaward).",
+    "general_confidence": "high",
+    "general_sources": [
+      "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+      "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+    ],
+    "bands_seaward_to_shore": [
+      {
+        "band": 1,
+        "type": "Element C (Cointet gates / 'Belgian gates')",
+        "distance_from_high_water_line": "about 250 yd (229 m) per OB; Wikipedia gives 250 m (273 yd)",
+        "count": "about 200 along Omaha (Wikipedia/Zaloga)",
+        "spacing": "not continuous; ~200 gates over ~6.4 km gives a mean of one per ~30 m, but they were grouped (low)",
+        "dimensions": "steel-girder frames on small rollers, c. 10 ft (3 m) wide and 7-10 ft (2.3-3 m) high, braced rearward c. 3-4 m; c. 1.3 t (low-medium)",
+        "mines": "waterproofed Teller mines lashed to the uprights/top",
+        "confidence": "high (position, mines); medium (count); low (spacing)",
+        "sources": [
+          "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+          "Wikipedia 'Omaha Beach' (obstacle belt description citing Zaloga / Badsey & Bean) - not fetched directly in this session; verify",
+          "Encyclopaedia Britannica, 'Omaha Beach typical cross-section' - https://www.britannica.com/story/omaha-beach-typical-cross-section"
+        ]
+      },
+      {
+        "band": 2,
+        "type": "Wooden stakes/posts driven into the sand, angled seaward ('Rommelspargel'-type)",
+        "distance_from_high_water_line": "about 30 m shoreward of Element C (~217 yd)",
+        "count": "described as a continuous line",
+        "spacing": "unknown - estimate 3-5 m (low)",
+        "dimensions": "logs c. 20-30 cm diameter projecting 1.5-3 m",
+        "mines": "about every third post capped with a Teller mine; some with shells",
+        "confidence": "medium",
+        "sources": [
+          "Wikipedia 'Omaha Beach' (obstacle belt description citing Zaloga / Badsey & Bean) - not fetched directly in this session; verify",
+          "Encyclopaedia Britannica, 'Omaha Beach typical cross-section' - https://www.britannica.com/story/omaha-beach-typical-cross-section",
+          "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+        ]
+      },
+      {
+        "band": 3,
+        "type": "Log ramps (inclined logs on a leg/prop, sloping up toward the shore)",
+        "distance_from_high_water_line": "a further ~30 m shoreward (~184 yd)",
+        "count": "about 450 (Wikipedia/Zaloga)",
+        "spacing": "mean ~14 m if spread evenly (low)",
+        "dimensions": "ramp log c. 4-6 m long, raised end 1.5-2.5 m high (low)",
+        "mines": "Teller mine on the raised end; designed to rip open or flip flat-bottomed craft",
+        "confidence": "medium (count low)",
+        "sources": [
+          "Wikipedia 'Omaha Beach' (obstacle belt description citing Zaloga / Badsey & Bean) - not fetched directly in this session; verify",
+          "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+        ]
+      },
+      {
+        "band": 4,
+        "type": "Hedgehogs (Czech hedgehogs) - three or more steel rails/angles welded or bolted crosswise",
+        "distance_from_high_water_line": "about 130 yd (119 m) per OB; 150 m (164 yd) per Wikipedia",
+        "count": "continuous line (count unknown)",
+        "spacing": "unknown - estimate 5-10 m (low)",
+        "dimensions": "about 5.5 ft (1.7 m) high",
+        "mines": "generally unmined",
+        "confidence": "high (form, height); medium (distance)",
+        "sources": [
+          "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+          "Wikipedia 'Omaha Beach' (obstacle belt description citing Zaloga / Badsey & Bean) - not fetched directly in this session; verify",
+          "Encyclopaedia Britannica, 'Omaha Beach typical cross-section' - https://www.britannica.com/story/omaha-beach-typical-cross-section"
+        ]
+      },
+      {
+        "band": "-",
+        "type": "Tetrahedra (steel or concrete) and 'Nussknacker' (nutcracker) mines",
+        "notes": "Reported generally on the Normandy beaches; not specifically confirmed as a separate band at Omaha in the sources reached.",
+        "confidence": "low",
+        "sources": [
+          "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+        ]
+      }
+    ],
+    "source_disagreement": "Britannica's cross-section places a line of log posts and hedgehogs at/below the low-tide line, seaward of the Belgian gates; Omaha Beachhead (primary) places Element C outermost and hedgehogs innermost. This dossier follows Omaha Beachhead.",
+    "flooding_timeline_model": {
+      "method": "Cosine tide (LW 05:23, HW 10:12, range 5.5 m) on a linear 300-yd tidal flat; obstacle heights from 'dimensions' above. Agrees with OB: 'tide flowing into the obstacle belt by 0700, through it an hour later' and with the planners' 30-40 min of dry landing after H-Hour.",
+      "rows": [
+        {
+          "band": "Element C",
+          "base_z_m": 0.92,
+          "water_reaches_base": "~06:40",
+          "fully_submerged": "~08:15"
+        },
+        {
+          "band": "Stakes",
+          "base_z_m": 1.52,
+          "water_reaches_base": "~07:05",
+          "fully_submerged": "~08:15"
+        },
+        {
+          "band": "Log ramps",
+          "base_z_m": 2.13,
+          "water_reaches_base": "~07:25",
+          "fully_submerged": "~08:55"
+        },
+        {
+          "band": "Hedgehogs (164 yd)",
+          "base_z_m": 2.49,
+          "water_reaches_base": "~07:40",
+          "fully_submerged": "~08:40"
+        },
+        {
+          "band": "Hedgehogs (130 yd)",
+          "base_z_m": 3.12,
+          "water_reaches_base": "~08:00",
+          "fully_submerged": "~09:05"
+        }
+      ],
+      "state_at_0630": "All bands dry; water's edge ~260 yd from the shingle, i.e. 10-30 yd seaward of the Element C line. Troops crossed 200-300 yd of open sand plus the obstacle belt.",
+      "confidence": "medium (timing anchored on two sources); low (exact minutes, local variation of +-15 min along the beach)",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+      ]
+    },
+    "clearance_context": "The Special Engineer Task Force was to blow 16 gaps, each about 50 yd wide; only a handful (about 5-6 complete plus a few partial) were cleared before the tide covered the belt, and these were poorly marked. For scene dressing: most obstacles were still standing through the morning; blown gaps show twisted girders and splintered logs.",
+    "clearance_confidence": "medium",
+    "clearance_sources": [
+      "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+    ]
+  },
+  "tide": {
+    "low_water": {
+      "time_bdst": "05:23 (Olson/S&T computation) or 05:25 (Omaha Beachhead)",
+      "confidence": "high",
+      "sources": [
+        "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    "high_water": {
+      "time_bdst": "10:12 (Olson/S&T) vs 'first high water 1100' (Omaha Beachhead)",
+      "confidence": "medium",
+      "notes": "Normandy flood tides are asymmetric (fast mid-flood, long stand near HW), which may explain OB's later figure.",
+      "sources": [
+        "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    "range": {
+      "value_m": 5.5,
+      "value_ft": 18,
+      "confidence": "medium",
+      "notes": "Full moon 6 June 1944 - near spring tides; tide-and-time.uk: never less than 6 m on this coast at springs.",
+      "sources": [
+        "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+        "tide-and-time.uk, 'Tidal predictions for the D-Day landings' (Doodson / Liverpool Tidal Institute)"
+      ]
+    },
+    "rate_of_rise": {
+      "value": "~1 ft per 10 min (1.8 m/h) at mid-flood (07:00-09:00); 2.4 ft rise between 06:30 and 07:00 (S&T); OB: 8 ft between 07:00 and 08:00",
+      "confidence": "medium",
+      "disagreement": "The cosine model gives ~5.7 ft for 07:00-08:00, less than OB's 8 ft; OB may be rounding or reflecting the steeper real curve. For animation, a slightly faster mid-flood (up to 2.4 m/h) is defensible.",
+      "sources": [
+        "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+      ]
+    },
+    "state_at_h_hour": "About 0.7 m (2.3 ft) above low water and rising at ~1.2 m/h; obstacles dry; planners chose a rising tide about one hour after low water so that the obstacles were exposed for the engineers and craft could retract.",
+    "curve_model": {
+      "method": "h(t) = R(1 - cos(pi*(t-LW)/(HW-LW)))/2, LW 05:23, HW 10:12, R 5.5 m; waterline position on a linear 300-yd flat",
+      "confidence": "medium (shape); low (minute-level detail)",
+      "sources": [
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes",
+        "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ],
+      "rows": [
+        {
+          "time_bdst": "05:20",
+          "height_m": 0.0,
+          "height_ft": 0.0,
+          "rate_m_per_h": 0.0,
+          "waterline_yd_from_shingle_toe": 300
+        },
+        {
+          "time_bdst": "05:30",
+          "height_m": 0.01,
+          "height_ft": 0.0,
+          "rate_m_per_h": 0.14,
+          "waterline_yd_from_shingle_toe": 300
+        },
+        {
+          "time_bdst": "05:40",
+          "height_m": 0.05,
+          "height_ft": 0.2,
+          "rate_m_per_h": 0.33,
+          "waterline_yd_from_shingle_toe": 297
+        },
+        {
+          "time_bdst": "05:50",
+          "height_m": 0.12,
+          "height_ft": 0.4,
+          "rate_m_per_h": 0.52,
+          "waterline_yd_from_shingle_toe": 294
+        },
+        {
+          "time_bdst": "06:00",
+          "height_m": 0.22,
+          "height_ft": 0.7,
+          "rate_m_per_h": 0.7,
+          "waterline_yd_from_shingle_toe": 288
+        },
+        {
+          "time_bdst": "06:10",
+          "height_m": 0.35,
+          "height_ft": 1.2,
+          "rate_m_per_h": 0.88,
+          "waterline_yd_from_shingle_toe": 281
+        },
+        {
+          "time_bdst": "06:20",
+          "height_m": 0.51,
+          "height_ft": 1.7,
+          "rate_m_per_h": 1.04,
+          "waterline_yd_from_shingle_toe": 272
+        },
+        {
+          "time_bdst": "06:30",
+          "height_m": 0.7,
+          "height_ft": 2.3,
+          "rate_m_per_h": 1.19,
+          "waterline_yd_from_shingle_toe": 262
+        },
+        {
+          "time_bdst": "06:40",
+          "height_m": 0.91,
+          "height_ft": 3.0,
+          "rate_m_per_h": 1.33,
+          "waterline_yd_from_shingle_toe": 250
+        },
+        {
+          "time_bdst": "06:50",
+          "height_m": 1.14,
+          "height_ft": 3.7,
+          "rate_m_per_h": 1.45,
+          "waterline_yd_from_shingle_toe": 238
+        },
+        {
+          "time_bdst": "07:00",
+          "height_m": 1.39,
+          "height_ft": 4.6,
+          "rate_m_per_h": 1.56,
+          "waterline_yd_from_shingle_toe": 224
+        },
+        {
+          "time_bdst": "07:10",
+          "height_m": 1.66,
+          "height_ft": 5.4,
+          "rate_m_per_h": 1.65,
+          "waterline_yd_from_shingle_toe": 209
+        },
+        {
+          "time_bdst": "07:20",
+          "height_m": 1.94,
+          "height_ft": 6.4,
+          "rate_m_per_h": 1.71,
+          "waterline_yd_from_shingle_toe": 194
+        },
+        {
+          "time_bdst": "07:30",
+          "height_m": 2.23,
+          "height_ft": 7.3,
+          "rate_m_per_h": 1.76,
+          "waterline_yd_from_shingle_toe": 178
+        },
+        {
+          "time_bdst": "07:40",
+          "height_m": 2.53,
+          "height_ft": 8.3,
+          "rate_m_per_h": 1.79,
+          "waterline_yd_from_shingle_toe": 162
+        },
+        {
+          "time_bdst": "07:50",
+          "height_m": 2.82,
+          "height_ft": 9.3,
+          "rate_m_per_h": 1.79,
+          "waterline_yd_from_shingle_toe": 146
+        },
+        {
+          "time_bdst": "08:00",
+          "height_m": 3.12,
+          "height_ft": 10.2,
+          "rate_m_per_h": 1.78,
+          "waterline_yd_from_shingle_toe": 130
+        },
+        {
+          "time_bdst": "08:10",
+          "height_m": 3.42,
+          "height_ft": 11.2,
+          "rate_m_per_h": 1.74,
+          "waterline_yd_from_shingle_toe": 114
+        },
+        {
+          "time_bdst": "08:20",
+          "height_m": 3.7,
+          "height_ft": 12.1,
+          "rate_m_per_h": 1.68,
+          "waterline_yd_from_shingle_toe": 98
+        },
+        {
+          "time_bdst": "08:30",
+          "height_m": 3.98,
+          "height_ft": 13.0,
+          "rate_m_per_h": 1.61,
+          "waterline_yd_from_shingle_toe": 83
+        },
+        {
+          "time_bdst": "08:40",
+          "height_m": 4.24,
+          "height_ft": 13.9,
+          "rate_m_per_h": 1.51,
+          "waterline_yd_from_shingle_toe": 69
+        },
+        {
+          "time_bdst": "08:50",
+          "height_m": 4.48,
+          "height_ft": 14.7,
+          "rate_m_per_h": 1.4,
+          "waterline_yd_from_shingle_toe": 56
+        },
+        {
+          "time_bdst": "09:00",
+          "height_m": 4.7,
+          "height_ft": 15.4,
+          "rate_m_per_h": 1.26,
+          "waterline_yd_from_shingle_toe": 44
+        },
+        {
+          "time_bdst": "09:10",
+          "height_m": 4.9,
+          "height_ft": 16.1,
+          "rate_m_per_h": 1.12,
+          "waterline_yd_from_shingle_toe": 33
+        },
+        {
+          "time_bdst": "09:20",
+          "height_m": 5.07,
+          "height_ft": 16.6,
+          "rate_m_per_h": 0.96,
+          "waterline_yd_from_shingle_toe": 23
+        },
+        {
+          "time_bdst": "09:30",
+          "height_m": 5.22,
+          "height_ft": 17.1,
+          "rate_m_per_h": 0.79,
+          "waterline_yd_from_shingle_toe": 15
+        },
+        {
+          "time_bdst": "09:40",
+          "height_m": 5.34,
+          "height_ft": 17.5,
+          "rate_m_per_h": 0.61,
+          "waterline_yd_from_shingle_toe": 9
+        },
+        {
+          "time_bdst": "09:50",
+          "height_m": 5.42,
+          "height_ft": 17.8,
+          "rate_m_per_h": 0.42,
+          "waterline_yd_from_shingle_toe": 4
+        },
+        {
+          "time_bdst": "10:00",
+          "height_m": 5.48,
+          "height_ft": 18.0,
+          "rate_m_per_h": 0.23,
+          "waterline_yd_from_shingle_toe": 1
+        },
+        {
+          "time_bdst": "10:10",
+          "height_m": 5.5,
+          "height_ft": 18.0,
+          "rate_m_per_h": 0.04,
+          "waterline_yd_from_shingle_toe": 0
+        },
+        {
+          "time_bdst": "10:20",
+          "height_m": 5.5,
+          "height_ft": 18.0,
+          "rate_m_per_h": 0.0,
+          "waterline_yd_from_shingle_toe": 0
+        }
+      ]
+    },
+    "lateral_current": {
+      "value": "flood stream set EAST along the beach, maximum nearly 2.7 knots about 5 miles offshore, strengthened by the NW wind; nearly all craft landed east of their targets; destroyer Satterlee steered 20-30 degrees up-current to hold station",
+      "confidence": "high",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Naval History and Heritage Command, 'D-Day: Omaha Beach'"
+      ]
+    },
+    "sources": [
+      "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+      "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+      "tide-and-time.uk, 'Tidal predictions for the D-Day landings' (Doodson / Liverpool Tidal Institute)",
+      "Bruce Parker, 'The tide predictions for D-Day', Physics Today 64(9), 2011",
+      "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+    ]
+  },
+  "weather": {
+    "wind": {
+      "value": "north-west (some reports west-north-west/west), 10-18 knots (Force 4, locally 5), ~15 kn in the assault area",
+      "confidence": "high",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Joseph Balkoski, Omaha Beach: D-Day June 6, 1944 (2004) - via quoted excerpt"
+      ]
+    },
+    "sea_state": {
+      "value": "waves averaging 3-4 ft (1-1.2 m) in the transport area ~11 miles offshore with occasional 6 ft; short, steep, choppy Channel sea; moderate surf (~3-4 ft breakers estimated) on the beach. One account: waves 5-6 ft in mid-Channel, ~3 ft in the assault area.",
+      "confidence": "high (offshore); medium (surf height)",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Joseph Balkoski, Omaha Beach: D-Day June 6, 1944 (2004) - via quoted excerpt"
+      ]
+    },
+    "visibility": {
+      "value": "about 10 miles (OB); 8 miles in another account; reduced locally along the bluffs by smoke and dust",
+      "confidence": "high",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    },
+    "cloud": {
+      "value": "partial to heavy overcast over the coast at H-Hour; 8th AF heavy bombers (B-24s) bombed through cloud on H2X pathfinders with a deliberate delay, so bombs fell up to ~3 miles inland and left the beach and bluffs unhit. Cloud base not found in sources - best estimate a broken-to-overcast stratocumulus layer around 1,500-4,000 ft with breaks later in the morning.",
+      "confidence": "high (overcast and bombing result); low (base height)",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    "air_temperature": {
+      "value": "unknown - typical early June dawn 10-13 C, sea c. 13-14 C",
+      "confidence": "low",
+      "sources": [
+        "compiler estimate (climatology), not from a 1944 record"
+      ]
+    },
+    "rain": {
+      "value": "no significant rain at H-Hour",
+      "confidence": "low",
+      "sources": [
+        "inferred from OB visibility 10 miles and photographs; not stated explicitly"
+      ]
+    }
+  },
+  "light": {
+    "nautical_dawn_bdst": "04:17",
+    "civil_dawn_bdst": "05:17",
+    "sunrise_bdst": "05:58 +-2 min (computed 05:59-06:00 at sea level for Omaha; Sky & Telescope gives 05:57)",
+    "sun_at_0630": {
+      "altitude_deg": 3.3,
+      "azimuth_deg": 58,
+      "note": "Sun low in the ENE, i.e. rising over the land to the east/left of the German gunners looking north-west; behind cloud for most of the morning"
+    },
+    "sun_track": [
+      {
+        "time": "07:00",
+        "alt": 7.6,
+        "az": 64
+      },
+      {
+        "time": "08:00",
+        "alt": 16.7,
+        "az": 74
+      },
+      {
+        "time": "09:00",
+        "alt": 26.3,
+        "az": 85
+      },
+      {
+        "time": "10:00",
+        "alt": 36.0,
+        "az": 97
+      },
+      {
+        "time": "11:00",
+        "alt": 45.5,
+        "az": 110
+      },
+      {
+        "time": "12:00",
+        "alt": 54.1,
+        "az": 127
+      }
+    ],
+    "moon": "full (99% lit), set 06:02 BDST in the west-south-west",
+    "naval_bombardment_start": "about 05:50 (main bombardment 05:50-06:25)",
+    "character": "Grey, flat, low-contrast dawn light under overcast; beach facing NNW so faces of the bluffs/bunkers seen from the sea were in shade; no hard shadows until cloud broke later in the morning (low).",
+    "confidence": "high (astronomy); medium-low (character)",
+    "sources": [
+      "D. Olson et al., 'Astronomy and D-Day: the Sun, Moon and Tides at Normandy', Sky & Telescope (2014) - https://skyandtelescope.org/astronomy-news/astronomy-d-day-sun-moon-tides/",
+      "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes",
+      "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+    ]
+  },
+  "smoke_dust": {
+    "grass_fires": {
+      "value": "Grass and brush fires on the bluffs, apparently started by naval shells and rocket craft, produced heavy smoke; several hundred yards of bluff west of Les Moulins (Dog Red/Dog White, around WN70) were obscured, which degraded German fire there and also hid landmarks from coxswains",
+      "confidence": "high",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Naval History and Heritage Command, 'D-Day: Omaha Beach'"
+      ]
+    },
+    "drift": {
+      "value": "With a NW wind the smoke drifted south-east, inland and along the bluffs towards Les Moulins/E-1 (inference)",
+      "confidence": "low",
+      "sources": [
+        "Computed in this study (NOAA solar algorithm; cosine tide model fitted to ST/OB) - see method notes"
+      ]
+    },
+    "bombardment_dust": {
+      "value": "Shell bursts on the bluff tops and in the draws; dust and smoke mixed with the low overcast; the LCT(R) rocket salvos fell largely short into the surf and tidal flat (spouts), not on the defences",
+      "confidence": "medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/",
+        "Steven J. Zaloga, Omaha Beach 1944 (Osprey Campaign 100, 2003) and D-Day Fortifications in Normandy (Osprey Fortress 37) - not page-checked here; figures quoted via secondary sources"
+      ]
+    },
+    "burning_craft_and_vehicles": {
+      "value": "From ~07:00 burning landing craft, LCTs and vehicles on the tidal flat produced black oil smoke (rendering cue)",
+      "confidence": "medium",
+      "sources": [
+        "Omaha Beachhead (6 June-13 June 1944), American Forces in Action series, US Army Historical Division, 1945 - https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/ and https://www.history.army.mil/books/wwii/100-11/"
+      ]
+    }
+  },
+  "open_questions": [
+    "Exact WGS84 positions of WN61, WN64, WN66-71, WN73, WN74 (low): georeference the 1944 BIGOT overprint map or the atlantikwall.co.uk / TracesOfWar entries (blocked here).",
+    "Per-WN machine-gun counts (MG 34 vs MG 42): no reliable per-strongpoint inventory was found; only the sector total (~85 MG nests) is sourced.",
+    "Embrasure azimuths of the WN62 H669 casemates and the WN71/72 double-embrasure 5 cm casemate attribution.",
+    "High-water time (10:12 vs 11:00) and the true mid-flood rate (5.7 vs 8 ft per hour).",
+    "Gun types at WN60, WN62, WN64, WN73 (Belgian FK 235(b) vs Czech FK 17(t) 76.5 mm vs French 75): sources conflict.",
+    "Cloud base height and surf height at the beach at 06:30.",
+    "Obstacle spacing and counts per band (only Element C ~200 and ramps ~450 are quoted)."
+  ]
+}
