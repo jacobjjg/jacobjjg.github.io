@@ -1,0 +1,47 @@
+name: tabi-ci
+
+on:
+  push:
+    paths:
+      - 'tabi/**'
+      - '.github/workflows/tabi-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: tabi-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tabi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: bash tool/check_no_secrets.sh
+      - run: flutter analyze
+      - run: flutter test
+
+  ios:
+    name: iOS build (no codesign)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: tabi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --debug --no-codesign

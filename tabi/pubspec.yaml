@@ -1,0 +1,74 @@
+name: tabi
+description: "Bilingual: a pocket interpreter, guide and wallet for a Japan trip (internal codename Tabi)."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.12.0
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.1.5
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  dio: ^5.11.1
+  flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.6
+  path_provider: ^2.1.6
+  path: ^1.9.0
+  share_plus: ^13.3.1
+  flutter_webrtc: ^1.7.0
+  permission_handler: ^13.0.2
+  wakelock_plus: 1.8.0 # PIN: >=1.8.1 needs dbus ^0.8 (conflicts with geolocator_linux)
+  flutter_tts: ^4.2.5
+  camera: ^0.12.2
+  image: ^4.13.1
+  image_picker: ^1.2.4
+  google_maps_flutter: ^2.20.0
+  google_maps_flutter_ios_sdk10: ^2.19.0
+  geolocator: ^14.1.2
+  url_launcher: ^6.3.3
+  decimal: ^3.2.7
+  kana_kit: ^2.1.1
+  lucide_icons_flutter: ^4.0.5
+  connectivity_plus: ">=7.0.0 <7.3.2" # PIN: >=7.3.2 needs nm ^0.6 -> dbus ^0.8
+  package_info_plus: ^10.2.2
+  intl: ^0.20.3
+  uuid: ^4.6.0
+  collection: ^1.19.1
+  tabi_vision_ocr:
+    path: packages/tabi_vision_ocr
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: ^2.17.1
+  drift_dev: ^2.35.3
+  mocktail: ^1.0.5
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/destinations/japan/
+    - assets/textures/
+    - assets/map_styles/
+  fonts:
+    - family: ZenKaku
+      fonts:
+        - asset: assets/fonts/ZenKaku-400.ttf
+          weight: 400
+        - asset: assets/fonts/ZenKaku-700.ttf
+          weight: 700
+    - family: Shippori
+      fonts:
+        - asset: assets/fonts/Shippori-600.ttf
+          weight: 600
+    - family: BizUD
+      fonts:
+        - asset: assets/fonts/BizUD-700.ttf
+          weight: 700

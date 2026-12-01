@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "country": "JP",
+  "retrieved": "2026-12-01",
+  "note": "Derived from docs/research/japan-facts.md §2. No official page was opened directly (the research sandbox could not reach the Japanese government hosts); numbers were cross-checked across official-domain search excerpts. Do a human click-through before release (see phrasebook-safety.md §3.5). The primary SOS list renders ONLY entries with verified=true.",
+  "services": [
+    {
+      "id": "police", "tier": "primary", "verified": true, "verifiedOn": "2026-12-01",
+      "label": {"en": "Police", "ja": "警察"}, "number": "110", "tel": "tel:110",
+      "hours": "24 h", "free": true,
+      "notes": "Crime or accident. Tokyo Metropolitan Police provide an interpreter for non-Japanese speakers.",
+      "operatorAsks": {"ja": "事件ですか、事故ですか？", "en": "Is it a crime or an accident?"},
+      "sayThis": [
+        {"ja": "事件です。", "romaji": "Jiken desu.", "en": "It's a crime."},
+        {"ja": "事故です。", "romaji": "Jiko desu.", "en": "It's an accident."},
+        {"ja": "英語を話せる人をお願いします。", "romaji": "Eigo o hanaseru hito o onegai shimasu.", "en": "Please get someone who speaks English."}
+      ],
+      "sayThisStatus": "draft_native_review",
+      "sources": ["https://www.japan.travel/en/plan/emergencies/", "https://www.keishicho.metro.tokyo.lg.jp/multilingual/english/finding_services/living_guide/living_guide_e_1.html"]
+    },
+    {
+      "id": "fire_ambulance", "tier": "primary", "verified": true, "verifiedOn": "2026-12-01",
+      "label": {"en": "Fire / Ambulance", "ja": "消防・救急"}, "number": "119", "tel": "tel:119",
+      "hours": "24 h", "free": true,
+      "notes": "The operator asks whether it is fire or an emergency. Answer 救急です (kyūkyū desu) for an ambulance. You cannot choose the hospital. Phone interpretation on 119 exists in some cities (e.g. Osaka, Yokohama); availability varies.",
+      "operatorAsks": {"ja": "火事ですか、救急ですか？", "en": "Fire or emergency?"},
+      "sayThis": [
+        {"ja": "救急です。", "romaji": "Kyūkyū desu.", "en": "Ambulance, please (medical emergency)."},
+        {"ja": "火事です。", "romaji": "Kaji desu.", "en": "Fire."}
+      ],
+      "sayThisStatus": "draft_native_review",
+      "ambulanceScript": {
+        "source": "FDMA Guide for Ambulance (English)",
+        "steps": [
+          "Dial 119.",
+          "Answer 救急です (kyūkyū desu) when asked fire or emergency.",
+          "Give the location starting with the city, town or village; if unsure, name a nearby building or intersection.",
+          "Say who is ill or injured, what happened, how they are now, whether they are conscious and breathing, and their age (an estimate is fine).",
+          "Give your name and a phone number that works after the call; the crew may call back.",
+          "Stay calm, speak slowly, ask Japanese speakers nearby to help, have the medication list ready, send someone to meet the ambulance."
+        ],
+        "japaneseLines": [
+          {"ja": "救急です。", "romaji": "Kyūkyū desu."},
+          {"ja": "場所は〔住所〕です。", "romaji": "Basho wa [address] desu."},
+          {"ja": "〔男性／女性〕、〔年齢〕くらいです。", "romaji": "[Dansei / Josei], [age] kurai desu."},
+          {"ja": "意識があります／ありません。", "romaji": "Ishiki ga arimasu / arimasen."},
+          {"ja": "息をしています／していません。", "romaji": "Iki o shite imasu / shite imasen."},
+          {"ja": "私の名前は〔名前〕です。電話番号は〔番号〕です。", "romaji": "Watashi no namae wa [name] desu. Denwa bangō wa [number] desu."}
+        ],
+        "japaneseLinesStatus": "draft_native_review"
+      },
+      "sources": ["https://www.fdma.go.jp/publication/portal/items/portal001_pamphiet_english.pdf", "https://www.japan.travel/en/plan/emergencies/", "https://www.jnto.go.jp/emergency/eng/mi_guide.html"]
+    },
+    {
+      "id": "coast_guard", "tier": "primary", "verified": true, "verifiedOn": "2026-12-01",
+      "label": {"en": "Coast Guard", "ja": "海上保安庁"}, "number": "118", "tel": "tel:118",
+      "hours": "24 h", "free": true,
+      "notes": "Incidents and accidents at sea. English-speaking operators are not confirmed. NET118 (text) and Live118 (video) exist for callers who cannot speak.",
+      "sayThis": [{"ja": "海の事故です。", "romaji": "Umi no jiko desu.", "en": "There's an accident at sea."}],
+      "sayThisStatus": "draft_native_review",
+      "sources": ["https://www.kaiho.mlit.go.jp/doc/hakkou/toukei/tel118.html", "https://www.kaiho.mlit.go.jp/e/mission/saving_lives.html"]
+    },
+    {
+      "id": "visitor_hotline", "tier": "primary", "verified": true, "verifiedOn": "2026-12-01",
+      "label": {"en": "Japan Visitor Hotline (JNTO)", "ja": "Japan Visitor Hotline"},
+      "number": "050-3816-2787", "tel": "tel:+81-50-3816-2787", "internationalFormat": "+81-50-3816-2787",
+      "hours": "24 h, 365 days", "free": false,
+      "languages": ["English", "Chinese", "Korean"], "languagesNote": "A March 2026 JNTO release also lists Japanese; older pages list only EN/ZH/KO. Show EN/ZH/KO and re-check.",
+      "notes": "Illness, accident or disaster help plus general tourist information. Not a replacement for 110/119.",
+      "sources": ["https://www.japan.travel/en/plan/hotline/", "https://www.mlit.go.jp/kankocho/seisaku_seido/kihonkeikaku/jizoku_kankochi/anzenkakuho/inbound/tool.html", "https://www.jnto.go.jp/news/press/20260313.html"]
+    },
+    {
+      "id": "police_nonemergency", "tier": "primary", "verified": true, "verifiedOn": "2026-12-01", "scope": "national (English varies)",
+      "label": {"en": "Police consultation (non-emergency)", "ja": "警察相談専用電話"}, "number": "#9110", "tel": "tel:%239110",
+      "hours": "varies by prefecture",
+      "notes": "Routes to the prefectural police advisory centre. Tokyo: Japanese, English, Chinese, Korean. Some rotary or IP phones cannot dial '#'; foreign SIMs may fail. Tokyo alternative: 03-3501-0110 (hours not verified; do not display hours).",
+      "alternative": {"number": "03-3501-0110", "tel": "tel:+81-3-3501-0110", "scope": "Tokyo", "hoursVerified": false},
+      "sources": ["https://www.keishicho.metro.tokyo.lg.jp/multilingual/english/safe_society/victim_of_crime/ninpo.html", "https://www.keishicho.metro.tokyo.lg.jp/multilingual/english/finding_services/help_desk/hotline_info.html"]
+    },
+    {
+      "id": "tokyo_himawari", "tier": "primary", "verified": true, "verifiedOn": "2026-12-01", "scope": "Tokyo",
+      "label": {"en": "Tokyo medical information (Himawari)", "ja": "東京都医療機関案内サービス ひまわり"},
+      "number": "03-5285-8181", "tel": "tel:+81-3-5285-8181",
+      "hours": "09:00–20:00 daily", "languages": ["English", "Chinese", "Korean", "Spanish", "Thai"],
+      "notes": "Directs you to medical institutions that can handle foreign languages. Free consultation; you pay the call charge.",
+      "sources": ["https://www.byouin.metro.tokyo.lg.jp/english/medical_information/", "https://www.hokeniryo.metro.tokyo.lg.jp/iryo/iryo_hoken/medical_info/himawari"]
+    },
+    {
+      "id": "jnto_tic", "tier": "info", "verified": true, "verifiedOn": "2026-12-01",
+      "label": {"en": "JNTO tourist information call centre", "ja": "JNTO TICコールセンター"},
+      "number": "050-3416-0010", "tel": "tel:+81-50-3416-0010",
+      "hours": "09:00–17:00 JST daily", "languages": ["English", "Chinese", "Korean", "Japanese"],
+      "notes": "Information, not an emergency line. Started 1 April 2026; the Tokyo walk-in counter closed 31 March 2026.",
+      "sources": ["https://www.jnto.go.jp/news/press/20260313.html", "https://www.jnto.go.jp/projects/visitor-support/tic.html"]
+    },
+    {
+      "id": "japan_helpline", "tier": "hidden_until_verified", "verified": false, "verifiedOn": null,
+      "label": {"en": "Japan Helpline (private non-profit, not government)", "ja": "ジャパンヘルプライン"},
+      "number": "0570-000-911", "tel": "tel:0570000911",
+      "hours": "says 24 hours", "languages": null,
+      "notes": "CONFIRM THE EXACT DIGITS on jhelp.com before enabling (one search excerpt showed 9 digits). 0570 numbers may not be dialable from abroad or from IP phones. Older listings (0990-54-0953, 0120-461-997) are third-party; do not use.",
+      "sources": ["https://jhelp.com/help/"]
+    },
+    {
+      "id": "tokyo_lost_property", "tier": "info", "verified": false, "verifiedOn": null, "scope": "Tokyo",
+      "label": {"en": "Tokyo Lost Property Center (TMPD)", "ja": "警視庁 遺失物センター"},
+      "number": "0570-550-142", "tel": "tel:0570550142",
+      "hours": "phone weekdays 08:30–17:15; counter weekdays to 16:30; closed public holidays and 29 Dec–3 Jan",
+      "notes": "For items lost in Tokyo. Report other losses at the nearest police station or kōban; train operators hold items lost on trains.",
+      "sources": ["https://www.keishicho.metro.tokyo.lg.jp/multilingual/english/finding_services/lost_and_found/information_map.html"]
+    }
+  ],
+  "doNotHardcode": [
+    {"what": "AMDA International Medical Information Center (03-6233-9266)", "why": "Sources contradict: city and ministry pages still cite it; amda-imic.com says the Center closed in 2024. Link to the JNTO medical-institution search instead."},
+    {"what": "Legacy hotline 0120-565-653", "why": "Appears only on old COVID-era notices."}
+  ],
+  "links": [
+    {"id": "jnto_medical_search", "label": "Find an English-capable hospital or clinic (JNTO)", "url": "https://www.jnto.go.jp/emergency/eng/mi_guide.html"},
+    {"id": "safety_tips_app", "label": "Safety tips app (JNTO): quake, tsunami and weather alerts", "url": "https://www.jnto.go.jp/safety-tips/eng/app.html"},
+    {"id": "jma_english", "label": "Japan Meteorological Agency (English)", "url": "https://www.jma.go.jp/jma/indexe.html"}
+  ]
+}
