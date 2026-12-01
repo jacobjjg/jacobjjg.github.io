@@ -387,7 +387,7 @@ def finish_garment(ctx, ob, fold_fn=None, thickness=0.003, hem=0.012, hem_bulge=
             me.materials.append(m)
     if thickness > 0 and lod != 'crowd':
         so = ob.modifiers.new('Solidify', 'SOLIDIFY')
-        so.thickness = thickness; so.offset = -1.0; so.use_rim = True; so.use_even_offset = True
+        so.thickness = thickness; so.offset = -1.0; so.use_rim = True; so.use_even_offset = False; so.use_quality_normals = True
         so.material_offset_rim = 0
     if lod == 'hero' and subdiv_render:
         sd = ob.modifiers.new('Subdivision', 'SUBSURF')
