@@ -1,6 +1,6 @@
 # 09 · Risks, decisions and open questions
 
-## A. Decisions the traveller owns (each has a recommended default; the Style Board's "Your call" tab collects them)
+## A. Decisions the traveller owns — **ANSWERED: see `design/approval.md` (it overrides the defaults below)**
 
 | ID | Decision | Default (used if no answer) | Why / trade-off |
 |---|---|---|---|

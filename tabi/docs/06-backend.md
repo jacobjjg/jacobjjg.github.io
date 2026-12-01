@@ -1,5 +1,7 @@
 # 06 · Backend: the small gateway (Supabase Edge Functions)
 
+> **NOT IN SCOPE (approved 2026-12-01):** the traveller chose to keep the OpenAI key on their phone (BYOK). Do not build this. It is kept as the design to use if the app is ever shared. The `DirectGateway` in `02-architecture.md` is the one to build.
+
 **Purpose:** keep the real OpenAI key (and optionally the Google REST key) off the phone, hand the phone short-lived tokens, and refuse abuse. It is **not** a generic proxy: every function builds its own upstream request from **server-owned prompts, schemas and model IDs**, so nobody who extracts the app's public URL/anon key can use it as a free LLM.
 Required only for `GATEWAY=edge` (recommended). `GATEWAY=direct` (BYOK) skips all of this: the key lives in Keychain/Keystore and the phone calls OpenAI itself (single-user builds only).
 Why Supabase: the traveller already has the Supabase connector attached to their Claude environment, so the implementing session may deploy with its tools (`deploy_edge_function`, `create_edge_function_secret`, `apply_migration`, `get_project_url`, `get_publishable_keys`) if present; otherwise they use the Supabase CLI. (Cloudflare Workers would also work: the logic below is plain Web-standard `fetch`.)

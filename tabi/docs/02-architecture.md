@@ -9,7 +9,7 @@ Verified against pub.dev and Google's release feed on **2026-12-01**. Treat as t
 `flutter pub get`, accept the resolver's answer if a transitive conflict appears, and log it in `docs/ADR.md`.
 
 * **Flutter 3.50.1 stable · Dart 3.14.0** (released 2026-11-20). `pubspec.yaml`: `sdk: ^3.14.0`, `flutter: ">=3.50.0"`.
-* Targets: **iOS 16.0+**, **Android minSdk 26** (compile/target 36 per ML Kit README). Flutter ≥3.44 builds iOS plugins with **Swift Package Manager by default**.
+* **Approved scope: iOS 16.0+ only** (see `design/approval.md`); Android below is future-facing. Targets: **iOS 16.0+**, **Android minSdk 26** (compile/target 36 per ML Kit README). Flutter ≥3.44 builds iOS plugins with **Swift Package Manager by default**.
 
 | Concern | Package | Pin | Notes |
 |---|---|---|---|

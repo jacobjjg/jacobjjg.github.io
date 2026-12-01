@@ -23,7 +23,7 @@ M0 Foundations & spikes ─┬─ M1 Talk ───────┐
 7. No secrets in the repo (`tool/check_no_secrets.sh`). A **NEEDS USER** list is appended to the milestone summary (keys, IDs, device tests only the traveller can do).
 
 ## M0 — Foundations & spikes (L)
-* `flutter create` (iOS + Android only) at `tabi/`; package id placeholder; min iOS 16 / Android 26; flavors `dev`/`prod`; lints; `.gitignore`; `env/*.example.json`; `tool/` scripts. **Start from `docs/content/pubspec.verified.yaml` + `.lock`** (resolves on Flutter 3.50.1; keep the two `dbus`-related pins; use `material_ui`, not `flutter/material.dart`).
+* `flutter create` (**iOS only per `design/approval.md`**; originally iOS + Android) at `tabi/`; package id placeholder; min iOS 16 / Android 26; flavors `dev`/`prod`; lints; `.gitignore`; `env/*.example.json`; `tool/` scripts. **Start from `docs/content/pubspec.verified.yaml` + `.lock`** (resolves on Flutter 3.50.1; keep the two `dbus`-related pins; use `material_ui`, not `flutter/material.dart`).
 * **CI** (`.github/workflows/ci.yml`): ubuntu (analyze/test/APK debug) + macOS (`flutter build ios --debug --no-codesign`).
 * **Design system** from the approved direction: tokens → `ThemeData` (light/dark), bundled fonts, core widgets (`TabiButton`, `TabiCard`, `TabiSheet`, `TabiChip`, `Segmented`, `Keypad`, `ShowCard`, `StatusBanner`, `SosPill`, `Orb`), golden harness (`alchemist`) loading real fonts.
 * **App shell:** `StatefulShellRoute` with five tabs, SOS pill, connectivity banner, placeholder screens that already look designed.
@@ -57,7 +57,7 @@ Keypad converter incl. 千/万, FX clients + cache + fallbacks, tax and card-fee
 Trip wizard, Today hub cards, itinerary + travel times + reminders, reservations vault (+ Show QR), phrasebook (TTS, show mode, favourites, staff-ask cards), allergy cards + profile, SOS, Where-am-I, medical card, weather.
 **Demo:** a full planned day; an allergy card in Japanese; SOS dial sheet.
 
-## M7 — Backend · Onboarding · Settings · Polish (M) — specs `06-backend.md`, `features/settings-onboarding.md`
+## M7 — Onboarding · Settings · Polish (M)  *(approved scope: **no backend**; skip the Supabase gateway, invite code and Edge functions; BYOK only)* — specs `06-backend.md`, `features/settings-onboarding.md`
 Supabase Edge functions + migration + `EdgeGateway` + invite code + caps; consent screens; onboarding; settings & usage/cost; privacy wipe/export; accessibility pass; performance pass against budgets (record numbers); battery saver; app icon/splash; copy review; localisation scaffolding; Diagnostics.
 **Demo:** fresh install → onboarding → working app with invite-code gateway; kill the network → graceful.
 

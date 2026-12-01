@@ -2,8 +2,8 @@
 
 You are building **Tabi (旅)**, a Flutter app (iOS + Android) for one traveller's trip to Japan. A planning model produced everything in `tabi/docs/`; **your job is to build it, milestone by milestone, and prove it works.** The plan is detailed on purpose. Where it is silent, use judgement and record the decision in `docs/ADR.md`; where reality contradicts it, trust the provider's live docs or the device, fix the plan file in the same commit, and say so in your summary.
 
-## 0. Gate: the design approval
-`docs/design/approval.md` records the traveller's choices (visual direction D-1 and decisions D-2…D-11 from `09-risks-open-questions.md`). **If it does not exist, the traveller has not approved yet.** You may do all non-visual M0 work (project, CI, data layer, services, mocks, spikes) with the *defaults in 09 §A*, but do not polish UI or commit final art/typography until it exists; if you reach that point, stop and put "NEEDS USER: approve the style board" at the top of your summary.
+## 0. Gate: the design approval — **APPROVED 2026-12-01**
+`docs/design/approval.md` records the traveller's choices and **overrides every default elsewhere in these docs**: hybrid *Washi × Signage with Sumi Night*, **iPhone only (drop Android)**, **key stored on the phone (BYOK, no Supabase backend)**, $10 daily cap, **Balanced** Google cache, Google Maps for trains, app name **Bilingual**, interpreter engine `gpt-realtime-translate`. Read it before anything else. (If it ever goes missing, the traveller has not approved.) You may do all non-visual M0 work (project, CI, data layer, services, mocks, spikes) with the *defaults in 09 §A*, but do not polish UI or commit final art/typography until it exists; if you reach that point, stop and put "NEEDS USER: approve the style board" at the top of your summary.
 
 ## 1. Read in this order (about 40 minutes)
 1. `README.md` (index) → this file → `01-product-spec.md` → `02-architecture.md` → `03-data-model.md` → `04-design-system.md`.
