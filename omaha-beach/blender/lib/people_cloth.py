@@ -517,14 +517,18 @@ def ribbon(path, normals, width, thick):
     return np.array(P), np.array(F)
 
 
-def surface_bvh(objs):
-    """BVH over the evaluated (rest) geometry of a few garment objects (modifiers: solidify etc. ignored)."""
+def surface_bvh(objs, drop_arms=True):
+    """BVH over the (rest) geometry of a few garment objects (modifiers ignored).  Faces of sleeves (attribute
+    f_arm > 0.3) are left out so torso placement rays are not caught by the hanging arms."""
     P_all, F_all, off = [], [], 0
     for ob in objs:
         me = ob.data
         P = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', P)
         P_all.append(P.reshape(-1, 3))
+        fa = read_attr(me, 'f_arm') if (drop_arms and me.attributes.get('f_arm')) else None
         for p in me.polygons:
+            if fa is not None and fa[list(p.vertices)].mean() > 0.3:
+                continue
             F_all.append([off + v for v in p.vertices])
         off += len(me.vertices)
     P = np.vstack(P_all)

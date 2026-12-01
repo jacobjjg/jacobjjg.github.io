@@ -28,8 +28,8 @@ except ImportError:                                    # imported as a package m
 MODEL_VERSION = 'omaha-terrain-v7'
 
 # ---------------------------------------------------------------------------------------------------------- domain
-X0, X1 = -5600.0, 6400.0          # film ground: Pointe du Hoc side to the cliffs short of Port-en-Bessin
-Y0, Y1 = -3400.0, 3800.0          # 3.4 km inland of Les Moulins .. 3.6 km off it
+X0, X1 = -4800.0, 5400.0          # film ground: 1 km west of Pointe de la Percee to the cliffs 1.7 km east of WN60
+Y0, Y1 = -3000.0, 2800.0          # 3 km inland of Les Moulins .. 2.6 km off it (seabed beyond: flat -14 m)
 STEP_H = 2.0                      # height grid (m)
 STEP_M = 4.0                      # surface-class grid (m)
 
@@ -46,11 +46,11 @@ POINTE_DE_LA_PERCEE_LL = (49.3884, -0.9343)
 #   name, mouth (lat, lon), [(along-axis distance m, bearing deg)...], floor half-width at mouth / head, length to plateau,
 #   side slope (rise/run)
 DRAWS = [
-    ('D-1', (49.3795, -0.9030), [(350, 196), (450, 206)], (45, 12), 750, 0.62),   # Vierville: narrow, steep (OB)
-    ('D-3', (49.3711, -0.8795), [(420, 200), (380, 172), (420, 155)], (70, 18), 1050, 0.42),  # Les Moulins -> St-Laurent
-    ('E-1', (49.3668, -0.8640), [(380, 196), (500, 210)], (55, 14), 800, 0.38),   # Le Ruquet: gentle (became main exit)
-    ('E-3', (49.3612, -0.8450), [(450, 188), (700, 182)], (60, 16), 1050, 0.40),  # Colleville
-    ('F-1', (49.3578, -0.8345), [(260, 168), (260, 160)], (30, 10), 480, 0.70),   # Cabourg: short steep track
+    ('D-1', (49.3795, -0.9030), [(350, 196), (450, 206)], (22, 10), 750, 0.48),   # Vierville: narrow, steep-sided (OB)
+    ('D-3', (49.3711, -0.8795), [(420, 200), (380, 172), (420, 155)], (55, 15), 1100, 0.21),  # Les Moulins -> St-Laurent
+    ('E-1', (49.3668, -0.8640), [(380, 196), (500, 210)], (45, 12), 900, 0.19),   # Le Ruquet: gentle (became main exit)
+    ('E-3', (49.3612, -0.8450), [(450, 188), (700, 182)], (55, 14), 1150, 0.22),  # Colleville
+    ('F-1', (49.3578, -0.8345), [(260, 168), (260, 160)], (18, 8), 520, 0.42),    # Cabourg: short steep track
 ]
 # villages (estimates; assault.json landmarks: St-Laurent church 49.35962, -0.87802 high confidence)
 VILLAGES = {
@@ -149,13 +149,14 @@ class Shore:
         # long straight extensions so every point of the domain projects inside the curve
         d0 = P[0] - P[3]; d0 /= np.linalg.norm(d0)
         d1 = P[-1] - P[-4]; d1 /= np.linalg.norm(d1)
-        P = np.vstack([P[0] + d0 * 20000, P, P[-1] + d1 * 20000])
+        P = np.vstack([P[0] + d0 * 6000, P, P[-1] + d1 * 6000])
         self.P10 = self._resample(P, 10.0)
         seg = np.linalg.norm(np.diff(self.P10, axis=0), axis=1)
         self.S10 = np.concatenate([[0], np.cumsum(seg)])
-        s_mouth = self.project(*_xy(DRAWS[1][1]))[0]       # s = 0 at the D-3 (Les Moulins) mouth
-        self.S10 = self.S10 - float(s_mouth)
         self.P50 = self.P10[::5]; self.S50 = self.S10[::5]
+        s_mouth = float(self.project(*_xy(DRAWS[1][1]))[0][0])   # s = 0 at the D-3 (Les Moulins) mouth
+        self.S10 = self.S10 - s_mouth
+        self.S50 = self.S10[::5]
 
     @staticmethod
     def _resample(P, step):
@@ -166,16 +167,41 @@ class Shore:
         return np.column_stack([np.interp(ss, s, P[:, 0]), np.interp(ss, s, P[:, 1])])
 
     def project(self, x, y, fine=True):
-        """(x, y) arrays -> (s, d)."""
+        """(x, y) arrays -> (s, d).  Coarse search on the 50 m curve, then a local search on the 10 m curve."""
         x = np.atleast_1d(np.asarray(x, dtype=np.float64)); y = np.atleast_1d(np.asarray(y, dtype=np.float64))
         shp = x.shape
         x = x.ravel(); y = y.ravel()
-        P, S = (self.P10, self.S10) if fine else (self.P50, self.S50)
+        s_c, _ = self._project(x, y, self.P50, self.S50)
+        if not fine:
+            s_c, d_c = self._project(x, y, self.P50, self.S50)
+            return s_c.reshape(shp), d_c.reshape(shp)
+        P = self.P10; S = self.S10
+        j0 = np.clip(np.searchsorted(S, s_c) - 12, 0, len(P) - 26)
+        off = np.arange(25)
+        n = len(x); out_s = np.empty(n); out_d = np.empty(n)
+        ch = 200000
+        for i in range(0, n, ch):
+            J = j0[i:i + ch, None] + off[None, :]
+            A = P[J]; B = P[J + 1]; AB = B - A
+            qx = x[i:i + ch, None]; qy = y[i:i + ch, None]
+            L2 = (AB ** 2).sum(-1)
+            t = np.clip(((qx - A[..., 0]) * AB[..., 0] + (qy - A[..., 1]) * AB[..., 1]) / L2, 0, 1)
+            px = A[..., 0] + t * AB[..., 0]; py = A[..., 1] + t * AB[..., 1]
+            dist2 = (qx - px) ** 2 + (qy - py) ** 2
+            k = np.argmin(dist2, axis=1); r = np.arange(len(k))
+            jj = J[r, k]; tk = t[r, k]
+            out_s[i:i + ch] = S[jj] + tk * (S[jj + 1] - S[jj])
+            cx = AB[r, k, 0] * (qy[:, 0] - A[r, k, 1]) - AB[r, k, 1] * (qx[:, 0] - A[r, k, 0])
+            out_d[i:i + ch] = np.sign(cx) * np.sqrt(dist2[r, k])
+        return out_s.reshape(shp), out_d.reshape(shp)
+
+    @staticmethod
+    def _project(x, y, P, S):
         out_s = np.empty_like(x); out_d = np.empty_like(x)
         A = P[:-1]; B = P[1:]; AB = B - A
         L2 = (AB ** 2).sum(1)
         n = len(x)
-        ch = max(1, int(4e6 // len(A)))
+        ch = max(1, int(3e6 // len(A)))
         for i in range(0, n, ch):
             qx = x[i:i + ch, None]; qy = y[i:i + ch, None]
             t = ((qx - A[:, 0]) * AB[:, 0] + (qy - A[:, 1]) * AB[:, 1]) / L2
@@ -186,10 +212,9 @@ class Shore:
             r = np.arange(len(j))
             tj = t[r, j]
             out_s[i:i + ch] = S[j] + tj * (S[j + 1] - S[j])
-            # signed: + to the left of the curve direction (west->east), which is the sea (north)
             cx = AB[j, 0] * (qy[:, 0] - A[j, 1]) - AB[j, 1] * (qx[:, 0] - A[j, 0])
             out_d[i:i + ch] = np.sign(cx) * np.sqrt(dist2[r, j])
-        return out_s.reshape(shp), out_d.reshape(shp)
+        return out_s, out_d
 
     def point(self, s, d=0.0):
         """(s, d) -> (x, y) and the unit seaward normal there."""
@@ -268,6 +293,19 @@ class Model:
     def prof(self, s, col):
         return np.interp(s, self.K[:, 0], self.K[:, col])
 
+    _sgrid = None
+
+    def sn(self, S, scale, octaves, seed):
+        """fbm of the along-shore coordinate only, via a 2 m lookup table (fast)."""
+        if Model._sgrid is None:
+            Model._sgrid = np.arange(-12000.0, 12000.0, 2.0)
+            Model._stab = {}
+        key = (scale, octaves, seed)
+        if key not in Model._stab:
+            g = Model._sgrid
+            Model._stab[key] = fbm(g, np.zeros_like(g), scale, octaves, seed=seed)
+        return np.interp(S, Model._sgrid, Model._stab[key])
+
     # ---------------------------------------------------------------- fields (jittered-grid Voronoi)
     def _init_fields(self):
         self.field_cell = 150.0
@@ -282,7 +320,8 @@ class Model:
                 # stretch cells a little east-west (Bessin fields are irregular, often elongated)
                 sx = (cx + 0.15 + 0.7 * _hash(cx, cy, 11)) * c
                 sy = (cy + 0.15 + 0.7 * _hash(cx, cy, 12)) * c
-                d2 = ((X - sx) * 0.85) ** 2 + (Y - sy) ** 2
+                ux = (X - sx) * 0.92 - (Y - sy) * 0.39; uy = (X - sx) * 0.39 + (Y - sy) * 0.92
+                d2 = (np.abs(ux * 0.9) ** 3 + np.abs(uy) ** 3) ** (2.0 / 3.0)   # L3 metric: squarer Bessin fields
                 idv = cx * 100003 + cy
                 m = d2 < best
                 second = np.where(m, best, np.minimum(second, d2))
@@ -313,10 +352,10 @@ class Model:
         """X, Y, S, D: 2-D arrays.  Returns height above LW (m) and a dict of class masks (0..1 floats)."""
         prof = self.prof
         shelf = prof(S, 1); bw = prof(S, 2); crest = prof(S, 3); cliff = prof(S, 4)
-        h_sh = prof(S, 5) * (0.85 + 0.15 * fbm(S, 0 * S, 180, 2, seed=5))
-        w_sh = prof(S, 6) * (0.9 + 0.1 * fbm(S, 0 * S, 140, 2, seed=6))
+        h_sh = prof(S, 5) * (0.85 + 0.15 * self.sn(S, 180, 2, 5))
+        w_sh = prof(S, 6) * (0.9 + 0.1 * self.sn(S, 140, 2, 6))
         # beyond the beach ends the flat narrows to a rocky platform under the cliffs
-        flatw = 275.0 + 12.0 * fbm(S, 0 * S, 400, 2, seed=7)          # 300 yd tidal flat (beach_profile.tidal_flat)
+        flatw = 275.0 + 12.0 * self.sn(S, 400, 2, 7)          # 300 yd tidal flat (beach_profile.tidal_flat)
         masks = {}
 
         # ---- tidal flat and nearshore (d >= 0): linear 5.5 m over 275 m (cross_section_for_modelling) -------------
@@ -329,10 +368,10 @@ class Model:
         z_flat += 0.10 * fbm(X, Y, 70, 3, seed=9) * smoothstep(0, 30, dd)
         # sandbars and runnels near the low-water line, parallel to the shore (tidal_flat.features: 230-300 m, runnels
         # 0.5-1.5 m deep; troops stepped into chest-deep runnels)
-        c_bar = 248.0 + 14.0 * fbm(S, 0 * S, 260, 3, seed=10) + 6 * fbm(S, 0 * S, 60, 2, seed=11)
-        lam = 52.0 + 6 * fbm(S, 0 * S, 300, 2, seed=12)
+        c_bar = 248.0 + 14.0 * self.sn(S, 260, 3, 10) + 6 * self.sn(S, 60, 2, 11)
+        lam = 52.0 + 6 * self.sn(S, 300, 2, 12)
         win = smoothstep(150, 215, dd) * (1 - smoothstep(380, 470, dd))
-        rip = np.clip(fbm(S, 0 * S, 95, 3, seed=13) * 2.2 - 0.9, 0, 1)          # rip channels cut the bars
+        rip = np.clip(self.sn(S, 95, 3, 13) * 2.2 - 0.9, 0, 1)          # rip channels cut the bars
         amp = 0.62 * (1 - 0.85 * rip) * (0.8 + 0.2 * fbm(X, Y, 120, 2, seed=14))
         ph = 2 * np.pi * (dd - c_bar) / lam
         bar = np.cos(ph)
@@ -352,13 +391,13 @@ class Model:
         sW0, sW1 = self.wall_s
         wall = smoothstep(sW0 - 30, sW0, S) * (1 - smoothstep(sW1, sW1 + 30, S))     # west third: sea wall + road
         masonry = 1 - smoothstep(self.wall_masonry_end - 60, self.wall_masonry_end + 60, S)
-        wall_top = np.where(masonry > 0.5, 9.0, 8.0) + 0.2 * fbm(S, 0 * S, 200, 2, seed=16)
-        wall_top = 8.0 + masonry * 1.0 + 0.2 * fbm(S, 0 * S, 200, 2, seed=16)       # 6.7-9.2 m above LW (sea_wall)
+        wall_top = np.where(masonry > 0.5, 9.0, 8.0) + 0.2 * self.sn(S, 200, 2, 16)
+        wall_top = 8.0 + masonry * 1.0 + 0.2 * self.sn(S, 200, 2, 16)       # 6.7-9.2 m above LW (sea_wall)
         back = -D - w_sh                                                              # metres landward of the shingle
         road_z = wall_top - 0.25
         z_west = road_z + np.maximum(back - 9.0, 0) * 0.035 + 0.25 * fbm(X, Y, 40, 2, seed=17) * smoothstep(9, 20, back)
         # east two-thirds: low dune line, then the marsh / sand flat (6-8 m above LW) to the bluff foot
-        dune_h = 1.3 + 0.6 * fbm(S, 0 * S, 70, 3, seed=18)
+        dune_h = 1.3 + 0.6 * self.sn(S, 70, 3, 18)
         dune = dune_h * np.exp(-((back - 7.0) / 6.0) ** 2) * (1 - wall)
         marsh_z = 6.7 + 0.35 * fbm(X, Y, 60, 3, seed=19) + 0.4 * smoothstep(30, 200, back) * (back / 200.0)
         z_east = np.maximum(marsh_z, sh_top - 0.2 * smoothstep(0, 20, back)) + dune
@@ -406,14 +445,16 @@ class Model:
             L = dr['length']
             tt = np.clip(t / L, 0, 1.2)
             w_half = dr['w0'] + (dr['w1'] - dr['w0']) * smoothstep(0, 0.7, tt)
-            w_half = w_half * (1 + 0.25 * fbm(t, 0 * t, 80, 2, seed=24))
+            w_half = w_half * (1 + 0.25 * self.sn(t, 80, 2, 24))
             floor0 = 7.2
-            floor = floor0 + (np.interp(t, [0, L], [0, 1]) ** 1.6) * 40.0 + np.maximum(t - L, 0) * 0.15
+            floor = floor0 + (np.interp(t, [0, L], [0, 1]) ** 1.4) * 38.0 + np.maximum(t - L, 0) * 0.15
             wob = 0.4 * fbm(X, Y, 25, 2, seed=25)
-            zv = floor + wob + np.maximum(r - w_half, 0) * dr['slope'] * (1 + 0.3 * fbm(X, Y, 60, 2, seed=26))
+            rr = np.maximum(r - w_half, 0)
+            side = dr['slope'] * (1 + 0.3 * fbm(X, Y, 60, 2, seed=26))
+            zv = floor + wob + side * (np.sqrt(rr * rr + 20.0 ** 2) - 20.0)      # rounded valley floor
             act = smoothstep(-80, 10, t) * (1 - smoothstep(L + 150, L + 450, t))
             zv = np.where(act > 0, zv + (1 - act) * 200, 1e4)
-            zc = smin(z, zv, 3.0)
+            zc = smin(z, zv, 7.0)
             z = np.where(back > w_sh + 2, np.minimum(z, zc), z)
             dm = (1 - smoothstep(w_half * 0.9, w_half * 1.6 + 30, r)) * act * (back > w_sh)
             draw_mask = np.maximum(draw_mask, dm)
@@ -515,11 +556,7 @@ def bake(verbose=True):
     c = 10.0
     cxs = np.arange(X0 - c, X1 + 2 * c, c); cys = np.arange(Y0 - c, Y1 + 2 * c, c)
     CX, CY = np.meshgrid(cxs, cys)
-    cS, cD = m.shore.project(CX, CY, fine=False)
-    # refine near the shore with the fine curve
-    near = np.abs(cD) < 2500
-    s2, d2 = m.shore.project(CX[near], CY[near], fine=True)
-    cS[near] = s2; cD[near] = d2
+    cS, cD = m.shore.project(CX, CY, fine=True)
     if verbose:
         print(f'[terrain] s,d field {cS.shape} in {time.time() - t0:.1f}s')
     H = np.empty((ny, nx), np.float32)

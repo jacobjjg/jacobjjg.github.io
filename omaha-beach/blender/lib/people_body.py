@@ -212,7 +212,7 @@ def morph(p):
 KEEP_HELPERS = ('helper-l-eye', 'helper-r-eye', 'helper-upper-teeth', 'helper-lower-teeth', 'helper-tongue')
 
 
-def build_body(name, verts, coll, smooth=True):
+def build_body(name, verts, coll, smooth=True, hide=None):
     """The body mesh: skin + eyes + teeth/tongue (helpers kept) with UVs, material slots and mixamo vertex groups.
     Returns (object, info) where info['map'] maps base-mesh index -> new index (-1 if dropped)."""
     B = base_mesh()
@@ -227,6 +227,8 @@ def build_body(name, verts, coll, smooth=True):
     idx[keep] = np.arange(keep.sum())
     faces, fuv, fmat = [], [], []
     for f, ft in zip(B['f'], B['ft']):
+        if hide is not None and all(hide[i] for i in f):
+            continue
         if all(keep[i] for i in f):
             faces.append([int(idx[i]) for i in f])
             fuv.append(ft)

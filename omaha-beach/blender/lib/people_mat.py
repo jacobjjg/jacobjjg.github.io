@@ -238,15 +238,23 @@ def skin():
     nb = NB(m)
     vec = _seeded(nb)
     tone = nb.attr('pe_tone')
-    base = nb.cramp(tone, [(0.0, (0.60, 0.40, 0.32)), (0.5, (0.48, 0.30, 0.22)), (1.0, (0.33, 0.20, 0.135))])
+    base = nb.cramp(tone, [(0.0, (0.50, 0.31, 0.23)), (0.5, (0.40, 0.235, 0.165)), (1.0, (0.27, 0.15, 0.095))])
     mask = nb.attr('pe_mask', 'GEOMETRY', 'Color')
     sp = nb.n.new('ShaderNodeSeparateColor'); nb.l.new(mask, sp.inputs[0])
     stub_m, scalp_m, brow_m = sp.outputs['Red'], sp.outputs['Green'], sp.outputs['Blue']
     red_m = nb.attr('pe_mask', 'GEOMETRY', 'Alpha')
-    # mottling and redness (cold, wind, sea-sick pallor in between)
-    mott = nb.noise(38.0, 5, 0.6, vec=vec)
-    base = nb.mix(nb.ramp(mott, 0.0, 0.18, 0.35, 0.75), base, (0.50, 0.20, 0.16))
-    base = nb.mix(nb.math('MULTIPLY', red_m, 0.55), base, (0.52, 0.19, 0.15))
+    m2 = nb.attr('pe_mask2', 'GEOMETRY', 'Color')
+    sp2 = nb.n.new('ShaderNodeSeparateColor'); nb.l.new(m2, sp2.inputs[0])
+    sock_m = sp2.outputs['Red']
+    # mottling: large hue patches, small blemishes and freckles
+    mott = nb.noise(22.0, 6, 0.62, vec=vec)
+    base = nb.mix(nb.ramp(mott, 0.0, 0.35, 0.35, 0.8), base, (0.42, 0.16, 0.12))
+    blem = nb.smooth(nb.voronoi(140.0, vec=vec), 0.12, 0.0)
+    base = nb.mix(nb.math('MULTIPLY', blem, nb.ramp(nb.noise(8.0, 2, vec=vec), 0.0, 0.5, 0.4, 0.7)), base,
+                  nb.mix(1.0, base, (0.72, 0.62, 0.58), 'MULTIPLY'))
+    # redness (nose, cheeks, ears: cold wind, sun) and darker, slightly violet eye sockets
+    base = nb.mix(nb.math('MULTIPLY', red_m, 0.7), base, (0.44, 0.14, 0.11))
+    base = nb.mix(nb.math('MULTIPLY', sock_m, 0.45), base, nb.mix(1.0, base, (0.62, 0.52, 0.55), 'MULTIPLY'))
     # lips (MakeHuman UV mask, CC0)
     lips_img = os.path.join(CACHE, 'mpfb2', 'textures', 'mpfb_lips.jpg')
     lips = None
@@ -257,43 +265,45 @@ def skin():
         uv = nb.n.new('ShaderNodeUVMap'); uv.uv_map = 'UVMap'
         nb.l.new(uv.outputs[0], t.inputs['Vector'])
         lips = t.outputs['Color']
-        base = nb.mix(nb.math('MULTIPLY', lips, 0.65), base, (0.40, 0.17, 0.15))
-    # stubble: dark hair points under the skin, density by pe_stub
-    hairc = nb.cramp(nb.attr('pe_hair'), [(0.0, (0.30, 0.22, 0.12)), (0.45, (0.12, 0.075, 0.045)), (1.0, (0.03, 0.022, 0.018))])
-    pts = nb.smooth(nb.noise(1400.0, 2, 0.5, vec=vec), 0.50, 0.62)
-    stub = nb.math('MULTIPLY', nb.math('MULTIPLY', stub_m, nb.attr('pe_stub')), nb.ramp(pts, 0.55, 1.0))
+        base = nb.mix(nb.math('MULTIPLY', lips, 0.8), base, (0.30, 0.10, 0.085))
+    hairc = nb.cramp(nb.attr('pe_hair'), [(0.0, (0.22, 0.15, 0.08)), (0.35, (0.09, 0.055, 0.032)), (1.0, (0.022, 0.016, 0.013))])
+    # stubble: hair stumps under the skin give the jaw a blue-grey shadow; dense points on top
+    pts = nb.smooth(nb.noise(1500.0, 2, 0.5, vec=vec), 0.48, 0.60)
+    dens = nb.math('MULTIPLY', stub_m, nb.attr('pe_stub'))
     if lips is not None:
-        stub = nb.math('MULTIPLY', stub, nb.math('SUBTRACT', 1.0, lips), clamp=True)
-    base = nb.mix(nb.math('MULTIPLY', stub, 0.75), base, nb.mix(0.5, hairc, (0.22, 0.17, 0.15)))
+        dens = nb.math('MULTIPLY', dens, nb.math('SUBTRACT', 1.0, lips), clamp=True)
+    base = nb.mix(nb.math('MULTIPLY', dens, 0.55), base, nb.mix(1.0, base, (0.55, 0.55, 0.6), 'MULTIPLY'))
+    base = nb.mix(nb.math('MULTIPLY', dens, nb.ramp(pts, 0.0, 0.9)), base, hairc)
     # brows: strands along X
     sv = nb.n.new('ShaderNodeMapping'); sv.inputs['Scale'].default_value = (0.25, 1.0, 1.0)
     nb.l.new(vec, sv.inputs['Vector'])
     strands = nb.smooth(nb.noise(900.0, 3, 0.6, vec=sv.outputs[0]), 0.35, 0.6)
-    browm = nb.math('MULTIPLY', brow_m, nb.ramp(strands, 0.55, 0.95))
+    browm = nb.math('MULTIPLY', brow_m, nb.ramp(strands, 0.65, 1.0))
     base = nb.mix(browm, base, hairc)
     # scalp: clipped hair, skin shows through on the sides
-    hairpts = nb.smooth(nb.noise(1100.0, 2, 0.5, vec=vec), 0.4, 0.55)
-    scalp = nb.math('MULTIPLY', scalp_m, nb.ramp(hairpts, 0.55, 0.95))
+    hairpts = nb.smooth(nb.noise(1100.0, 2, 0.5, vec=vec), 0.38, 0.52)
+    scalp = nb.math('MULTIPLY', scalp_m, nb.ramp(hairpts, 0.6, 1.0))
     base = nb.mix(scalp, base, hairc)
     # roughness: oily T-zone a little glossier, stubble and scalp rougher
-    rough = nb.ramp(nb.noise(60.0, 3, vec=vec), 0.36, 0.5)
+    rough = nb.ramp(nb.noise(50.0, 3, vec=vec), 0.33, 0.48)
     rough = nb.mixf(nb.math('MAXIMUM', scalp, browm), rough, 0.62)
     col, rough, wet = _grime_layers(nb, base, rough, vec, 'skin')
     nb.set('Base Color', col)
     nb.set('Roughness', rough)
     nb.set('Subsurface Weight', 1.0)
-    nb.set('Subsurface Radius', (1.0, 0.36, 0.2))
-    nb.set('Subsurface Scale', 0.006)
-    nb.set('Specular IOR Level', 0.5)
+    nb.set('Subsurface Radius', (1.0, 0.35, 0.18))
+    nb.set('Subsurface Scale', 0.004)
+    nb.set('Specular IOR Level', 0.55)
     # wet skin: thin water film (coat) and droplets
     drops = nb.smooth(nb.voronoi(260.0, vec=vec), 0.35, 0.0)
     nb.set('Coat Weight', nb.math('MULTIPLY', wet, nb.ramp(drops, 0.35, 1.0)))
     nb.set('Coat Roughness', 0.05)
     # micro detail: pores (voronoi), fine wrinkles/unevenness (noise)
-    pores = nb.voronoi(2600.0, vec=vec)
-    unev = nb.noise(180.0, 6, 0.6, vec=vec)
-    h = nb.math('ADD', nb.math('MULTIPLY', pores, 0.6), nb.math('MULTIPLY', unev, 0.4))
-    nb.set('Normal', nb.bump(h, 0.22, 0.0006))
+    pores = nb.voronoi(1800.0, vec=vec)
+    unev = nb.noise(160.0, 6, 0.6, vec=vec)
+    h = nb.math('ADD', nb.math('MULTIPLY', pores, 0.55), nb.math('MULTIPLY', unev, 0.45))
+    h = nb.math('ADD', h, nb.math('MULTIPLY', nb.math('MULTIPLY', dens, pts), 0.4))
+    nb.set('Normal', nb.bump(h, 0.32, 0.0007))
     return m
 
 
@@ -346,16 +356,16 @@ def mouth():
 # name: (base colour, roughness, kind, weave scale, sheen)
 SURF = {
     # M1941 field jacket: light OD cotton poplin (khaki-tan, Shade 2/3) - forces.json usKit.clothing
-    'pe_m41_poplin': ((0.200, 0.170, 0.105), 0.78, 'cloth', 2400.0, 0.15),
+    'pe_m41_poplin': ((0.150, 0.125, 0.078), 0.78, 'cloth', 2400.0, 0.15),
     # wool OD shirt / trousers (Shade 33/32, gas-impregnated: stiff, slightly waxy) - forces.json usKit.clothing
-    'pe_wool_od': ((0.105, 0.080, 0.052), 0.88, 'wool', 1500.0, 0.45),
+    'pe_wool_od': ((0.072, 0.056, 0.037), 0.88, 'wool', 1500.0, 0.45),
     # HBT fatigues (herringbone twill, sage green OD7)
-    'pe_hbt': ((0.105, 0.100, 0.066), 0.82, 'cloth', 1800.0, 0.1),
+    'pe_hbt': ((0.080, 0.078, 0.050), 0.82, 'cloth', 1800.0, 0.1),
     # cotton duck canvas: leggings, assault vest, pouches, haversack (OD #7 / khaki mix)
-    'pe_canvas': ((0.135, 0.120, 0.072), 0.84, 'canvas', 1200.0, 0.05),
-    'pe_canvas_khaki': ((0.215, 0.185, 0.115), 0.84, 'canvas', 1200.0, 0.05),
+    'pe_canvas': ((0.100, 0.090, 0.055), 0.84, 'canvas', 1200.0, 0.05),
+    'pe_canvas_khaki': ((0.160, 0.138, 0.088), 0.84, 'canvas', 1200.0, 0.05),
     # web gear (woven cotton webbing)
-    'pe_web': ((0.150, 0.130, 0.080), 0.85, 'web', 900.0, 0.05),
+    'pe_web': ((0.115, 0.100, 0.062), 0.85, 'web', 900.0, 0.05),
     # russet / rough-out service shoes
     'pe_russet': ((0.135, 0.065, 0.032), 0.55, 'leather', 0.0, 0.0),
     'pe_leather_black': ((0.018, 0.016, 0.015), 0.42, 'leather', 0.0, 0.0),
@@ -364,15 +374,20 @@ SURF = {
     'pe_rubber_black': ((0.020, 0.020, 0.019), 0.48, 'rubber', 0.0, 0.0),
     'pe_rubber_od': ((0.055, 0.052, 0.036), 0.5, 'rubber', 0.0, 0.0),
     # German Feldgrau wool (green-grey to brown-grey; varied wartime dyes) - forces.json germanKit.uniforms
-    'pe_feldgrau': ((0.072, 0.075, 0.060), 0.9, 'wool', 1500.0, 0.45),
-    'pe_feldgrau_dark': ((0.045, 0.047, 0.040), 0.9, 'wool', 1500.0, 0.45),
-    'pe_canvas_de': ((0.120, 0.110, 0.080), 0.85, 'canvas', 1200.0, 0.05),
+    'pe_feldgrau': ((0.058, 0.061, 0.048), 0.9, 'wool', 1500.0, 0.45),
+    'pe_feldgrau_dark': ((0.040, 0.043, 0.036), 0.9, 'wool', 1500.0, 0.45),
+    'pe_canvas_de': ((0.095, 0.088, 0.064), 0.85, 'canvas', 1200.0, 0.05),
     # wood (walnut stocks), bare and painted metal
     'pe_walnut': ((0.090, 0.040, 0.018), 0.42, 'wood', 0.0, 0.0),
     'pe_beech': ((0.150, 0.080, 0.040), 0.45, 'wood', 0.0, 0.0),
     'pe_blued': ((0.020, 0.021, 0.022), 0.38, 'steel', 0.0, 0.0),
     'pe_parker': ((0.030, 0.031, 0.030), 0.55, 'steel', 0.0, 0.0),
     'pe_od_paint': ((0.070, 0.068, 0.045), 0.62, 'steel', 0.0, 0.0),
+    # German helmets / MG ammo boxes: field-grey to slate-grey paint, often roughened (forces.json germanKit Helmet)
+    'pe_fg_paint': ((0.058, 0.062, 0.058), 0.6, 'steel', 0.0, 0.0),
+    'pe_feldgrau_helmet': ((0.058, 0.062, 0.058), 0.6, 'steel', 0.0, 0.0),
+    'pe_alu': ((0.45, 0.45, 0.43), 0.4, 'steel', 0.0, 0.0),
+    'pe_felt_brown': ((0.12, 0.085, 0.05), 0.95, 'wool', 900.0, 0.4),
     'pe_brass': ((0.50, 0.33, 0.12), 0.3, 'steel', 0.0, 0.0),
     'pe_white': ((0.62, 0.60, 0.55), 0.7, 'cloth', 1500.0, 0.0),
     'pe_red': ((0.35, 0.025, 0.02), 0.6, 'cloth', 1500.0, 0.0),
@@ -391,12 +406,12 @@ def surface(name):
     base, r0, kind, weave, sheen = SURF[name]
     nb = NB(m)
     vec = _seeded(nb)
-    metal = name in ('pe_blued', 'pe_parker', 'pe_brass')
+    metal = name in ('pe_blued', 'pe_parker', 'pe_brass', 'pe_alu')
     # issue-to-issue shade variation (pe_tint) and fading / wear patches
     tint = nb.attr('pe_tint')
     b = nb.mix(nb.ramp(tint, 0.0, 1.0), nb.mix(1.0, base, (0.86, 0.88, 0.92), 'MULTIPLY'), nb.mix(1.0, base, (1.18, 1.12, 1.02), 'MULTIPLY'))
     fade = nb.noise(4.0, 4, 0.6, vec=vec)
-    b = nb.mix(nb.ramp(fade, 0.0, 0.5, 0.45, 0.8), b, nb.mix(1.0, b, (1.35, 1.32, 1.28), 'MULTIPLY'))
+    b = nb.mix(nb.ramp(fade, 0.0, 0.45, 0.45, 0.8), b, nb.mix(1.0, b, (1.22, 1.2, 1.17), 'MULTIPLY'))
     fine = nb.noise(160.0, 4, 0.6, vec=vec)
     b = nb.mix(nb.ramp(fine, 0.0, 0.3), b, nb.mix(1.0, b, (0.75, 0.75, 0.75), 'MULTIPLY'))
     rough = nb.ramp(fine, r0 - 0.06, r0 + 0.06)
@@ -420,7 +435,7 @@ def surface(name):
         hgt = sc
     elif kind == 'steel':
         hgt = nb.noise(500.0, 4, 0.6, vec=vec)
-        if name == 'pe_od_paint':
+        if name.endswith('_paint'):
             # coarse sanded paint (helmets) and chipped edges showing dark steel (Cycles pointiness)
             grit = nb.noise(900.0, 2, 0.5, vec=vec)
             hgt = nb.math('ADD', hgt, nb.math('MULTIPLY', grit, 1.5))
