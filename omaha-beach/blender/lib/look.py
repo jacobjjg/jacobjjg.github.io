@@ -26,7 +26,10 @@ import bpy
 from nb import NB
 
 PRESETS = {
-    'omaha': dict(haze=1.0, haze_km=6.0, bleach=0.38, saturation=0.72, halation=0.12, vignette=0.28, grain=0.035,
+    # bleach 0.22 / saturation 0.82: a restrained, silvery look that still keeps the June greens of the bluff, the
+    # buff of the sand and the rust of the obstacles apart (graded against 1944 Kodachrome / Kodak Ektachrome stills
+    # of Normandy rather than the bleached-out war-film cliche)
+    'omaha': dict(haze=1.0, haze_km=6.0, bleach=0.22, saturation=0.82, halation=0.12, vignette=0.26, grain=0.035,
                   exposure=0.0, lift=(0.995, 1.0, 1.01), gain=(1.02, 1.0, 0.98)),
     'neutral': dict(haze=1.0, haze_km=4.2, bleach=0.0, saturation=1.0, halation=0.0, vignette=0.0, grain=0.0,
                     exposure=0.0, lift=(1, 1, 1), gain=(1, 1, 1)),
@@ -40,9 +43,18 @@ def _val(g, name, v):
     return nd.outputs[0]
 
 
-def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
+def setup(scene=None, preset='omaha', mist_depth=30000.0, haze_mode=None, **over):
+    """haze_mode: 'depth' (compositor haze from the Depth pass - fast, for previews) or 'volume' (no compositor
+    haze: the aerial perspective is rendered by world.build_haze(), which world.build(lod='final') adds; the Depth
+    pass is not anti-aliased and would flicker on silhouettes, foliage and wire at 4K with motion blur and DOF).
+    Default: 'volume' if the scene has the omaha_haze volume (scene['omaha_haze_mode']), else 'depth'."""
     sc = scene or bpy.context.scene
     P = dict(PRESETS[preset]); P.update(over)
+    if haze_mode is None:
+        haze_mode = sc.get('omaha_haze_mode', 'depth')
+    if haze_mode == 'volume':
+        P['haze'] = 0.0
+    sc['omaha_haze_mode'] = haze_mode
     sc.render.film_transparent = False
     vl = sc.view_layers[0]
     vl.use_pass_mist = True
@@ -60,8 +72,8 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     for k in ('use_pass_volume_direct', 'use_pass_volume_indirect'):
         try:
             setattr(vl.cycles, k, True)
-        except Exception:
-            pass
+        except Exception as e:
+            print('[look] skipped:', e)
     rl = g.node('CompositorNodeRLayers')
     img = rl.outputs['Image']; mist = rl.outputs['Mist']
     vol = g.mix(1.0, rl.outputs['Volume Direct'], rl.outputs['Volume Indirect'], blend='ADD')
@@ -89,12 +101,12 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     except Exception:
         try:
             gl.inputs['Type'].default_value = 'Bloom'
-        except Exception:
-            pass
+        except Exception as e:
+            print('[look] skipped:', e)
     try:
         gl.inputs['Quality'].default_value = 'Medium'
-    except Exception:
-        pass
+    except Exception as e:
+        print('[look] skipped:', e)
     gl.inputs['Threshold'].default_value = 1.2
     gl.inputs['Strength'].default_value = 1.0
     gl.inputs['Size'].default_value = 0.6
@@ -119,8 +131,8 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     g.link(x, cb.inputs['Image'])
     try:
         cb.inputs['Type'].default_value = 'Lift/Gamma/Gain'
-    except Exception:
-        pass
+    except Exception as e:
+        print('[look] skipped:', e)
     ins = [i for i in cb.inputs]
     lifts = [i for i in ins if i.name == 'Lift']; gains = [i for i in ins if i.name == 'Gain']
     for i in lifts:
@@ -160,8 +172,8 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     except Exception:
         try:
             sa.mode = 'REPLACE_ALPHA'
-        except Exception:
-            pass
+        except Exception as e:
+            print('[look] skipped:', e)
     sa.inputs['Alpha'].default_value = 1.0
     out = g.node('NodeGroupOutput')
     g.link(sa.outputs[0], out.inputs[0])
@@ -169,8 +181,8 @@ def setup(scene=None, preset='omaha', mist_depth=30000.0, **over):
     sc.compositing_node_group = nt
     try:
         sc.render.use_compositing = True
-    except Exception:
-        pass
+    except Exception as e:
+        print('[look] skipped:', e)
     return nt
 
 

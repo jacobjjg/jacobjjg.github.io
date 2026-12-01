@@ -25,7 +25,7 @@ try:
 except ImportError:                                    # imported as a package member
     from . import geo
 
-MODEL_VERSION = 'omaha-terrain-v7'
+MODEL_VERSION = 'omaha-terrain-v8'
 
 # ---------------------------------------------------------------------------------------------------------- domain
 X0, X1 = -4800.0, 5400.0          # film ground: 1 km west of Pointe de la Percee to the cliffs 1.7 km east of WN60
@@ -151,6 +151,7 @@ class Shore:
         Pp = np.vstack([np.repeat(P[:1], k, 0), P, np.repeat(P[-1:], k, 0)])
         ker = np.ones(2 * k + 1) / (2 * k + 1)
         P = np.column_stack([np.convolve(Pp[:, 0], ker, 'valid'), np.convolve(Pp[:, 1], ker, 'valid')])
+        P = self._headland(P)
         # long straight extensions so every point of the domain projects inside the curve
         d0 = P[0] - P[3]; d0 /= np.linalg.norm(d0)
         d1 = P[-1] - P[-4]; d1 /= np.linalg.norm(d1)
@@ -162,6 +163,21 @@ class Shore:
         s_mouth = float(self.project(*_xy(DRAWS[1][1]))[0][0])   # s = 0 at the D-3 (Les Moulins) mouth
         self.S10 = self.S10 - s_mouth
         self.S50 = self.S10[::5]
+
+    # Pointe de la Percee: forces.json gives the headland at 49.3884 N 0.9343 W, ~205 m seaward of the research
+    # high-water polyline (whose first vertex is an estimate).  The shingle-toe curve is pushed out in a Gaussian
+    # headland so that the cliff EDGE (toe + ~20 m) falls on the research point (cf. landmark('percee')).
+    HEADLAND = dict(amp=228.0, sigma=230.0)
+
+    def _headland(self, P):
+        seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+        s = np.concatenate([[0], np.cumsum(seg)])
+        t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]
+        n = np.column_stack([-t[:, 1], t[:, 0]])                # left normal = seaward
+        q = _xy(POINTE_DE_LA_PERCEE_LL)
+        i = int(np.argmin(((P - q) ** 2).sum(1)))
+        w = self.HEADLAND['amp'] * np.exp(-((s - s[i]) / self.HEADLAND['sigma']) ** 2)
+        return P + n * w[:, None]
 
     @staticmethod
     def _resample(P, step):
@@ -267,8 +283,9 @@ class Model:
         #   and east of WN60 (Charlie / Fox Red ends).
         K = [
             (sP - 2000, 0, 45, 34, 1.0, 1.0, 8),
-            (sP - 300, 0, 40, 60, 1.0, 1.2, 8),
-            (sP + 400, 4, 45, 52, 0.9, 1.6, 10),
+            (sP - 1000, 0, 42, 38, 1.0, 1.0, 8),
+            (sP - 300, 0, 40, 40, 1.0, 1.2, 8),         # Pointe de la Percee: '~100 ft high cliffs' (WN75) -> ~36 m
+            (sP + 400, 4, 45, 43, 0.9, 1.6, 10),
             (sD1 - 900, 10, 60, 50, 0.7, 1.9, 11),
             (sD1 - 250, 4, 70, 50, 0.55, 2.1, 12),       # WN73 sits high on the west side of D-1 (strongpoints)
             (sD1 + 300, 40, 95, 47, 0.15, 2.2, 13),     # Dog Green / Dog White: road + villas then a steep bluff
@@ -387,9 +404,14 @@ class Model:
         apron = (1 - smoothstep(0, 5, dd)) * (D > -1)
 
         # ---- shingle bank (d in [-w_sh, 0]): up to 8 ft high, 15 yd wide (shingle_bank) ---------------------------
+        # A real storm ridge: steep (25-30 deg) seaward face over the first ~3.5-4.5 m, a rounded crest with a small
+        # storm berm, then a gentle back slope (shingle_bank: 'up to 8 ft high, 15 yd wide'; 'a ridge').
         u = np.clip(-D / w_sh, 0, 1.4)
-        shingle_prof = h_sh * smoothstep(0.0, 0.72, u) - 0.12 * h_sh * smoothstep(0.75, 1.2, u)
-        z_sh = 5.5 + shingle_prof + 0.10 * fbm(X, Y, 9, 2, seed=15)
+        face = np.clip(h_sh / np.tan(np.radians(27.0)), 2.5, w_sh * 0.55) / w_sh      # face width / bank width
+        shingle_prof = h_sh * (smoothstep(0.0, face, u) ** 0.85) * (1.0 - 0.10 * smoothstep(face * 1.2, 1.0, u))
+        shingle_prof += 0.12 * h_sh * np.exp(-((u - face * 1.15) / 0.08) ** 2)          # storm berm on the crest
+        shingle_prof -= 0.12 * h_sh * smoothstep(0.75, 1.2, u)
+        z_sh = 5.5 + shingle_prof + 0.10 * fbm(X, Y, 9, 2, seed=15) * smoothstep(0.0, face, u)
         sh_top = 5.5 + h_sh * 0.88
 
         # ---- landward of the shingle ---------------------------------------------------------------------------------
@@ -418,15 +440,47 @@ class Model:
         # convex crest, concave foot, steeper at the cliffs; broken by gullies and spurs (bluffs.character)
         f = smoothstep(0, 1, np.clip(v, 0, 1))
         f = np.where(cliff > 0.5, f ** (1 / steep) * 0.5 + 0.5 * smoothstep(0.05, 0.6, np.clip(v, 0, 1)), f)
-        gully_n = ridged(S, back, 90, 3, seed=20)          # gullies run up/down the bluff (along d)
-        gully = (gully_n - 0.55) * 2.0
-        broken = 0.35 + 0.65 * smoothstep(0, 40, shelf)                # Easy Red broken, Vierville cleaner
+        # gullies run straight down the bluff: ridged noise stretched ~5:1 along the fall line (back), domain-warped
+        # so they meander, deepest mid-slope and only where the face is steeper than ~15 deg (bluffs.character:
+        # 'broken by gullies and spurs')
+        wx = 18.0 * fbm(X, Y, 60, 2, seed=40)
+        gully_n = ridged((S + wx) * 4.5, back, 110, 3, seed=20)
+        gully = np.clip((gully_n - 0.58) * 2.6, 0, 1) ** 1.3
+        broken = 0.45 + 0.55 * smoothstep(0, 40, shelf)                # Easy Red broken, Vierville cleaner
         crest_n = crest + 4.0 * fbm(X, Y, 300, 3, seed=21)
         z_base = np.maximum(z_back, sh_top)
         rise = (crest_n - z_base)
+        steep_k = smoothstep(0.22, 0.45, rise / np.maximum(bw_eff, 1.0))             # mean face slope 12-24 deg
         z_bluff = z_base + rise * f
-        z_bluff -= np.clip(gully, 0, 1) * 5.0 * broken * np.sin(np.pi * np.clip(v, 0, 1)) * (1 - 0.7 * cliff)
-        z_bluff += 1.5 * fbm(X, Y, 35, 3, seed=22) * np.sin(np.pi * np.clip(v, 0, 1))
+        vm = np.sin(np.pi * np.clip(v, 0, 1))
+        g_depth = gully * (2.5 + 4.0 * steep_k) * broken * vm * (1 - 0.7 * cliff)
+        z_bluff -= g_depth
+        # spurs between the gullies: slight convex noses
+        z_bluff += 1.5 * fbm(X, Y, 35, 3, seed=22) * vm
+        # landslip scars: a few raw, concave bites out of the steeper faces (one candidate per 160 m of bluff)
+        scar = np.zeros_like(S)
+        cs = np.floor(S / 160.0)
+        for o in (-1.0, 0.0, 1.0):
+            c = cs + o
+            pr = _hash(c.astype(np.int64), np.full(c.shape, 5, np.int64), 41)
+            sc_s = (c + 0.2 + 0.6 * _hash(c.astype(np.int64), np.full(c.shape, 6, np.int64), 42)) * 160.0
+            sc_v = 0.3 + 0.4 * _hash(c.astype(np.int64), np.full(c.shape, 7, np.int64), 43)
+            rr = np.sqrt(((S - sc_s) / 14.0) ** 2 + ((v - sc_v) * bw_eff / 22.0) ** 2) \
+                + 0.25 * fbm(X, Y, 8, 2, seed=44)
+            scar = np.maximum(scar, (pr < 0.4) * (1 - smoothstep(0.7, 1.0, rr)) * steep_k)
+        z_bluff -= scar * 1.6 * vm
+        # footpaths up the bluff (assault.md: troops climbed by paths and gullies between the draws): zig-zags in
+        # (s, v), one every ~420 m where the face is not a cliff
+        path = np.zeros_like(S)
+        cp = np.floor(S / 420.0)
+        for o in (-1.0, 0.0, 1.0):
+            c = cp + o
+            p_s = (c + 0.3 + 0.4 * _hash(c.astype(np.int64), np.full(c.shape, 8, np.int64), 45)) * 420.0
+            zig = 18.0 * (2 * np.abs(((v * 3.0 + 0.25) % 1.0) - 0.5) * 2 - 1)        # 3 legs up the face
+            dpath = np.abs(S - (p_s + zig))
+            path = np.maximum(path, (1 - smoothstep(0.6, 1.8, dpath)) * smoothstep(-0.05, 0.05, v)
+                              * (1 - smoothstep(1.0, 1.1, v)) * (cliff < 0.4))
+        z_bluff -= path * 0.25
         # plateau inland of the crest: gentle rise and rolling fields
         plat = crest_n + np.maximum(back - toe - bw_eff, 0) * 0.006 + 3.0 * fbm(X, Y, 700, 3, seed=23) * \
             smoothstep(0, 300, back - toe - bw_eff)
@@ -515,7 +569,9 @@ class Model:
         rough = masks['bluff'] + masks['dune'] * 0.3
         masks['gorse'] = np.clip(smoothstep(0.15, 0.4, g) * rough * (1 - masks['rock']), 0, 1)
         masks['bracken'] = np.clip(smoothstep(0.05, 0.35, b) * rough * (1 - masks['gorse']) * (1 - masks['rock']), 0, 1)
-        masks['bare'] = np.clip(smoothstep(0.35, 0.6, bare) * rough + gully.clip(0, 1) * 0.5 * bluffm * (gully > 0.6), 0, 1)
+        masks['bare'] = np.clip(smoothstep(0.35, 0.6, bare) * rough + smoothstep(0.35, 0.8, gully) * 0.75 * bluffm
+                                + scar * bluffm + path * 0.9 * bluffm, 0, 1)
+        masks['gorse'] = masks['gorse'] * (1 - smoothstep(0.3, 0.7, scar + path))
         # grass-fire burn scars (smoke_dust.grass_fires); world.set_time scales how much of this has burnt
         f0, f1 = self.fire_s
         fz = smoothstep(f0 - 100, f0 + 100, S) * (1 - smoothstep(f1 - 100, f1 + 100, S))
@@ -601,28 +657,57 @@ _CACHE = {}
 
 
 def load(force=False):
-    """Cached (H, M, model).  The cache key is MODEL_VERSION + this file's hash."""
+    """Cached (H, M, model).  The cache key is MODEL_VERSION + a hash of this whole file and geo.py, so any change to
+    the model code re-bakes.  Safe for several render processes at once (one per shot on the Mac): the bake is written
+    to a temporary name and renamed atomically under an exclusive lock, readers never see a half-written file, and
+    stale bakes are only pruned when they are more than two days old."""
     if 'H' in _CACHE and not force:
         return _CACHE['H'], _CACHE['M'], _CACHE['model']
-    import inspect
-    src = ''.join(inspect.getsource(o) for o in (Shore, Model, _hash_u, vnoise, fbm, ridged, smin, bake))
-    src += repr((X0, X1, Y0, Y1, STEP_H, STEP_M, HW_LINE_LL, DRAWS, VILLAGES, MASK_NAMES))
-    key = MODEL_VERSION + '-' + hashlib.sha1(src.encode()).hexdigest()[:10]
+    src = open(os.path.abspath(__file__).replace('.pyc', '.py'), 'rb').read()
+    try:
+        src += open(os.path.abspath(geo.__file__).replace('.pyc', '.py'), 'rb').read()
+    except Exception as e:
+        print('[terrain] geo source not hashed:', e)
+    key = MODEL_VERSION + '-' + hashlib.sha1(src).hexdigest()[:10]
     root = cache_root(); os.makedirs(root, exist_ok=True)
     path = os.path.join(root, f'terrain-{key}.npz')
-    if os.path.exists(path) and not force:
+
+    def read():
         z = np.load(path)
-        H, M = z['H'], z['M']
-        model = Model()
-    else:
-        H, M, model = bake()
-        np.savez(path, H=H, M=M)
-        for f in os.listdir(root):                      # drop stale bakes
-            if f.startswith('terrain-') and f != os.path.basename(path):
+        return z['H'], z['M']
+    H = M = None
+    if os.path.exists(path) and not force:
+        try:
+            H, M = read()
+        except Exception as e:
+            print('[terrain] unreadable cache, re-baking:', e)
+    if H is None:
+        lock = open(path + '.lock', 'w')
+        try:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)                 # another process may be baking the same key
+        except Exception as e:
+            print('[terrain] no file lock:', e)
+        try:
+            if os.path.exists(path) and not force:
+                H, M = read()
+            else:
+                H, M, _ = bake()
+                tmp = path + f'.tmp{os.getpid()}.npz'
+                np.savez(tmp, H=H, M=M)
+                os.replace(tmp, path)
+        finally:
+            lock.close()
+        import time
+        for f in os.listdir(root):                          # prune old bakes (by age: others may be using them)
+            fp = os.path.join(root, f)
+            if f.startswith('terrain-') and not f.startswith(f'terrain-{key}'):
                 try:
-                    os.remove(os.path.join(root, f))
+                    if time.time() - os.path.getmtime(fp) > 2 * 86400:
+                        os.remove(fp)
                 except OSError:
                     pass
+    model = Model()
     _CACHE.update(H=H, M=M, model=model)
     return H, M, model
 

@@ -3,48 +3,61 @@
 README
 ======
     import world
-    W = world.build(focus=(x, y), t='06:35', lod='preview')      # everything a shot needs, around a focus point
+    W = world.build(camera=cam, frames=(1, 120), t='06:35', lod='preview')   # everything a shot needs, for this camera
     world.set_time('06:41', frame=1)                             # tide, sun, sky, burn scars; keyable per frame
     z = world.ground_z(x, y)                                     # ground height (scalar or numpy arrays), matches mesh
+    x, y = world.landmark('WN71')                                # research places, 'high' strongpoints on the crest
 
 Frame: geo.py (origin 49.3690 N 0.8820 W, +X east, +Y north, z = 0 mean sea level).  Time: the H-Hour clock (BDST),
 given as 'HH:MM[:SS]' or minutes after midnight.
 
+build(camera=, frames=) is the normal call: terrain and sea LOD rings centre on the camera and near-field instances
+(pebbles, plants) fill the union of its frusta over the shot with a soft distance falloff (world_props.View).
+build(focus=(x, y)) is the older single-point mode.  Every instance is hashed from world-anchored integers, so the
+same stone / hedgehog / tree is identical in every shot (world_props README; test: shots/wo1_determinism.py).
+
 Pieces (each callable on its own; build() calls them all):
   build_terrain(focus, lod|rings)   ground mesh in square LOD rings around focus; the whole film area (10 x 6 km) plus
-                                    a far skirt to the horizon.  Vertex attributes w_* (surface classes) drive the
-                                    ground material (world_mats.ground_material).
-  build_sea(focus, lod, t)          ocean surface: Ocean modifier (3-4 ft Channel chop, wind NW 15 kn) + 'SeaSurf'
-                                    geometry nodes (tide level, shoaling, breakers on the sandbars, swash, foam and
-                                    depth attributes for the shader).  Works with craft: put a closed proxy of each hull
-                                    in the collection 'sea_cutters' and the water inside it is removed.
+                                    a far skirt to the horizon.  Vertex attributes w_* (surface classes) and d_shore /
+                                    s_shore drive the ground material (world_mats.ground_material).
+  build_sea(focus, lod, t)          ocean surface: Ocean modifier (3-4 ft Channel chop, wind NW 15 kn) + 'SeaSurf2'
+                                    geometry nodes (tide level, shoaling, oblique skewed breakers that pitch forward
+                                    over the bars, swash, foam and depth attributes).  The last centimetres of swash
+                                    are drawn by the ground shader (wet film on the same surf phase), not by geometry.
+                                    Craft: put a closed proxy of each hull in sea_cutters() and the water inside it is
+                                    removed (the collection is linked but hidden from render).
   build_sky(t) / set_time(t, frame) overcast stratocumulus dawn sky (sun 05:58 rise, 06:30 alt 3.3 deg az 58 deg), weak
                                     soft sun lamp, scene props omaha_sea_z / omaha_burn / omaha_sun_* (keyed if frame).
   world_props.build_obstacles(...)  Element C, stakes (every third mined), log ramps (mined), hedgehogs - bands and counts
-                                    from research/defences.json, densest before the draws; obstacles() lists them.
-  world_props.build_shingle(...)    real pebble instances near the camera (shingle far away is shaded).
-  world_props.build_vegetation(...) grass, bracken, gorse, bramble, marram instances near the camera; hedgerow trees and
-                                    draw woods everywhere (instances).
-  world_props.build_structures(...) sea wall (masonry then timber) + concertina wire, beach-road villas (many ruined),
-                                    Vierville / St-Laurent / Colleville village blocks.
-  build_haze()                      optional in-render aerial perspective volume (parts += ('haze',)); by default the
-                                    haze is done in look.py from the Depth pass (faster, no volume noise).
+                                    from research/defences.json, densest before the draws; obstacles() lists them with
+                                    their hashed lean / height / broken state; scour hollows around each.
+  world_props.build_shingle(...)    real pebble instances in the camera frusta (to 40 / 65 m) + gravel at the lens.
+  world_props.build_vegetation(...) grass, bracken, gorse, bramble, marram, rushes in the frusta (to 120 / 180 m).
+  world_props.build_trees(...)      bocage: continuous hedgerow shrubs on banks with standard trees every 5-15 m, draw
+                                    copses, orchards, bluff scrub masses (world_trees: procedural branching trees).
+  world_props.build_structures(...) sea wall (masonry then timber) + concertina wire, beach-road villas (most ruined),
+                                    houses up the draws, Vierville / St-Laurent / Colleville (world_houses).
+  build_haze()                      in-render aerial perspective volume; added automatically for lod='final' (then
+                                    look.setup uses haze_mode='volume' and skips the Depth-pass haze, which is not
+                                    anti-aliased).  Previews use the compositor haze (faster, no volume noise).
   look.py                           the grade (compositor): haze, halation, bleach bypass, cool grade, vignette, grain.
 
 LOD / quality: lod='preview' (fast CPU previews) | 'final' (Mac Studio).  rings=[(half_size_m, step_m), ...] overrides
-the terrain rings; radius arguments set how far instances are scattered.  Final turns on shader displacement with
-Cycles adaptive subdivision near the camera.
+the terrain rings; radius={part: metres} overrides instance ranges.  Final turns on zero-mean shader displacement with
+Cycles adaptive subdivision near the camera, 3x denser foliage, finer pebbles and the haze volume.
 
 Sourced vs interpolated
-  Sourced (research/defences.json, assault.json): high-water line polyline, draw mouths, strongpoint anchors, tidal
-  flat width (275 m) and slope (5.5 m), bar/runnel zone, shingle height/width/stone size, sea wall extent, height and
-  build, eastern dunes/marsh/ditches, bluff heights and character, obstacle bands/distances/counts/sizes, tide curve,
-  sun track, wind, sea state, visibility, grass-fire zone.
-  Interpolated / invented (no DEM reachable; marked low confidence): every height between those anchors, the inland
-  courses of the draws, field pattern, village layouts, vegetation species and density, bar shapes.
+  Sourced (research/defences.json, assault.json, forces.json): high-water line polyline, draw mouths, strongpoint
+  anchors, Pointe de la Percee (forces.json referencePoints; the headland is shaped so its cliff edge is on that point
+  and the cliff is ~35 m, WN75 '~100 ft cliffs'), tidal flat width (275 m) and slope (5.5 m), bar/runnel zone, shingle
+  height/width/stone size, sea wall extent, height and build, eastern dunes/marsh/ditches, bluff heights and character,
+  obstacle bands/distances/counts/sizes, tide curve, sun track, wind, sea state, visibility, grass-fire zone.
+  Interpolated / invented (no DEM reachable; marked low confidence): every height between those anchors, gullies,
+  landslip scars and footpaths on the bluffs, the inland courses of the draws, field pattern, village layouts,
+  vegetation species and density, bar shapes, house styles.
   Heightmap hook: terrain_model.load() returns the 2 m grid H (MSL metres, rows = +Y).  To use a real DEM (IGN RGE ALTI
   1 m / Litto3D, see forces.json terrain), resample it onto the same grid (X0..X1, Y0..Y1, STEP_H), convert IGN69 to
-  this datum and call set_heightmap(H); ground_z, the meshes and all placement follow it.
+  this datum and call set_heightmap(H) (set_heightmap(None) reverts); ground_z, the meshes and all placement follow it.
 """
 import math, os, sys
 import numpy as np
@@ -148,8 +161,17 @@ _HOOK = {}
 
 def set_heightmap(H):
     """Heightmap hook: replace the procedural 2 m height grid with a real DEM resampled to the same grid (MSL metres,
-    shape (ny, nx) over terrain_model X0..X1 / Y0..Y1).  Masks stay procedural."""
-    _HOOK['H'] = np.asarray(H, dtype=np.float32)
+    shape (ny, nx) over terrain_model X0..X1 / Y0..Y1).  Masks stay procedural.  set_heightmap(None) goes back to the
+    procedural model.  Either way the cached obstacle list (which stores ground heights) is dropped."""
+    if H is None:
+        _HOOK.pop('H', None)
+    else:
+        _HOOK['H'] = np.asarray(H, dtype=np.float32)
+    try:
+        import world_props
+        world_props.clear_caches()
+    except Exception as e:
+        print('[world] obstacle cache not cleared:', e)
 
 
 def _data():
@@ -245,24 +267,98 @@ def shore_frame(s):
     return (float(x), float(y)), (float(-ny), float(nx)), (float(nx), float(ny))
 
 
-def landmark(name):
-    """(x, y) of a named place: a draw ('D-1'..'F-1'), a strongpoint ('WN60'..'WN74'), 'percee'."""
+_HIGH_WORDS = ('high', 'bluff top', 'on the bluff', 'plateau', 'heights', 'clifftop', 'cliff', 'high ground')
+
+
+def _strongpoint(name):
+    import json
+    p = os.path.join(_here, '..', '..', 'research', 'defences.json')
+    d = json.load(open(p))
+    for sp in d['strongpoints']:
+        if sp['id'].split()[0] == name:
+            return sp
+    return None
+
+
+def snap_to_crest(x, y, min_z=25.0, max_walk=700.0, step=2.0):
+    """Walk landward along the shore normal from (x, y) to the bluff crest: the first point above min_z (MSL) where
+    the ground has flattened below ~5 deg.  Returns (x, y) (unchanged if no crest is found)."""
+    _, _, model = _data()
+    s, d = shore_sd(x, y)
+    dd = d - np.arange(0.0, max_walk, step)
+    xs, ys, _, _ = model.shore.point(np.full_like(dd, s), dd)
+    zs = ground_z(xs, ys, fine=False)
+    slope = np.abs(np.gradient(zs, step))
+    ok_ = np.nonzero((zs > min_z) & (slope < math.tan(math.radians(5.0))))[0]
+    if len(ok_) == 0:
+        k = int(np.argmax(zs))
+    else:
+        k = int(ok_[0])
+    return float(xs[k]), float(ys[k])
+
+
+def landmark(name, snap=True):
+    """(x, y) of a named place: a draw ('D-1'..'F-1'), a strongpoint ('WN60'..'WN75'), 'percee'.
+    snap: strongpoints whose research description puts them HIGH ('bluff top', 'east side, high', 'on the bluff',
+    'cliff', 'plateau'...) but whose (mostly estimated) coordinates fall low on the beach are moved landward along the
+    shore normal onto the bluff crest (snap_to_crest).  The shift is printed and stored in LANDMARK_SHIFTS.
+    Fort builders should place by landmark(), not by the raw research coordinates."""
     _, _, model = _data()
     for dr in model.draws:
         if dr['name'] == name:
             return tuple(dr['pts'][0])
-    import json
-    p = os.path.join(_here, '..', '..', 'research', 'defences.json')
-    try:
-        d = json.load(open(p))
-        for sp in d['strongpoints']:
-            if sp['id'].split()[0] == name:
-                return geo.ll_to_xy(sp['lat'], sp['lon'])
-    except Exception:
-        pass
     if name == 'percee':
+        # the cliff edge (the headland is shaped so that its edge is on this research point)
         return geo.ll_to_xy(*tm.POINTE_DE_LA_PERCEE_LL)
-    raise KeyError(name)
+    try:
+        sp = _strongpoint(name)
+    except Exception as e:
+        print('[world] defences.json not readable:', e)
+        sp = None
+    if sp is None:
+        raise KeyError(name)
+    x, y = geo.ll_to_xy(sp['lat'], sp['lon'])
+    if snap:
+        text = ' '.join(str(sp.get(k, '')) for k in ('draw', 'setting', 'coord_basis')).lower()
+        import re
+        high = any(re.search(r'\b' + re.escape(w) + r'\b', text) for w in _HIGH_WORDS)
+        high = high and not any(w in text for w in ('beach level', 'at the beach', 'bluff face', 'bluff foot'))
+        if high and ground_z(x, y) < 20.0:
+            x2, y2 = snap_to_crest(x, y)
+            shift = math.hypot(x2 - x, y2 - y)
+            LANDMARK_SHIFTS[name] = (shift, ground_z(x, y), ground_z(x2, y2))
+            print(f'[world] landmark {name}: research point at z {ground_z(x, y):.1f} m moved {shift:.0f} m landward '
+                  f'to the bluff crest (z {ground_z(x2, y2):.1f} m)')
+            x, y = x2, y2
+    return x, y
+
+
+LANDMARK_SHIFTS = {}
+
+
+def shore_sd_fast(x, y, focus):
+    """shore (s, d) for many mesh vertices: exact-ish (bilinear from an 8 m projection grid) within 1.2 km of focus,
+    from a 64 m grid to 8 km, the coarse projection beyond.  ~10x faster than projecting every vertex."""
+    _, _, model = _data()
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    S = np.empty_like(x); D = np.empty_like(x)
+    done = np.zeros(len(x), bool)
+    for half, step in ((1200.0, 8.0), (8000.0, 64.0)):
+        m = (~done) & (np.abs(x - focus[0]) < half) & (np.abs(y - focus[1]) < half)
+        if not m.any():
+            continue
+        x0 = math.floor((x[m].min()) / step) * step - step; x1 = math.ceil(x[m].max() / step) * step + step
+        y0 = math.floor((y[m].min()) / step) * step - step; y1 = math.ceil(y[m].max() / step) * step + step
+        gx = np.arange(x0, x1 + step * 0.5, step); gy = np.arange(y0, y1 + step * 0.5, step)
+        GX, GY = np.meshgrid(gx, gy)
+        gs, gd = model.shore.project(GX, GY, fine=True)
+        S[m] = tm.sample_grid(gs, x[m], y[m], x0, y0, step)
+        D[m] = tm.sample_grid(gd, x[m], y[m], x0, y0, step)
+        done |= m
+    if (~done).any():
+        s_, d_ = model.shore.project(x[~done], y[~done], fine=False)
+        S[~done] = s_; D[~done] = d_
+    return S, D
 
 
 # ======================================================================================================== mesh helpers
@@ -370,8 +466,10 @@ def build_terrain(focus=(0.0, 0.0), lod='preview', rings=None, coll=None, name='
     me = ob.data
     for nm in tm.MASK_NAMES:
         set_attr(me, 'w_' + nm, mk[nm])
-    for p in me.polygons:
-        pass
+    # shore coordinates for the ground shader's macro layer (runnels, strand lines, swash zone)
+    s_sh, d_sh = shore_sd_fast(x, y, focus)
+    set_attr(me, 'd_shore', d_sh)
+    set_attr(me, 's_shore', s_sh)
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
     disp = (lod == 'final') if displacement is None else displacement
     ob.data.materials.append(wm.ground_material(displacement=disp))
@@ -382,8 +480,8 @@ def build_terrain(focus=(0.0, 0.0), lod='preview', rings=None, coll=None, name='
         try:
             m.use_adaptive_subdivision = True
             m.adaptive_pixel_size = 2.0
-        except Exception:
-            pass
+        except Exception as e:
+            print('[world] adaptive subdivision not set:', e)
     ob['omaha_focus'] = focus
     print(f'[world] terrain {len(V)} verts, {len(Q)} quads in {time.time() - t0:.1f}s')
     return ob
@@ -399,7 +497,7 @@ SEA_RINGS = {
 
 def _seasurf_group():
     """Geometry nodes after the Ocean modifier: tide level, depth-limited waves, surf on the bars, swash, foam."""
-    ng, g, gin, gout = gn_group('SeaSurf')
+    ng, g, gin, gout = gn_group('SeaSurf2')
     gn_input(ng, 'Sea Level', 'NodeSocketFloat', -2.0)
     gn_input(ng, 'Focus', 'NodeSocketVector', (0.0, 0.0, 0.0))
     gn_input(ng, 'Fade Start', 'NodeSocketFloat', 900.0)
@@ -431,18 +529,26 @@ def _seasurf_group():
     far = g.one_minus(g.smooth(gin.outputs['Fade Start'], gin.outputs['Fade End'], rdist))
     shallow = g.maprange(depth0, 0.0, 6.0, 0.08, 1.0)
     att = g.mul(far, shallow)
-    off2 = g.vmath('SCALE', off, None)
-    sc_node = off2.node
-    g.set(sc_node.inputs['Scale'], att)
+    # lateral (choppy) displacement dies out completely toward the edge, so the bed under a vertex is the bed that was
+    # sampled at its base position (bed_z / depth stay right where the water is centimetres deep)
+    att_l = g.mul(far, g.maprange(depth0, 0.0, 4.0, 0.0, 1.0))
+    ox, oy, oz = g.sepxyz(off)
+    off2 = g.combxyz(g.mul(ox, att_l), g.mul(oy, att_l), g.mul(oz, att))
     # surf: shore-parallel swell travelling shoreward, period ~6.5 s, wavelength ~35 m in the shallows
     T_p = gin.outputs['Period']
     phase_n = g.add(g.mul(g.noise(g.combxyz(g.div(ssh, 180.0), 0.0, 0.0), 1.0, 2), 1.6),
                     g.mul(g.noise(g.combxyz(g.div(ssh, 40.0), g.div(dsh, 60.0), 0.0), 1.0, 3), 0.5))
-    ph = g.mul(6.2832, g.add(g.add(g.div(T, T_p), g.div(dsh, 34.0)), phase_n))
-    group = g.add(0.55, g.mul(g.noise(g.combxyz(g.div(ssh, 140.0), g.div(T, 40.0), 0.0), 1.0, 2), 0.9))
+    # crests arrive ~12 deg oblique to the beach (NW wind and swell on a NNE-facing coast), with along-shore phase
+    # wander and wave groups, so breaker lines are broken and staggered instead of parallel bands
+    ph = g.mul(6.2832, g.add(g.add(g.div(T, T_p), g.add(g.div(dsh, 34.0 / 0.978), g.div(ssh, 34.0 / 0.208))),
+                             phase_n))
+    group = g.add(0.45, g.mul(g.noise(g.combxyz(g.div(ssh, 140.0), g.div(g.add(T, g.div(dsh, 5.0)), 45.0), 0.0),
+                                      1.0, 2), 1.1))
     Hb = g.mul(gin.outputs['Breaker Height'], group)
     Hloc = g.mn(Hb, g.mul(g.mx(depth0, 0.0), 0.62))                   # depth-limited (breaks at H ~ 0.78 d)
-    cosph = g.math('COSINE', ph)
+    # skewed profile: steep shoreward face, long back slope (shoaling waves pitch forward before they break)
+    ph_s = g.add(ph, g.mul(g.math('SINE', ph), 0.55))
+    cosph = g.math('COSINE', ph_s)
     crest = g.pow(g.add(0.5, g.mul(cosph, 0.5)), 3.0)
     in_surf = g.mul(g.one_minus(g.smooth(4.5, 7.0, depth0)), far)
     eta = g.mul(g.mul(Hloc, g.sub(crest, 0.22)), in_surf)
@@ -450,19 +556,27 @@ def _seasurf_group():
     brk = g.mul(brk, g.smooth(0.08, 0.5, depth0))
     behind = g.pow(g.add(0.5, g.mul(g.math('COSINE', g.sub(ph, 0.9)), 0.5)), 5.0)
     patchy = g.smooth(0.35, 0.6, g.noise(g.combxyz(g.div(ssh, 25.0), g.div(dsh, 12.0), g.div(T, 8.0)), 1.0, 3))
-    foam_br = g.mul(g.mul(g.mul(brk, g.mx(crest, behind)), in_surf), g.add(0.35, g.mul(patchy, 0.65)))
+    foam_br = g.mul(g.mul(g.mul(brk, g.mx(crest, g.mul(behind, 1.15))), in_surf), g.add(0.35, g.mul(patchy, 0.65)))
+    foam_br = g.clamp01(g.mul(foam_br, 1.35))
     # residual foam over the surf zone (decaying white water)
-    resid = g.mul(g.mul(g.one_minus(g.smooth(0.2, 1.6, depth0)), 0.3), far)
+    resid = g.mul(g.mul(g.mul(g.smooth(0.25, 0.6, depth0), g.one_minus(g.smooth(0.8, 2.0, depth0))), 0.22), far)
     # swash: the last bore runs up the sand (depth < 0.4 m), thin film
     near_edge = g.one_minus(g.smooth(0.15, 0.7, depth0))
     sw_ph = g.add(0.5, g.mul(g.math('COSINE', g.sub(ph, 0.4)), 0.5))
     sw = g.mul(g.mul(gin.outputs['Swash'], g.pow(sw_ph, 1.5)), near_edge)
     eta = g.add(eta, sw)
-    foam_sw = g.mul(g.mul(g.smooth(-0.25, 0.05, depth0), g.pow(sw_ph, 4.0)), near_edge)
+    # swash foam: a thin lacy line at the run-up front, not a sheet
+    foam_sw = g.mul(g.mul(g.smooth(-0.25, 0.0, depth0), g.one_minus(g.smooth(0.0, 0.25, depth0))), g.pow(sw_ph, 6.0))
+    foam_sw = g.mul(foam_sw, 0.45)
     foam = g.mx(g.mx(foam_br, resid), foam_sw)
-    foam = g.mx(foam, g.mul(g.mul(g.smooth(0.25, 0.75, foam_oc), gin.outputs['Whitecaps']), far))
+    deep = g.smooth(1.5, 4.0, depth0)                                   # whitecaps belong to the open water
+    foam = g.mx(foam, g.mul(g.mul(g.mul(g.smooth(0.3, 0.8, foam_oc), gin.outputs['Whitecaps']), far), deep))
     # final position
+    # plunging lip: on a breaking crest the top is thrown shoreward (wedge-shaped crest), along -n_shore
+    nsh = named('n_shore', 'FLOAT_VECTOR')
+    lip = g.mul(g.mul(g.mul(brk, g.pow(crest, 4.0)), g.mul(Hloc, 0.9)), in_surf)
     newp = g.vmath('ADD', g.vmath('ADD', base, off2), g.combxyz(0.0, 0.0, g.add(sea, eta)))
+    newp = g.vmath('SUBTRACT', newp, g.vscale(nsh, lip))
     setp = g.node('GeometryNodeSetPosition')
     g.link(gin.outputs['Geometry'], setp.inputs['Geometry'])
     g.link(newp, setp.inputs['Position'])
@@ -474,31 +588,91 @@ def _seasurf_group():
     s2 = g.node('GeometryNodeStoreNamedAttribute', data_type='FLOAT', domain='POINT')
     s2.inputs['Name'].default_value = 'foam'
     g.link(s1.outputs[0], s2.inputs['Geometry']); g.link(foam, s2.inputs['Value'])
-    # craft cut-outs: delete water inside the closed proxies of collection 'sea_cutters'
-    cut = bpy.data.collections.get('sea_cutters') or bpy.data.collections.new('sea_cutters')
+    # craft cut-outs (craft owner, round 2): NO sea geometry is deleted any more - deleting points removed every face
+    # touching them and left black void wedges beside the hulls.  Instead, for the closed proxies in 'sea_cutters':
+    #   inside points   -> pushed straight down to 0.15 m under the proxy bottom (ray cast down), so the dent hides
+    #                      under / inside the hull (open boats show their own well-water mesh instead);
+    #   boundary points (outside, with an inside neighbour) -> snapped in x/y onto the proxy skin at their own z, so
+    #                      the water surface runs right up to the hull with no gap and no wall facing the camera.
+    cut = sea_cutters()
     ci = g.node('GeometryNodeCollectionInfo', transform_space='RELATIVE')
     ci.inputs['Collection'].default_value = cut
     ci.inputs['Separate Children'].default_value = False
     real = g.node('GeometryNodeRealizeInstances')
     g.link(ci.outputs[0], real.inputs[0])
-    sn = g.node('GeometryNodeSampleNearestSurface', data_type='FLOAT_VECTOR')
-    g.link(real.outputs[0], sn.inputs['Mesh'])
-    nrm = g.node('GeometryNodeInputNormal').outputs[0]
-    g.link(nrm, sn.inputs['Value'])
+    # inside test by ray parity with the proxy's outward normals: a ray cast up from a point inside a closed hull
+    # meets a face from behind (normal z > 0) and a ray cast down meets one from behind too (normal z < 0).  Robust at
+    # sharp proxy edges, where the old nearest-surface normal test misfired and dug trenches out from the hull.
     pos2 = g.node('GeometryNodeInputPosition').outputs[0]
-    g.link(pos2, sn.inputs['Sample Position'])
     sp = g.node('GeometryNodeSampleNearestSurface', data_type='FLOAT_VECTOR')
     g.link(real.outputs[0], sp.inputs['Mesh'])
     g.link(pos2, sp.inputs['Value'])
     g.link(pos2, sp.inputs['Sample Position'])
     rel = g.vmath('SUBTRACT', pos2, sp.outputs[0])
-    inside = g.math('LESS_THAN', g.vmath('DOT_PRODUCT', rel, sn.outputs[0]), 0.0)
+    ru = g.node('GeometryNodeRaycast')
+    g.link(real.outputs[0], ru.inputs['Target Geometry'])
+    g.link(pos2, ru.inputs['Source Position'])
+    ru.inputs['Ray Direction'].default_value = (0.0, 0.0, 1.0)
+    ru.inputs['Ray Length'].default_value = 80.0
+    _, _, unz = g.sepxyz(ru.outputs['Hit Normal'])
+    rd = g.node('GeometryNodeRaycast')
+    g.link(real.outputs[0], rd.inputs['Target Geometry'])
+    g.link(pos2, rd.inputs['Source Position'])
+    rd.inputs['Ray Direction'].default_value = (0.0, 0.0, -1.0)
+    rd.inputs['Ray Length'].default_value = 80.0
+    _, _, dnz = g.sepxyz(rd.outputs['Hit Normal'])
+    inside = g.mul(g.mul(ru.outputs['Is Hit'], rd.outputs['Is Hit']),
+                   g.mul(g.math('GREATER_THAN', unz, 0.0), g.math('LESS_THAN', dnz, 0.0)))
     near_c = g.math('LESS_THAN', g.vmath('LENGTH', rel), 12.0)
-    dele = g.node('GeometryNodeDeleteGeometry', domain='POINT')
-    g.link(s2.outputs[0], dele.inputs['Geometry'])
-    g.link(g.mul(inside, near_c), dele.inputs['Selection'])
+    ins = g.mul(inside, near_c)
+    blur = g.node('GeometryNodeBlurAttribute')
+    try:
+        blur.data_type = 'FLOAT'
+    except Exception:
+        pass
+    g.link(ins, blur.inputs['Value'])
+    blur.inputs['Iterations'].default_value = 1
+    bnd = g.mul(g.math('GREATER_THAN', blur.outputs[0], 0.001), g.one_minus(ins))
+    px, py, pz = g.sepxyz(pos2)
+    _, _, hz = g.sepxyz(rd.outputs['Hit Position'])
+    z_in = g.mn(pz, g.sub(hz, 0.15))
+    sx, sy, _ = g.sepxyz(sp.outputs[0])
+    p_in = g.combxyz(px, py, z_in)
+    p_bd = g.combxyz(sx, sy, pz)
+    newp2 = g.mixv(ins, g.mixv(bnd, pos2, p_bd), p_in)
+    # contact foam: a broken ring of white water where the sea meets a hull (within ~1.2 m of the proxy skin)
+    dist_h = g.vmath('LENGTH', rel)
+    fpos = g.node('GeometryNodeInputPosition').outputs[0]
+    T2 = g.node('GeometryNodeInputSceneTime').outputs['Seconds']
+    fx2, fy2, _ = g.sepxyz(fpos)
+    patch2 = g.smooth(0.38, 0.62, g.noise(g.combxyz(g.mul(fx2, 1.1), g.mul(fy2, 1.1), g.mul(T2, 0.35)), 1.0, 3))
+    hull_f = g.mul(g.mul(g.one_minus(g.smooth(0.0, 0.55, dist_h)), g.one_minus(ins)), g.add(0.08, g.mul(patch2, 0.35)))
+    s3 = g.node('GeometryNodeStoreNamedAttribute', data_type='FLOAT', domain='POINT')
+    s3.inputs['Name'].default_value = 'foam'
+    g.link(s2.outputs[0], s3.inputs['Geometry'])
+    g.link(g.mx(foam, hull_f), s3.inputs['Value'])
+    s4 = g.node('GeometryNodeStoreNamedAttribute', data_type='FLOAT', domain='POINT')
+    s4.inputs['Name'].default_value = 'hull_in'            # sea_material skips the faces dipping under a hull
+    g.link(s3.outputs[0], s4.inputs['Geometry'])
+    g.link(ins, s4.inputs['Value'])
+    setc = g.node('GeometryNodeSetPosition')
+    g.link(s4.outputs[0], setc.inputs['Geometry'])
+    g.link(newp2, setc.inputs['Position'])
+    dele = setc
     g.link(dele.outputs[0], gout.inputs[0])
     return ng
+
+
+def sea_cutters():
+    """The collection of closed hull proxies whose inside is removed from the sea.  It is linked to the scene but
+    hidden from render (hide_render) so the proxies never show; give proxies visible_camera = False as well if they
+    are also linked elsewhere."""
+    sc = bpy.context.scene
+    cut = bpy.data.collections.get('sea_cutters') or bpy.data.collections.new('sea_cutters')
+    if cut.name not in sc.collection.children:
+        sc.collection.children.link(cut)
+    cut.hide_render = True
+    return cut
 
 
 def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None, fps=None, frames=None, name='sea'):
@@ -519,11 +693,13 @@ def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None,
     ob = mesh_from_arrays(name, verts, Q, coll)
     me = ob.data
     bed = ground_z(x, y, fine=False)
-    s, d = model.shore.project(x, y)
+    s, d = shore_sd_fast(x, y, focus)
     set_attr(me, 'base', verts, 'FLOAT_VECTOR')
     set_attr(me, 'bed_z', bed)
     set_attr(me, 'd_shore', d)
     set_attr(me, 's_shore', s)
+    _, _, nxs, nys = model.shore.point(s, 0.0)
+    set_attr(me, 'n_shore', np.column_stack([nxs, nys, np.zeros_like(nxs)]), 'FLOAT_VECTOR')
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
     # --- Ocean modifier: wind NW 10-18 kn (weather.wind), waves 3-4 ft offshore, short and choppy (sea_state)
     oc = ob.modifiers.new('Ocean', 'OCEAN')
@@ -540,13 +716,18 @@ def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None,
             print('[world] ocean param', k, e)
     sc = bpy.context.scene
     f0, f1 = frames or (sc.frame_start, sc.frame_end)
+    sc['omaha_secs'] = f0 / fps                   # scene clock for shaders (ground swash wetness follows the surf)
+    sc.keyframe_insert('["omaha_secs"]', frame=f0)
+    sc['omaha_secs'] = (f1 + 1) / fps
+    sc.keyframe_insert('["omaha_secs"]', frame=f1 + 1)
+    _linear(sc)
     oc.time = f0 / fps
     ob.keyframe_insert('modifiers["Ocean"].time', frame=f0)
     oc.time = (f1 + 1) / fps
     ob.keyframe_insert('modifiers["Ocean"].time', frame=f1 + 1)
     _linear(ob)
     # --- surf / tide nodes
-    ng = bpy.data.node_groups.get('SeaSurf') or _seasurf_group()
+    ng = bpy.data.node_groups.get('SeaSurf2') or _seasurf_group()
     gm = ob.modifiers.new('SeaSurf', 'NODES')
     gm.node_group = ng
     gm[modifier_input_id(ng, 'Focus')] = (focus[0], focus[1], 0.0)
@@ -585,12 +766,12 @@ def build_sky(t='06:35'):
     for k in ('visible_camera', 'visible_glossy', 'visible_transmission'):
         try:
             setattr(sun, k, False)
-        except Exception:
-            pass
+        except Exception as e:
+            print('[world] sun', k, e)
     try:
         sun.data.cycles.max_bounces = 1024
-    except Exception:
-        pass
+    except Exception as e:
+        print('[world] sun max_bounces', e)
     set_time(t)
     return w, sun
 
@@ -621,6 +802,12 @@ def set_time(t, frame=None, scene=None):
     _key_scene_prop(sc, 'omaha_wind_y', -drift * 0.707, frame)
     w = sc.world
     if w is not None and w.node_tree is not None:
+        for key in ('omaha_sky_bright', 'omaha_cover', 'omaha_sun_el', 'omaha_sun_az', 'omaha_wind_x', 'omaha_wind_y'):
+            nd = w.node_tree.nodes.get(key)
+            if nd is not None:
+                nd.outputs[0].default_value = float(sc[key])
+                if frame is not None:
+                    nd.outputs[0].keyframe_insert('default_value', frame=frame)
         sk = w.node_tree.nodes.get('sky_tex')
         if sk is not None:
             sk.sun_elevation = math.radians(max(L['alt'], -5.0))
@@ -652,8 +839,8 @@ def set_time(t, frame=None, scene=None):
     try:
         import look
         look.set_haze(sc, L)
-    except Exception:
-        pass
+    except Exception as e:
+        print('[world] look.set_haze skipped:', e)
     return L
 
 
@@ -662,15 +849,16 @@ def animate_time(t0, t1, f0, f1, scene=None):
     set_time(t0, f0, scene)
     set_time(t1, f1, scene)
     sc = scene or bpy.context.scene
-    for idb in [sc, sc.world] + [o for o in bpy.data.objects if o.get('omaha_sea') or o.name == 'omaha_sun']:
+    for idb in [sc, sc.world, sc.world.node_tree if sc.world else None] + [o for o in bpy.data.objects if o.get('omaha_sea') or o.name == 'omaha_sun']:
         if idb is None:
             continue
         _linear(idb)
 
 
 # ======================================================================================================== haze
-def build_haze(focus=(0.0, 0.0), visibility_km=16.0, top=1200.0, size=90000.0, coll=None):
-    """Aerial perspective as a real, homogeneous volume slab (sea level to 'top' metres): visibility ~10 miles
+def build_haze(focus=(0.0, 0.0), visibility_km=16.0, top=600.0, size=90000.0, coll=None):
+    """Aerial perspective as a real, homogeneous volume slab (sea level to 'top' metres, the cloud-deck base):
+    visibility ~10 miles
     (defences.json weather.visibility; Koschmieder: extinction = 3.912 / visibility).  Being in the render, it hazes
     smoke and every effect correctly (a compositor mist pass cannot see volumes)."""
     import nb
@@ -697,46 +885,69 @@ def build_haze(focus=(0.0, 0.0), visibility_km=16.0, top=1200.0, size=90000.0, c
     for k in ('visible_shadow',):
         try:
             setattr(ob, k, False)
-        except Exception:
-            pass
+        except Exception as e:
+            print('[world] haze', k, e)
     ob['omaha_haze_sigma'] = sigma
     return ob
 
 
 # ======================================================================================================== one call
-def build(focus=(0.0, 0.0), t='06:35', lod='preview', parts=None, frames=None, radius=None):
-    """Build the world for a shot.  parts: subset of ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation',
-    'structures', 'trees').  radius: dict overriding instance radii per part.  Returns dict of objects."""
+def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=None, camera=None):
+    """Build the world for a shot.
+      camera: the shot camera (animated or not) - recommended.  Near-field instances (pebbles, plants) fill the union
+              of its frusta over frames=(f0, f1); terrain and sea LOD rings centre on it.  Without frames the scene
+              frame range is used.
+      focus:  (x, y) - the old single-point mode (instances in circles around it); overrides the camera's ring centre
+              if both are given.
+    parts: subset of ('terrain', 'sea', 'sky', 'haze', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees').
+           lod='final' adds 'haze' (in-render aerial perspective; look.setup(haze_mode='volume') then skips the
+           compositor haze).  radius: dict overriding instance ranges per part.  Returns dict of objects (+ 'view')."""
     import world_props as wp
-    parts = parts or ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees')
+    parts = parts or ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees') + \
+        (('haze',) if lod == 'final' else ())
     radius = radius or {}
     sc = bpy.context.scene
+    if frames is None:
+        frames = (sc.frame_start, sc.frame_end)
     env = bpy.data.collections.get('world') or bpy.data.collections.new('world')
     if env.name not in sc.collection.children:
         sc.collection.children.link(env)
-    out = {}
+    view = None
+    if camera is not None:
+        view = wp.View(camera=camera, frames=frames)
+        ring0 = (LOD_RINGS.get(lod, LOD_RINGS['preview']))[0][0]
+        ring_focus = view.focus_xy(ahead=0.35 * ring0)
+    if focus is None:
+        focus = ring_focus if camera is not None else (0.0, 0.0)
+    out = {'view': view}
+
+    def V(part, r):
+        """The view for an instance layer: the camera's, or a circle of radius r around focus."""
+        return view if view is not None else wp.View(focus=focus, radius=r)
     if 'sky' in parts:
         out['sky'] = build_sky(t)
     else:
         set_time(t)
     if 'haze' in parts:
         out['haze'] = build_haze(focus, coll=env)
+        sc['omaha_haze_mode'] = 'volume'
     if 'terrain' in parts:
         out['terrain'] = build_terrain(focus, lod, coll=env)
     if 'sea' in parts:
         out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames)
     if 'obstacles' in parts:
-        out['obstacles'] = wp.build_obstacles(focus, radius.get('obstacles', 2500 if lod != 'final' else 6000),
-                                              lod=lod, coll=env)
+        r = radius.get('obstacles', 2500 if lod != 'final' else 6000)
+        out['obstacles'] = wp.build_obstacles(focus, r, lod=lod, coll=env, view=V('obstacles', r))
     if 'shingle' in parts:
-        out['shingle'] = wp.build_shingle(focus, radius.get('shingle', 18 if lod != 'final' else 45), lod=lod,
-                                          coll=env)
+        r = radius.get('shingle', 18 if lod != 'final' else 45)
+        out['shingle'] = wp.build_shingle(focus, r, lod=lod, coll=env, view=V('shingle', r))
     if 'vegetation' in parts:
-        out['vegetation'] = wp.build_vegetation(focus, radius.get('vegetation', 90 if lod != 'final' else 260),
-                                                lod=lod, coll=env)
+        r = radius.get('vegetation', 90 if lod != 'final' else 260)
+        out['vegetation'] = wp.build_vegetation(focus, r, lod=lod, coll=env, view=V('vegetation', r))
     if 'trees' in parts:
-        out['trees'] = wp.build_trees(focus, radius.get('trees', 3500 if lod != 'final' else 6000), lod=lod, coll=env)
+        r = radius.get('trees', 3500 if lod != 'final' else 6000)
+        out['trees'] = wp.build_trees(focus, r, lod=lod, coll=env, view=V('trees', r))
     if 'structures' in parts:
-        out['structures'] = wp.build_structures(focus, radius.get('structures', 3000 if lod != 'final' else 8000),
-                                                lod=lod, coll=env)
+        r = radius.get('structures', 3000 if lod != 'final' else 8000)
+        out['structures'] = wp.build_structures(focus, r, lod=lod, coll=env, view=V('structures', r))
     return out

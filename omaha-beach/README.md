@@ -1,0 +1,105 @@
+# Omaha Beach, 6 June 1944 - the Blender pipeline
+
+A feature-style documentary about the assault on Omaha Beach, rendered photoreal in Blender (Cycles) for YouTube.
+Everything in a frame is built by Python scripts from original code and from CC0 / free-use source data whose
+provenance is recorded in [ASSETS.md](ASSETS.md). There is no hand-made .blend and no third-party model, texture,
+footage or music.
+
+The historical record the scenes are built from is in `research/` (`assault`, `defences`, `forces`, each as `.md` and
+`.json`). Code cites these files where it uses a fact. Where the code invents a detail (a pose, a position, a crater),
+the module READMEs say so.
+
+## Layout
+
+```
+omaha-beach/
+  research/            the historical dossiers (units, waves, timings, strongpoints, beach profile, tide, weather,
+                       craft and vehicle data, uniforms, kit, sound notes)
+  blender/lib/         the libraries (each module starts with a README: API, quality / LOD switches, sourced vs
+                       interpolated)
+  blender/shots/       shot scripts: h* hero shots, t* / mo* / wo* library tests and previews
+  tools/               asset fetcher, previews, regression tests, audits
+```
+
+### Module map (`blender/lib`)
+
+| Module | What it does |
+|---|---|
+| `geo.py` | The one scene frame: WGS84 to local metres (origin 49.3690 N 0.8820 W, +X east, +Y north, z = 0 mean sea level). |
+| `ok.py` | Small bpy helpers: reset, collections, cameras, keys (Blender 5.0 slotted actions), render setup. |
+| `nb.py` | Compact node-graph builder for shader, geometry and compositor trees. |
+| `world.py` + `terrain_model.py`, `world_mats.py`, `world_props.py`, `world_trees.py`, `world_houses.py` | Terrain and beach profile (bars, runnels, shingle, sea wall, bluffs, draws), the tide-driven sea and surf, the overcast dawn sky and sun track, obstacles (Element C, stakes, ramps, hedgehogs), pebbles, plants, bocage trees, villas and villages. Camera-driven LOD and instancing; deterministic world-anchored placement. |
+| `fx.py` | Smoke columns, grass fires, shell bursts on sand and water, MG fire with tracers, impacts, sparks, muzzle flashes, bow spray, embers and debris. Analytic and time-parameterised, so any frame renders on its own. |
+| `look.py` | The grade in the compositor: aerial perspective, halation, bleach bypass, cool grade, vignette, grain. |
+| `hardsurf.py` | Hard-surface toolkit for craft and forts: mesh builder, weathered paint and metal materials, stencil lettering. |
+| `craft.py` + `craft_boats.py`, `craft_ships.py`, `craft_vehicles.py`, `craft_common.py` | LCVP, LCA, LCM(3), LCT(5), LCI(L), DUKW, Sherman (gun, wading, DD, dozer), M7, jeep, Gleaves-class destroyer, USS Texas, attack transport. Ramps, doors, DD screens, run-ins, seaway bob, documented ship stations. |
+| `forts.py` + `forts_guns.py` | The WN60-WN74 fortifications: H677, H669, H667, R612 casemates, Tobruks, MG pits, trenches, wire, the D-1 anti-tank wall, signs and nets; the MG 42, Lafette, Pak 43/41, FK, KwK and R35 turret. Damage states. |
+| `people.py` + `people_body.py`, `people_cloth.py`, `people_garments.py`, `people_gear.py`, `people_kit.py`, `people_mat.py`, `people_pose.py`, `people_face.py`, `people_weapons.py` | US assault infantry and German defenders on MakeHuman (MPFB2, CC0) bodies: generated uniforms, kit, helmets and weapons; poses, weapon holds, wet / sand / mud / dirt states; hero, mid and crowd LODs. |
+| `motion.py` + `motion_core.py`, `motion_lib.py`, `motion_acts.py` | Action library (boat idles, ramp exit, wading, running, crawling, falls, MG 42 fire and loading, two-man carries) and the crowd system (boat teams leaving LCVPs and LCAs, phase-matched gaits, foot locking, per-zone casualties, floating bodies). |
+| `battle.py` | Fills a stretch of beach for a given time: grounded and approaching craft, burning wrecks, men pinned at the shingle, casualties, boat teams and men crossing the flat. |
+| `shot.py` | The shot harness: arguments, preview and final quality presets, handheld and drift camera moves, rendering and a JSON manifest. |
+
+## Setup
+
+1. Blender 5.0.x: the app on the Mac, or the `bpy` wheel (here: `/opt/bpy311/bin/python`, bpy 5.0.1).
+2. Fetch the third-party source data once into a local cache. It is not stored in git. Only PyPI and npm are needed:
+
+   ```
+   python3 omaha-beach/tools/fetch_assets.py            # -> $OMAHA_CACHE or ~/.cache/omaha-film
+   export OMAHA_CACHE=~/.cache/omaha-film
+   ```
+
+   The script writes `SOURCES.json` (URLs, sha256, licences) into the cache. Derived caches go in the same folder: the
+   baked terrain (`world/`), tree prototypes and the mocap idle (`derived/`). They are rebuilt automatically when
+   missing.
+
+## Running shots
+
+Every hero shot takes the same arguments (see `blender/lib/shot.py`):
+
+```
+OMAHA_CACHE=... python <shot.py> -- --out DIR
+      [--quality preview|final]      preview: CPU, 640x360, ~20 samples, denoised, a few stills
+                                     final:   Mac Studio GPU (Metal), 3840x2160, 1024 samples, full volumes,
+                                              lod 'final', 16-bit PNG sequence of the whole shot
+      [--frames A-B | a,b,c]         the shot range, or stills inside it
+      [--t HH:MM]                    documentary clock (BDST) at frame 1: tide, sun, light and the battle follow it
+      [--res WxH] [--samples N] [--seed N] [--save shot.blend] [--anim]
+```
+
+Preview here (Linux, CPU):
+
+```
+OMAHA_CACHE=/opt/omaha-cache /opt/bpy311/bin/python omaha-beach/blender/shots/h01_ramp.py -- --out /tmp/h01 --frames 30,70,110,150
+```
+
+Final on the Mac Studio, either directly:
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
+    -P omaha-beach/blender/shots/h01_ramp.py -- --quality final --out ~/renders/h01
+```
+
+or build once and render the saved scene: `... -- --quality final --save ~/renders/h01.blend --norender`, then
+`Blender -b ~/renders/h01.blend -a`.
+
+| Shot | Scene | Shot-specific arguments |
+|---|---|---|
+| `h01_ramp.py` | A/116 boat team, Dog Green, 06:36: the ramp drops into MG 42 fire from WN71 / WN72, men go off into the runnel (28 mm, handheld, from the stern). | `--craft lca` (historical: A/116 came in British LCAs) or `lcvp`; `--s` shore position; `--exit` ramp frame; `--men`; `--neighbours 0/1` |
+| `h02_easy_red_wide.py` | Easy Red and Fox Green at 07:00 from 150 m up and 400 m out: dozens of craft, burning wrecks, hundreds of men, obstacles awash, the bluff and the E-1 / E-3 draws, destroyers (35 mm, slow drift). | `--cam_s --out_m --alt --tgt_s`; `--ships auto/initial/close`; `--men` scale |
+| `h03_wn62.py` | Behind an MG 42 team in WN62 at 06:45, firing down on the first wave (50 mm, shallow depth of field). | `--pit_s --pit_d --aim_s`; `--fstop`; `--beach 0/1`; `--men` scale |
+
+Library tests and previews: `tools/craft_tests.py`, `tools/motion_tests.py`, `tools/motion_audit.py`,
+`blender/shots/wo1_determinism.py`, and the preview tools `tools/*_preview.py`, `blender/shots/wo1_*.py`,
+`mo1_crowd_test.py`, `mo2_landing_beats.py`.
+
+## Conventions
+
+- Units are metres. The frame comes from `geo.py`. The shore frame is `world.shore_xy(s, d)`: `s` is metres along the
+  shingle toe (0 at the D-3 mouth, positive east), `d` is metres seaward of the toe.
+- Time is the H-Hour clock (BDST), given as `'HH:MM'`. The tide, sun and light come from `world.set_time`.
+- All randomness is seeded from world-anchored keys. A shot renders identically on any machine, frame by frame.
+- Blender 5.0 API notes: use `ok.fcurves` (slotted actions). Modifier properties are keyed on the object. The
+  compositor is `scene.compositing_node_group`.
+- Credits the film must carry: "Motion capture data obtained from mocap.cs.cmu.edu, created with funding from NSF
+  EIA-0196217", and MakeHuman / MPFB (CC0; credit is courtesy, not required). See ASSETS.md.

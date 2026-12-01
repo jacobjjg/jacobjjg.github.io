@@ -144,7 +144,7 @@ class Gait:
             plant = 0.0
         off = (a - A0) / self.k
         return dict(ankle=[off.x, off.y, off.z], foot=[yaw, th, 0.0], toe=toe, plant=plant,
-                    knee=[sx * self.knee_out, -1.0, 0.1])
+                    knee=[sx * self.knee_out, -1.0, 0.1], gz=0.0)
 
     def legs(self, f):
         return dict(L=self.leg(f, 'L'), R=self.leg(f, 'R'))
@@ -260,16 +260,16 @@ def gen_run_loaded(rc, var, seed):
     at each landing, slow rise, rifle at port tipped forward, head up toward the bluff."""
     r = _r(seed, 'run', var)
     k = r.uniform(0.92, 1.08)
-    N = round(r.uniform(18.0, 19.5))                     # ~150-160 steps / min
-    v = r.uniform(2.45, 2.9) * k
-    G = Gait(rc, N, v, duty=r.uniform(0.38, 0.41), lift=r.uniform(0.15, 0.2), seed=seed + 11 * var, cycles=3,
-             width=0.10, toe_out=6, heel=-6, toeoff=48, sink=0.012, slip=0.025, peak=0.36, pull=0.05, y0=0.06,
+    N = round(r.uniform(17.0, 18.5))                     # ~160-170 steps / min: short, quick, loaded steps
+    v = r.uniform(2.3, 2.75) * k
+    G = Gait(rc, N, v, duty=r.uniform(0.39, 0.42), lift=r.uniform(0.24, 0.30), seed=seed + 11 * var, cycles=3,
+             width=0.10, toe_out=6, heel=-4, toeoff=50, sink=0.012, slip=0.025, peak=0.30, pull=0.04, y0=0.08,
              knee_out=0.2)
-    lean = r.uniform(14, 20)
+    lean = r.uniform(13, 17)
     base = sp(arm_frame='chest', w=W(port=0.55, low=0.45))
     F = G.F
     bob = r.uniform(0.04, 0.055)
-    z0 = min(-0.06, G.fit_z((0.0, -0.03)) - 0.01)
+    z0 = min(-0.07, G.fit_z((0.0, -0.03)) - 0.01)
 
     def spec(f):
         S = copy.deepcopy(base)
@@ -383,7 +383,7 @@ def gen_wade_waist_deep(rc, var, seed):
     G = Gait(rc, N, v, duty=0.64, lift=r.uniform(0.10, 0.14), seed=seed + 23 * var, cycles=2, width=0.13,
              toe_out=10, heel=-6, toeoff=26, sink=0.01, peak=0.55, pull=0.0, y0=-0.04, knee_out=0.3,
              lift_jit=0.25)
-    base = sp(arm_frame='chest', w=W(high=1.0))
+    base = sp(arm_frame='chest', w=W(port=1.0))
     F = G.F
     lean = r.uniform(12, 18)
 
@@ -402,8 +402,9 @@ def gen_wade_waist_deep(rc, var, seed):
         S['spine'] = _spine_osc(G, f, (lean + 3 * push, 6, 3, 0, -8, -8 + lp), pel_yaw=13, pel_roll=6, chest_yaw=9,
                                 bob_pitch=0.0, look=(ly, 0), lag_chest=3, lag_head=5, head_stab=0.7)
         S['arms'] = _arm_swing(G, f, 0.03, FREE_WADE['L'], FREE_WADE['R'], lag=4)
-        S['wpn'] = dict(off=[0.02 * G.c(f - 4), 0.0, 0.03 + 0.02 * G.c2(f - 4)],
-                        rot=[3 * G.c2(f - 4), 6 * G.c(f - 4), 8 * G.c(f - 5)])
+        # rifle held up across the chest at shoulder height, clear of the water
+        S['wpn'] = dict(off=[0.02 * G.c(f - 4), -0.04, 0.20 + 0.02 * G.c2(f - 4)],
+                        rot=[-10 + 3 * G.c2(f - 4), 6 * G.c(f - 4), 8 * G.c(f - 5)])
         S['clav'] = dict(L=[8, 10], R=[8, 10])
         return S
     frames = [float(f) for f in range(1, F + 2)]
@@ -440,8 +441,9 @@ def gen_wade_chest_deep(rc, var, seed):
         S['spine'] = _spine_osc(G, f, (6, 2, 0, -3, -14, -12), pel_yaw=10, pel_roll=5, chest_yaw=7, bob_pitch=0,
                                 look=(ly, 0), lag_chest=4, lag_head=6)
         S['arms'] = _arm_swing(G, f, 0.02, FREE_HIGH['L'], FREE_HIGH['R'], lag=5)
-        S['wpn'] = dict(off=[0.03 * G.c(f - 5), 0.04, 0.24 + 0.03 * bobz / 0.07],
-                        rot=[6 + 3 * G.c2(f - 5), 6 * G.c(f - 5), 6 * G.c(f - 6)])
+        # rifle held overhead with both hands, across the body, the arms nearly straight
+        S['wpn'] = dict(off=[0.03 * G.c(f - 5), 0.10, 0.46 + 0.03 * bobz / 0.07],
+                        rot=[-12 + 3 * G.c2(f - 5), 6 * G.c(f - 5), 42 + 6 * G.c(f - 6)])
         S['clav'] = dict(L=[4, 22], R=[4, 22])
         return S
     frames = [float(f) for f in range(1, F + 2)]
@@ -449,7 +451,55 @@ def gen_wade_chest_deep(rc, var, seed):
                                                                 depth=(1.15, 1.5)))
 
 
+def gen_walk_loaded(rc, var, seed):
+    """Exhausted, waterlogged trudge across the tidal flat (about 275 m of it at 06:30, defences.md; accounts in
+    assault.md of men who walked upright or stumbled under fire, too spent to run): upright, shoulders slumped, head
+    down with now and then a look up at the bluff, heavy heel strikes in soft wet sand, short shuffling swing, wide
+    base and a side-to-side wobble.  1.0-1.3 m/s.  var 0: rifle low in the right hand, the left arm swinging;
+    var 1: rifle at a low port in both hands;  var 2: rifle slung, both arms hanging and swinging."""
+    r = _r(seed, 'walkl', var)
+    N = round(r.uniform(30, 35))                         # ~85-95 steps / min
+    v = r.uniform(1.0, 1.3)
+    G = Gait(rc, N, v, duty=r.uniform(0.60, 0.64), lift=r.uniform(0.07, 0.10), seed=seed + 31 * var, cycles=2,
+             width=0.14, toe_out=9, heel=-15, toeoff=24, sink=0.018, slip=0.01, peak=0.42, pull=0.02, y0=0.0,
+             knee_out=0.18, lift_jit=0.3)
+    vv = var % 3
+    if vv == 0:
+        base = sp(arm_frame='chest', w=W(low=1.0))
+        base['ik'] = dict(L=0.0, R=1.0)
+    elif vv == 1:
+        base = sp(arm_frame='chest', w=W(port=0.4, low=0.6))
+    else:
+        base = sp(arm_frame='chest', w=W(sling=1.0))
+        base['carry'] = 0.0
+        base['ik'] = dict(L=0.0, R=0.0)
+    F = G.F
+    lean = r.uniform(4, 9)
+    z0 = min(-0.03, G.fit_z((0.0, 0.0)) - 0.01)
+    wob = r.uniform(0.03, 0.05)
+
+    def spec(f):
+        S = copy.deepcopy(base)
+        S['legs'] = G.legs(f)
+        S['root']['pos'] = [wob * G.c(f, 'L', G.duty / 2), 0.0, z0 - 0.025 * (0.5 + 0.5 * G.c2(f, -0.02))]
+        ly, lp = _look(seed + var + 41, f, F, 26, 10, glances=2)
+        up = max(0.0, lp) * 1.5                           # the occasional look up at the bluff
+        S['spine'] = _spine_osc(G, f, (lean, 3, 2, 4 + G.pn(f, 'slump', 2), 4 - up, 14 - up * 1.4), pel_yaw=6,
+                                pel_roll=6.5, chest_yaw=4, bob_pitch=1.5, look=(ly, 0), head_stab=0.5)
+        S['arms'] = _arm_swing(G, f, 0.07, FREE_RUN['L'], FREE_RUN['R'], lag=3)
+        for k_, sx in (('L', 1), ('R', -1)):
+            S['arms'][k_]['wrist'] = [S['arms'][k_]['wrist'][0] + sx * 0.04, S['arms'][k_]['wrist'][1] + 0.06,
+                                      S['arms'][k_]['wrist'][2] - 0.10]
+        S['relax'] = dict(L=1.2, R=1.2)
+        S['wpn'] = dict(off=[0, 0, 0.01 * G.c2(f - 3)], rot=[3 * G.c2(f - 3), 2 * G.c(f - 3), 4 * G.c(f - 4)])
+        S['clav'] = dict(L=[2, -6], R=[2, -6])
+        return S
+    frames = [float(f) for f in range(1, F + 2)]
+    return dict(frames=frames, spec=spec, cyclic=True, meta=dict(speed=v, cycle=N, duty=G.duty, kind='cycle'))
+
+
 GENERATORS = dict(
+    walk_loaded=gen_walk_loaded,
     run_loaded=gen_run_loaded,
     sprint_crouched=gen_sprint_crouched,
     walk_crouched=gen_walk_crouched,
@@ -457,3 +507,7 @@ GENERATORS = dict(
     wade_waist_deep=gen_wade_waist_deep,
     wade_chest_deep=gen_wade_chest_deep,
 )
+
+import motion_acts as _ma
+GENERATORS.update(_ma.GENERATORS)
+VARIANTS = dict(_ma.VARIANTS, walk_loaded=3)

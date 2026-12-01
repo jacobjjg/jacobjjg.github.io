@@ -1,0 +1,290 @@
+"""shot.py - the small shared harness of the hero shots (blender/shots/h*.py): arguments, quality presets, camera
+moves, rendering.  It holds no scene content: every shot builds its world with world.py, craft.py, forts.py,
+people.py, motion.py, fx.py and look.py.
+
+README
+======
+    import shot
+    S = shot.Shot('h01', defaults=dict(t='06:36', frames='1-168', lens=28))   # parses the command line
+    S.render_settings()                    # preview (CPU, <= 640x360, few samples) or final (Mac Studio GPU, 4K)
+    cam = S.camera('cam', loc, target, lens=28, fstop=None)
+    shot.handheld(cam, S.f0, S.f1, amp_deg=0.8, amp_m=0.02, seed=1)
+    ...build the scene with the libraries...
+    S.finish()                             # renders the requested frames (or the sequence), saves --save, writes
+                                           # a JSON manifest next to the images (arguments, timings, versions)
+
+Command line (after Blender's '--'):
+    --quality preview|final   preview = quick CPU look (640x360, 16-24 samples, denoised, cheap volumes);
+                              final   = Mac Studio GPU: 3840x2160, 1024 samples (adaptive 0.004), 12 bounces,
+                                        4 volume bounces, volume step rate 1, 16-bit PNG, motion blur on, lod 'final'
+    --frames A-B | a,b,c      the shot's frame range (A-B) or the frames to render as stills (a,b,c);
+                              default: the shot's own range; preview renders a few stills from it
+    --stills a,b,c            stills to render (default: preview picks 3-4 frames of the range; final: none)
+    --anim                    render the whole range as an image sequence (default for --quality final)
+    --res WxH, --samples N    override the quality preset
+    --t HH:MM[:SS]            documentary clock (BDST) at the shot's first frame (tide, sun, light all follow it)
+    --out DIR, --prefix P     where the images go (P defaults to the shot name; preview images: <P>_f0001.png)
+    --save file.blend         save the built scene (e.g. to render on the Mac with blender -b file.blend -a)
+    --norender                build (and --save) only
+    --lod preview|final       world / instance detail (default follows --quality)
+    --seed N                  variation seed of the shot (crowd programmes, fx timing)
+Each shot adds its own parameters (sector position, craft type ...) - see the shot's docstring.
+
+Quality: 'final' never runs here (CPU) - it is meant for the Mac Studio (M4 Max, Metal):
+    blender -b --factory-startup -P omaha-beach/blender/shots/h01_ramp.py -- --quality final --out /Volumes/.../h01
+or build once with --save and render the .blend with Blender's own -a.
+"""
+import bpy, os, sys, json, time, math, random
+from mathutils import Vector
+
+_here = os.path.dirname(os.path.abspath(__file__))
+if _here not in sys.path:
+    sys.path.insert(0, _here)
+import ok
+
+PRESETS = {
+    'preview': dict(res=(640, 360), samples=20, lod='preview', motion_blur=True, adaptive=0.03, bounces=6,
+                    volume_bounces=0, volume_step=4.0, depth='8', stills=4),
+    'final': dict(res=(3840, 2160), samples=1024, lod='final', motion_blur=True, adaptive=0.004, bounces=12,
+                  volume_bounces=4, volume_step=1.0, depth='16', stills=0),
+}
+
+
+def parse_frames(v, default):
+    """'1-168' -> (1, 168, None); '24,60,120' -> (min, max, [24, 60, 120])."""
+    v = str(v if v is not None else default)
+    if '-' in v and ',' not in v:
+        a, b = v.split('-')
+        return int(a), int(b), None
+    fr = [int(x) for x in v.split(',') if x.strip()]
+    return min(fr), max(fr), fr
+
+
+class Shot:
+    def __init__(self, name, defaults=None):
+        self.name = name
+        self.t_start = time.time()
+        self.A = dict(defaults or {})
+        self.A.update(ok.args())
+        A = self.A
+        self.quality = A.get('quality', 'preview')
+        if self.quality not in PRESETS:
+            raise SystemExit(f'--quality preview|final, not {self.quality!r}')
+        self.P = dict(PRESETS[self.quality])
+        self.final = self.quality == 'final'
+        # the shot's own range (defaults['shot_frames']); --frames A-B replaces it, --frames a,b,c picks stills in it
+        self.f0, self.f1, _ = parse_frames(A.get('shot_frames'), '1-120')
+        self.stills = None
+        if A.get('frames'):
+            f0, f1, stills = parse_frames(A['frames'], '1-120')
+            if stills is None:
+                self.f0, self.f1 = f0, f1
+            else:
+                self.stills = stills
+        if A.get('stills'):
+            self.stills = [int(x) for x in str(A['stills']).split(',') if x.strip()]
+        if self.stills is None and not self.final and not A.get('anim'):
+            n = self.P['stills']
+            self.stills = sorted(set(int(round(self.f0 + (self.f1 - self.f0) * (i + 0.5) / n)) for i in range(n)))
+        self.anim = bool(A.get('anim')) or (self.final and not A.get('stills') and self.stills is None)
+        if 'res' in A:
+            self.P['res'] = tuple(int(v) for v in str(A['res']).lower().split('x'))
+        if 'samples' in A:
+            self.P['samples'] = int(A['samples'])
+        self.lod = A.get('lod', self.P['lod'])
+        self.t = A.get('t', '06:30')
+        self.seed = int(A.get('seed', 0))
+        self.out = os.path.abspath(os.path.expanduser(A.get('out', os.path.join('/tmp', 'omaha', name))))
+        os.makedirs(self.out, exist_ok=True)
+        self.prefix = A.get('prefix', name)
+        self.log_lines = []
+        self.rendered = []
+        ok.reset()
+        self.sc = bpy.context.scene
+        self.sc.render.fps = 24
+        self.sc.frame_start, self.sc.frame_end = self.f0, self.f1
+        self.log(f'{name}: quality {self.quality}, frames {self.f0}-{self.f1}, stills {self.stills}, '
+                 f'res {self.P["res"]}, samples {self.P["samples"]}, lod {self.lod}, t {self.t}')
+
+    # ---------------------------------------------------------------------------------------------- bookkeeping
+    def log(self, msg):
+        line = f'[{self.name} {time.time() - self.t_start:7.1f}s] {msg}'
+        print(line, flush=True)
+        self.log_lines.append(line)
+
+    def get(self, key, default=None, kind=str):
+        v = self.A.get(key, default)
+        if v is None:
+            return None
+        if kind in (tuple, list):
+            return tuple(float(x) for x in str(v).split(','))
+        return kind(v)
+
+    # ---------------------------------------------------------------------------------------------- render setup
+    def render_settings(self, motion_blur=None):
+        P = self.P
+        mb = P['motion_blur'] if motion_blur is None else motion_blur
+        sc = ok.render_setup(res=P['res'], samples=P['samples'], preview=not self.final, motion_blur=mb,
+                             frames=(self.f0, self.f1))
+        cy = sc.cycles
+        cy.adaptive_threshold = P['adaptive']
+        cy.max_bounces = P['bounces']
+        cy.volume_bounces = P['volume_bounces']
+        cy.volume_step_rate = P['volume_step']
+        cy.transparent_max_bounces = 16 if not self.final else 32
+        try:
+            cy.use_light_tree = True
+        except Exception:
+            pass
+        sc.render.image_settings.color_depth = P['depth']
+        sc.render.use_persistent_data = self.final      # animation on the Mac: keep the BVH between frames
+        if not self.final:
+            cy.device = 'CPU'
+            sc.render.threads_mode = 'AUTO'
+        try:
+            sc.cycles.texture_limit_render = 'OFF'
+        except Exception:
+            pass
+        return sc
+
+    def camera(self, name, loc, target, lens=35, fstop=None, focus=None, sensor=36.0):
+        c = ok.camera(name, tuple(loc), tuple(target), lens=lens, fstop=fstop, focus=focus, sensor=sensor)
+        c.data.clip_start = 0.03
+        c.data.clip_end = 60000
+        if fstop:
+            c.data.dof.aperture_blades = 6
+            c.data.dof.aperture_ratio = 1.0
+        return c
+
+    # ---------------------------------------------------------------------------------------------- output
+    def finish(self, cameras=None):
+        sc = self.sc
+        if self.A.get('save'):
+            p = os.path.abspath(os.path.expanduser(self.A['save']))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            bpy.ops.wm.save_as_mainfile(filepath=p)
+            self.log(f'saved {p}')
+        if self.A.get('norender'):
+            self._manifest()
+            return
+        cams = cameras or [(None, sc.camera)]
+        for tag, cam in cams:
+            sc.camera = cam
+            pre = self.prefix + (f'_{tag}' if tag else '')
+            if self.anim and not self.stills:
+                sc.render.filepath = os.path.join(self.out, pre + '_')
+                self.log(f'rendering animation {self.f0}-{self.f1} -> {sc.render.filepath}')
+                bpy.ops.render.render(animation=True)
+                self.rendered.append(sc.render.filepath + '####.png')
+            for f in (self.stills or []):
+                p = os.path.join(self.out, f'{pre}_f{f:04d}.png')
+                t0 = time.time()
+                ok.render_still(p, frame=f)
+                self.rendered.append(p)
+                self.log(f'rendered {p} in {time.time() - t0:.0f}s')
+        self._manifest()
+
+    def _manifest(self):
+        m = dict(shot=self.name, args={k: v for k, v in self.A.items()}, quality=self.quality, frames=[self.f0, self.f1],
+                 stills=self.stills, res=list(self.P['res']), samples=self.P['samples'], lod=self.lod, t=self.t,
+                 blender=bpy.app.version_string, seconds=round(time.time() - self.t_start, 1), images=self.rendered,
+                 log=self.log_lines[-60:])
+        p = os.path.join(self.out, f'{self.prefix}_manifest.json')
+        with open(p, 'w') as f:
+            json.dump(m, f, indent=1, default=str)
+        self.log(f'manifest {p}')
+
+
+# ==================================================================================================== camera moves
+def _noise_mod(fc, scale, strength, phase, depth=2):
+    m = fc.modifiers.new('NOISE')
+    m.scale = scale
+    m.strength = strength
+    m.phase = phase
+    m.depth = depth
+    m.blend_type = 'ADD'
+    return m
+
+
+def _fc(ob, path, idx):
+    for f in ok.fcurves(ob):
+        if f.data_path == path and f.array_index == idx:
+            return f
+    ob.keyframe_insert(path, index=idx, frame=bpy.context.scene.frame_start)
+    for f in ok.fcurves(ob):
+        if f.data_path == path and f.array_index == idx:
+            return f
+
+
+def handheld(cam, amp_deg=0.7, amp_m=0.015, seed=0, fps=24, breathe=True, jolts=()):
+    """Shoulder-held camera: band-limited noise on the rotation (two octaves: a slow 1-2 s sway and a fast
+    ~0.2 s tremor) and a little positional bob; optional breathing rise / fall (~0.25 Hz) and jolts=[(frame,
+    strength)] - a short damped shake (an explosion, the ramp hitting the water).  Adds F-curve modifiers on top of
+    whatever keys the camera already has, so it works on a moving camera too."""
+    r = random.Random(seed)
+    for i in range(3):
+        fc = _fc(cam, 'rotation_euler', i)
+        a = math.radians(amp_deg) * (1.0 if i != 1 else 0.45)        # roll (y in our euler) smaller
+        _noise_mod(fc, 1.6 * fps, a, r.uniform(0, 100), depth=1)
+        _noise_mod(fc, 0.22 * fps, a * 0.22, r.uniform(0, 100), depth=0)
+    for i in range(3):
+        fc = _fc(cam, 'location', i)
+        _noise_mod(fc, 1.2 * fps, amp_m * (1.4 if i == 2 else 1.0), r.uniform(0, 100), depth=1)
+    if breathe:
+        fc = _fc(cam, 'location', 2)
+        m = fc.modifiers.new('FNGENERATOR')
+        m.function_type = 'SIN'
+        m.amplitude = amp_m * 0.6
+        m.phase_multiplier = 2 * math.pi * 0.25 / fps
+        m.phase_offset = r.uniform(0, 6.28)
+        m.use_additive = True
+    if jolts:
+        for idx in range(3):
+            fc = _fc(cam, 'rotation_euler', idx)
+            base = [kp.co[1] for kp in fc.keyframe_points]
+            if len(fc.keyframe_points) <= 1:
+                v0 = fc.keyframe_points[0].co[1] if len(fc.keyframe_points) else cam.rotation_euler[idx]
+                for f, s in jolts:
+                    rr = random.Random(seed * 31 + f * 7 + idx)
+                    for k, df in enumerate((0, 2, 4, 7, 11, 16)):
+                        amp = math.radians(s) * (0.0 if k in (0, 5) else (0.62 ** (k - 1))) * (1 if k % 2 else -1)
+                        fc.keyframe_points.insert(f + df, v0 + amp * rr.uniform(0.6, 1.0) * (1.0 if idx != 1 else 0.5))
+                fc.update()
+
+
+def drift(cam, f0, f1, loc1=None, target0=None, target1=None, ease=True):
+    """Slow camera move: key the location from its current value at f0 to loc1 at f1 and the aim from target0 to
+    target1 (look_at keys).  ease: smooth in / out (Bezier), else linear."""
+    if target0 is not None:
+        ok.look_at(cam, target0)
+    cam.keyframe_insert('location', frame=f0)
+    cam.keyframe_insert('rotation_euler', frame=f0)
+    if loc1 is not None:
+        cam.location = loc1
+    if target1 is not None:
+        ok.look_at(cam, target1)
+    cam.keyframe_insert('location', frame=f1)
+    cam.keyframe_insert('rotation_euler', frame=f1)
+    for fc in ok.fcurves(cam):
+        for kp in fc.keyframe_points:
+            kp.interpolation = 'BEZIER' if ease else 'LINEAR'
+
+
+def world_point(s, d, h=0.0, ref='ground', t=None):
+    """(x, y, z) at shore position s (m along the shingle toe, + east), d (m seaward of it), h metres above the
+    ground (ref='ground'), the sea (ref='sea', needs t) or absolute (ref='abs')."""
+    import world
+    x, y = world.shore_xy(s, d)
+    x, y = float(x), float(y)
+    if ref == 'abs':
+        z = h
+    elif ref == 'sea':
+        z = world.sea_level(t) + h
+    else:
+        z = float(world.ground_z(x, y)) + h
+    return Vector((x, y, z))
+
+
+def compass(dx, dy):
+    """Compass bearing (deg, 0 = +Y north, 90 = +X east) of a direction in the scene frame."""
+    return math.degrees(math.atan2(dx, dy)) % 360.0

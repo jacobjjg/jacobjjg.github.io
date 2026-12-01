@@ -1,7 +1,11 @@
 """wo1 previews of the world / effects libraries (world.py, fx.py, look.py).
 
-  OMAHA_CACHE=... python wo1_previews.py -- --view overview|waterline|closeup|fx [--out DIR] [--res 640x360]
-      [--samples 24] [--lod preview|final] [--t 06:35] [--frame N] [--save file.blend] [--nolook]
+  OMAHA_CACHE=... python wo1_previews.py -- --view overview|waterline|closeup|lcpov|wn62|dogwhite|custom
+      [--out DIR] [--res 640x360] [--samples 24] [--lod preview|final] [--t 06:35] [--frame N] [--save file.blend]
+      [--nolook] [--focusmode]   (default: world.build(camera=cam); --focusmode uses the old single focus point)
+      [--hazevol]                (aerial perspective as the in-render haze volume, as lod='final' does)
+  custom: --cam s,d,h --tgt s,d,h [--lens 35] [--parts a,b]
+      h: a bare number or 'h<n>' = metres above the ground there, 'w<n>' = metres above the sea, 'a<n>' = absolute z
 """
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lib'))
@@ -41,61 +45,55 @@ def sp(s, d, h=0.0):
     return (x, y, world.ground_z(x, y) + h)
 
 
-if VIEW == 'overview':
-    # 300 m up over the sea off Easy Green, looking WSW along Dog beach toward Vierville at 06:35
-    focus = world.shore_xy(-700, 120)
-    W = world.build(focus=(float(focus[0]), float(focus[1])), t=T, lod='overview',
-                    radius={'shingle': 1, 'vegetation': 1})
-    c0 = sp(150, 900, 0); c0 = (c0[0], c0[1], 300.0)
-    tgt = sp(-1300, -60, 0)
-    cam(c0, tgt, 32)
-elif VIEW == 'waterline':
-    # low along the water's edge on Dog Red at 06:35: eye height on the wet sand, sea to the left, the obstacle
-    # belt (Element C just above the water, defences.json flooding model) and the bluff to the right
+VIEWS = {   # name: (cam s,d,h, target s,d,h, lens, time)
+    'overview': ('150,900,a300', '-1300,-60,h0', 32, None),
+    'lcpov': ('1200,560,w2.2', '1180,-160,h18', 35, '06:36'),         # craft POV off Easy Red, run-in
+    'wn62': ('2565,-215,h1.7', '2250,140,h0', 30, '07:00'),            # on the bluff face by WN62, looking west
+    'dogwhite': ('-1290,7,h1.6', '-1560,-8,h2.2', 32, '07:30'),        # eye level on the shingle, Dog White
+}
+
+
+def parse(v):
+    a = v.split(','); s_, d_ = float(a[0]), float(a[1])
+    x, y = world.shore_xy(s_, d_); x, y = float(x), float(y)
+    h = a[2]
+    if h.startswith('w'):
+        z = world.sea_level(T) + float(h[1:])
+    elif h.startswith('a'):
+        z = float(h[1:])
+    elif h.startswith('h'):
+        z = world.ground_z(x, y) + float(h[1:])
+    else:
+        z = world.ground_z(x, y) + float(h)
+    return (x, y, z)
+
+
+parts = tuple(A['parts'].split(',')) if 'parts' in A else None
+if 'hazevol' in A:       # test the finals' in-render aerial perspective (world.build_haze + look haze_mode 'volume')
+    parts = (parts or ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees')) + ('haze',)
+if VIEW == 'waterline':
     s0 = -500
     d_wl = world.waterline_distance(T)
-    focus = world.shore_xy(s0 + 120, d_wl - 40)
-    W = world.build(focus=(float(focus[0]), float(focus[1])), t=T, lod=LOD,
-                    radius={'shingle': 1, 'vegetation': 120})
-    c0 = sp(s0, d_wl - 5, 1.6)
-    tgt = sp(s0 + 160, d_wl + 6, 0.8)
-    cam(c0, tgt, 30)
+    A.setdefault('cam', f'{s0},{d_wl - 5},h1.6'); A.setdefault('tgt', f'{s0 + 160},{d_wl + 6},h0.8')
+    A.setdefault('lens', '30')
 elif VIEW == 'closeup':
-    # wet sand and shingle at the top of the beach, Easy Green, low and close
-    s0 = 400
-    focus = world.shore_xy(s0, 3)
-    W = world.build(focus=(float(focus[0]), float(focus[1])), t=T, lod=LOD,
-                    parts=('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures'),
-                    radius={'shingle': 16, 'vegetation': 60})
-    c0 = sp(s0, 9, 0.75)
-    tgt = sp(s0 + 6, -4, 0.6)
-    cam(c0, tgt, 35)
-elif VIEW == 'custom':
-    # --cam s,d,h --tgt s,d,h [--lens 35] [--focus s,d] [--parts a,b]   (h above ground; 'sea' for sea level)
-    def parse(v):
-        a = v.split(','); s_, d_ = float(a[0]), float(a[1])
-        x, y = world.shore_xy(s_, d_); x, y = float(x), float(y)
-        if a[2].startswith('w'):
-            z = world.sea_level(T) + float(a[2][1:])
-        elif a[2].startswith('a'):
-            z = float(a[2][1:])
-        else:
-            z = world.ground_z(x, y) + float(a[2])
-        return (x, y, z)
-    c0 = parse(A['cam']); tgt = parse(A['tgt'])
-    fs = A.get('focus')
-    if fs:
-        fx, fy = world.shore_xy(*[float(v) for v in fs.split(',')])
-        focus = (float(fx), float(fy))
-    else:
-        focus = (c0[0] * 0.5 + tgt[0] * 0.5, c0[1] * 0.5 + tgt[1] * 0.5)
-    parts = tuple(A['parts'].split(',')) if 'parts' in A else None
-    W = world.build(focus=focus, t=T, lod=LOD, parts=parts,
-                    radius={'shingle': float(A.get('rsh', 14)), 'vegetation': float(A.get('rveg', 80))})
-    cam(c0, tgt, float(A.get('lens', 35)))
-else:
+    A.setdefault('cam', '400,9,h0.75'); A.setdefault('tgt', '406,-4,h0.6'); A.setdefault('lens', '35')
+elif VIEW in VIEWS:
+    c_, t_, l_, tt = VIEWS[VIEW]
+    A.setdefault('cam', c_); A.setdefault('tgt', t_); A.setdefault('lens', str(l_))
+    if tt and 't' not in A:
+        T = tt
+elif VIEW != 'custom':
     raise SystemExit('unknown view')
-
+c0 = parse(A['cam']); tgt = parse(A['tgt'])
+cm = cam(c0, tgt, float(A.get('lens', 35)))
+lod = 'overview' if VIEW == 'overview' else LOD
+if 'focusmode' in A:
+    focus = (c0[0] * 0.5 + tgt[0] * 0.5, c0[1] * 0.5 + tgt[1] * 0.5)
+    W = world.build(focus=focus, t=T, lod=lod, parts=parts,
+                    radius={'shingle': float(A.get('rsh', 14)), 'vegetation': float(A.get('rveg', 80))})
+else:
+    W = world.build(camera=cm, frames=(1, 1), t=T, lod=lod, parts=parts)
 if 'nolook' not in A:
     look.setup(sc)
 world.set_time(T, frame=None)

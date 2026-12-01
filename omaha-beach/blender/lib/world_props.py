@@ -1,10 +1,21 @@
-"""world_props.py - instanced things on the Omaha ground: beach obstacles, shingle stones, plants, hedgerow trees,
-sea wall, villas, villages.  Part of world.py (see its README).  Every placement is deterministic (seeded) and uses
-world.ground_z, so it sits on the terrain mesh.
+"""world_props.py - instanced things on the Omaha ground: beach obstacles, shingle stones, plants, scrub, hedgerows and
+trees, sea wall, villas, villages.  Part of world.py (see its README).
 
-All instancing goes through instance_points(): a vertex cloud with per-point attributes (proto, rot, scale and any
-shader attributes) and a geometry-nodes 'Instance on Points' over a prototype collection.  Prototype collections are
-excluded from the view layer (named 'proto_*').
+Continuity contract (every placement is identical in every shot, whatever the camera, focus or radius):
+  * Every per-item random value comes from a hash of WORLD-ANCHORED integers - never from a sequential random stream
+    and never from the focus or radius: obstacles hash (kind, round(s * 10)); stones, plants and scrub hash their
+    world grid cell (floor(x / spacing), floor(y / spacing)); trees and hedge shrubs hash their 4 m mask cell.  The
+    camera / focus only decides WHICH of these items are instanced, never what they look like or where they are.
+    tests: shots/wo1_determinism.py builds at two foci / two cameras and compares shared items.
+  * View-driven scatter: pass a View (world.build(camera=cam, frames=(f0, f1))) and the near-field instances fill the
+    union of the camera frusta over the shot (sampled every few frames), with density falling off over the last 30%
+    of each layer's range (dithered keep probability), so instances cross-fade into the ground shader instead of
+    ending at a hard circle.  Ranges (preview / final): pebbles 40 / 65 m (+ fine gravel to 8 m), plants 120 / 180 m,
+    scrub, hedges and trees 3.5 / 6 km.  focus= still works (a circular 'view' with the same soft edge).
+
+All instancing goes through instance_points(): a vertex cloud with per-point attributes (proto, rot, scale, sway and
+any shader attributes) and a geometry-nodes 'Instance on Points' over a prototype collection.  Prototype collections
+are excluded from the view layer (named 'proto_*').  Instances with sway > 0 move in the wind (gusts travel SE).
 """
 import math, os, sys, random
 import numpy as np
@@ -42,10 +53,10 @@ def _exclude(c):
 
 
 def _scatter_group():
-    ng = bpy.data.node_groups.get('omaha_scatter')
+    ng = bpy.data.node_groups.get('omaha_scatter2')
     if ng is not None:
         return ng
-    ng, g, gin, gout = gn_group('omaha_scatter')
+    ng, g, gin, gout = gn_group('omaha_scatter2')
     gn_input(ng, 'Protos', 'NodeSocketCollection')
 
     def named(nm, typ):
@@ -61,7 +72,28 @@ def _scatter_group():
     g.link(ci.outputs[0], iop.inputs['Instance'])
     iop.inputs['Pick Instance'].default_value = True
     g.link(named('proto', 'INT'), iop.inputs['Instance Index'])
-    g.link(named('rot', 'FLOAT_VECTOR'), iop.inputs['Rotation'])
+    # wind sway: tilt about the instance base, gusts travelling downwind (NW wind -> toward the SE) with a per-instance
+    # phase; amplitude from the 'sway' attribute (radians), 0 for rigid things
+    T = g.node('GeometryNodeInputSceneTime').outputs['Seconds']
+    P = g.node('GeometryNodeInputPosition').outputs[0]
+    px, py, _ = g.sepxyz(P)
+    sway = named('sway', 'FLOAT')
+    ph = g.sub(g.mul(T, 1.9), g.mul(g.sub(px, py), 0.031))
+    gust = g.add(0.6, g.mul(g.noise(g.combxyz(g.div(g.sub(px, g.mul(T, 6.0)), 60.0),
+                                             g.div(g.add(py, g.mul(T, 6.0)), 60.0), 0.0), 1.0, 2), 0.8))
+    sw = g.mul(sway, gust)
+    rx = g.mul(sw, g.add(g.math('SINE', ph), g.mul(g.math('SINE', g.mul(ph, 2.7)), 0.3)))
+    ry = g.mul(sw, g.mul(g.math('COSINE', g.mul(ph, 0.83)), 0.6))
+    # rx bends the crown downwind (about the horizontal axis across the wind), ry rocks it side to side (about the
+    # wind axis); wind toward the SE = (0.707, -0.707)
+    ax = g.add(g.mul(rx, 0.707), g.mul(ry, 0.707)); ay = g.sub(g.mul(rx, 0.707), g.mul(ry, 0.707))
+    r0 = named('rot', 'FLOAT_VECTOR')
+    _, _, yaw = g.sepxyz(r0)
+    cy, sy = g.math('COSINE', yaw), g.math('SINE', yaw)
+    # the euler applies the tilt before the yaw: express the world-frame tilt axis in the yawed frame
+    lx = g.add(g.mul(ax, cy), g.mul(ay, sy)); ly = g.sub(g.mul(ay, cy), g.mul(ax, sy))
+    rot = g.vmath('ADD', r0, g.combxyz(lx, ly, 0.0))
+    g.link(rot, iop.inputs['Rotation'])
     g.link(named('scale', 'FLOAT_VECTOR'), iop.inputs['Scale'])
     g.link(iop.outputs[0], gout.inputs[0])
     return ng
@@ -82,13 +114,148 @@ def instance_points(name, pts, proto, rot, scale, protos, coll=None, attrs=None)
     if sc.ndim == 1:
         sc = np.repeat(sc[:, None], 3, 1)
     world.set_attr(me, 'scale', sc, 'FLOAT_VECTOR')
-    for k, v in (attrs or {}).items():
+    attrs = dict(attrs or {})
+    if 'sway' not in attrs:
+        attrs['sway'] = np.zeros(len(pts))
+    for k, v in attrs.items():
         world.set_attr(me, k, v)
     m = ob.modifiers.new('scatter', 'NODES')
     m.node_group = _scatter_group()
     from nb import modifier_input_id
     m[modifier_input_id(m.node_group, 'Protos')] = protos
     return ob
+
+
+# ======================================================================================================== views
+def H(ix, iy, seed):
+    """World-anchored hash in [0, 1) of integer cell indices (arrays)."""
+    return tm._hash(np.asarray(ix, np.int64), np.asarray(iy, np.int64), seed)
+
+
+class View:
+    """Where instances are needed: the union of a camera's frusta over a frame range (camera=...), or a circle around
+    a focus point (focus=..., radius) - both with the same soft, dithered outer edge.
+
+      v = View(camera=cam, frames=(1, 120))          # samples the camera every ~12 frames (and the ends)
+      v = View(focus=(x, y), radius=90)
+      w = v.weight(X, Y, Z, dmax)                     # 0..1 keep weight: inside a frustum, falling over the last 30%
+      x0, y0, x1, y1 = v.bbox(dmax)                   # where to generate candidates
+    """
+
+    def __init__(self, camera=None, frames=None, focus=None, radius=None, margin=0.12, scene=None, step=12):
+        sc = scene or bpy.context.scene
+        self.cams = []
+        self.focus = None
+        if camera is not None:
+            f0, f1 = frames or (sc.frame_current, sc.frame_current)
+            fr = sorted(set([int(f0), int(f1)] + list(range(int(f0), int(f1) + 1, step))))
+            cur = sc.frame_current
+            rx, ry = sc.render.resolution_x, sc.render.resolution_y
+            for f in fr:
+                sc.frame_set(f)                       # also evaluates a camera that was only just created
+                M = camera.matrix_world
+                cd = camera.data
+                if cd.type == 'ORTHO':
+                    raise ValueError('orthographic cameras are not supported')
+                fit = cd.sensor_fit
+                horiz = fit == 'HORIZONTAL' or (fit == 'AUTO' and rx >= ry)
+                sw = cd.sensor_width if fit != 'VERTICAL' else cd.sensor_height
+                if horiz:
+                    tx = sw / (2 * cd.lens); ty = tx * ry / rx
+                else:
+                    ty = (cd.sensor_height if fit == 'VERTICAL' else sw) / (2 * cd.lens); tx = ty * rx / ry
+                R = np.array(M.to_3x3())
+                self.cams.append(dict(p=np.array(M.translation), right=R[:, 0], up=R[:, 1], fwd=-R[:, 2],
+                                      tx=tx * (1 + margin) + 0.02, ty=ty * (1 + margin) + 0.02))
+            sc.frame_set(cur)
+            P = np.array([c['p'] for c in self.cams])
+            self.centre = P.mean(0)
+        else:
+            self.focus = np.array([float(focus[0]), float(focus[1])])
+            self.radius = float(radius or 100.0)
+            self.centre = np.array([self.focus[0], self.focus[1], 0.0])
+
+    @property
+    def is_camera(self):
+        return bool(self.cams)
+
+    def focus_xy(self, ahead=0.0):
+        """A ground point to centre LOD rings on: camera positions pushed 'ahead' metres along the view."""
+        if not self.cams:
+            return tuple(self.focus)
+        P = np.array([c['p'] + c['fwd'] * ahead for c in self.cams])
+        return float(P[:, 0].mean()), float(P[:, 1].mean())
+
+    def bbox(self, dmax):
+        if not self.cams:
+            r = min(dmax, self.radius)
+            return self.focus[0] - r, self.focus[1] - r, self.focus[0] + r, self.focus[1] + r
+        pts = []
+        for c in self.cams:
+            pts.append(c['p'][:2])
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    d = c['fwd'] + c['right'] * sx * c['tx'] + c['up'] * sy * c['ty']
+                    d = d / np.linalg.norm(d)
+                    pts.append(c['p'][:2] + d[:2] * dmax)
+            pts.append(c['p'][:2] + c['fwd'][:2] / max(np.linalg.norm(c['fwd'][:2]), 1e-6) * dmax)
+        P = np.array(pts)
+        lo = P.min(0); hi = P.max(0)
+        # a downward camera's footprint can extend past its corner rays: never more than dmax from a camera
+        cp = np.array([c['p'][:2] for c in self.cams])
+        lo = np.maximum(lo, cp.min(0) - dmax); hi = np.minimum(hi, cp.max(0) + dmax)
+        return lo[0], lo[1], hi[0], hi[1]
+
+    def dist2d(self, X, Y):
+        if not self.cams:
+            return np.hypot(X - self.focus[0], Y - self.focus[1])
+        d = np.full(np.shape(X), 1e12)
+        for c in self.cams:
+            d = np.minimum(d, np.hypot(X - c['p'][0], Y - c['p'][1]))
+        return d
+
+    def weight(self, X, Y, Z, dmax, fade=0.3, size=0.0):
+        """Keep weight 0..1 per point: inside any frustum (points of radius 'size' count while they touch it), with the
+        density falling linearly over the last 'fade' fraction of dmax (focus views: of min(dmax, radius))."""
+        X = np.asarray(X, float); Y = np.asarray(Y, float); Z = np.asarray(Z, float)
+        if not self.cams:
+            r = min(dmax, self.radius)
+            d = np.hypot(X - self.focus[0], Y - self.focus[1])
+            return np.clip((r - d) / (fade * r), 0, 1)
+        w = np.zeros(X.shape)
+        for c in self.cams:
+            V = np.stack([X - c['p'][0], Y - c['p'][1], Z - c['p'][2]], -1)
+            z = V @ c['fwd']
+            x = V @ c['right']; y = V @ c['up']
+            dist = np.sqrt((V ** 2).sum(-1))
+            zz = np.maximum(z, 1e-3)
+            pad = size / zz
+            inside = (z > -size) & (np.abs(x) / zz <= c['tx'] + pad) & (np.abs(y) / zz <= c['ty'] + pad)
+            inside |= dist < max(size, 1.5)                  # right at the lens: keep (motion, wide DOF)
+            w = np.maximum(w, inside * np.clip((dmax - dist) / (fade * dmax), 0, 1))
+        return w
+
+
+def grid_candidates(view, sp, dmax, seed, jitter=1.0):
+    """World-aligned jittered grid of spacing sp inside view.bbox(dmax): returns X, Y, cell ix, iy (all hashed from
+    the cell, so the same cell always yields the same point)."""
+    x0, y0, x1, y1 = view.bbox(dmax)
+    ix0, ix1 = int(math.floor(x0 / sp)), int(math.ceil(x1 / sp))
+    iy0, iy1 = int(math.floor(y0 / sp)), int(math.ceil(y1 / sp))
+    n = (ix1 - ix0) * (iy1 - iy0)
+    if n > 60_000_000:
+        raise MemoryError(f'{n} candidates at spacing {sp}: shorten the range')
+    IX, IY = np.meshgrid(np.arange(ix0, ix1, dtype=np.int64), np.arange(iy0, iy1, dtype=np.int64))
+    IX = IX.ravel(); IY = IY.ravel()
+    X = (IX + 0.5 + (H(IX, IY, seed) - 0.5) * jitter) * sp
+    Y = (IY + 0.5 + (H(IX, IY, seed + 1) - 0.5) * jitter) * sp
+    d = view.dist2d(X, Y)
+    m = d < dmax
+    return X[m], Y[m], IX[m], IY[m]
+
+
+def _view(view=None, focus=(0, 0), radius=100.0):
+    return view if view is not None else View(focus=focus, radius=radius)
 
 
 # ======================================================================================================== mesh bits
@@ -99,8 +266,8 @@ def _bm_obj(name, bm, coll, mat=None, smooth=True):
         me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
         try:
             me.set_sharp_from_angle(angle=math.radians(35))
-        except Exception:
-            pass
+        except Exception as e:
+            print('[world_props] skipped:', e)
     ob = bpy.data.objects.new(name, me)
     coll.objects.link(ob)
     if mat is not None:
@@ -230,10 +397,53 @@ def obstacles(gaps=None):
         if weight(s) > 0.7 and rnd.random() < 0.5:
             add('hedgehog', s + 2.5, 150.0 + rnd.uniform(-3, 3), 0.6)
         s += rnd.uniform(5.0, 10.0)
+    # occasional doubled stakes (two logs driven side by side)
+    for o in list(out):
+        if o['kind'] == 'stake' and _h1('pair', o['s'], 1) < 0.06:
+            x, y, _, _ = model.shore.point(o['s'] + 0.7, o['d'] + 0.2)
+            out.append(dict(o, x=float(x), y=float(y), z=world.ground_z(float(x), float(y)), s=o['s'] + 0.7,
+                            mined=False))
+    # per-item look, hashed from (kind, s) only: identical in every shot (see the continuity contract above)
+    for o in out:
+        k, s_ = o['kind'], o['s']
+        u = [_h1(k, s_, j) for j in range(8)]
+        if k == 'stake':
+            # planted months earlier in soft sand: lean +-8 deg, height +-25 %, ~5 % broken off to stubs
+            o['tilt'] = ((u[0] - 0.5) * 2 * math.radians(8), (u[1] - 0.5) * 2 * math.radians(4))
+            o['hscale'] = 0.75 + 0.5 * u[2]
+            o['broken'] = u[3] < 0.05
+            if o['broken']:
+                o['hscale'] = 0.32 + 0.15 * u[4]; o['mined'] = False
+            o['yaw'] += (u[5] - 0.5) * 0.3
+        elif k == 'ramp':
+            o['tilt'] = ((u[0] - 0.5) * math.radians(6), (u[1] - 0.5) * math.radians(5))
+            o['hscale'] = 0.9 + 0.2 * u[2]; o['broken'] = False
+            o['yaw'] += (u[5] - 0.5) * 0.2
+        elif k == 'hedgehog':
+            o['tilt'] = ((u[0] - 0.5) * math.radians(8), (u[1] - 0.5) * math.radians(8))
+            o['hscale'] = 1.0; o['broken'] = False
+            o['yaw'] = u[5] * 2 * math.pi
+        else:
+            o['tilt'] = ((u[0] - 0.5) * math.radians(3), (u[1] - 0.5) * math.radians(2))
+            o['hscale'] = 1.0; o['broken'] = False
+        o['var'] = int(u[6] * 2)
+        o['scour'] = {'element_c': 2.6, 'stake': 0.9, 'ramp': 1.6, 'hedgehog': 1.5}[k] * (0.8 + 0.5 * u[7])
     if gaps:
         out = [o for o in out if not any(a <= o['s'] <= b for a, b in gaps)]
     _OBS_CACHE[key] = out
     return out
+
+
+_KIND_ID = {'element_c': 1, 'stake': 2, 'ramp': 3, 'hedgehog': 4, 'pair': 5}
+
+
+def _h1(kind, s, j):
+    return float(tm._hash(np.array([_KIND_ID[kind] * 16 + j]), np.array([int(round(s * 10))]), 4517)[0])
+
+
+def clear_caches():
+    """Forget cached obstacle lists (world.set_heightmap calls this)."""
+    _OBS_CACHE.clear()
 
 
 def _obstacle_protos(lod):
@@ -305,28 +515,72 @@ def _obstacle_protos(lod):
 KIND_PROTO = {'element_c': (0, 2), 'stake': (2, 2), 'ramp': (4, 1), 'hedgehog': (5, 1)}
 
 
-def build_obstacles(focus=(0, 0), radius=2500.0, lod='preview', coll=None, gaps=None):
-    """Instance every obstacle within radius of focus.  Returns the instancer object."""
+def build_obstacles(focus=(0, 0), radius=2500.0, lod='preview', coll=None, gaps=None, view=None):
+    """Instance every obstacle inside the view (or within radius of focus) plus a scour hollow around each.
+    Returns the instancer object (the scour decals are a second instancer, '<name>_scour')."""
     protos = _obstacle_protos(lod)
-    obs = [o for o in obstacles(gaps) if (o['x'] - focus[0]) ** 2 + (o['y'] - focus[1]) ** 2 < radius * radius]
-    rnd = random.Random(11)
-    pts, proto, rot, scale = [], [], [], []
+    v = _view(view, focus, radius)
+    allo = obstacles(gaps)
+    X = np.array([o['x'] for o in allo]); Y = np.array([o['y'] for o in allo]); Z = np.array([o['z'] for o in allo])
+    w = v.weight(X, Y, Z + 1.0, radius, fade=0.02, size=3.0)
+    obs = [o for o, ww in zip(allo, w) if ww > 0]
+    pts, proto, rot, scale, scour = [], [], [], [], []
     for o in obs:
         base, nvar = KIND_PROTO[o['kind']]
         if o['kind'] == 'stake':
             pi = base + (1 if o['mined'] else 0)
         else:
-            pi = base + rnd.randrange(nvar)
+            pi = base + (o['var'] % nvar)
         sink = {'element_c': 0.06, 'stake': 0.0, 'ramp': 0.05, 'hedgehog': 0.12}[o['kind']]
         pts.append((o['x'], o['y'], o['z'] - sink))
         proto.append(pi)
-        tilt = rnd.gauss(0, 0.03)
-        rot.append((tilt, rnd.gauss(0, 0.03), o['yaw'] + (rnd.uniform(0, 6.28) if o['kind'] == 'hedgehog' else 0)))
-        s = rnd.uniform(0.9, 1.1) if o['kind'] in ('stake', 'ramp') else 1.0
-        scale.append((1.0, 1.0, s))
+        rot.append((o['tilt'][0], o['tilt'][1], o['yaw']))
+        scale.append((1.0, 1.0, o['hscale']))
+        scour.append(o['scour'])
     ob = instance_points('obstacles', pts, proto, rot, scale, protos, coll)
+    if obs:
+        sp = _scour_proto()
+        P = np.array(pts); P[:, 2] = np.array([o['z'] for o in obs]) + 0.004
+        sc_ = np.array(scour)
+        rr = np.column_stack([np.zeros(len(P)), np.zeros(len(P)), np.array([o['yaw'] for o in obs])])
+        instance_points('obstacles_scour', P, np.zeros(len(P), int), rr,
+                        np.column_stack([sc_, sc_ * 0.8, np.ones(len(P))]), sp, coll)
     print(f'[world] {len(obs)} obstacles instanced')
     return ob
+
+
+def _scour_proto():
+    """Scour hollow: the tide scours a shallow dish around every post / frame (0.1-0.2 m deep, wet, a little water and
+    shell grit lying in it).  A disc decal just above the sand with its own dished normal and a soft, broken edge."""
+    c = proto_collection('proto_scour')
+    if len(c.objects):
+        return c
+    import nb
+    mat, g = nb.new_material('omaha_scour')
+    p = g.texcoord('Object')
+    px, py, _ = g.sepxyz(p)
+    r = g.math('SQRT', g.add(g.mul(px, px), g.mul(py, py)))
+    n = g.noise(p, 3.0, 4, 0.6)
+    rr = g.add(r, g.mul(g.sub(n, 0.5), 0.35))
+    a = g.one_minus(g.smooth(0.55, 1.0, rr))
+    sea_z = g.attr('omaha_sea_z', 'Fac', 'VIEW_LAYER')
+    _, _, pz = g.sepxyz(g.geom('Position'))
+    above = g.smooth(0.0, 0.3, g.sub(pz, sea_z))
+    dish = g.mul(g.pow(g.one_minus(g.clamp01(rr)), 2.0), -0.15)
+    ripple = g.wave(p, 4.0, dist=4.0, detail=2, kind='RINGS', profile='SIN')
+    hgt = g.add(dish, g.mul(ripple, 0.004))
+    c_wet = g.mix(g.smooth(0.2, 0.7, rr), (0.06, 0.055, 0.045), (0.11, 0.095, 0.072))
+    grit = g.smooth(0.72, 0.8, g.noise(p, 40.0, 2, 0.5))
+    col = g.mix(g.mul(grit, 0.5), c_wet, (0.30, 0.28, 0.24))
+    pool = g.mul(g.one_minus(g.smooth(0.15, 0.45, rr)), above)
+    rough = g.mixf(pool, 0.4, 0.06)
+    b = g.principled(base=col, rough=rough, normal=g.bump(hgt, 0.6, 1.0))
+    tr = g.node('ShaderNodeBsdfTransparent')
+    g.output_material(g.mixshader(g.mul(a, 0.95), tr.outputs[0], b.outputs[0]))
+    bm = bmesh.new()
+    bmesh.ops.create_circle(bm, cap_ends=True, segments=24, radius=1.0)
+    _bm_obj('00_scour', bm, c, mat, smooth=False)
+    return c
 
 
 # ======================================================================================================== shingle
@@ -356,35 +610,49 @@ def _pebble_protos(lod, n=18):
     return c
 
 
-def build_shingle(focus=(0, 0), radius=18.0, lod='preview', coll=None, spacing=None):
-    """Real stones on the shingle bank (and its apron on the sand) within radius of focus.  Average 7-8 cm
-    (beach_profile.shingle_bank: 'average about 3 in')."""
+def build_shingle(focus=(0, 0), radius=18.0, lod='preview', coll=None, spacing=None, view=None):
+    """Real stones on the shingle bank (and its apron and strays on the sand) inside the view (camera frusta to
+    40 m preview / 65 m final) or within radius of focus.  Average 7-8 cm (beach_profile.shingle_bank: 'average
+    about 3 in'), plus finer gravel close to the lens.  Every stone is hashed from its world grid cell."""
     protos = _pebble_protos(lod)
     nproto = len(protos.objects)
-    sp = spacing or (0.062 if lod != 'final' else 0.055)
-    x0, y0 = focus[0] - radius, focus[1] - radius
-    n = int(2 * radius / sp)
-    gx, gy = np.meshgrid(np.arange(n), np.arange(n))
-    rng = np.random.default_rng(1944)
-    X = x0 + (gx + rng.random(gx.shape)) * sp
-    Y = y0 + (gy + rng.random(gy.shape)) * sp
-    X = X.ravel(); Y = Y.ravel()
-    inr = (X - focus[0]) ** 2 + (Y - focus[1]) ** 2 < radius * radius
-    X, Y = X[inr], Y[inr]
-    mk = world.masks(X, Y, ['shingle'])
-    cov = mk['shingle'] + 0.25 * tm.fbm(X, Y, 1.5, 2, seed=91)
-    keep = rng.random(len(X)) < np.clip((cov - 0.25) * 2.2, 0, 1)
-    # a sprinkling of stones down onto the sand
-    stray = (rng.random(len(X)) < 0.012) & (cov > 0.05)
-    keep = keep | stray
-    X, Y = X[keep], Y[keep]
-    N = len(X)
-    size = np.clip(np.exp(rng.normal(np.log(0.072), 0.32, N)), 0.025, 0.2)
-    Z = world.ground_z(X, Y) + size * rng.uniform(0.05, 0.22, N)
-    rot = np.column_stack([rng.normal(0, 0.25, N), rng.normal(0, 0.25, N), rng.uniform(0, 6.283, N)])
-    proto = rng.integers(0, nproto, N)
-    ob = instance_points('shingle_stones', np.column_stack([X, Y, Z]), proto, rot, size, protos, coll)
-    print(f'[world] {N} shingle stones')
+    v = _view(view, focus, radius)
+    dmax = radius if not v.is_camera else (40.0 if lod != 'final' else 65.0)
+    layers = [(spacing or (0.062 if lod != 'final' else 0.055), dmax, 0.072, 0.32, 1944)]
+    if v.is_camera:
+        layers.append((0.032, min(8.0, dmax), 0.03, 0.35, 1945))        # fine gravel right at the lens
+    Ps, Ss, Rs, Is = [], [], [], []
+    for sp, dm, size_mu, size_sig, seed in layers:
+        X, Y, IX, IY = grid_candidates(v, sp, dm, seed)
+        if len(X) == 0:
+            continue
+        mk = world.masks(X, Y, ['shingle'])
+        cov = mk['shingle'] + 0.25 * tm.fbm(X, Y, 1.5, 2, seed=91)
+        u = H(IX, IY, seed + 2)
+        keep = u < np.clip((cov - 0.25) * 2.2, 0, 1)
+        # a sprinkling of stones down onto the sand, thinning out over ~15 m seaward of the bank
+        _, dsh = world.shore_sd_fast(X, Y, tuple(v.centre[:2]))
+        stray = H(IX, IY, seed + 3) < 0.012 * np.exp(-np.maximum(dsh, 0.0) / 15.0)
+        keep = keep | stray
+        X, Y, IX, IY = X[keep], Y[keep], IX[keep], IY[keep]
+        Z0 = world.ground_z(X, Y)
+        w = v.weight(X, Y, Z0, dm, fade=0.3, size=0.1)
+        keep = H(IX, IY, seed + 4) < w                                    # dithered soft edge into the shader
+        X, Y, IX, IY, Z0 = X[keep], Y[keep], IX[keep], IY[keep], Z0[keep]
+        N = len(X)
+        g1 = H(IX, IY, seed + 5); g2 = H(IX, IY, seed + 6)
+        gauss = np.sqrt(-2 * np.log(np.maximum(g1, 1e-9))) * np.cos(2 * np.pi * g2)     # Box-Muller from the hash
+        size = np.clip(np.exp(np.log(size_mu) + size_sig * gauss), 0.012, 0.2)
+        Z = Z0 + size * (0.05 + 0.17 * H(IX, IY, seed + 7))
+        rot = np.column_stack([(H(IX, IY, seed + 8) - 0.5) * 0.8, (H(IX, IY, seed + 9) - 0.5) * 0.8,
+                               H(IX, IY, seed + 10) * 6.283])
+        Ps.append(np.column_stack([X, Y, Z])); Ss.append(size); Rs.append(rot)
+        Is.append((H(IX, IY, seed + 11) * nproto).astype(np.int64) % nproto)
+    if not Ps:
+        Ps, Ss, Rs, Is = [np.zeros((0, 3))], [np.zeros(0)], [np.zeros((0, 3))], [np.zeros(0, np.int64)]
+    P = np.vstack(Ps); S = np.concatenate(Ss); R = np.vstack(Rs); I = np.concatenate(Is)
+    ob = instance_points('shingle_stones', P, I, R, S, protos, coll)
+    print(f'[world] {len(P)} shingle stones')
     return ob
 
 
@@ -437,8 +705,9 @@ def _plant_protos(lod):
     m_grass = wm.plant_material('omaha_grass', (0.055, 0.075, 0.025), (0.12, 0.13, 0.05), (0.30, 0.26, 0.15), 0.3)
     m_marram = wm.plant_material('omaha_marram', (0.12, 0.14, 0.08), (0.22, 0.22, 0.13), (0.35, 0.31, 0.2), 0.35)
     m_bracken = wm.plant_material('omaha_bracken', (0.05, 0.085, 0.02), (0.10, 0.14, 0.03), (0.22, 0.11, 0.04), 0.15)
-    m_gorse = wm.plant_material('omaha_gorse', (0.02, 0.03, 0.012), (0.045, 0.06, 0.025), None, 0, trans=0.1)
-    m_flower = wm.plant_material('omaha_gorse_flower', (0.55, 0.42, 0.02), (0.7, 0.55, 0.05), None, 0, trans=0.3)
+    m_gorse = wm.plant_material('omaha_gorse', (0.03, 0.045, 0.018), (0.065, 0.08, 0.032), None, 0, trans=0.1)
+    # June: the main gorse flowering is over, a few late, faded flowers remain
+    m_flower = wm.plant_material('omaha_gorse_flower', (0.30, 0.22, 0.02), (0.42, 0.32, 0.04), None, 0, trans=0.3)
     m_bramble = wm.plant_material('omaha_bramble', (0.03, 0.05, 0.018), (0.07, 0.09, 0.035), (0.12, 0.05, 0.04), 0.1)
     m_stem = wm.simple('omaha_stem', (0.08, 0.06, 0.035), 0.8)
     m_reed = wm.plant_material('omaha_reed', (0.08, 0.10, 0.04), (0.16, 0.16, 0.08), (0.28, 0.24, 0.14), 0.4)
@@ -490,7 +759,7 @@ def _plant_protos(lod):
             _cyl(bm, (0, 0, 0), (math.cos(a) * r * 0.8, math.sin(a) * r * 0.8, r * rnd.uniform(0.6, 1.1)), 0.02,
                  0.008, seg=5, mat=1)
         _leafy_clump(bm, rnd, (0, 0, r * 0.55), (r, r * 0.9, r * 0.6), 900 if lod != 'final' else 1600, 0.06, 0,
-                     2, 0.06)
+                     2, 0.015)
         _bm_obj(f'{7 + i:02d}_gorse', bm, c, [m_gorse, m_stem, m_flower])
     # 09 bramble mound
     bm = bmesh.new()
@@ -513,124 +782,144 @@ def _plant_protos(lod):
     return c
 
 
-def build_vegetation(focus=(0, 0), radius=90.0, lod='preview', coll=None, spacing=None):
-    """Plant instances on the bluff, dunes and marsh within radius of focus (the ground shader carries the rest)."""
+def build_vegetation(focus=(0, 0), radius=90.0, lod='preview', coll=None, spacing=None, view=None):
+    """Plant instances (grass, bracken, gorse, bramble, marram, rushes) on the bluff, dunes and marsh inside the view
+    (camera frusta to 120 m preview / 180 m final) or within radius of focus; the ground shader carries the rest.
+    Hashed per world grid cell."""
     protos = _plant_protos(lod)
+    v = _view(view, focus, radius)
+    dmax = radius if not v.is_camera else (120.0 if lod != 'final' else 180.0)
     sp = spacing or (0.42 if lod != 'final' else 0.3)
-    rng = np.random.default_rng(6)
-    n = int(2 * radius / sp)
-    gx, gy = np.meshgrid(np.arange(n), np.arange(n))
-    X = (focus[0] - radius + (gx + rng.random(gx.shape)) * sp).ravel()
-    Y = (focus[1] - radius + (gy + rng.random(gy.shape)) * sp).ravel()
-    r2 = (X - focus[0]) ** 2 + (Y - focus[1]) ** 2
-    m = r2 < radius * radius
-    X, Y, r2 = X[m], Y[m], r2[m]
+    X, Y, IX, IY = grid_candidates(v, sp, dmax, 6)
     mk = world.masks(X, Y, ['bluff', 'dune', 'marsh', 'gorse', 'bracken', 'bare', 'burnt', 'road', 'hedge', 'wood',
                             'rock', 'field', 'village'])
     burn_now = bpy.context.scene.get('omaha_burn', 1.0)
     veg = np.clip(mk['bluff'] + mk['dune'] * 0.6 + mk['marsh'] * 0.7 + mk['hedge'] * 0.8 + mk['village'] * 0.3, 0, 1)
     veg *= (1 - mk['road']) * (1 - mk['rock']) * (1 - 0.85 * mk['bare'])
     veg *= 1 - 0.75 * mk['burnt'] * burn_now
-    # thin out with distance (the shader carries the far field)
-    veg *= np.clip(1.25 - np.sqrt(r2) / radius, 0, 1)
-    keep = rng.random(len(X)) < veg
-    X, Y = X[keep], Y[keep]
+    keep = H(IX, IY, 7) < veg
+    X, Y, IX, IY = X[keep], Y[keep], IX[keep], IY[keep]
+    for k in mk:
+        mk[k] = mk[k][keep]
+    Z = world.ground_z(X, Y) - 0.02
+    w = v.weight(X, Y, Z, dmax, fade=0.3, size=0.6)
+    keep = H(IX, IY, 8) < w
+    X, Y, IX, IY, Z = X[keep], Y[keep], IX[keep], IY[keep], Z[keep]
     for k in mk:
         mk[k] = mk[k][keep]
     N = len(X)
-    u = rng.random(N)
+    u = H(IX, IY, 9)
     proto = np.zeros(N, np.int64)
-    scale = np.ones(N)
-    # choose species by the class weights
+    # species from the class weights
     is_gorse = u < mk['gorse'] * 0.22
     is_bramble = (~is_gorse) & (u < mk['gorse'] * 0.22 + 0.04 * mk['bluff'])
-    is_bracken = (~is_gorse) & (~is_bramble) & (rng.random(N) < mk['bracken'] * 0.8)
+    is_bracken = (~is_gorse) & (~is_bramble) & (H(IX, IY, 10) < mk['bracken'] * 0.8)
     is_marram = mk['dune'] > 0.5
-    is_rush = (mk['marsh'] > 0.5) & (rng.random(N) < 0.6)
-    proto[:] = rng.integers(0, 3, N)
-    tall = rng.random(N) < 0.18
-    proto[tall] = 3 + rng.integers(0, 2, tall.sum())
-    proto[is_bracken] = 5 + rng.integers(0, 2, is_bracken.sum())
+    is_rush = (mk['marsh'] > 0.5) & (H(IX, IY, 11) < 0.6)
+    r2 = H(IX, IY, 12)
+    proto[:] = (r2 * 3).astype(np.int64)
+    tall = H(IX, IY, 13) < 0.18
+    proto[tall] = 3 + (r2[tall] * 2).astype(np.int64)
+    proto[is_bracken] = 5 + (r2[is_bracken] * 2).astype(np.int64)
     proto[is_bramble] = 9
-    proto[is_gorse] = 7 + rng.integers(0, 2, is_gorse.sum())
-    proto[is_marram] = 10 + rng.integers(0, 2, is_marram.sum())
+    proto[is_gorse] = 7 + (r2[is_gorse] * 2).astype(np.int64)
+    proto[is_marram] = 10 + (r2[is_marram] * 2).astype(np.int64)
     proto[is_rush] = 12
-    scale = rng.uniform(0.7, 1.3, N)
-    scale[is_gorse] *= rng.uniform(0.8, 1.8, is_gorse.sum())
-    Z = world.ground_z(X, Y) - 0.02
-    rot = np.column_stack([rng.normal(0, 0.08, N), rng.normal(0, 0.08, N), rng.uniform(0, 6.283, N)])
-    burnt = mk['burnt']
+    scale = 0.7 + 0.6 * H(IX, IY, 14)
+    scale[is_gorse] *= 0.8 + H(IX, IY, 15)[is_gorse]
+    rot = np.column_stack([(H(IX, IY, 16) - 0.5) * 0.28, (H(IX, IY, 17) - 0.5) * 0.28, H(IX, IY, 18) * 6.283])
+    sway = np.where(is_gorse | is_bramble, 0.015, 0.06)
     ob = instance_points('vegetation', np.column_stack([X, Y, Z]), proto, rot, scale, protos, coll,
-                         attrs={'burnt': burnt})
+                         attrs={'burnt': mk['burnt'], 'sway': sway})
     print(f'[world] {N} plants')
     return ob
 
 
 # ======================================================================================================== trees
-def _tree_protos(lod):
-    c = proto_collection('proto_trees')
-    if len(c.objects):
-        return c
-    m_leaf = wm.plant_material('omaha_leaves', (0.025, 0.04, 0.014), (0.06, 0.075, 0.028), None, 0, trans=0.25,
-                               rough=0.7)
-    m_bark = wm.simple('omaha_bark', (0.06, 0.055, 0.045), 0.85, 0.4, 6.0)
-    rnd = random.Random(9)
-    sub = 2 if lod != 'final' else 3
-    specs = [(11, 4.5, 7), (13, 5.5, 9), (9, 4.0, 6), (7, 3.0, 5), (4.0, 2.2, 4), (3.0, 1.8, 3)]
-    for i, (h, cr, nclump) in enumerate(specs):
-        bm = bmesh.new()
-        trunk_h = h * 0.4
-        _cyl(bm, (0, 0, -0.3), (0, 0, trunk_h), 0.05 * h * 0.6, 0.035 * h * 0.6, seg=8, mat=1)
-        for k in range(nclump):
-            a = rnd.uniform(0, 6.28); r = rnd.uniform(0.2, 0.75) * cr
-            zc = trunk_h + rnd.uniform(0.15, 0.85) * (h - trunk_h)
-            cc = Vector((math.cos(a) * r, math.sin(a) * r, zc))
-            if k < nclump - 2:
-                _cyl(bm, (0, 0, trunk_h * 0.9), cc * 0.9, 0.02 * h * 0.5, 0.01 * h * 0.5, seg=5, mat=1)
-            rad = cr * rnd.uniform(0.45, 0.7)
-            geom = bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=rad)
-            ph = [rnd.uniform(0, 6.28) for _ in range(4)]
-            for vt in geom['verts']:
-                p = vt.co.copy()
-                d = 1 + 0.18 * math.sin(4.0 * p.x / rad + ph[0]) * math.sin(3.7 * p.y / rad + ph[1]) + \
-                    0.1 * math.sin(6 * p.z / rad + ph[2])
-                vt.co = cc + Vector((p.x * d, p.y * d, p.z * d * 0.8))
-            for f in {f for vt in geom['verts'] for f in vt.link_faces}:
-                f.material_index = 0
-        _bm_obj(f'{i:02d}_tree', bm, c, [m_leaf, m_bark])
-    return c
-
-
-def build_trees(focus=(0, 0), radius=3500.0, lod='preview', coll=None):
-    """Hedgerow trees and shrubs, draw copses and village orchards (instances) within radius of focus."""
-    protos = _tree_protos(lod)
+def build_trees(focus=(0, 0), radius=3500.0, lod='preview', coll=None, view=None):
+    """Norman bocage and scrub inside the view (or within radius of focus), all hashed per 4 m mask cell:
+      * hedgerows (hedge mask): continuous shrub strips - hawthorn, hazel, blackthorn, bramble - on the ~1 m earth
+        banks every ~2 m, with standard trees (oak, ash, elm, pollarded 'tetards') every ~5-15 m;
+      * copses in the draws (wood mask): oak, ash, elm, beech with an understorey of hazel and hawthorn;
+      * orchards in the villages: apple trees on a loose grid;
+      * scrub masses on the bluffs (gorse mask): blackthorn, hawthorn, bramble clumps 2-5 m across that read from
+        500 m and more (bluffs.vegetation: 'scrub').
+    Prototypes: world_trees.tree_protos (procedural branching trees, ~30 variants)."""
+    import world_trees as wt
+    protos = wt.tree_protos(lod)
+    PI = wt.PROTO_INDEX
+    v = _view(view, focus, radius)
     _, M, _ = world._data()
-    k_h = tm.MASK_NAMES.index('hedge'); k_w = tm.MASK_NAMES.index('wood'); k_v = tm.MASK_NAMES.index('village')
     st = tm.STEP_M
-    i0 = max(0, int((focus[0] - radius - tm.X0) / st)); i1 = min(M.shape[2], int((focus[0] + radius - tm.X0) / st))
-    j0 = max(0, int((focus[1] - radius - tm.Y0) / st)); j1 = min(M.shape[1], int((focus[1] + radius - tm.Y0) / st))
-    hed = M[k_h, j0:j1, i0:i1] / 255.0
-    wod = M[k_w, j0:j1, i0:i1] / 255.0
-    vil = M[k_v, j0:j1, i0:i1] / 255.0
+    x0, y0, x1, y1 = v.bbox(radius)
+    i0 = max(0, int((x0 - tm.X0) / st)); i1 = min(M.shape[2], int((x1 - tm.X0) / st) + 1)
+    j0 = max(0, int((y0 - tm.Y0) / st)); j1 = min(M.shape[1], int((y1 - tm.Y0) / st) + 1)
+    K = lambda n: M[tm.MASK_NAMES.index(n), j0:j1, i0:i1] / 255.0
+    hed, wod, vil, gor, blf = K('hedge'), K('wood'), K('village'), K('gorse'), K('bluff')
+    rd, bare = K('road'), K('bare')
     J, I = np.mgrid[j0:j1, i0:i1]
-    X = tm.X0 + I * st; Y = tm.Y0 + J * st
-    rng = np.random.default_rng(12)
-    u = rng.random(X.shape)
-    p = hed * 0.07 + wod * 0.12 + vil * 0.02
-    sel = u < p
-    X = X[sel] + rng.uniform(-1.5, 1.5, sel.sum()); Y = Y[sel] + rng.uniform(-1.5, 1.5, sel.sum())
-    r2 = (X - focus[0]) ** 2 + (Y - focus[1]) ** 2
-    m = r2 < radius * radius
-    X, Y = X[m], Y[m]
-    N = len(X)
-    isv = world.masks(X, Y, ['village'])['village'] > 0.5
-    proto = rng.choice([0, 1, 2, 3, 4, 5], N, p=[0.18, 0.12, 0.2, 0.15, 0.2, 0.15])
-    proto[isv] = rng.choice([3, 4], isv.sum())                     # orchards: small apple trees
-    scale = rng.uniform(0.75, 1.25, N)
-    Z = world.ground_z(X, Y, fine=False)
-    rot = np.column_stack([np.zeros(N), np.zeros(N), rng.uniform(0, 6.283, N)])
-    ob = instance_points('trees', np.column_stack([X, Y, Z]), proto, rot, scale, protos, coll)
-    print(f'[world] {N} trees')
+    J = J.astype(np.int64); I = I.astype(np.int64)
+    CX = tm.X0 + I * st; CY = tm.Y0 + J * st
+    items = []          # (X, Y, IX, IY, species list, probs, scale range, sway, salt)
+
+    out_P, out_I, out_S, out_R, out_W = [], [], [], [], []
+
+    def emit(mask_p, salt, names, probs, smin, smax, sway, sub=1, jit=1.0):
+        for k in range(sub):
+            u0 = H(I, J, 300 + salt * 10 + k)
+            sel = u0 < mask_p * (1 - rd)
+            if not sel.any():
+                continue
+            ii, jj = I[sel], J[sel]
+            X = CX[sel] + (H(ii, jj, 310 + salt * 10 + k) - 0.5) * st * jit
+            Y = CY[sel] + (H(ii, jj, 320 + salt * 10 + k) - 0.5) * st * jit
+            u = H(ii, jj, 330 + salt * 10 + k)
+            # species choice and variant both hashed from the cell
+            cp = np.cumsum(probs) / np.sum(probs)
+            sk = np.searchsorted(cp, u)
+            vv = H(ii, jj, 340 + salt * 10 + k)
+            idx = np.zeros(len(u), np.int64)
+            for q, nm in enumerate(names):
+                m = sk == q
+                lst = np.array(PI[nm])
+                idx[m] = lst[(vv[m] * len(lst)).astype(int) % len(lst)]
+            sc = smin + (smax - smin) * H(ii, jj, 350 + salt * 10 + k)
+            out_P.append(np.column_stack([X, Y])); out_I.append(idx); out_S.append(sc)
+            out_R.append(H(ii, jj, 360 + salt * 10 + k) * 6.283)
+            out_W.append(np.full(len(X), sway))
+    hedge = hed * (1 - vil * 0.7)
+    # hedgerow shrubs: ~2 per 4 m of hedge (the mask band is ~1.5 cells wide)
+    emit(np.clip(hedge * 1.6 - 0.3, 0, 1), 1, ['hawthorn', 'hazel', 'blackthorn'], [0.5, 0.3, 0.2], 0.85, 1.35,
+         0.03, sub=2, jit=1.2)
+    # hedgerow standards: a tree every ~5-15 m
+    emit(np.clip(hedge * 1.6 - 0.3, 0, 1) * 0.22, 2, ['oak', 'pollard', 'ash', 'elm'], [0.4, 0.3, 0.15, 0.15], 0.8,
+         1.2, 0.012)
+    # draw copses: canopy + understorey
+    emit(wod * 0.42, 3, ['oak', 'ash', 'elm', 'beech'], [0.4, 0.25, 0.2, 0.15], 0.75, 1.15, 0.012)
+    emit(wod * 0.5, 4, ['hazel', 'hawthorn'], [0.6, 0.4], 0.8, 1.3, 0.03)
+    # orchards in the villages
+    emit(vil * 0.10 * (1 - hed), 5, ['apple'], [1.0], 0.8, 1.2, 0.015)
+    # bluff scrub masses (also break the 'lawn' look of the bluffs from the sea)
+    burn_now = bpy.context.scene.get('omaha_burn', 1.0)
+    scrub = np.clip(gor * 1.4 - 0.35, 0, 1) * blf * (1 - bare) * 0.35
+    emit(scrub, 6, ['blackthorn', 'hawthorn', 'hazel'], [0.5, 0.35, 0.15], 0.9, 1.6, 0.02)
+    if not out_P:
+        return instance_points('trees', np.zeros((0, 3)), [], np.zeros((0, 3)), [], protos, coll)
+    P = np.vstack(out_P); IDX = np.concatenate(out_I); S = np.concatenate(out_S); R = np.concatenate(out_R)
+    W = np.concatenate(out_W)
+    Z = world.ground_z(P[:, 0], P[:, 1], fine=False)
+    w = v.weight(P[:, 0], P[:, 1], Z + 5.0, radius, fade=0.05, size=12.0)
+    keep = w > 0
+    if v.is_camera:          # never grow a shrub or trunk through the lens: clear ~4 m around the camera path
+        for c in v.cams:
+            keep &= np.hypot(P[:, 0] - c['p'][0], P[:, 1] - c['p'][1]) > 4.0 + 2.0 * S
+    P, IDX, S, R, W, Z = P[keep], IDX[keep], S[keep], R[keep], W[keep], Z[keep]
+    burnt = world.masks(P[:, 0], P[:, 1], ['burnt'])['burnt']
+    N = len(P)
+    rot = np.column_stack([np.zeros(N), np.zeros(N), R])
+    ob = instance_points('trees', np.column_stack([P, Z - 0.05]), IDX, rot, S, protos, coll,
+                         attrs={'sway': W, 'burnt': burnt})
+    print(f'[world] {N} trees and shrubs')
     return ob
 
 
@@ -725,127 +1014,27 @@ def build_seawall(model, focus, radius, coll):
     return objs
 
 
-def _house(bm, w, d, h_eave, roof_h, hip=True, mats=(0, 1, 2), chimney=True, rnd=None, ruin=0.0):
-    """Simple Norman house / villa: walls, window recesses, hipped or gabled roof, chimney.  ruin 0..1 knocks it down."""
-    if ruin > 0.6:
-        # demolished for fields of fire (behind_sea_wall): low broken walls and a rubble heap
-        for (x0, y0, x1, y1) in ((-w / 2, -d / 2, w / 2, -d / 2 + 0.5), (-w / 2, -d / 2, -w / 2 + 0.5, d / 2),
-                                 (w / 2 - 0.5, -d / 2, w / 2, d / 2 * rnd.uniform(-0.5, 1))):
-            hh = rnd.uniform(0.6, 2.5)
-            g = bmesh.ops.create_cube(bm, size=1.0)
-            for vt in g['verts']:
-                vt.co = Vector(((x0 + x1) / 2 + vt.co.x * abs(x1 - x0), (y0 + y1) / 2 + vt.co.y * abs(y1 - y0),
-                                hh / 2 + vt.co.z * hh))
-            for f in {f for vt in g['verts'] for f in vt.link_faces}:
-                f.material_index = mats[0]
-        g = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-        for vt in g['verts']:
-            p = vt.co
-            vt.co = Vector((p.x * w * 0.45, p.y * d * 0.45, max(p.z, -0.2) * 1.3 * rnd.uniform(0.7, 1.3) + 0.2))
-        for f in {f for vt in g['verts'] for f in vt.link_faces}:
-            f.material_index = mats[2]
-        return
-    g = bmesh.ops.create_cube(bm, size=1.0)
-    for vt in g['verts']:
-        vt.co = Vector((vt.co.x * w, vt.co.y * d, (vt.co.z + 0.5) * h_eave - 0.6))
-    for f in {f for vt in g['verts'] for f in vt.link_faces}:
-        f.material_index = mats[0]
-    # window and door recesses (dark boxes just proud of the wall)
-    for side in (-1, 1):
-        for k in range(max(1, int(w / 3.2))):
-            xx = -w / 2 + (k + 0.5) * w / max(1, int(w / 3.2))
-            for zz in ([1.4, 4.2] if h_eave > 5 else [1.4]):
-                gg = bmesh.ops.create_cube(bm, size=1.0)
-                for vt in gg['verts']:
-                    vt.co = Vector((xx + vt.co.x * 0.9, side * (d / 2 + 0.02) + vt.co.y * 0.06, zz + vt.co.z * 1.3))
-                for f in {f for vt in gg['verts'] for f in vt.link_faces}:
-                    f.material_index = 3
-    # roof
-    z0 = h_eave - 0.6
-    ov = 0.35
-    if hip:
-        verts = [bm.verts.new(v) for v in ((-w / 2 - ov, -d / 2 - ov, z0), (w / 2 + ov, -d / 2 - ov, z0),
-                                          (w / 2 + ov, d / 2 + ov, z0), (-w / 2 - ov, d / 2 + ov, z0),
-                                          (-w / 2 + d / 2, 0, z0 + roof_h), (w / 2 - d / 2, 0, z0 + roof_h))]
-        faces = [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)]
-    else:
-        verts = [bm.verts.new(v) for v in ((-w / 2 - ov, -d / 2 - ov, z0), (w / 2 + ov, -d / 2 - ov, z0),
-                                          (w / 2 + ov, d / 2 + ov, z0), (-w / 2 - ov, d / 2 + ov, z0),
-                                          (-w / 2 - ov, 0, z0 + roof_h), (w / 2 + ov, 0, z0 + roof_h))]
-        faces = [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)]
-    for fi in faces:
-        f = bm.faces.new([verts[i] for i in fi]); f.material_index = mats[1]
-    if not hip:   # gable walls
-        for sx in (-1, 1):
-            vs = [bm.verts.new((sx * w / 2, -d / 2, z0)), bm.verts.new((sx * w / 2, d / 2, z0)),
-                  bm.verts.new((sx * w / 2, 0, z0 + roof_h - 0.1))]
-            f = bm.faces.new(vs); f.material_index = mats[0]
-    if chimney:
-        gg = bmesh.ops.create_cube(bm, size=1.0)
-        cx = w * 0.3 * (1 if rnd.random() < 0.5 else -1)
-        for vt in gg['verts']:
-            vt.co = Vector((cx + vt.co.x * 0.6, vt.co.y * 0.8, z0 + roof_h * 0.6 + (vt.co.z + 0.5) * (roof_h * 0.6 + 0.6)))
-        for f in {f for vt in gg['verts'] for f in vt.link_faces}:
-            f.material_index = mats[0]
-    if ruin > 0.25:     # shell damage: a bite out of one corner of the roof
-        pass
-
-
-def _building_protos(lod):
-    c = proto_collection('proto_buildings')
-    if len(c.objects):
-        return c
-    m_stone = wm.masonry('omaha_house_stone', (0.36, 0.33, 0.27))
-    m_render = wm.simple('omaha_render', (0.42, 0.40, 0.36), 0.9, 0.3, 2.0)
-    m_slate = wm.simple('omaha_slate', (0.05, 0.055, 0.06), 0.55, 0.35, 8.0)
-    m_tile = wm.simple('omaha_tile', (0.16, 0.08, 0.05), 0.7, 0.35, 8.0)
-    m_rubble = wm.simple('omaha_rubble', (0.22, 0.20, 0.17), 0.95, 0.6, 3.0, bump=0.4)
-    m_win = wm.simple('omaha_window', (0.012, 0.012, 0.014), 0.3, 0.1)
-    rnd = random.Random(21)
-    specs = [  # name, w, d, eave, roof, hip, wallmat, roofmat, ruin
-        ('villa_a', 10, 8, 6.5, 3.5, True, m_render, m_slate, 0.0),
-        ('villa_b', 12, 9, 7.0, 4.0, True, m_render, m_tile, 0.0),
-        ('villa_ruin', 10, 8, 6.5, 3.5, True, m_render, m_slate, 0.9),
-        ('house_a', 12, 6.5, 5.5, 4.5, False, m_stone, m_slate, 0.0),
-        ('house_b', 9, 6, 5.0, 4.0, False, m_stone, m_tile, 0.0),
-        ('farm_long', 22, 7, 4.5, 4.5, False, m_stone, m_slate, 0.0),
-        ('barn', 16, 9, 4.0, 5.0, False, m_stone, m_tile, 0.0),
-        ('house_ruin', 9, 6, 5.0, 4.0, False, m_stone, m_slate, 0.9),
-    ]
-    for i, (nm, w, d, he, rh, hip, mw, mr, ruin) in enumerate(specs):
-        bm = bmesh.new()
-        _house(bm, w, d, he, rh, hip, (0, 1, 2, 3), chimney=not nm.startswith('barn'), rnd=rnd, ruin=ruin)
-        _bm_obj(f'{i:02d}_{nm}', bm, c, [mw, mr, m_rubble, m_win], smooth=False)
-    # 08 church (nave + square tower + spire)
-    bm = bmesh.new()
-    _house(bm, 24, 9, 8, 6, False, (0, 1, 2, 3), chimney=False, rnd=rnd)
-    g = bmesh.ops.create_cube(bm, size=1.0)
-    for vt in g['verts']:
-        vt.co = Vector((-15 + vt.co.x * 6.5, vt.co.y * 6.5, (vt.co.z + 0.5) * 20 - 0.6))
-    g2 = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=4.0, radius2=0.05, depth=11)
-    for vt in g2['verts']:
-        vt.co = vt.co + Vector((-15, 0, 19.4 + 5.5))
-    for f in {f for vt in g2['verts'] for f in vt.link_faces}:
-        f.material_index = 1
-    _bm_obj('08_church', bm, c, [m_stone, m_slate, m_rubble, m_win], smooth=False)
-    return c
-
-
-def build_structures(focus=(0, 0), radius=3000.0, lod='preview', coll=None):
-    """Sea wall + wire, beach-road villas (Hamel-au-Pretre, Les Moulins; many demolished), houses up the D-1 and D-3
-    roads, village blocks of Vierville, St-Laurent and Colleville."""
+def build_structures(focus=(0, 0), radius=3000.0, lod='preview', coll=None, view=None):
+    """Sea wall + wire, beach-road villas (Hamel-au-Pretre, Les Moulins; most demolished or wrecked), houses up the
+    D-1 and D-3 roads, village blocks of Vierville, St-Laurent and Colleville (world_houses prototypes).  The building
+    list is built over the whole film area in a fixed order (deterministic); the view only selects."""
+    import world_houses as wh
     _, _, model = world._data()
     coll = coll or bpy.context.scene.collection
-    out = build_seawall(model, focus, radius, coll)
-    protos = _building_protos(lod)
+    v = _view(view, focus, radius)
+    if v.is_camera:
+        fx_, fy_ = v.focus_xy(); out = build_seawall(model, (fx_, fy_), max(radius, 1500.0), coll)
+    else:
+        out = build_seawall(model, focus, radius, coll)
+    protos = wh.building_protos(lod)
     rnd = random.Random(31)
-    pts, proto, rot = [], [], []
+    pts, names, rot = [], [], []
 
-    def place(x, y, yaw, p, foot=8.0):
+    def place(x, y, yaw, nm, foot=8.0):
         # sit the house on the lowest corner of its footprint (foundations hidden in the slope)
         zs = [world.ground_z(x + dx, y + dy, fine=False) for dx in (-foot / 2, foot / 2) for dy in (-foot / 2, foot / 2)]
-        pts.append((x, y, min(zs))); proto.append(p); rot.append((0, 0, yaw))
-    # villas along the beach road behind the wall (behind_sea_wall): demolished for fields of fire, some fortified
+        pts.append((x, y, min(zs))); names.append(nm); rot.append((0, 0, yaw))
+    # villas along the beach road behind the wall (behind_sea_wall)
     sW0, sW1 = model.wall_s
     s = sW0 + 120
     while s < sW1 - 30:
@@ -854,11 +1043,10 @@ def build_structures(focus=(0, 0), radius=3000.0, lod='preview', coll=None):
         w_sh = float(model.prof(ss, 6)[0])
         x, y, nx, ny = model.shore.point(s, -(w_sh + back))
         yaw = math.atan2(float(ny), float(nx)) - math.pi / 2
-        u = rnd.random()
-        p = 2 if u < 0.45 else (0 if u < 0.75 else 1)
+        nm = wh.choose('beach', rnd.random())
         dd = [abs(s - dr['s']) for dr in model.draws]
         if min(dd) > 60:
-            place(float(x), float(y), yaw, p)
+            place(float(x), float(y), yaw, nm)
         s += rnd.uniform(28, 55)
     # houses up the D-1 and D-3 roads (draws partly built up - bluffs.character)
     for dr in model.draws[:2]:
@@ -876,11 +1064,11 @@ def build_structures(focus=(0, 0), radius=3000.0, lod='preview', coll=None):
             nrm = np.array([-dvec[1], dvec[0]]) * side
             q = a + nrm * rnd.uniform(14, 22)
             yaw = math.atan2(dvec[1], dvec[0]) + (0 if rnd.random() < 0.7 else math.pi / 2)
-            place(float(q[0]), float(q[1]), yaw, rnd.choice([3, 4, 4, 7]))
+            place(float(q[0]), float(q[1]), yaw, wh.choose('draw', rnd.random()))
             t += rnd.uniform(35, 70)
     # villages: streets radiating from the church, buildings set along them
     for name, (c, rad) in model.villages.items():
-        place(float(c[0]), float(c[1]), rnd.uniform(0, 6.28), 8, 20)
+        place(float(c[0]), float(c[1]), rnd.uniform(0, 6.28), 'church', 20)
         nst = 4
         base_ang = rnd.uniform(0, 6.28)
         for k in range(nst):
@@ -893,13 +1081,15 @@ def build_structures(focus=(0, 0), radius=3000.0, lod='preview', coll=None):
                     if rnd.random() < 0.7:
                         q = c + dvec * t + nrm * side * rnd.uniform(11, 16)
                         yaw = ang + (0 if rnd.random() < 0.6 else math.pi / 2)
-                        place(float(q[0]), float(q[1]), yaw, rnd.choice([3, 3, 4, 5, 6, 7]) if rnd.random() < 0.9
-                              else 7, 12)
+                        place(float(q[0]), float(q[1]), yaw, wh.choose('village', rnd.random()), 12)
                 t += rnd.uniform(18, 32)
     P = np.array(pts)
-    keep = (P[:, 0] - focus[0]) ** 2 + (P[:, 1] - focus[1]) ** 2 < radius * radius
-    ob = instance_points('buildings', P[keep], np.array(proto)[keep], np.array(rot)[keep], np.ones(int(keep.sum())),
-                         protos, coll)
+    w = v.weight(P[:, 0], P[:, 1], P[:, 2] + 4.0, radius, fade=0.02, size=15.0)
+    keep = w > 0
+    idx = np.array([wh.PROTO[n] for n in names])
+    soot = np.array([wh.SOOT.get(next((sp[8] for sp in wh.SPECS if sp[0] == n), 'intact'), 0.0) for n in names])
+    ob = instance_points('buildings', P[keep], idx[keep], np.array(rot)[keep], np.ones(int(keep.sum())),
+                         protos, coll, attrs={'soot': soot[keep]})
     out.append(ob)
     print(f'[world] {int(keep.sum())} buildings')
     return out

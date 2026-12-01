@@ -45,14 +45,17 @@ def _std():
     arms = {}
     for k in ('L', 'R'):
         a = S['arms'][k]
-        arms[k] = dict(wrist=list(a['wrist']), elbow=list(a['elbow']), fd=list(a['hand'][0]), palm=list(a['hand'][1]))
+        arms[k] = dict(wrist=list(a['wrist']), elbow=list(a['elbow']), fd=list(a['hand'][0]), palm=list(a['hand'][1]),
+                       tgt=[0.0, 0.0, 0.0], tw=0.0, wp=[0.0, 0.0, 0.0], ww=0.0)
     return dict(
         frame='ground', arm_frame='root',
         root=dict(pos=[0.0, 0.0, 0.0], rot=[0.0, 0.0, 0.0]),
-        travel=[0.0, 0.0, 0.0],
+        travel=[0.0, 0.0, 0.0, 0.0],
         spine={b: [0.0, 0.0, 0.0] for b in SPINE},
-        legs=dict(L=dict(ankle=[0.01, -0.02, 0.0], knee=[0.1, -1.0, 0.0], foot=[6.0, 0.0, 0.0], toe=0.0, plant=1.0),
-                  R=dict(ankle=[-0.01, 0.02, 0.0], knee=[-0.1, -1.0, 0.0], foot=[-8.0, 0.0, 0.0], toe=0.0, plant=1.0)),
+        legs=dict(L=dict(ankle=[0.01, -0.02, 0.0], knee=[0.1, -1.0, 0.0], foot=[6.0, 0.0, 0.0], toe=0.0, plant=1.0,
+                         gz=0.0),
+                  R=dict(ankle=[-0.01, 0.02, 0.0], knee=[-0.1, -1.0, 0.0], foot=[-8.0, 0.0, 0.0], toe=0.0, plant=1.0,
+                         gz=0.0)),
         arms=arms,
         clav=dict(L=[0.0, -3.0], R=[0.0, -3.0]),
         w={m: (1.0 if m == 'port' else 0.0) for m in WMODES},
@@ -95,11 +98,11 @@ def from_pp(name):
         f = list(L.get('foot', (0, 0, 0)))
         o['legs'][k] = dict(ankle=list(L['ankle']), knee=list(L['knee']), foot=f,
                             toe=(L['toe'] - f[1]) if 'toe' in L else 0.0,
-                            plant=1.0 if o['frame'] == 'ground' else 0.0)
+                            plant=1.0 if o['frame'] == 'ground' else 0.0, gz=0.0)
     if S.get('arms'):
         for k in ('L', 'R'):
             a = S['arms'][k]
-            o['arms'][k] = dict(wrist=list(a['wrist']), elbow=list(a['elbow']), fd=list(a['hand'][0]),
+            o['arms'][k].update(wrist=list(a['wrist']), elbow=list(a['elbow']), fd=list(a['hand'][0]),
                                 palm=list(a['hand'][1]))
     for k in ('L', 'R'):
         o['clav'][k] = list(S.get('clav', {}).get(k, (0, 0)))
@@ -379,15 +382,18 @@ class RC:
                 continue
             idx = np.array(idx)
             bones = np.array(bones)
-            for b in set(bones.tolist()):
+            # sorted(): set order depends on PYTHONHASHSEED and would make the proxy (and every bake) differ
+            # between processes (render chunks on another machine must re-bake identically)
+            for b in sorted(set(bones.tolist())):
                 per.setdefault(b, []).append(W[idx[bones == b]])
         dirs = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)],
                         dtype=np.float64)
         dirs /= np.linalg.norm(dirs, axis=1)[:, None]
-        r = random.Random(7)
         pts, bidx, names = [], [], []
         self.foot_pts = {}
-        for b, lst in per.items():
+        for b in sorted(per):
+            lst = per[b]
+            r = random.Random(zlib.crc32(b.encode()))       # one stream per bone: independent of bone order
             X = np.concatenate(lst)
             sel = set(np.argmax(X @ dirs.T, axis=0).tolist())
             nrand = 24 if ('Foot' in b or 'Toe' in b) else 14
@@ -468,8 +474,13 @@ def rc_for(s):
     return rc
 
 
+_CLEAR_HOOKS = []          # motion.py registers its action cache here
+
+
 def clear():
     _RC.clear()
+    for fn in _CLEAR_HOOKS:
+        fn()
 
 
 # ====================================================================================================== solver
@@ -499,6 +510,7 @@ def _mix_mats(items):
 def solve(rc, S, rng=None):
     """Spec -> (P armature-space matrices for every bone, extras dict(infl, fingers, slide, dz))."""
     rig, k = rc.rig, rc.k
+    S = _clamped(S)
     P = {}
     body = S['frame'] == 'body'
     H0 = rig.head(P_ + 'Hips')
@@ -528,10 +540,10 @@ def solve(rc, S, rng=None):
         tgt = ank0 + V3(L['ankle']) * k
         if body:
             tgt = T_root @ tgt
-        if not body:
+        pl = L['plant']
+        if not body or pl > 1e-3:
             mz = rc.foot_min_z(side, tgt, Rf, Rt)
-            touch = -mz
-            pl = L['plant']
+            touch = L['gz'] - mz
             tgt.z += pl * touch + (1 - pl) * max(0.0, touch)
         C = rig.two_bone(P, P_ + f'{side}UpLeg', P_ + f'{side}Leg', fb, tgt, Fr @ V3(L['knee']))
         reach[k_] = (C - tgt).length
@@ -593,6 +605,10 @@ def solve(rc, S, rng=None):
         wr_f = sh + Ra @ (V3(A['wrist']) * k)
         pole_f = Ra @ V3(A['elbow'])
         Hf = rig.hand_rot(side, Ra @ V3(A['fd']), Ra @ V3(A['palm']))
+        if A['tw'] > 1e-4:                       # absolute armature-space wrist target (partner, obstacle)
+            wr_f = wr_f.lerp(V3(A['tgt']), min(1.0, A['tw']))
+        if A['ww'] > 1e-4 and wk:                # weapon-space wrist target (bolt handle, belt feed ...)
+            wr_f = wr_f.lerp(P['ctl_weapon'] @ V3(A['wp']), min(1.0, A['ww']))
         tgt, pole, Hr = wr_f, pole_f, Hf
         wg = ikw[k_]
         G = None
@@ -625,7 +641,10 @@ def solve(rc, S, rng=None):
     # ---- ground
     g = S['gnd']
     dz = 0.0
-    if g['flat'] > 1e-3 and body:
+    bank = S.get('bank')
+    if bank:
+        P, dz = bank_contact(rc, P, bank)
+    elif g['flat'] > 1e-3 and body:
         P, dz = _lay_flat(rc, S, P, g)
     elif g['clamp'] > 1e-3 or g['contact'] > 1e-3:
         X = rc.body_points(P)
@@ -651,9 +670,162 @@ def solve(rc, S, rng=None):
     return P, dict(infl=infl, fingers=fing, slide=slide, dz=dz, reach=reach)
 
 
+def _cl(x):
+    return min(1.0, max(0.0, float(x)))
+
+
+def _clamped(S):
+    """Interpolated weights can overshoot (Hermite): clamp every 0..1 quantity."""
+    S = dict(S)
+    S['carry'] = _cl(S['carry'])
+    S['ik'] = {k: _cl(v) for k, v in S['ik'].items()}
+    S['fist'] = {k: _cl(v) for k, v in S['fist'].items()}
+    S['relax'] = {k: max(0.0, v) for k, v in S['relax'].items()}
+    S['gnd'] = {k: _cl(v) for k, v in S['gnd'].items()}
+    S['w'] = {k: max(0.0, v) for k, v in S['w'].items()}
+    S['weld'] = _cl(S['weld'])
+    if S['xin'] >= 0:
+        S['xin'] = _cl(S['xin'])
+    legs = {}
+    for k, L in S['legs'].items():
+        L = dict(L)
+        L['plant'] = _cl(L['plant'])
+        legs[k] = L
+    S['legs'] = legs
+    arms = {}
+    for k, A in S['arms'].items():
+        A = dict(A)
+        A['tw'] = _cl(A.get('tw', 0.0))
+        A['ww'] = _cl(A.get('ww', 0.0))
+        A.setdefault('tgt', [0.0, 0.0, 0.0])
+        A.setdefault('wp', [0.0, 0.0, 0.0])
+        arms[k] = A
+    S['arms'] = arms
+    return S
+
+
 def _shift(P, dz):
     T = Matrix.Translation((0, 0, dz))
     return {n: T @ M for n, M in P.items()}
+
+
+# ---------------------------------------------------------------------------------------------- bank / bodies
+def bank_h(y, slope_deg, toe):
+    """Height of the shingle-bank test surface: flat z = 0 seaward of the toe (y > toe), a face rising toward -Y
+    at slope_deg landward of it (defences.md: the shingle bank, up to ~2.4 m, steep seaward face)."""
+    return np.maximum(0.0, (toe - np.asarray(y)) * math.tan(math.radians(slope_deg)))
+
+
+def bank_contact(rc, P, bank):
+    """Lay a body against the bank: one translation (dy toward / away from the face, dz up) such that the body
+    touches BOTH the flat (knees, seat, feet) and the face (chest, back, helmet) - no gap, no penetration.
+    bank = dict(slope=deg, toe=y of the toe in the action frame, [lift=extra m], [dy=(lo, hi) search range])."""
+    a = float(bank.get('slope', 30.0))
+    toe = float(bank.get('toe', -0.35))
+    X = rc.body_points(P)
+    lo, hi = bank.get('dy', (-0.9, 0.9))
+
+    def lifted(dy):
+        Y = X[:, 1] + dy
+        h = bank_h(Y, a, toe)
+        lift = float(np.max(h - X[:, 2]))           # vertical lift so that no point is under the surface
+        gap = X[:, 2] + lift - h
+        face = Y < toe - 0.02
+        gf = float(gap[face].min()) if face.any() else 1.0
+        gl = float(gap[~face].min()) if (~face).any() else 1.0
+        return lift, gf, gl
+    # f(dy) = gap_face - gap_flat: positive = the face is not touched yet -> move toward the bank (dy < 0)
+    for _ in range(28):
+        mid = 0.5 * (lo + hi)
+        lift, gf, gl = lifted(mid)
+        if gf - gl > 0:
+            hi = mid
+        else:
+            lo = mid
+    dy = 0.5 * (lo + hi)
+    lift, gf, gl = lifted(dy)
+    lift += float(bank.get('lift', 0.0))
+    T = Matrix.Translation((0.0, dy, lift))
+    return {n: T @ M for n, M in P.items()}, lift
+
+
+def bank_gap(rc, P, bank):
+    """(min clearance to the face, min clearance to the flat) of the solved body: both ~0 when it lies against it."""
+    a = float(bank.get('slope', 30.0))
+    toe = float(bank.get('toe', -0.35))
+    X = rc.body_points(P)
+    h = bank_h(X[:, 1], a, toe)
+    gap = (X[:, 2] - h)
+    face = X[:, 1] < toe - 0.02
+    c = math.cos(math.radians(a))
+    return (float(gap[face].min()) * c if face.any() else None, float(gap[~face].min()) if (~face).any() else None)
+
+
+BODY_CAPS = (('Hips', 'Spine'), ('Spine', 'Spine1'), ('Spine1', 'Spine2'), ('Spine2', 'Neck'), ('Neck', 'Head'),
+             ('Head', None), ('LeftShoulder', 'LeftArm'), ('RightShoulder', 'RightArm'), ('LeftArm', 'LeftForeArm'),
+             ('RightArm', 'RightForeArm'), ('LeftUpLeg', 'LeftLeg'), ('RightUpLeg', 'RightLeg'))
+
+
+def capsules(rc, P, bones=BODY_CAPS):
+    """Body capsules (a, b, r) of a solved body for contact between two men: segment from the bone head to the
+    given child's head (or along the bone), radius = 85th percentile distance of the bone's proxy points."""
+    X = rc.body_points(P)
+    out = []
+    for b, c in bones:
+        n = P_ + b
+        if n not in P or n not in rc.pb_names:
+            continue
+        a_ = np.array(P[n].translation)
+        if c and P_ + c in P:
+            b_ = np.array(P[P_ + c].translation)
+        else:
+            b_ = a_ + np.array(P[n].to_3x3().col[1]) * rc.rig.len[n]
+        pts = X[rc.pidx == rc.pb_names.index(n)]
+        if len(pts) == 0:
+            continue
+        r = float(np.percentile(_seg_dist(pts, a_, b_), 85))
+        out.append((a_, b_, r))
+    return out
+
+
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = np.clip(((p - a) @ ab) / max(1e-9, ab @ ab), 0.0, 1.0)
+    return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+
+
+def rest_on(XB, XA, u, cell=0.035, margin=0.004):
+    """Signed distance to move body B (points XB) along the unit direction u so that it just rests ON body A
+    (points XA): a height field along u on a cell grid perpendicular to it (each column: B's lowest point above
+    A's highest).  Negative = B can come closer.  Returns None if they never overlap in plan."""
+    u = np.asarray(u, dtype=np.float64)
+    u = u / np.linalg.norm(u)
+    e1 = np.cross(u, [0.0, 0.0, 1.0] if abs(u[2]) < 0.9 else [1.0, 0.0, 0.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(u, e1)
+    def key(X):
+        return np.stack([np.floor(X @ e1 / cell), np.floor(X @ e2 / cell)], 1).astype(np.int64)
+    ka, kb = key(XA), key(XB)
+    ha, hb = XA @ u, XB @ u
+    da = {}
+    for (i, j), h in zip(map(tuple, ka), ha):
+        if h > da.get((i, j), -1e9):
+            da[(i, j)] = h
+    need = None
+    for (i, j), h in zip(map(tuple, kb), hb):
+        t = da.get((i, j))
+        if t is not None:
+            d = t + margin - h
+            need = d if need is None else max(need, d)
+    return need
+
+
+def penetration(pts, caps):
+    """Deepest penetration (m) of points into the capsules (<= 0: no contact)."""
+    worst = -1.0
+    for a, b, r in caps:
+        worst = max(worst, float((r - _seg_dist(pts, a, b)).max()))
+    return worst
 
 
 def _lay_flat(rc, S, P, g):
@@ -794,9 +966,14 @@ def bake(rc, name, frames, spec_at, cyclic=False, meta=None, step_keys=None):
         # contact record (feet in armature space) for terrain following
         fl = P[P_ + 'LeftFoot'].translation
         fr = P[P_ + 'RightFoot'].translation
+        hp = P[P_ + 'Hips'].translation
+        hd = P[P_ + 'Head'].translation
+        # columns: L ankle x, y, plant | R ankle x, y, plant | travel x, y, yaw, z | hips x, y, z | head x, y, z
         contacts.append([round(fl.x, 4), round(fl.y, 4), round(S['legs']['L']['plant'], 3),
                          round(fr.x, 4), round(fr.y, 4), round(S['legs']['R']['plant'], 3),
-                         round(S['travel'][0], 4), round(S['travel'][1], 4), round(S['travel'][2], 3)])
+                         round(S['travel'][0], 4), round(S['travel'][1], 4), round(S['travel'][2], 3),
+                         round(S['travel'][3], 4), round(hp.x, 4), round(hp.y, 4), round(hp.z, 4),
+                         round(hd.x, 4), round(hd.y, 4), round(hd.z, 4)])
     act = bpy.data.actions.new(name)
     slot = act.slots.new(id_type='OBJECT', name='Rig')
     lay = act.layers.new('Layer')
@@ -834,3 +1011,181 @@ def ensure_quat(arm):
     for pbn in arm.pose.bones:
         if pbn.rotation_mode != 'QUATERNION':
             pbn.rotation_mode = 'QUATERNION'
+
+
+# ====================================================================================================== mocap idle
+# CMU Graphics Lab Motion Capture Database (free for any use; $OMAHA_CACHE/cmu-mocap, keijiro/CMUMocap FBX).  The
+# bundled clips are breakdance (subject 85) and martial-arts (subject 135) takes - no military motion fits them -
+# but each subject-85 take opens with a few seconds of a man standing still.  That stillness is real human
+# micro-motion (postural sway, breathing, small head adjustments) which hand keys never have, so we extract it as
+# rotation deltas (spine, neck, head) and hip drift and layer it, scaled, on the idles (boat, huddle, aim holds).
+IDLE_SRC = (('85_03', 1, 120), ('85_12', 1, 84))
+_IDLE = {}
+
+
+def _idle_raw():
+    import os
+    if 'raw' in _IDLE:
+        return _IDLE['raw']
+    cache = os.path.join(pb.CACHE, 'derived', 'cmu_idle.json')
+    if os.path.exists(cache):
+        _IDLE['raw'] = json.load(open(cache))
+        _record_source(cache)
+        return _IDLE['raw']
+    bones = ('Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head')
+    parent = dict(Spine='Hips', Spine1='Spine', Spine2='Spine1', Neck='Spine2', Head='Neck')
+    out = []
+    for clip, f0, f1 in IDLE_SRC:
+        path = os.path.join(pb.CACHE, 'cmu-mocap', 'Animation', clip + '.fbx')
+        if not os.path.exists(path):
+            continue
+        new = pp._import_fbx(path)
+        src = next(o for o in new if o.type == 'ARMATURE')
+        sc = bpy.context.scene
+        fc = sc.frame_current
+        Wd = src.matrix_world
+        lat = (Wd @ src.data.bones['Neo_LeftUpLeg'].head_local) - (Wd @ src.data.bones['Neo_RightUpLeg'].head_local)
+        lat.z = 0
+        G = pp.rot_map(lat.normalized(), Vector((0, 0, 1)), Vector((1, 0, 0)), Vector((0, 0, 1)))
+        R = {b: [] for b in bones}
+        H = []
+        for f in range(f0, f1 + 1):
+            sc.frame_set(f)
+            for b in bones:
+                R[b].append((G @ (Wd @ src.pose.bones['Neo_' + b].matrix).to_3x3()).to_quaternion())
+            H.append(G @ (Wd @ src.pose.bones['Neo_Hips'].head))
+        sc.frame_set(fc)
+        n = len(H)
+        Hm = sum(H, Vector((0, 0, 0))) / n
+        take = {'fps': sc.render.fps / sc.render.fps_base, 'hips': [list(h - Hm) for h in H]}
+        for b in bones:
+            # local rotation (relative to the parent) minus its mean, as a rotation vector in body axes
+            loc = []
+            for i in range(n):
+                q = R[b][i] if b == 'Hips' else R[parent[b]][i].inverted() @ R[b][i]
+                loc.append(q)
+            qm = loc[0]
+            for q in loc[1:]:
+                if qm.dot(q) < 0:
+                    q = -q
+            acc = np.mean([[q.w, q.x, q.y, q.z] if q.dot(loc[0]) >= 0 else [-q.w, -q.x, -q.y, -q.z] for q in loc], axis=0)
+            qm = Quaternion(acc).normalized()
+            Rm = (R[b][0] if b == 'Hips' else R[parent[b]][0]).to_matrix()
+            vals = []
+            for q in loc:
+                d = q @ qm.inverted()
+                ax, ang = d.to_axis_angle()
+                if ang > math.pi:
+                    ang -= 2 * math.pi
+                v = Vector(ax) * ang
+                vals.append([math.degrees(v.x), -math.degrees(v.y), math.degrees(v.z)])
+            take[b] = vals
+        out.append(take)
+        for o in new:
+            d = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            if isinstance(d, bpy.types.Armature) and d.users == 0:
+                bpy.data.armatures.remove(d)
+    if not out:
+        # missing sources would silently change every idle between machines: fail loudly instead
+        msg = ('motion_core: CMU mocap clips (%s) and the derived cache %s are both missing - run tools/fetch_assets.py '
+               'or set OMAHA_ALLOW_NO_MOCAP=1 to bake the idles without the mocap layer' % (
+                   ', '.join(c for c, _a, _b in IDLE_SRC), cache))
+        if os.environ.get('OMAHA_ALLOW_NO_MOCAP'):
+            print('WARNING', msg)
+            _IDLE['raw'] = out
+            return out
+        raise RuntimeError(msg)
+    try:
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        json.dump(out, open(cache, 'w'))
+        _record_source(cache)
+    except Exception:
+        pass
+    _IDLE['raw'] = out
+    return out
+
+
+def _record_source(path):
+    """Record the derived idle file (sha256, sources, licence) in $OMAHA_CACHE/SOURCES.json."""
+    import os, hashlib
+    try:
+        sha = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+        sp_ = os.path.join(pb.CACHE, 'SOURCES.json')
+        d = json.load(open(sp_)) if os.path.exists(sp_) else {}
+        der = d.setdefault('derived', {})
+        ent = dict(sha256=sha, made_by='blender/lib/motion_core.py _idle_raw()',
+                   from_clips=['cmu-mocap/Animation/%s.fbx frames %d-%d' % c for c in IDLE_SRC],
+                   licence='CMU Graphics Lab Motion Capture Database: free for any use; credit: data obtained from '
+                           'mocap.cs.cmu.edu, created with funding from NSF EIA-0196217')
+        if der.get('cmu_idle.json') != ent:
+            der['cmu_idle.json'] = ent
+            json.dump(d, open(sp_, 'w'), indent=1)
+    except Exception as e:                                  # read-only cache: not fatal
+        print('motion_core: could not record SOURCES.json entry:', e)
+
+
+
+
+
+def mocap_idle(n, seed, amp=1.0):
+    """CMU standing micro-motion as a periodic loop of n frames at 24 fps, played back at REAL TIME (the takes are
+    30 fps: take frame = i * fps / 24; the take is looped by tiling its own cross-faded loop, and the n-frame loop's
+    seam is cross-faded too - never time-stretched).  Dead channels (no motion in the take) are zeroed, the hip
+    drift is detrended.  Returns dict(bone -> (n, 3) degrees (pitch, roll, yaw), 'hips' -> (n, 3) metres)."""
+    key = (n, seed % 2, amp)
+    if key in _IDLE:
+        return _IDLE[key]
+    raw = _idle_raw()
+    if not raw:
+        return None
+    take = raw[seed % len(raw)]
+    rate = float(take.get('fps', 30.0) or 30.0) / FPS        # take frames per film frame
+    out = {}
+    tt = np.arange(n, dtype=np.float64) * rate
+    xf2 = max(6, n // 6)
+    Wl = np.zeros(n)
+    Wl[n - xf2:] = [smooth((i + 1) / xf2) for i in range(xf2)]
+    Wl = Wl[:, None]
+    for b, vals in take.items():
+        if b == 'fps':
+            continue
+        A = np.array(vals, dtype=np.float64)
+        m = len(A)
+        if b == 'hips':                                      # the subject drifted (85_03: 21 cm): detrend
+            x = np.arange(m)
+            for q in range(3):
+                A[:, q] -= np.polyval(np.polyfit(x, A[:, q], 1), x)
+        A[:, A.std(axis=0) < 1e-3] = 0.0                     # dead channels (85_12 Spine) carry nothing
+        xf = max(4, m // 5)                                  # loop of the take itself: end cross-faded into start
+        L = m - xf
+        B = A[:L].copy()
+        w = np.linspace(0, 1, xf)[:, None]
+        B[:xf] = A[L:] * (1 - w) + A[:xf] * w
+
+        def T(t):
+            t = np.mod(t, L)
+            i0 = np.floor(t).astype(int) % L
+            i1 = (i0 + 1) % L
+            fr = (t - np.floor(t))[:, None]
+            return B[i0] * (1 - fr) + B[i1] * fr
+        O = T(tt) * (1 - Wl) + T(tt - n * rate) * Wl         # the n-frame loop's own seam
+        out[b] = O * amp
+    _IDLE[key] = out
+    return out
+
+
+def add_idle(S, idle, f, amp=1.0, bones=('Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'), hips=0.0):
+    """Layer the mocap idle (from mocap_idle) onto spec S at loop frame f (1-based).  amp 1.0-1.5: the real take's
+    amplitude (the recorded sway is a fraction of a degree; it is the frequency content that reads as alive)."""
+    if idle is None:
+        return S
+    i = int(round(f - 1)) % len(idle['Head'])
+    for b in bones:
+        v = idle[b][i]
+        S['spine'][b] = [S['spine'][b][q] + v[q] * amp for q in range(3)]
+    if hips:
+        h = idle['hips'][i]
+        S['root']['pos'] = [S['root']['pos'][0] + h[0] * hips, S['root']['pos'][1] + h[1] * hips,
+                            S['root']['pos'][2] + h[2] * hips * 0.5]
+    return S
