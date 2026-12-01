@@ -126,7 +126,8 @@ def _materials():
     g.set(pvn.inputs['Emission Strength'], em_s)
     g.set(pvn.inputs['Emission Color'], bb.outputs[0])
     try:
-        g.set(pvn.inputs['Absorption Color'], g.mix(0.5, col, (0.0, 0.0, 0.0)))
+        # absorption follows the scattering colour: black oil smoke absorbs, white spray / steam hardly at all
+        g.set(pvn.inputs['Absorption Color'], g.mix(1.0, col, col, blend='MULTIPLY'))
     except Exception:
         pass
     g.output_material(volume=pvn.outputs[0])
@@ -485,7 +486,7 @@ SMOKE_GREY = (0.17, 0.16, 0.15)          # densities below are extinction per me
 DUST_BROWN = (0.36, 0.30, 0.22)
 OIL_BLACK = (0.015, 0.014, 0.013)
 SPRAY_WHITE = (0.9, 0.91, 0.91)
-GRASS_SMOKE = (0.42, 0.42, 0.40)
+GRASS_SMOKE = (0.55, 0.55, 0.53)
 
 
 def shell_burst(pos, frame, surface='sand', calibre=105, seed=None):
@@ -542,7 +543,7 @@ def shell_burst(pos, frame, surface='sand', calibre=105, seed=None):
             off = Vector((rs.normal(0, 0.6) * s, rs.normal(0, 0.6) * s, h0))
             up = rs.uniform(22, 40) * s ** 0.5
             objs.append(puff(pos + off, frame + rs.integers(0, 4), rs.uniform(4.5, 7.0), 0.6 * s,
-                             rs.uniform(1.6, 2.8) * s, -up * 0.75, SPRAY_WHITE, 2.2, seed=rs.uniform(0, 100),
+                             rs.uniform(1.6, 2.8) * s, -up * 0.75, SPRAY_WHITE, 2.0, seed=rs.uniform(0, 100),
                              vel=(rs.normal(0, 2), rs.normal(0, 2), up), drift=0.6, squash=2.4, expand_tau=0.9,
                              dens_tau=2.5))
         # droplets and clumps of water (they read as white streaks with motion blur)
@@ -667,7 +668,7 @@ def smoke_column(base, f0, f1, kind='oil', rate=None, height=None, spread=1.0, s
     fps = STATE['fps']
     cfg = {'oil': dict(col=OIL_BLACK, dens=0.8, life=16.0, rise=30.0, r0=1.2, r1=7.0, emit=10.0, every=0.45),
            'white': dict(col=(0.6, 0.6, 0.6), dens=0.5, life=14.0, rise=18.0, r0=1.0, r1=6.0, emit=0.0, every=0.5),
-           'grass': dict(col=GRASS_SMOKE, dens=0.3, life=24.0, rise=10.0, r0=3.0, r1=14.0, emit=0.0, every=2.0)}[kind]
+           'grass': dict(col=GRASS_SMOKE, dens=0.6, life=24.0, rise=10.0, r0=3.0, r1=14.0, emit=0.0, every=2.0)}[kind]
     if height:
         cfg['rise'] = height
     if rate:
@@ -806,14 +807,14 @@ def impact(pos, frame, surface='sand', seed=0):
         dirs = _cone(rs, n, 12, up=True)
         _emit('water', np.repeat([tuple(pos)], n, 0), dirs * rs.uniform(3.0, 7.0, n)[:, None], t0 + rs.uniform(0, 0.05, n),
               rs.uniform(0.6, 1.4, n), 0.5, rs.uniform(0.012, 0.03, n), floor=pos.z - 0.05)
-        puff(pos + Vector((0, 0, 0.3)), frame, 1.4, 0.15, 0.5, -0.4, SPRAY_WHITE, 3.0, seed=rs.uniform(0, 100),
+        puff(pos + Vector((0, 0, 0.3)), frame, 1.4, 0.15, 0.5, -0.4, SPRAY_WHITE, 9.0, seed=rs.uniform(0, 100),
              vel=(0, 0, 4.0), drift=0.3, squash=2.2, keys=4, expand_tau=0.3, dens_tau=0.5)
     elif surface == 'sand':
         n = 60
         dirs = _cone(rs, n, 35, up=True)
         _emit('sand', np.repeat([tuple(pos)], n, 0), dirs * rs.uniform(1.5, 6.0, n)[:, None], t0,
               rs.uniform(0.5, 1.5, n), 1.5, rs.uniform(0.008, 0.02, n), floor=pos.z - 0.02)
-        puff(pos + Vector((0, 0, 0.2)), frame, 2.0, 0.12, 0.6, 0.3, DUST_BROWN, 2.0, seed=rs.uniform(0, 100),
+        puff(pos + Vector((0, 0, 0.2)), frame, 2.0, 0.12, 0.6, 0.3, DUST_BROWN, 6.0, seed=rs.uniform(0, 100),
              vel=(0, 0, 2.0), drift=0.5, keys=4, expand_tau=0.4, dens_tau=0.7)
     elif surface == 'steel':
         sparks(pos, (0, 0, 1), frame, n=40, seed=seed)

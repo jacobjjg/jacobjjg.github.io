@@ -436,7 +436,8 @@ def _seasurf_group():
     g.set(sc_node.inputs['Scale'], att)
     # surf: shore-parallel swell travelling shoreward, period ~6.5 s, wavelength ~35 m in the shallows
     T_p = gin.outputs['Period']
-    phase_n = g.mul(g.noise(g.combxyz(g.div(ssh, 180.0), 0.0, 0.0), 1.0, 2), 1.6)
+    phase_n = g.add(g.mul(g.noise(g.combxyz(g.div(ssh, 180.0), 0.0, 0.0), 1.0, 2), 1.6),
+                    g.mul(g.noise(g.combxyz(g.div(ssh, 40.0), g.div(dsh, 60.0), 0.0), 1.0, 3), 0.5))
     ph = g.mul(6.2832, g.add(g.add(g.div(T, T_p), g.div(dsh, 34.0)), phase_n))
     group = g.add(0.55, g.mul(g.noise(g.combxyz(g.div(ssh, 140.0), g.div(T, 40.0), 0.0), 1.0, 2), 0.9))
     Hb = g.mul(gin.outputs['Breaker Height'], group)
@@ -448,7 +449,8 @@ def _seasurf_group():
     brk = g.smooth(0.45, 0.75, g.div(Hb, g.mx(depth0, 0.05)))         # breaking index
     brk = g.mul(brk, g.smooth(0.08, 0.5, depth0))
     behind = g.pow(g.add(0.5, g.mul(g.math('COSINE', g.sub(ph, 0.9)), 0.5)), 5.0)
-    foam_br = g.mul(g.mul(brk, g.mx(crest, behind)), in_surf)
+    patchy = g.smooth(0.35, 0.6, g.noise(g.combxyz(g.div(ssh, 25.0), g.div(dsh, 12.0), g.div(T, 8.0)), 1.0, 3))
+    foam_br = g.mul(g.mul(g.mul(brk, g.mx(crest, behind)), in_surf), g.add(0.35, g.mul(patchy, 0.65)))
     # residual foam over the surf zone (decaying white water)
     resid = g.mul(g.mul(g.one_minus(g.smooth(0.2, 1.6, depth0)), 0.3), far)
     # swash: the last bore runs up the sand (depth < 0.4 m), thin film

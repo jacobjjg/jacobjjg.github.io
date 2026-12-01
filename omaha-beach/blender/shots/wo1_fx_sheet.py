@@ -28,7 +28,7 @@ try:
 except Exception:
     pass
 sc.cycles.volume_step_rate = 4.0
-sc.cycles.volume_bounces = 0
+sc.cycles.volume_bounces = 2
 
 
 def P(s, d, h=0.0, water=False):
@@ -67,7 +67,7 @@ fx.group('fx_row_4')
 gun = P(300, -170, 1.0)
 tg = [P(395 + i * 6, d_wl + (-12 if i % 2 else 14), 0) for i in range(6)]
 fx.mg_fire(gun, tg, 1, 200, 'mg42', water_z=world.sea_level(T))
-effects.append(('MG 42 fire', P(445, d_wl - 6, 1.6), P(395, d_wl - 25, 2.5), 32))
+effects.append(('MG 42 fire', P(420, d_wl - 16, 1.6), P(408, d_wl + 4, 0.6), 30))
 # 5 burning vehicle: black oil smoke with fire at the base
 fx.group('fx_row_5')
 p5 = P(700, 165)
@@ -75,7 +75,7 @@ fx.smoke_column(p5, 1, 240, 'oil')
 effects.append(('burning vehicle', P(640, 230, 2.5), p5 + Vector((0, 0, 9)), 28))
 # 6 grass fires on the bluff (Dog White / Dog Red style), seen from the flat
 fx.group('fx_row_6')
-fx.grass_fire_smoke(250, 650, 1, 240, density=1.0, spacing=60)
+fx.grass_fire_smoke(250, 650, 1, 240, density=1.0, spacing=45)
 effects.append(('bluff grass fires', P(420, 140, 2.0), P(430, -230, 25), 28))
 # 7 sparks on a hedgehog, MG muzzle flash, embers
 fx.group('fx_row_7')

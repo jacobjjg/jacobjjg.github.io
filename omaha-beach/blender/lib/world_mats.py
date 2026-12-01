@@ -51,12 +51,13 @@ def ground_material(name='omaha_ground', displacement=False):
     dry = g.smooth(2.55, 3.3, g.add(pz, g.mul(g.sub(n_mid, 0.5), 0.8)))
     # puddles and runnel water in the hollows of the lower beach (cavity attribute: < 0.5 = hollow)
     cav = W('cav')
-    puddle = g.mul(g.smooth(0.47, 0.40, g.add(cav, g.mul(g.sub(n_mid, 0.5), 0.06))), g.one_minus(dry))
+    puddle = g.mul(g.smooth(0.455, 0.415, g.add(cav, g.mul(g.sub(n_mid, 0.5), 0.03))), g.one_minus(dry))
+    puddle = g.mul(puddle, g.smooth(0.35, 0.65, g.noise(wc, 0.25, 3, 0.5)))      # broken, not every hollow holds water
     puddle = g.mul(puddle, g.one_minus(g.smooth(0.8, 2.0, g.sub(pz, sea_z))))
     puddle = g.mul(puddle, g.smooth(0.0, 0.05, h))
     # colours: Normandy beach sand, fine and pale buff-grey; much darker wet
     c_dry = g.ramp(n_fine, [(0.3, (0.33, 0.29, 0.21)), (0.7, (0.40, 0.355, 0.26))])
-    c_damp = g.ramp(n_fine, [(0.3, (0.155, 0.13, 0.09)), (0.7, (0.195, 0.165, 0.115))])
+    c_damp = g.ramp(n_fine, [(0.3, (0.19, 0.16, 0.115)), (0.7, (0.235, 0.20, 0.145))])
     c_wet = g.ramp(n_fine, [(0.3, (0.105, 0.092, 0.07)), (0.7, (0.135, 0.118, 0.088))])
     # darker heavy-mineral streaks and broken-shell speckle on the lower beach
     streak = g.smooth(0.55, 0.75, g.noise(g.vmath('MULTIPLY', shore, (0.4, 3.0, 1.0)), 1.0, 6, 0.7, dist=0.6))
@@ -67,7 +68,7 @@ def ground_material(name='omaha_ground', displacement=False):
     rough = g.mixf(dry, rough, 0.88)
     rough = g.mixf(sat, rough, 0.2)
     col = g.mix(sat, col, g.mix(0.5, c_wet, (0.07, 0.065, 0.055), blend='MULTIPLY'))
-    col = g.mix(puddle, col, (0.055, 0.052, 0.045))
+    col = g.mix(g.mul(puddle, 0.8), col, (0.06, 0.056, 0.048))
     rough = g.mixf(puddle, rough, 0.03)
     # ripple marks (5-10 cm wavelength) on the wet lower beach, plus wind/swash lineation higher up
     rip_v = g.vmath('MULTIPLY', shore, (1.0, 1.0, 1.0))
@@ -77,6 +78,12 @@ def ground_material(name='omaha_ground', displacement=False):
     rip_m = g.mul(rip_m, g.smooth(0.3, 0.6, g.noise(wc, 0.12, 2, 0.5)))
     hgt = g.mul(g.add(g.mul(ripples, 0.7), g.mul(ripples2, 0.3)), g.mul(rip_m, 0.012))
     hgt = g.add(hgt, g.mul(n_fine, 0.004))
+    # wind ripples and swash marks on the damp / dry upper beach
+    wind_r = g.wave(g.vmath('MULTIPLY', shore, (1.0, 1.0, 1.0)), 7.0, dist=12.0, detail=3.0, dscale=0.4, kind='BANDS',
+                    direction='X', profile='SIN')
+    hgt = g.add(hgt, g.mul(g.mul(wind_r, 0.006), g.one_minus(wet)))
+    c_mottle = g.noise(wc, 2.2, 4, 0.6)
+    col = g.mix(0.35, col, g.ramp(c_mottle, [(0.3, (0.8, 0.8, 0.8)), (0.7, (1.15, 1.12, 1.08))]), blend='MULTIPLY')
     hgt = g.add(hgt, g.mul(g.noise(wc, 1.3, 4, 0.5), 0.02))
 
     # ---------------------------------------------------------------------- shingle (7-8 cm rounded flint / limestone)
