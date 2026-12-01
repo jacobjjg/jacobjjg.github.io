@@ -124,3 +124,9 @@ Future<void> phoneSurface(WidgetTester tester, {Size size = const Size(390, 844)
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
+
+/// Finds the ProviderContainer of the pumped app.
+abstract final class ProviderScopeFinder {
+  static ProviderContainer of(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp)), listen: false);
+}
