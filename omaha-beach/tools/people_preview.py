@@ -48,14 +48,11 @@ if LIGHT == 'studio':
     # cyclorama
     import bmesh
     bm = bmesh.new()
-    for j in range(13):
-        a = j / 12 * math.pi / 2
-        y = 3 + 1.5 * math.sin(a) if j else 3
-        pass
-    fl = ok.box('cyc_floor', (40, 40, 0.02), (0, 0, -0.01))
-    bw = ok.box('cyc_back', (40, 0.02, 20), (0, 6, 10))
+    fl = ok.box('cyc_floor', (80, 80, 0.02), (0, 0, -0.01))
+    bw = ok.box('cyc_back', (80, 0.02, 30), (0, 30, 10))
+    bf = ok.box('cyc_front', (80, 0.02, 30), (0, -30, 10))
     mg = ok.principled('cyc', (0.18, 0.18, 0.18), 0.85)
-    ok.assign(fl, mg); ok.assign(bw, mg)
+    ok.assign(fl, mg); ok.assign(bw, mg); ok.assign(bf, mg)
     def area(name, loc, tgt, size, power, col=(1, 1, 1)):
         ld = bpy.data.lights.new(name, 'AREA'); ld.size = size; ld.energy = power; ld.color = col
         ob = bpy.data.objects.new(name, ld); sc.collection.objects.link(ob); ob.location = loc; ok.look_at(ob, tgt)

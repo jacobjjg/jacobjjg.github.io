@@ -7,8 +7,9 @@ README
     look.set(scene, grain=0.05)           # tweak any parameter later (values live on named nodes; keyable)
 
 What it does, in order (scene-linear, before the AgX view transform):
-  1. aerial perspective: film_transparent render + Mist pass -> exponential haze toward the horizon colour
-     (visibility ~10 miles, defences.json weather.visibility), then the sky (Environment pass) laid back behind it.
+  1. optional compositor aerial perspective (haze > 0): Mist pass -> exponential haze, sky (Environment pass) laid
+     back behind it.  OFF by default: the mist pass ignores volumes, so it would wash smoke out to white; the film's
+     aerial perspective is the real haze volume from world.build_haze().
   2. halation: a red-orange bloom from the brightest highlights (muzzle flashes, fire, sun glints) - optional.
   3. bleach-bypass: an overlay of the image with its own luminance (silver retained), then desaturation.
   4. cool grade: lift toward cyan-blue, gain slightly warm-neutral; overall saturation ~0.7.
@@ -22,9 +23,9 @@ import bpy
 from nb import NB
 
 PRESETS = {
-    'omaha': dict(haze=1.0, haze_km=5.5, bleach=0.38, saturation=0.72, halation=0.12, vignette=0.28, grain=0.035,
+    'omaha': dict(haze=0.0, haze_km=5.5, bleach=0.38, saturation=0.72, halation=0.12, vignette=0.28, grain=0.035,
                   exposure=0.0, lift=(0.995, 1.0, 1.01), gain=(1.02, 1.0, 0.98)),
-    'neutral': dict(haze=1.0, haze_km=4.2, bleach=0.0, saturation=1.0, halation=0.0, vignette=0.0, grain=0.0,
+    'neutral': dict(haze=0.0, haze_km=4.2, bleach=0.0, saturation=1.0, halation=0.0, vignette=0.0, grain=0.0,
                     exposure=0.0, lift=(1, 1, 1), gain=(1, 1, 1)),
 }
 

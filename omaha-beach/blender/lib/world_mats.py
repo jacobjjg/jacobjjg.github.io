@@ -55,8 +55,8 @@ def ground_material(name='omaha_ground', displacement=False):
     puddle = g.mul(puddle, g.one_minus(g.smooth(0.8, 2.0, g.sub(pz, sea_z))))
     puddle = g.mul(puddle, g.smooth(0.0, 0.05, h))
     # colours: Normandy beach sand, fine and pale buff-grey; much darker wet
-    c_dry = g.ramp(n_fine, [(0.3, (0.40, 0.355, 0.27)), (0.7, (0.47, 0.42, 0.33))])
-    c_damp = g.ramp(n_fine, [(0.3, (0.19, 0.165, 0.12)), (0.7, (0.235, 0.205, 0.155))])
+    c_dry = g.ramp(n_fine, [(0.3, (0.33, 0.29, 0.21)), (0.7, (0.40, 0.355, 0.26))])
+    c_damp = g.ramp(n_fine, [(0.3, (0.155, 0.13, 0.09)), (0.7, (0.195, 0.165, 0.115))])
     c_wet = g.ramp(n_fine, [(0.3, (0.105, 0.092, 0.07)), (0.7, (0.135, 0.118, 0.088))])
     # darker heavy-mineral streaks and broken-shell speckle on the lower beach
     streak = g.smooth(0.55, 0.75, g.noise(g.vmath('MULTIPLY', shore, (0.4, 3.0, 1.0)), 1.0, 6, 0.7, dist=0.6))
@@ -126,8 +126,14 @@ def ground_material(name='omaha_ground', displacement=False):
     c_bracken = g.ramp(gn2, [(0.3, (0.07, 0.095, 0.03)), (0.6, (0.12, 0.13, 0.04)), (0.8, (0.20, 0.12, 0.06))])
     c_gorse = g.ramp(gn2, [(0.35, (0.025, 0.035, 0.018)), (0.65, (0.05, 0.06, 0.03)), (0.95, (0.35, 0.28, 0.03))])
     c_earth = g.ramp(gn1, [(0.3, (0.12, 0.085, 0.05)), (0.7, (0.20, 0.15, 0.09))])  # brown loam / loess
+    # large patches (tens of metres): lusher hollows, dry straw-coloured slopes, darker scrub clumps
+    patch = g.noise(wc, 0.018, 4, 0.55)
+    patch2 = g.noise(wc, 0.07, 4, 0.6)
+    c_grass = g.mix(g.smooth(0.55, 0.75, patch), c_grass, (0.17, 0.15, 0.085))
+    c_grass = g.mix(g.smooth(0.45, 0.25, patch), c_grass, (0.05, 0.07, 0.03))
+    scrub = g.smooth(0.6, 0.72, patch2)
     vegc = g.mix(W('bracken'), c_grass, c_bracken)
-    vegc = g.mix(W('gorse'), vegc, c_gorse)
+    vegc = g.mix(g.mx(W('gorse'), g.mul(scrub, 0.8)), vegc, c_gorse)
     vegc = g.mix(g.mul(W('bare'), 0.85), vegc, c_earth)
     # burnt (smoke_dust.grass_fires): black char + grey ash, revealed by scene['omaha_burn']
     burnt = g.mul(W('burnt'), burn)
@@ -392,9 +398,10 @@ def stone_material(name='omaha_pebble'):
     wc = g.texcoord('Object')
     P = g.geom('Position'); _, _, pz = g.sepxyz(P)
     sea_z = sc_attr(g, 'omaha_sea_z')
-    c = g.ramp(rnd, [(0.0, (0.10, 0.10, 0.105)), (0.18, (0.19, 0.185, 0.175)), (0.35, (0.29, 0.27, 0.235)),
-                     (0.5, (0.15, 0.155, 0.165)), (0.62, (0.36, 0.31, 0.23)), (0.78, (0.46, 0.44, 0.40)),
-                     (0.9, (0.24, 0.19, 0.14)), (1.0, (0.07, 0.07, 0.075))])
+    c = g.ramp(rnd, [(0.0, (0.07, 0.07, 0.075)), (0.12, (0.16, 0.155, 0.15)), (0.25, (0.30, 0.28, 0.24)),
+                     (0.36, (0.13, 0.135, 0.15)), (0.48, (0.40, 0.34, 0.25)), (0.58, (0.55, 0.53, 0.48)),
+                     (0.68, (0.22, 0.17, 0.12)), (0.78, (0.34, 0.33, 0.31)), (0.88, (0.62, 0.60, 0.55)),
+                     (1.0, (0.10, 0.09, 0.08))], interp='CONSTANT')
     n = g.noise(wc, 60.0, 4, 0.6)
     spots = g.smooth(0.62, 0.7, g.noise(wc, 25.0, 2, 0.5))
     c = g.mix(0.4, c, g.ramp(n, [(0.3, (0.7, 0.7, 0.7)), (0.7, (1.15, 1.12, 1.08))]), blend='MULTIPLY')

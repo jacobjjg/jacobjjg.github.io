@@ -135,10 +135,10 @@ def trousers(ctx, coll, rng, style='us_wool', top_z=None, bottom_lu=1.42, name='
     cuts = [(np.array([0, 0, zt]), np.array([0, 0, 1.0]))] + leg_planes(ctx, bottom_lu - 1)
     us = style.startswith('us')
     tuck = bottom_lu - 0.12            # top of leggings / boot shaft
-    e = 0.016 + 0.008 * _ss(0.15, 0.6, lu) * (1 - _ss(1.1, 1.3, lu)) + 0.004 * _bump(lu, 1.0, 0.12)
+    e = 0.022 + 0.012 * _ss(0.15, 0.6, lu) * (1 - _ss(1.1, 1.3, lu)) + 0.006 * _bump(lu, 1.0, 0.12)
     e = e + (0.016 if us else 0.012) * _bump(lu, tuck - 0.07, 0.07) * (lu > 0.9)
     e = np.where(lu > tuck - 0.01, 0.006, e)
-    e = np.where(R['leg'], e, 0.016)
+    e = np.where(R['leg'], e, 0.02)
     fields = dict(f_lu=np.where(R['leg'], lu, -1.0), f_z=z.copy())
     ob, used = pc.body_patch(ctx, name, sel, cuts, e, coll, smooth_it=20, min_frac=0.5, fields=fields)
     fr = random.Random(rng.random())
@@ -157,8 +157,8 @@ def trousers(ctx, coll, rng, style='us_wool', top_z=None, bottom_lu=1.42, name='
             r_lo = pc.ring_folds(P, fr, lg, (0.03, 0.055), 4, 0.5)
             hang = pc.hang_folds(P, fr, ul, (0.06, 0.12), 4, 0.25)
             ring = np.where(lu_ < 1.0, r_up, r_lo)
-            amp = 0.0015 + 0.004 * _bump(lu_, 1.0, 0.15) + 0.007 * _bump(lu_, tuck - 0.07, 0.07) + 0.003 * _bump(lu_, 0.15, 0.15)
-            d += m * (lu_ >= 0) * (ring * amp + hang * 0.0022 * (lu_ < 1.0))
+            amp = 0.0025 + 0.005 * _bump(lu_, 1.0, 0.15) + 0.008 * _bump(lu_, tuck - 0.07, 0.07) + 0.004 * _bump(lu_, 0.15, 0.15)
+            d += m * (lu_ >= 0) * (ring * amp + hang * 0.0035 * (lu_ < 1.05))
         return d
 
     mat = pm.surface('pe_wool_od' if us else 'pe_feldgrau')
@@ -204,12 +204,12 @@ def leggings(ctx, coll, rng):
     """M1938 dismounted canvas leggings: ~25 cm tall, laced on the outside, strap under the instep."""
     obs = []
     for side in ('Left', 'Right'):
-        ob, info = leg_tube(ctx, coll, side, 0.30, 1.06, 0.013, 0.010, f'legging_{side[0]}', pm.surface('pe_canvas'),
+        ob, info = leg_tube(ctx, coll, side, 0.40, 1.06, 0.013, 0.010, f'legging_{side[0]}', pm.surface('pe_canvas'),
                             straight=0.5, flare=0.01, front_drop=0.035)
         pc.finish_garment(ctx, ob, None, thickness=0.002, hem=0.008, pre_subdiv=0)
         obs.append(ob)
     lu = ctx.leg_u()
-    cov = (lu > 1.36) & (ctx.legw > 0.5)
+    cov = (lu > 1.46) & (ctx.legw > 0.5)
     cov[ctx.nbody:] = False
     return obs, cov
 
@@ -386,28 +386,36 @@ def jacket_details(ctx, coll, rng, jk, info, style='us_m41', name='jacket_det'):
     if loops:
         neck = max(loops, key=lambda l: P[l][:, 2].mean())
         L = np.array(neck)
+        c0 = P[L].mean(0)
+        ang = np.arctan2(P[L][:, 0] - c0[0], -(P[L][:, 1] - c0[1]))       # 0 = centre front, + = left
+        order = np.argsort(np.where(ang < 0, ang + 2 * np.pi, ang))       # start just left of the front, go round
+        L = L[order]
+        ang = ang[order]
+        gap = 0.22 if us else 0.12                                          # the collar is open at the throat
+        keep = np.abs(ang) > gap
+        L = L[keep]; ang = ang[keep]
         Q = P[L]
-        c = Q.mean(0)
+        c = c0
         n = len(Q)
         rows = []
         tall = 0.034 if us else 0.040
-        for k, (q, nr) in enumerate(zip(Q, N[L])):
+        for k, (q, nr, a) in enumerate(zip(Q, N[L], ang)):
             rad = q - c; rad[2] = 0; rad = _unit(rad) if np.linalg.norm(rad) > 1e-6 else np.array([0, -1.0, 0])
-            front = max(0.0, -rad[1]) ** 3            # 1 at the centre front
+            front = max(0.0, math.cos(a)) ** 4                               # 1 at the collar points
             r0 = q + nr * 0.002
-            r1 = q + up * tall * (1 - 0.5 * front) + rad * 0.004
-            fall = 0.045 + 0.04 * front if us else 0.03 + 0.01 * front
-            r2 = r1 + rad * (0.012 + 0.02 * front) - up * fall + nr * 0.004
+            r1 = q + up * tall * (1 - 0.55 * front) + rad * 0.004
+            fall = (0.042 + 0.045 * front) if us else (0.028 + 0.012 * front)
+            side = np.cross(up, rad) * (0.02 * front * np.sign(a))          # points spread apart a little
+            r2 = r1 + rad * (0.012 + 0.02 * front) - up * fall + nr * 0.004 + side
             rows.append((r0, r1, r2))
         rings = [np.array([rw[i] for rw in rows]) for i in range(3)]
-        # project the falling part onto the jacket so it lies on it
+        # lay the falling part onto the jacket
         for i in range(n):
             loc, nr_, idx, d = bvh.find_nearest(Vector(rings[2][i]))
             if loc is not None:
                 rings[2][i] = np.array(loc) + np.array(nr_) * 0.005
-        Pc, Fc = pk.loft_rings(rings, closed=False if us else False)
+        Pc, Fc = pk.loft_rings(rings, closed=False)
         kit.add(Pc, Fc, cloth)
-        # inner face of the collar (double-sided read at the edge)
         Pc2 = Pc.copy()
         kit.add(Pc2 + np.vstack([N[L] * -0.001] * 3), [f[::-1] for f in Fc], cloth)
         if not us:

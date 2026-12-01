@@ -285,9 +285,9 @@ def mg42(name, coll, lod='hero', bipod='folded', belt=True, tripod=False):
             R.add(P, F, 'pe_parker')
     if belt and lod != 'crowd':
         # 50-round link belt hanging from the feed on the left
-        pts = [[0.03 + 0.012 * i, -0.04 - 0.005 * i, 0.04 - 0.035 * i - 0.004 * i * i] for i in range(14)]
+        pts = [[0.03 + 0.012 * i, -0.04 - 0.004 * i, 0.04 - 0.028 * i - 0.002 * i * i] for i in range(9)]
         P, F = pk.tube_along(np.array(pts), 0.0065, 6)
-        R.add(P, F, 'pe_brass')
+        R.add(P, F, 'mg_belt' if bpy.data.materials.get('mg_belt') else 'pe_brass')
     if tripod:
         for a in (0, 120, 240):
             ar = math.radians(a)

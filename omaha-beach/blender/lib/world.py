@@ -124,7 +124,7 @@ def light_state(t):
     # brightness of the overcast: civil dawn 05:17, sunrise 05:58 (defences.json light); a deck ~4/5 to full cover
     # (weather.cloud: partial to heavy overcast, breaking later in the morning)
     day = 1.0 / (1.0 + math.exp(-(alt + 2.0) / 2.2))                     # twilight ramp
-    bright = 0.08 + 1.5 * day * (0.55 + 0.45 * min(1.0, max(0.0, alt / 20.0)))
+    bright = 0.07 + 1.25 * day * (0.55 + 0.45 * min(1.0, max(0.0, alt / 20.0)))
     cover = 0.92 - 0.25 * min(1.0, max(0.0, (m - 8 * 60) / 150.0))       # breaks open up after ~08:00
     sun_strength = max(0.0, min(1.0, (alt + 0.5) / 6.0)) * (0.25 + 1.6 * (1 - cover)) * 1.2
     warm = max(0.0, min(1.0, 1 - alt / 25.0))
@@ -448,7 +448,7 @@ def _seasurf_group():
     behind = g.pow(g.add(0.5, g.mul(g.math('COSINE', g.sub(ph, 0.9)), 0.5)), 5.0)
     foam_br = g.mul(g.mul(brk, g.mx(crest, behind)), in_surf)
     # residual foam over the surf zone (decaying white water)
-    resid = g.mul(g.mul(g.one_minus(g.smooth(0.3, 2.5, depth0)), 0.45), far)
+    resid = g.mul(g.mul(g.one_minus(g.smooth(0.2, 1.6, depth0)), 0.3), far)
     # swash: the last bore runs up the sand (depth < 0.4 m), thin film
     near_edge = g.one_minus(g.smooth(0.15, 0.7, depth0))
     sw_ph = g.add(0.5, g.mul(g.math('COSINE', g.sub(ph, 0.4)), 0.5))
@@ -577,6 +577,12 @@ def build_sky(t='06:35'):
         sun = bpy.data.objects.new('omaha_sun', ld)
         bpy.context.scene.collection.objects.link(sun)
     sun.data.angle = math.radians(12.0)               # the sun through thin cloud: a very soft source
+    # behind the deck the disc is never seen: no camera or mirror visibility (the sky's glow carries reflections)
+    for k in ('visible_camera', 'visible_glossy', 'visible_transmission'):
+        try:
+            setattr(sun, k, False)
+        except Exception:
+            pass
     try:
         sun.data.cycles.max_bounces = 1024
     except Exception:
@@ -658,12 +664,46 @@ def animate_time(t0, t1, f0, f1, scene=None):
         _linear(idb)
 
 
+# ======================================================================================================== haze
+def build_haze(focus=(0.0, 0.0), visibility_km=16.0, top=1200.0, size=90000.0, coll=None):
+    """Aerial perspective as a real, homogeneous volume slab (sea level to 'top' metres): visibility ~10 miles
+    (defences.json weather.visibility; Koschmieder: extinction = 3.912 / visibility).  Being in the render, it hazes
+    smoke and every effect correctly (a compositor mist pass cannot see volumes)."""
+    import nb
+    sigma = 3.912 / (visibility_km * 1000.0)
+    mat, g = nb.new_material('omaha_haze')
+    pv = g.node('ShaderNodeVolumePrincipled')
+    g.set(pv.inputs['Color'], (0.80, 0.83, 0.86))
+    g.set(pv.inputs['Density'], sigma)
+    g.set(pv.inputs['Anisotropy'], 0.45)
+    g.output_material(volume=pv.outputs[0])
+    ob = bpy.data.objects.get('omaha_haze')
+    if ob is None:
+        import bmesh
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        me = bpy.data.meshes.new('omaha_haze')
+        bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new('omaha_haze', me)
+        (coll or bpy.context.scene.collection).objects.link(ob)
+        me.materials.append(mat)
+    ob.scale = (size, size, top + 40.0)
+    ob.location = (focus[0], focus[1], (top + 40.0) / 2 - 40.0)
+    for k in ('visible_shadow',):
+        try:
+            setattr(ob, k, False)
+        except Exception:
+            pass
+    ob['omaha_haze_sigma'] = sigma
+    return ob
+
+
 # ======================================================================================================== one call
 def build(focus=(0.0, 0.0), t='06:35', lod='preview', parts=None, frames=None, radius=None):
     """Build the world for a shot.  parts: subset of ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation',
     'structures', 'trees').  radius: dict overriding instance radii per part.  Returns dict of objects."""
     import world_props as wp
-    parts = parts or ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees')
+    parts = parts or ('terrain', 'sea', 'sky', 'haze', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees')
     radius = radius or {}
     sc = bpy.context.scene
     env = bpy.data.collections.get('world') or bpy.data.collections.new('world')
@@ -674,6 +714,8 @@ def build(focus=(0.0, 0.0), t='06:35', lod='preview', parts=None, frames=None, r
         out['sky'] = build_sky(t)
     else:
         set_time(t)
+    if 'haze' in parts:
+        out['haze'] = build_haze(focus, coll=env)
     if 'terrain' in parts:
         out['terrain'] = build_terrain(focus, lod, coll=env)
     if 'sea' in parts:

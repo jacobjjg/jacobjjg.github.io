@@ -408,10 +408,10 @@ def _m40_pt(phi, a, R):
     t = -a           # 0 at the brow step .. 1 at the edge
     front = max(0.0, cf) ** 1.5
     back = max(0.0, -cf) ** 1.2
-    L = R['skirt'] * (1 - 0.62 * front + 0.25 * back)
-    flare = R['flare'] * (0.55 + 0.9 * front + 0.4 * back)
+    L = R['skirt'] * (1 - 0.66 * front + 0.22 * back)
+    flare = R['flare'] * (0.6 + 1.1 * front + 0.7 * back)
     # step: a small outward kink at the start of the visor/skirt
-    rr = 1.0 + R['step'] * min(1.0, t * 6) + flare * t ** 1.3
+    rr = 1.0 + R['step'] * min(1.0, t * 6) + flare * t ** 1.8
     zz = -L * t * (1 - 0.6 * front)
     return np.array([math.sin(phi) * R['b'] * rr, -cf * R['a'] * rr, zz])
 
@@ -419,7 +419,7 @@ def _m40_pt(phi, a, R):
 def helmet_de(ctx, coll, rng, model='m40', cover=None, name='helmet'):
     lod = ctx.lod
     o, crown, hv = head_frame(ctx)
-    R = dict(a=0.128, b=0.112, H=max(0.13, crown - o[2] + 0.03), skirt=0.075, flare=0.33, step=0.045)
+    R = dict(a=0.130, b=0.114, H=max(0.13, crown - o[2] + 0.03), skirt=0.085, flare=0.17, step=0.032)
     nphi = {'hero': 72, 'mid': 40, 'crowd': 16}[lod]
     na = {'hero': 16, 'mid': 9, 'crowd': 4}[lod]
     ns = {'hero': 8, 'mid': 5, 'crowd': 2}[lod]
@@ -486,7 +486,7 @@ def helmet_de(ctx, coll, rng, model='m40', cover=None, name='helmet'):
 def _pouch(size, flap=True, puff=0.003, snap=True, lod='hero'):
     """Canvas pouch with its back on y = 0, front toward -Y (local), centred in x, top at z = 0."""
     seg = 2 if lod == 'hero' else 1
-    P, F = pk.softbox(size, min(0.008, size[1] * 0.35), seg, puff)
+    P, F = pk.softbox(size, min(0.014, size[1] * 0.42), seg + 1 if lod == 'hero' else seg, puff + size[1] * 0.12)
     P = P + [0, -size[1] / 2, -size[2] / 2]
     parts = [(P, F)]
     if flap and lod != 'crowd':
@@ -645,11 +645,11 @@ def us_gear(ctx, coll, rng, surf, opt, name='kit'):
         z0 = T['chest_z'] - 0.02
         p, n = surf.hit(z0, 8 + rng.uniform(-6, 10), out=0.004)
         n2 = _u(n + np.array([0, 0, -0.25]))
-        Pg, Fg = pk.softbox((0.23, 0.10, 0.25), 0.04, 2 if lod == 'hero' else 1, 0.012)
+        Pg, Fg = pk.softbox((0.20, 0.085, 0.215), 0.035, 3 if lod == 'hero' else 1, 0.014)
         kit.add(place(Pg + [0, -0.05, -0.08], Fg, p, n2), Fg, 'pe_rubber_black', anchor=p)
         # closure flap and snaps
-        Pf, Ff = pk.softbox((0.20, 0.006, 0.06), 0.004, 1)
-        kit.add(place(Pf + [0, -0.103, 0.0], Ff, p, n2), Ff, 'pe_rubber_black', anchor=p)
+        Pf, Ff = pk.softbox((0.17, 0.006, 0.05), 0.004, 1)
+        kit.add(place(Pf + [0, -0.092, 0.0], Ff, p, n2), Ff, 'pe_rubber_black', anchor=p)
         for sx in (-1, 1):
             top = place(np.array([[0.10 * sx, -0.03, 0.04]]), [], p, n2)[0]
             pts = [top, np.array([0.075 * sx, float(T['neck'][1]) - 0.03, T['sh_z'] + 0.05]),
@@ -768,11 +768,11 @@ def vest_pockets(ctx, coll, rng, surf, zb, name='vest_kit'):
     T = torso_dims(ctx)
     for sx in (-1, 1):
         p, n = surf.hit(zb + 0.12, 34 * sx, out=0.003)
-        _put(kit, _pouch((0.16, 0.05, 0.19), lod=lod, puff=0.01), p, n, 'pe_canvas')
-        p, n = surf.hit(T['chest_z'] + 0.06, 30 * sx, out=0.003)
-        _put(kit, _pouch((0.12, 0.03, 0.13), lod=lod, puff=0.006), p, n, 'pe_canvas')
+        _put(kit, _pouch((0.16, 0.045, 0.18), lod=lod, puff=0.01), p, n, 'pe_canvas', up=(0.12 * sx, 0, 1))
+        p, n = surf.hit(T['chest_z'] + 0.07, 33 * sx, out=0.003)
+        _put(kit, _pouch((0.11, 0.025, 0.12), lod=lod, puff=0.006), p, n, 'pe_canvas')
     p, n = surf.hit(T['chest_z'] + 0.02, 180, out=0.004)
-    _put(kit, _pouch((0.30, 0.09, 0.30), lod=lod, puff=0.015), p, n, 'pe_canvas')
+    _put(kit, _pouch((0.28, 0.075, 0.28), lod=lod, puff=0.02), p, n, 'pe_canvas')
     # front closure: buckles and straps
     for dz in (0.0, 0.12):
         p, n = surf.hit(zb + 0.03 + dz, 0, out=0.006)
@@ -906,9 +906,12 @@ def _mg_belt_mat():
     nb = pm.NB(m)
     rp = nb.rest()
     # simpler: brass with steel bands every ~1 cm along the strap using a wave on rest position
-    wv = nb.wave(90.0, vec=rp, axis='Z', dist=0.0)
-    steel = nb.smooth(wv, 0.75, 0.85)
-    col = nb.mix(steel, (0.42, 0.28, 0.09), (0.03, 0.03, 0.03))
+    # cartridges ~9 mm apart along the belt; steel links between them; tarnished brass
+    wv = nb.wave(110.0, vec=rp, axis='Z', dist=0.4)
+    steel = nb.smooth(wv, 0.7, 0.85)
+    tarn = nb.noise(60.0, 4, vec=rp)
+    brass = nb.mix(nb.ramp(tarn, 0.0, 0.6, 0.4, 0.8), (0.30, 0.20, 0.075), (0.12, 0.10, 0.06))
+    col = nb.mix(steel, brass, (0.03, 0.03, 0.03))
     vec = pm._seeded(nb)
     col, rough, wet = pm._grime_layers(nb, col, 0.35, vec, 'steel')
     nb.set('Base Color', col); nb.set('Roughness', rough); nb.set('Metallic', 0.8)

@@ -17,8 +17,10 @@ README
 
   Levels of detail
     hero   full detail: body subdivided at render, garments pre-subdivided with geometric folds, hem bands, 3-4 mm
-           solidified cloth, render subdivision; netted helmet shells; detailed kit and weapon.  ~250-400k render tris.
-    mid    same garments without the extra subdivision, lighter kit; helmet nets kept.
+           solidified cloth, render subdivision; netted helmet shells; detailed kit and weapon.  ~100-125k base
+           triangles (x4 after render subdivision).  Build time ~2-4 s per man here (CPU).
+    mid    same garments without the extra subdivision and render subdivision, lighter kit; helmet nets kept
+           (~45-60k triangles).
     crowd  everything joined into ONE low-poly mesh (< 8k triangles) with the same armature; the meshes are cached
            per (kind, variant) and shared between instances (CROWD_VARIANTS per kind); per-man variation (skin, cloth
            shade, dirt, wetness) comes from object properties read by the shared materials.
@@ -109,6 +111,14 @@ def kinds():
     return list(KINDS.keys())
 
 
+def cmu_bone_map(armature_obj=None):
+    """Name map for the CMU clips in $OMAHA_CACHE/cmu-mocap/Animation/*.fbx ('Neo_<X>' skeleton, Y-up, cm):
+    {'Neo_Hips': 'mixamorig:Hips', ...}.  Rest poses differ (the clips' T/A pose vs our MakeHuman A-pose), so copy
+    rotations in world space (e.g. Copy Rotation constraints in WORLD space + bake), not raw local values."""
+    names = [n for n in pb.weight_matrix()[1]]
+    return {'Neo_' + n[len(P_):]: n for n in names}
+
+
 def _pick(v, r):
     """('a', 'b', p) -> 'b' with probability p, else 'a'; plain values pass through."""
     if isinstance(v, tuple) and len(v) == 3 and isinstance(v[2], float):
@@ -155,7 +165,7 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
     objs.append(pg.jacket_details(ctx, sub, r, jk, info, jstyle, name=f'{name}_jacketdet'))
     hide = cov.copy()
     if us:
-        tr, ct, _ = pg.trousers(ctx, sub, r, 'us_wool', top_z=info['zh'] + 0.14, bottom_lu=1.42, name=f'{name}_trousers')
+        tr, ct, _ = pg.trousers(ctx, sub, r, 'us_wool', top_z=info['zh'] + 0.14, bottom_lu=1.52, name=f'{name}_trousers')
         objs.append(tr); hide |= ct
         lg, cl = pg.leggings(ctx, sub, r)
         objs += lg; hide |= cl
@@ -336,6 +346,8 @@ def rot_world(arm, bone, axis, deg):
 
 def pose(s, name='apose'):
     arm = s['armature']
+    if arm.pose is None:
+        bpy.context.view_layer.update()
     for pbn in arm.pose.bones:
         pbn.location = (0, 0, 0); pbn.rotation_quaternion = (1, 0, 0, 0); pbn.rotation_euler = (0, 0, 0)
     bpy.context.view_layer.update()
@@ -347,11 +359,16 @@ def pose(s, name='apose'):
             rot_world(arm, f'{side}ForeArm', (1, 0, 0), 12)
     if name == 'crouch':
         hips = _pbone(arm, 'Hips')
-        J = s['ctx'].J
-        thigh = np.linalg.norm(J[P_ + 'LeftUpLeg'][1] - J[P_ + 'LeftUpLeg'][0])
-        shin = np.linalg.norm(J[P_ + 'LeftLeg'][1] - J[P_ + 'LeftLeg'][0])
-        a_th = {'Left': -58, 'Right': -38}
-        a_sh = {'Left': 92, 'Right': 70}
+        bl = arm.data.bones
+        thigh = (bl[P_ + 'LeftLeg'].head_local - bl[P_ + 'LeftUpLeg'].head_local).length
+        shin = (bl[P_ + 'LeftFoot'].head_local - bl[P_ + 'LeftLeg'].head_local).length
+        # left knee forward and well bent; the right leg is solved so both soles stay on the ground
+        a_th = {'Left': -58.0, 'Right': -30.0}
+        a_sh = {'Left': 92.0}
+        tL = math.radians(a_th['Left']); hL = thigh * math.cos(tL) + shin * math.cos(tL + math.radians(a_sh['Left']))
+        tR = math.radians(a_th['Right'])
+        c = max(-1.0, min(1.0, (hL - thigh * math.cos(tR)) / shin))
+        a_sh['Right'] = math.degrees(math.acos(c) - tR)
         drop = []
         for side, sx in (('Left', 1), ('Right', -1)):
             rot_world(arm, f'{side}UpLeg', (1, 0, 0), a_th[side])
@@ -429,7 +446,12 @@ def _weapon_rest_matrix(s, mode):
     sh = J[P_ + 'RightArm'][0]
     wk = s['weapon']['kind']
     if mode == 'sling':
-        if wk in ('mg42', 'bazooka', 'mortar60'):
+        if wk == 'mortar60':
+            # tube and bipod strapped diagonally across the back
+            o = np.array([0.0, float(J[P_ + 'Spine2'][0][1]) + 0.20, zb + 0.20])
+            fwd = pgr._u([-0.55, 0.0, 0.83])
+            up = pgr._u([0.0, 1.0, 0.0])
+        elif wk in ('mg42', 'bazooka'):
             # over the right shoulder, muzzle forward-down... carried on the shoulder pointing back-up
             o = np.array([sh[0] - 0.02, sh[1] + 0.02, sh[2] + 0.07])
             fwd = pgr._u([0.0, 0.9, 0.35])
@@ -439,8 +461,8 @@ def _weapon_rest_matrix(s, mode):
             fwd = pgr._u([0.10, 0.12, 1.0])          # muzzle up, slightly out and back
             up = pgr._u([0.0, 1.0, -0.1])            # sights facing backward
     else:   # port arms / ready, in front of the chest
-        o = np.array([-0.12, float(J[P_ + 'Spine2'][0][1]) - 0.24, zb + 0.05])
-        fwd = pgr._u([0.62, -0.18, 0.76])
+        o = np.array([-0.13, float(J[P_ + 'Spine2'][0][1]) - 0.25, zb - 0.06])
+        fwd = pgr._u([0.78, -0.22, 0.58])
         up = pgr._u([0.0, -1.0, 0.0])
         if wk in ('mg42', 'bazooka', 'bar'):
             fwd = pgr._u([0.25, -0.75, 0.25])
@@ -545,6 +567,7 @@ def _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold_mode):
         ob.parent = arm
         m = ob.modifiers.new('Armature', 'ARMATURE'); m.object = arm
         ob.add_rest_position_attribute = True
+        bpy.context.view_layer.update()          # creates arm.pose for the new instance
         s = dict(armature=arm, objects=[ob], body=ob, kind=kind, seed=seed, params=None, lod='crowd', weapon=None,
                  collection=coll)
     r = random.Random(zlib.crc32(f'{kind}:{seed}:crowd'.encode()))
@@ -614,6 +637,9 @@ def _join_crowd(s):
     ob.add_rest_position_attribute = True
     for p in ob.data.polygons:
         p.use_smooth = True
+    for me in list(bpy.data.meshes):          # the per-part source meshes are no longer used
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
     return ob
 
 

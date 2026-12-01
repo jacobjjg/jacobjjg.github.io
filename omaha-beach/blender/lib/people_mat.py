@@ -367,7 +367,7 @@ SURF = {
     # web gear (woven cotton webbing)
     'pe_web': ((0.115, 0.100, 0.062), 0.85, 'web', 900.0, 0.05),
     # russet / rough-out service shoes
-    'pe_russet': ((0.135, 0.065, 0.032), 0.55, 'leather', 0.0, 0.0),
+    'pe_russet': ((0.075, 0.042, 0.024), 0.55, 'leather', 0.0, 0.0),
     'pe_leather_black': ((0.018, 0.016, 0.015), 0.42, 'leather', 0.0, 0.0),
     'pe_leather_brown': ((0.090, 0.048, 0.025), 0.5, 'leather', 0.0, 0.0),
     # rubberised: M7 assault gas mask bag, M1926 life belt
@@ -388,7 +388,7 @@ SURF = {
     'pe_feldgrau_helmet': ((0.058, 0.062, 0.058), 0.6, 'steel', 0.0, 0.0),
     'pe_alu': ((0.45, 0.45, 0.43), 0.4, 'steel', 0.0, 0.0),
     'pe_felt_brown': ((0.12, 0.085, 0.05), 0.95, 'wool', 900.0, 0.4),
-    'pe_brass': ((0.50, 0.33, 0.12), 0.3, 'steel', 0.0, 0.0),
+    'pe_brass': ((0.36, 0.25, 0.10), 0.35, 'steel', 0.0, 0.0),
     'pe_white': ((0.62, 0.60, 0.55), 0.7, 'cloth', 1500.0, 0.0),
     'pe_red': ((0.35, 0.025, 0.02), 0.6, 'cloth', 1500.0, 0.0),
     'pe_orange': ((0.62, 0.25, 0.03), 0.6, 'steel', 0.0, 0.0),
@@ -438,7 +438,10 @@ def surface(name):
         if name.endswith('_paint'):
             # coarse sanded paint (helmets) and chipped edges showing dark steel (Cycles pointiness)
             grit = nb.noise(900.0, 2, 0.5, vec=vec)
-            hgt = nb.math('ADD', hgt, nb.math('MULTIPLY', grit, 1.5))
+            hgt = nb.math('ADD', hgt, nb.math('MULTIPLY', grit, 2.5))
+            # sand-textured paint: rougher in patches, a little sheen worn onto the high spots
+            rough = nb.mixf(nb.ramp(nb.noise(18.0, 4, vec=vec), 0.0, 1.0, 0.35, 0.7), 0.72, 0.5)
+            b = nb.mix(nb.ramp(nb.noise(7.0, 5, 0.6, vec=vec), 0.0, 0.35, 0.4, 0.8), b, nb.mix(1.0, b, (0.8, 0.82, 0.78), 'MULTIPLY'))
             geo = nb.n.new('ShaderNodeNewGeometry')
             chip = nb.math('MULTIPLY', nb.smooth(geo.outputs['Pointiness'], 0.53, 0.60), nb.smooth(nb.noise(60.0, 5, vec=vec), 0.45, 0.6))
             b = nb.mix(chip, b, (0.04, 0.04, 0.04))
@@ -467,6 +470,8 @@ def surface(name):
         nb.set('Transmission Weight', 0.85); nb.set('IOR', 1.45); nb.set('Alpha', 0.55)
     if hgt is not None:
         strength = {'canvas': 0.35, 'cloth': 0.3, 'wool': 0.35, 'web': 0.4, 'leather': 0.25, 'steel': 0.2, 'wood': 0.15}[kind]
+        if name.endswith('_paint'):
+            strength = 0.5
         nb.set('Normal', nb.bump(hgt, strength, 0.0008))
     return m
 

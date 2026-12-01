@@ -100,6 +100,12 @@ class NB:
             return nd.outputs[out]
         return nd.outputs['Value'] if op in ('LENGTH', 'DOT_PRODUCT', 'DISTANCE') else nd.outputs['Vector']
 
+    def vscale(self, v, f):
+        nd = self.node('ShaderNodeVectorMath', operation='SCALE')
+        self.set(nd.inputs[0], v)
+        self.set(nd.inputs['Scale'], f)
+        return nd.outputs['Vector']
+
     def smooth(self, e0, e1, x):
         """smoothstep via Map Range (SMOOTHSTEP)."""
         nd = self.node('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
