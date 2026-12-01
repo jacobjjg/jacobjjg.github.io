@@ -59,15 +59,19 @@ export const CLOUDS = {
   // light march's step growth.  The cost table is in the README.
   tiers: {
     // lightErode (round 7): light steps that also read the erosion volume (cauliflower self-shadowing)
+    // look (round 8): overrides of the shape constants below - billow: large 3-D lobes (cauliflower; field units),
+    // fieldLod: the 2-D footprint is read this many mips blurred (its fine detail no longer extrudes into vertical streaks;
+    // the 3-D erosion carries the detail), topVar: share of the layer depth by which some tops stand lower
     low: { scale: 0.25, steps: 40, light: 3, lightMax: 8, fine: 0.02, coarse: 0.05, lightGrow: 2.6, lightErode: 0 },
-    medium: { scale: 0.32, steps: 48, light: 4, lightMax: 10, fine: 0.016, coarse: 0.042, lightGrow: 2.3, lightErode: 0 },
-    high: { scale: 0.4, steps: 52, light: 4, lightMax: 12, fine: 0.013, coarse: 0.036, lightGrow: 2.3, lightErode: 1, octaves: 2, warpLF: 1 },
-    ultra: { scale: 0.5, steps: 80, light: 5, lightMax: 24, fine: 0.01, coarse: 0.03, lightGrow: 2.0, lightErode: 2, octaves: 2, warpLF: 1 },
+    medium: { scale: 0.32, steps: 48, light: 4, lightMax: 10, fine: 0.016, coarse: 0.042, lightGrow: 2.3, lightErode: 0, look: { billow: 0.5, fieldLod: 2, topVar: 0.5, erode: 0.36, edge: 19 } },
+    high: { scale: 0.4, steps: 52, light: 4, lightMax: 12, fine: 0.013, coarse: 0.036, lightGrow: 2.3, lightErode: 1, octaves: 2, warpLF: 1, look: { billow: 0.6, fieldLod: 3, topVar: 0.5, erode: 0.42, edge: 18, erodeHi: 0.5, hiDetailDist: 15000 } },
+    ultra: { scale: 0.5, steps: 80, light: 5, lightMax: 24, fine: 0.01, coarse: 0.03, lightGrow: 2.0, lightErode: 2, octaves: 2, warpLF: 1, look: { billow: 0.6, fieldLod: 3, topVar: 0.5, erode: 0.42, edge: 18, erodeHi: 0.5, hiDetailDist: 15000 } },
     // film: offline video renders only (?clouds=film, tools/film.mjs) - a full-size target and short steps, too slow for
     // live playback; with averaged sub-frames (setSeed) the march's dither pattern does not show at 4K
-    film: { scale: 1.0, steps: 320, light: 8, lightMax: 64, fine: 0.004, coarse: 0.012, lightGrow: 1.7, lightErode: 2, octaves: 2, warpLF: 1, minStep: 10 },
+    film: { scale: 1.0, steps: 320, light: 8, lightMax: 64, fine: 0.004, coarse: 0.012, lightGrow: 1.7, lightErode: 2, octaves: 2, warpLF: 1, minStep: 10, look: { billow: 0.6, fieldLod: 3, topVar: 0.5, erode: 0.42, edge: 18, erodeHi: 0.5, hiDetailDist: 15000 } },
   },
-  billowScale: 0.5,                     // the large billows read the erosion volume this much coarser (lobes of ~150-400 m)
+  billowScale: 0.35,                    // round 8: the large billows read the erosion volume this much coarser (lobes of ~200-500 m)
+  topVarScale: 6000,                    // m: scale of the top-height variation (tiers' look.topVar)
   budgetRamp: 0.3,                      // round 7b: share of MARCH_STEPS after which steps also lengthen with the loop index (coverage of long rays)
   minStep: 30,                          // m: smallest march step
   lightStep: 32,                        // m: first step of the light march
@@ -776,7 +780,7 @@ const clouds = {
     this.depthMesh.visible = !!on && CLOUDS.occludeTransparents && this.overviewAt(app.camera.position.y) <= 0;
     if (on) this.material.uniforms.uOccludeMin.value = CLOUDS.occludeMin;
     if (!on) { if (this.shadowHook) this.shadowHook.a[3] = 0; return; }
-    const env = app.env, cam = app.camera, time = app.time, u = this.uniforms, L = this._tune ? { ...CLOUDS, ...this._tune } : CLOUDS, tier = this.tier;
+    const env = app.env, cam = app.camera, time = app.time, u = this.uniforms, tier = this.tier, L = (tier.look || this._tune) ? { ...CLOUDS, ...(tier.look || {}), ...(this._tune || {}) } : CLOUDS;
 
     // ---- camera ----
     u.uCamPos.value.copy(cam.position);

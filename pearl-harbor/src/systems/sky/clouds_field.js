@@ -146,7 +146,7 @@ export function buildCumulusField(opts = {}) {
 }
 
 /** Vertical profile of the march (clouds.js g(h)): 1 at the flat base, narrowing to `topWidth` at the top. */
-export const PROFILE = { power: 1.4, topWidth: 0.05, fadeBase: 0.035, fadeTop: 0.9, baseInset: 0.1, baseRound: 0.12 };
+export const PROFILE = { power: 1.6, topWidth: 0.05, fadeBase: 0.035, fadeTop: 0.9, baseInset: 0.1, baseRound: 0.12 };
 export function profileG(hN) {
   const R = PROFILE.baseRound, r = Math.min(Math.max(hN / R, 0), 1), k = Math.max(hN - R, 0) / (1 - R);
   return (1 - (1 - PROFILE.topWidth) * Math.pow(k, PROFILE.power)) * (1 - PROFILE.baseInset * (1 - r * r * (3 - 2 * r)));
