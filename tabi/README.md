@@ -34,6 +34,6 @@
 ## For the traveller
 1. Open the **Style Board** (https://claude.ai/artifact/Wtu3HjsDZnrkZwSa5L9Hmp, private to you), pick a direction, answer the short decision list, and send me the reply it generates.
 2. Create the accounts listed in `docs/09-risks-open-questions.md` §B when the build reaches the milestone that needs them.
-3. Keep this branch private: the repository is also your public GitHub Pages site, and merging `tabi/` into `main` would publish these notes at `…github.io/tabi/`.
+3. Do not merge this branch into `main` yet: the repository is also your GitHub Pages site (`.nojekyll` is set), so merging `tabi/` would publish these files at `…github.io/tabi/`. Move the project to its own repository first if you want it separate.
 
 *Working name and bundle id (`com.example.tabi`) are placeholders.*
