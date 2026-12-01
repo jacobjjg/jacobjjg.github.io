@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "note": "Cheap prefilter for the Connector (features/connector.md section 3). A turn is sent to the extractor only if it matches at least one pattern, except in Directions context where nothing is skipped. Tune without code changes.",
+  "ja": ["駅", "行き", "行く", "行って", "まっすぐ", "左", "右", "信号", "交差点", "角", "橋", "曲がっ", "方面", "近く", "あそこ", "向こう", "突き当たり", "階", "出口", "おすすめ", "オススメ", "美味しい", "おいしい", "有名", "店", "寺", "神社", "公園", "美術館", "城", "温泉", "ラーメン", "寿司"],
+  "en": ["station", "turn", "left", "right", "straight", "block", "corner", "recommend", "try", "should", "famous", "restaurant", "temple", "shrine", "park", "museum", "castle", "how do i get", "where is", "near"],
+  "skipGreetings": ["ありがとう", "すみません", "こんにちは", "こんばんは", "おはよう", "thank you", "thanks", "excuse me", "hello"],
+  "minChars": 4
+}

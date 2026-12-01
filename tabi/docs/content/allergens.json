@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "status": "DRAFT_VERIFY_WITH_CONSUMER_AFFAIRS_AGENCY",
+  "note": "The research could not open the Consumer Affairs Agency page. The mandatory list below is the traveller-facing core (8 items) from the planning model's knowledge and the user's brief; the recommended list and alternate notations are leads. Verify every entry against the CAA before release, then set status to 'verified' and fill verifiedOn. This is an aid, not a safety guarantee. Packaged-food labelling rules differ from restaurant menus.",
+  "mandatory": [
+    {"id": "egg", "en": "Egg", "ja": "卵", "alt": ["玉子", "たまご", "エッグ", "卵黄", "卵白"], "romaji": "tamago"},
+    {"id": "milk", "en": "Milk / dairy", "ja": "乳", "alt": ["牛乳", "ミルク", "乳製品", "バター", "チーズ", "クリーム"], "romaji": "nyū"},
+    {"id": "wheat", "en": "Wheat", "ja": "小麦", "alt": ["こむぎ", "コムギ", "小麦粉", "パン粉"], "romaji": "komugi"},
+    {"id": "buckwheat", "en": "Buckwheat (soba)", "ja": "そば", "alt": ["蕎麦", "ソバ"], "romaji": "soba", "note": "Often severe; soba kitchens and tempura oil may cross-contaminate."},
+    {"id": "peanut", "en": "Peanut", "ja": "落花生", "alt": ["ピーナッツ", "ピーナツ"], "romaji": "rakkasei"},
+    {"id": "shrimp", "en": "Shrimp / prawn", "ja": "えび", "alt": ["海老", "エビ"], "romaji": "ebi"},
+    {"id": "crab", "en": "Crab", "ja": "かに", "alt": ["蟹", "カニ"], "romaji": "kani"},
+    {"id": "walnut", "en": "Walnut", "ja": "くるみ", "alt": ["胡桃", "クルミ"], "romaji": "kurumi"}
+  ],
+  "possibleNewMandatory": [
+    {"id": "cashew", "en": "Cashew nut", "ja": "カシューナッツ", "alt": ["カシュー"], "romaji": "kashūnattsu", "note": "RECALL lead: may become mandatory with a transition to about 2028. Verify."}
+  ],
+  "recommended": [
+    {"id": "almond", "en": "Almond", "ja": "アーモンド"},
+    {"id": "abalone", "en": "Abalone", "ja": "あわび", "alt": ["鮑", "アワビ"]},
+    {"id": "squid", "en": "Squid", "ja": "いか", "alt": ["烏賊", "イカ"]},
+    {"id": "salmon_roe", "en": "Salmon roe", "ja": "いくら", "alt": ["イクラ"]},
+    {"id": "orange", "en": "Orange", "ja": "オレンジ"},
+    {"id": "kiwi", "en": "Kiwi fruit", "ja": "キウイフルーツ", "alt": ["キウイ"]},
+    {"id": "beef", "en": "Beef", "ja": "牛肉", "alt": ["ぎゅうにく", "ビーフ"]},
+    {"id": "sesame", "en": "Sesame", "ja": "ごま", "alt": ["胡麻", "ゴマ"]},
+    {"id": "salmon", "en": "Salmon", "ja": "さけ", "alt": ["鮭", "サケ", "シャケ"]},
+    {"id": "mackerel", "en": "Mackerel", "ja": "さば", "alt": ["鯖", "サバ"]},
+    {"id": "soy", "en": "Soy", "ja": "大豆", "alt": ["だいず", "ダイズ"]},
+    {"id": "chicken", "en": "Chicken", "ja": "鶏肉", "alt": ["とりにく", "チキン"]},
+    {"id": "banana", "en": "Banana", "ja": "バナナ"},
+    {"id": "pork", "en": "Pork", "ja": "豚肉", "alt": ["ぶたにく", "ポーク"]},
+    {"id": "matsutake", "en": "Matsutake mushroom", "ja": "まつたけ", "alt": ["松茸"]},
+    {"id": "peach", "en": "Peach", "ja": "もも", "alt": ["桃"]},
+    {"id": "yam", "en": "Mountain yam", "ja": "やまいも", "alt": ["山芋", "長芋"]},
+    {"id": "apple", "en": "Apple", "ja": "りんご", "alt": ["林檎"]},
+    {"id": "gelatin", "en": "Gelatin", "ja": "ゼラチン"},
+    {"id": "macadamia", "en": "Macadamia nut", "ja": "マカダミアナッツ", "note": "RECALL lead: may have been added recently. Verify."}
+  ],
+  "dietFlags": [
+    {"id": "no_pork", "en": "No pork", "ja": "豚肉", "hiddenIn": ["豚骨スープ (tonkotsu broth)", "ラード (lard)", "餃子", "カレー"]},
+    {"id": "no_beef", "en": "No beef", "ja": "牛肉", "hiddenIn": ["牛脂", "カレー", "すき焼き"]},
+    {"id": "no_alcohol", "en": "No alcohol", "ja": "お酒", "hiddenIn": ["みりん", "日本酒", "料理酒"]},
+    {"id": "no_fish_stock", "en": "No fish stock (dashi)", "ja": "出汁（かつお・魚介）", "hiddenIn": ["味噌汁", "うどん・そばのつゆ", "煮物", "お好み焼き"], "note": "Dashi is in many dishes that look vegetarian."},
+    {"id": "vegetarian", "en": "Vegetarian", "ja": "ベジタリアン"},
+    {"id": "vegan", "en": "Vegan", "ja": "ヴィーガン"}
+  ]
+}

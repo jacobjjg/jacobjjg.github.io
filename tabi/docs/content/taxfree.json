@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "asOf": "2026-12-01",
+  "status": "verified_from_official_domain_search_excerpts",
+  "note": "Derived from docs/research/japan-facts.md §1. The research could not open the official pages directly. Re-read the Japan Tourism Agency, Customs and National Tax Agency pages before release and update verifiedOn. Do NOT use pre-November-2026 rules (the point-of-sale exemption, the JPY 500,000 cap and the sealed bag are gone).",
+  "system": "refund_method",
+  "startedOn": "2026-11-01",
+  "headline": "Pay the tax-inclusive price in the shop. After Customs confirms you are taking the goods out of Japan, the shop refunds the consumption tax.",
+  "numbers": {
+    "minimumPurchaseJpyExcludingTax": 5000,
+    "minimumScope": "same store, same day",
+    "maximumJpy": null,
+    "deadlineDays": 90,
+    "deadlineRule": "Customs confirmation at departure within 90 days, counted from the day after purchase (bought 1 Nov 2026 means the last day is 30 Jan 2027). In code: purchaseDate.add(Duration(days: 90)).",
+    "receiptRule": "All items on one receipt must be present at Customs. If one is missing or consumed, none of that receipt is refunded."
+  },
+  "eligibility": {
+    "who": "Non-residents with a Temporary Visitor (or diplomat/official) status who have been in Japan under 6 months; the shop checks the passport.",
+    "status": "verified"
+  },
+  "steps": [
+    {"n": 1, "en": "In a tax-free shop, show your passport and pay the tax-inclusive price.", "status": "verified"},
+    {"n": 2, "en": "Choose how to receive the refund. Methods vary by shop (bank transfer, credit card, app, or cash at the port of departure). There is no fixed refund timing.", "status": "verified"},
+    {"n": 3, "en": "Keep the goods on you. Do not put them in checked baggage before the Customs step. Consumables used up in Japan are not eligible.", "status": "verified"},
+    {"n": 4, "en": "At your departure airport or port, before check-in and baggage drop, use the tax-free procedure terminal with your passport. Green means done. Red means take the goods to the Customs inspection area.", "status": "verified"},
+    {"n": 5, "en": "Alternative: do this step online in Visit Japan Web at New Chitose, Narita, Haneda, Chubu Centrair, Kansai, Fukuoka or Naha. Set it up beforehand; if it fails use the kiosk.", "status": "verified"},
+    {"n": 6, "en": "The shop (or its refund provider) pays you after Customs confirms export. Goods must leave Japan without delay.", "status": "partial"}
+  ],
+  "shops": {
+    "marker": "Look for the 'Japan. Tax-free Shop' symbol, but not every tax-free shop shows it. Ask the staff.",
+    "count": "64,127 tax-free shops as of 31 March 2026 (official statistic).",
+    "status": "verified_marker_partial_count"
+  },
+  "unverified": [
+    "Whether purchases from several stores on the same day can be combined under the Refund Method.",
+    "Whether a store-side QR code from Visit Japan Web still exists after 1 Nov 2026. Do not promise it in the app.",
+    "Rules for goods bought tax-exempt before 1 Nov 2026 but leaving after that date.",
+    "Exact refund timing and fees (shop-specific)."
+  ],
+  "appFeatures": [
+    "6-step checklist",
+    "Deadline calculator: purchase date + 90 days, per receipt",
+    "Per-receipt tracker with an all-or-nothing warning",
+    "Reminder: 5,000 yen minimum is before tax, per store, per day",
+    "Warning: do not open or use consumables, do not pack in checked bags before the Customs step",
+    "Explainer: 税込 (zeikomi) means tax included, 税抜 (zeinuki) means before tax"
+  ],
+  "taxRates": [
+    {"id": "standard", "rate": 0.10, "applies": "most goods, eat-in dining (including convenience-store eat-in areas), alcohol", "validFrom": "2019-10-01", "validUntil": null, "status": "verified"},
+    {"id": "reduced_food", "rate": 0.08, "applies": "takeout food and non-alcoholic drinks, newspaper subscriptions (2+ issues a week)", "validFrom": "2019-10-01", "validUntil": "2027-03-31", "status": "verified_current",
+     "pendingChange": {"rate": 0.01, "from": "2027-04-01", "to": "2029-03-31", "status": "NOT_ENACTED_AS_OF_2026-12-01", "note": "Announced by the Prime Minister on 30 Jul 2026 and approved by Cabinet on 5 Aug 2026. The bill passed the lower house on 6 Nov and was in the upper house on 1 Dec; the session ends 12 Dec. Keep rates in remote config and show an as-of date. The app must use whichever rate is law on the purchase date."}}
+  ],
+  "departureTax": {"jpy": 3000, "from": "2026-07-01", "was": 1000, "note": "International Tourist Tax per departure; normally collected via the ticket; exemptions and collection details unverified.", "status": "verified_amount"},
+  "sources": [
+    "https://www.mlit.go.jp/kankocho/tax-free/page01_000001_00028.html",
+    "https://www.mlit.go.jp/kankocho/tax-free/page01_000001_00027.html",
+    "https://www.customs.go.jp/kaigairyoko/taxrefund.htm",
+    "https://www.customs.go.jp/kaigairyoko/taxrefund/vjw.html",
+    "https://www.nta.go.jp/publication/pamph/shohi/menzei/201805/pdf/caution_en.pdf",
+    "https://www.mof.go.jp/english/policy/tax_policy/tax_reform/fy2025/07keyhighlight.pdf",
+    "https://services.digital.go.jp/en/visit-japan-web/news/20261102-01/"
+  ]
+}

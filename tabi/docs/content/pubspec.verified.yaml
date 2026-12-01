@@ -1,0 +1,79 @@
+# A pubspec.yaml that RESOLVED under Flutter 3.50.1 / Dart 3.14.0 on 2026-12-01 (planner probe).
+# Copy the dependency blocks into tabi/pubspec.yaml; keep the two commented pins until geolocator/battery_plus move to dbus ^0.8.
+# The project name, description and flutter assets here are placeholders.
+name: probe_app
+description: Resolution probe for the Tabi dependency pins.
+publish_to: 'none'
+version: 0.0.1
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  riverpod_annotation: ^4.0.8
+  go_router: ^18.1.5
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.12.0
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  dio: ^5.11.1
+  flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.6
+  path_provider: ^2.1.6
+  file_picker: ^13.4.1
+  share_plus: ^13.3.1
+  flutter_webrtc: ^1.7.0
+  audio_session: ^0.2.4
+  permission_handler: ^13.0.2
+  wakelock_plus: 1.8.0            # PIN: >=1.8.1 needs dbus ^0.8 (conflicts with geolocator_linux, battery_plus)
+  flutter_tts: ^4.2.5
+  camera: ^0.12.2
+  image: ^4.13.1
+  image_picker: ^1.2.4
+  flutter_image_compress: ^2.5.1
+  google_mlkit_text_recognition: ^1.0.3
+  google_mlkit_translation: ^1.0.3
+  google_mlkit_commons: ^1.0.3
+  google_maps_flutter: ^2.20.0
+  google_maps_flutter_ios_sdk10: ^2.19.0
+  geolocator: ^14.1.2
+  url_launcher: ^6.3.3
+  decimal: ^3.2.7
+  kana_kit: ^2.1.1
+  flutter_svg: ^2.5.1
+  flutter_animate: ^4.5.2
+  lucide_icons_flutter: ^4.0.5
+  fl_chart: ^1.3.2
+  flutter_slidable: ^5.2.0
+  gap: ^3.1.0
+  connectivity_plus: ">=7.0.0 <7.3.2"   # PIN: >=7.3.2 needs nm ^0.6 -> dbus ^0.8
+  package_info_plus: ^10.2.2
+  quick_actions: ^1.1.1
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  supabase_flutter: ^2.18.3
+  intl: ^0.20.3
+  material_ui: ^1.12.0
+  uuid: ^4.6.0
+  collection: ^1.19.1
+  logger: ^2.8.0
+  battery_plus: ^7.1.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  build_runner: ^2.17.1
+  riverpod_generator: ^4.0.10
+  freezed: ^4.0.3
+  json_serializable: ^6.15.2
+  drift_dev: ^2.35.3
+  mocktail: ^1.0.5
+  alchemist: ^0.15.0
+  very_good_analysis: ^11.1.0
+flutter:
+  uses-material-design: true

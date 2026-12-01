@@ -1,0 +1,63 @@
+{
+  "id": "japan",
+  "country": "JP",
+  "displayName": "Japan",
+  "timezone": "Asia/Tokyo",
+  "language": {
+    "code": "ja",
+    "name": "Japanese",
+    "nativeName": "日本語",
+    "ttsLocale": "ja-JP",
+    "sttLocale": "ja-JP",
+    "script": "japanese",
+    "needsRomaji": true,
+    "mlkit": "ja",
+    "translateOutputLanguage": "ja",
+    "defaultPoliteness": "polite"
+  },
+  "userLanguageDefault": "en",
+  "currency": {
+    "code": "JPY",
+    "symbol": "¥",
+    "decimals": 0,
+    "tabLabel": "Yen",
+    "bigUnits": [{"glyph": "千", "factor": 1000}, {"glyph": "万", "factor": 10000}],
+    "presets": [100, 500, 1000, 3000, 5000, 10000]
+  },
+  "tax": {
+    "file": "taxfree.json",
+    "note": "Rates are data with validity dates (see taxfree.json taxRates). The reduced food rate may change on 2027-04-01 if legislation passes; resolve the rate by purchase date."
+  },
+  "map": {
+    "defaultCenter": {"lat": 35.6812, "lng": 139.7671},
+    "regionCode": "JP",
+    "styleDay": "map_styles/day.json",
+    "styleNight": "map_styles/night.json",
+    "cityCentres": {
+      "Tokyo": {"lat": 35.6812, "lng": 139.7671},
+      "Kyoto": {"lat": 35.0116, "lng": 135.7681},
+      "Osaka": {"lat": 34.7025, "lng": 135.4959},
+      "Hakone": {"lat": 35.2331, "lng": 139.1069},
+      "Nara": {"lat": 34.6851, "lng": 135.8048},
+      "Hiroshima": {"lat": 34.3853, "lng": 132.4553},
+      "Sapporo": {"lat": 43.0687, "lng": 141.3508},
+      "Naha": {"lat": 26.2124, "lng": 127.6809}
+    },
+    "transit": "handoff",
+    "walkingRoutesBetaWarning": "Walking routes are in beta and may miss sidewalks or paths. Stay aware of your surroundings."
+  },
+  "files": {
+    "phrasebook": "phrases.json",
+    "emergency": "emergency.json",
+    "allergens": "allergens.json",
+    "checklists": "checklists.json",
+    "taxfree": "taxfree.json",
+    "connectorTriggers": "connector_triggers.json"
+  },
+  "practical": {
+    "plug": "Type A (sometimes B), 100 V",
+    "tipping": "Not expected",
+    "emergency": ["110", "119", "118"]
+  },
+  "etiquetteSource": "UNVERIFIED: write the Japan 101 guides from JNTO's '10 Smart Travel Tips' PDF and the JNTO local-laws FAQ (see research/japan-facts.md §6)."
+}
