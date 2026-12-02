@@ -83,7 +83,25 @@ the fire cream cones, the flash lit the beach instead of the gun.  What a shot s
   also             fx.sparks, fx.flash(..., reach=), fx.puff(..., stretch=, hard=), fx.embers, fx.debris_rain,
                    fx.bow_spray, fx.grass_fire_smoke, fx.group(name), fx.scorch, fx.foam_ring, fx.shutter()
 
-@@COSTS@@
+Render-time cost, measured on the s2_fx_test set (CPU, 4 cores shared with other jobs at load 4-8, 90 degree shutter,
+preview volume settings; seconds per frame WITH the effect / the same frame WITHOUT, rendered back to back at
+480x270, 16 samples - the load moves single numbers by +-25 %, so read them as ratios):
+    mortar + 105 mm on sand at 32-45 m, 0.75 s in       69 / 39     x1.8   (first pass: x1.8, 80 puffs)
+    the same in the shallows                            76 / 33     x2.3   (first pass: x2.8-3.6)
+    burning LCVP at 27 m with its smoke and plume       96 / 33     x2.9   (plume=False: not re-measured)
+    MG burst of ~30 strikes on water at 12-30 m         52 / 37     x1.4
+    7 strikes in wet sand, 5 in dry sand, 4 on steel    70 / 59     x1.2
+    MG 42 flash frame from the side at 3 m              80 / 64     x1.25  (a gas-only frame is cheaper)
+    flash + gas + tracers from behind the gun           71 / 45     x1.6
+    ground smoke, ~10 veils + one placed                50 / 41     x1.2
+  The same frames with the effect at 640x360, 24 samples (load 2-4): sand burst 110 s, water burst 80 s, fire
+  152 s, water strikes 67 s, flash 109 s, gas 80 s, sand strikes 67 s, veils 46 s.
+  So: particles, tracers, cases, veils and bullet strikes are cheap (+20-40 %); a shell burst that fills a third
+  of the frame doubles it for the two seconds it stands; fire with its smoke is the dearest (x3) - flames are
+  ray-marched at a fine step and the oil smoke is ~70 scattering puffs.  The levers: JET_STEP and the flame's
+  step rate (quality of the edges against time), plume=False, fewer smoke puffs (smoke_column rate= / dens_scale).
+  Previews use volume step rate 4 and no volume bounces; finals 1 and >= 4 (not measured here: expect the fine
+  steps to cost several times more per volume, on a GPU).
 
 How it works
   * Particles (sand grains, clods, droplets, sparks, embers, ash, tracers, cases) are vertices of a few point meshes
@@ -419,6 +437,7 @@ def _flame_material():
     q3 = g.vmath('ADD', g.vmath('MULTIPLY', p, (1.0, 1.0, 0.6)), g.combxyz(g.mul(seed, 2.3), g.mul(seed, 0.9), g.mul(t, -1.0)))
     n3 = g.noise(q3, 2.3, 2, 0.6, dist=0.8, dims='4D', w=g.add(g.mul(t, 0.5), g.mul(seed, 1.3)))
     smk = g.mul(g.smooth(0.50, 0.62, g.madd(hh, 0.16, n3)), g.smooth(0.05, 0.5, hh))
+    smk = g.mul(smk, g.smooth(0.08, 0.45, deep))     # only inside the body of a flame: a thin tongue is all fire
     fire = g.mul(inten, g.one_minus(smk))
     colr = g.ramp(deep, [(0.0, (0.90, 0.30, 0.03)), (0.30, (1.0, 0.60, 0.09)), (0.65, (1.0, 0.78, 0.20)),
                          (1.0, (1.0, 0.90, 0.50))])
@@ -437,7 +456,9 @@ def _flame_material():
     # absorption instead of adding up to white); the smoke pockets are black
     ab = g.node('ShaderNodeVolumeAbsorption')
     g.set(ab.inputs['Color'], (0.0, 0.0, 0.0))
-    g.set(ab.inputs['Density'], g.mul(inten, g.madd(smk, 2.0, 1.0)))
+    # (in proportion to how deep in the flame a point is: a thin tongue absorbs little, or - dimmer than the sky and
+    # still absorbing - it shows as a grey wisp standing beside the fire)
+    g.set(ab.inputs['Density'], g.mul(inten, g.add(g.madd(smk, 2.0, 0.25), deep)))
     g.output_material(volume=g.addshader(e.outputs[0], ab.outputs[0]))
     try:
         mat.cycles.volume_step_rate = 0.4              # (1/10 of the box x this x 4 in previews: tongues need it)
@@ -574,8 +595,8 @@ def _mflash_material():
     f = g.mx(ft, fs)
     inten = g.smooth(0.0, 0.12, f)                                             # hard edge
     deep = g.smooth(0.0, 1.9, f)                                               # white-hot only on the axis
-    colr = g.ramp(deep, [(0.0, (1.0, 0.45, 0.07)), (0.25, (1.0, 0.66, 0.13)), (0.6, (1.0, 0.80, 0.22)),
-                         (1.0, (1.0, 0.92, 0.55))])
+    colr = g.ramp(deep, [(0.0, (1.0, 0.50, 0.07)), (0.25, (1.0, 0.74, 0.13)), (0.6, (1.0, 0.88, 0.24)),
+                         (1.0, (1.0, 0.95, 0.55))])
     e = g.node('ShaderNodeEmission')
     g.set(e.inputs['Color'], colr)
     # edge ~1.5 %, yellow body ~8 %, core 100 % of the scale: only the core burns out to white; the body's radiance
@@ -684,8 +705,13 @@ def _ballistic_group():
     align = g.node('FunctionNodeAlignRotationToVector', axis='Z')
     g.link(vel, align.inputs['Vector'])
     tumble = g.combxyz(g.mul(tc, g.mul(rnd, 25.0)), g.mul(tc, 13.0), g.mul(rnd, 6.28))
+    # once landed a chunk lies flat (a spent case on its side, not frozen on end in mid-tumble), at a random yaw
+    lying = g.combxyz(math.pi / 2, 0.0, g.mul(rnd, 61.7))
+    land_sw = g.node('GeometryNodeSwitch', input_type='VECTOR')
+    g.link(g.math('GREATER_THAN', tau, tland), land_sw.inputs['Switch'])
+    g.link(tumble, land_sw.inputs['False']); g.link(lying, land_sw.inputs['True'])
     e2r = g.node('FunctionNodeEulerToRotation')
-    g.link(tumble, e2r.inputs[0])
+    g.link(land_sw.outputs[0], e2r.inputs[0])
     is_streak = g.math('GREATER_THAN', gin.outputs['Stretch'], 0.0)
     rot_sw = g.node('GeometryNodeSwitch', input_type='ROTATION')
     g.link(is_streak, rot_sw.inputs['Switch'])
@@ -1578,7 +1604,7 @@ def burning_craft(pos, f0, f1, length=7.0, beam=2.2, heading_deg=0.0, seed=0, in
     k0 = intensity
     # the wall of flame along the well
     objs += fire(pos, f0, f1, width=min(beam, 1.9) * 0.9, height=3.6 * k0, seed=seed * 10 + 7, heat=0.8,
-                 length=length * 0.95, heading_deg=heading_deg, light=True, light_scale=0.6, sparks=True)
+                 length=length * 0.95, heading_deg=heading_deg, light=True, light_scale=2.0, sparks=True)
     n = 2
     big = int(rs.integers(0, n))
     u_big = 0.0
@@ -1594,7 +1620,7 @@ def burning_craft(pos, f0, f1, length=7.0, beam=2.2, heading_deg=0.0, seed=0, in
         end = 1.0 if rs.random() < 0.5 else -1.0
         q = pos + ax * (end * length * 0.56) + side * (rs.uniform(-0.5, 0.5) * beam) - Vector((0, 0, spill_drop))
         objs += fire(q, f0, f1, width=1.9 * k0 ** 0.5, height=3.4 * k0, seed=seed * 10 + 5, heat=1.0, flames=2,
-                     light=True, light_scale=1.6, light_reach=6.0, sparks=False)
+                     light=True, light_scale=4.0, light_reach=6.0, sparks=False)
     embers(pos, f0, f1, rate=18 * intensity, seed=seed, spread=length * 0.2)
     if smoke:
         objs += smoke_column(pos + ax * (u_big * length * 0.5) + Vector((0, 0, 0.8)), f0, f1, 'oil',
@@ -2010,7 +2036,7 @@ def muzzle_flash(pos, direction, frames, kind='mg42', light=True, scale=1.0, lig
     THE LIGHT (review 2: the first version lit the beach orange for 3 m round the gun and hardly the gun): the
     spill light is a quarter of what it was and dies out between 0.5 and 1.1 m, so the sand a metre away changes
     by a few per cent; gun_ob= (the gun object - its children are included - or a list of objects, or a
-    collection) adds a small lamp 8 cm ahead of the muzzle that lights ONLY those objects (light linking): the
+    collection) adds three small lamps round the fireball that light ONLY those objects (light linking): the
     booster, the front of the jacket and the bipod head flare on flash frames."""
     fps = STATE['fps']
     cfg = MG.get(kind, MG['mg42'])
@@ -2043,17 +2069,26 @@ def muzzle_flash(pos, direction, frames, kind='mg42', light=True, scale=1.0, lig
         lds.append((ld, 10.0))
         rc = _gun_receivers(gun_ob)
         if rc is not None:
-            ld2 = bpy.data.lights.new('fx_muzzle_gunlight', 'POINT')
-            ld2.color = (1.0, 0.80, 0.45); ld2.shadow_soft_size = 0.03
-            lo2 = bpy.data.objects.new('fx_muzzle_gunlight', ld2)
-            STATE['coll'].objects.link(lo2)
-            lo2.location = Vector(pos) + d * 0.08
-            try:
-                lo2.light_linking.receiver_collection = rc
-                lds.append((ld2, 26.0))
-            except Exception as e:
-                print('[fx] light linking unavailable:', e)
-                bpy.data.objects.remove(lo2)
+            # three small lamps round the fireball, 20 cm ahead of the muzzle and 14 cm off the bore (above and to
+            # both sides): the flash is a ball of fire half a metre across, so its light rakes back along the
+            # jacket and down onto the bipod head.  Light linking: they light the gun and nothing else.
+            up = Vector((0, 0, 1)) if abs(d.z) < 0.95 else Vector((1, 0, 0))
+            sd = d.cross(up).normalized()
+            upv = sd.cross(d).normalized()
+            for off in (upv * 0.14, sd * 0.14 - upv * 0.03, -sd * 0.14 - upv * 0.03):
+                ld2 = bpy.data.lights.new('fx_muzzle_gunlight', 'POINT')
+                ld2.color = (1.0, 0.80, 0.45); ld2.shadow_soft_size = 0.05
+                _light_cutoff(ld2, 0.3, 0.7)               # the front 30-50 cm of the gun, not the whole of it
+                lo2 = bpy.data.objects.new('fx_muzzle_gunlight', ld2)
+                STATE['coll'].objects.link(lo2)
+                lo2.location = Vector(pos) + d * 0.20 + off
+                try:
+                    lo2.light_linking.receiver_collection = rc
+                    lds.append((ld2, 14.0))
+                except Exception as e:
+                    print('[fx] light linking unavailable:', e)
+                    bpy.data.objects.remove(lo2)
+                    break
     if every_frame:
         vis = {int(math.floor(f)): (1.0, i) for i, f in enumerate(sorted(frames))}
     else:

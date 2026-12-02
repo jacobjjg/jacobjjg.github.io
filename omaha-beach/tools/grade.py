@@ -66,7 +66,7 @@ LOOKS = {
     'smoke': dict(desat=0.45, warm_keep=0.6, bypass=0.25, lift=0.18, gain=0.86, gamma=1.0, contrast=1.25,
                   pivot=0.62, shadow_tint=(0.99, 1.00, 1.06), shadow_neutral=0.0, mid_tint=(0.95, 1.00, 1.05),
                   high_tint=(0.97, 1.00, 1.03), shoulder=0.80, glow_thr=0.88, halation=0.20, halation_r=0.016, bloom=0.25,
-                  grain=0.024, grain_size=1.7, grain_color=0.20, soften=0.55, vignette=0.14, weave=0.0, flicker=0.0,
+                  grain=0.019, grain_size=1.7, grain_color=0.20, soften=0.55, vignette=0.14, weave=0.0, flicker=0.0,
                   target_p50=None),
 }
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)

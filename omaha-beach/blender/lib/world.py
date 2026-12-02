@@ -36,9 +36,12 @@ Round 2 - the reference-driven look (LOOK.md; test frames: shots/s2_surface_test
     the same heights as real displacement - at a grazing angle the churned sand only reads as geometry;
   * the air (build_air): absorbing / emitting slabs = noise-free aerial perspective at any sample count, a dense
     beach layer under clearer air, drifting veils that lie on the ground and are placed nearest the shot (with a
-    camera at least three cross the view between 20 and 200 m).  The haze has the colour of the low sky
-    (world_mats.HORIZON).  A camera looking DOWN from the bluff at 200 m wants visibility_km=4 (at 2 km the haze is
-    brighter than wet sand and the frame goes grey);
+    camera less than 12 m above the ground and a lens under ~170 mm at least three cross the view between 20 and
+    200 m).  The haze has the
+    colour of the low sky (world_mats.HORIZON).  A camera looking DOWN from the bluff at 200 m wants
+    air=dict(visibility_km=4, smoke=0.12): at 2 km the haze is brighter than wet sand and the frame goes grey, and
+    seen from above a veil is paler than the sand under it and blankets the whole of a long-lens frame (measured:
+    wet sand 0.45 at smoke 0.35, 0.30 at smoke 0, where R1 holds 0.35);
   * the sky and the light (world_mats.sky_world, light_state): a darker, bluer low sky under the brighter deck; what
     the camera sees of the upper sky is held back ('omaha_sky_hold'); the sky LIGHTS the ground 1.6 times more than
     it looks ('omaha_sky_light' - a deliberate fill, so sand stands under a stop below the sky as in the
@@ -1008,6 +1011,8 @@ def build_air(focus=(0.0, 0.0), visibility_km=2.0, smoke=0.35, high_visibility_k
                           long, 2-9 m thick, moving with the wind at veil_speed m/s; optical depth along the long axis
                           = smoke * 0.5..1.5, so they lower contrast and never read as solid).  World-anchored (hashed
                           180 x 90 m cells): every shot of the same place and frame sees the same veils.  0 = none.
+                          Ground-level frames: 0.35 (0.7-1.0 = a smoke scene).  A camera above the layer looking
+                          down: 0.1-0.15 (from above a veil is paler than the wet sand and flattens the frame).
       scatter             fraction of the extinction that scatters instead of emitting (0 = analytic; > 0 lets fires
                           and flashes light the haze, at the price of volume noise - for final renders only).
     The slabs also dim the sun lamp (absorbed, not scattered forward); set_time gives most of it back.
@@ -1074,7 +1079,7 @@ def _build_veils(focus, smoke, speed, frames, seed, air_mat, view=None, max_veil
     shot (the first pass filled it from 700 m up the beach, so no frame ever showed one), a veil is as dense across
     its short axis as the README says, and with a camera view at least three veils cross the frustum between 20 and
     200 m (the cells there are made to hold their veil whatever their hash says - which cells do is then the only
-    thing that depends on the camera)."""
+    thing that depends on the camera) - unless the camera stands more than 12 m above the ground (see below)."""
     import bmesh, world_props as wp
     from mathutils import Vector, noise as mnoise
     sc = bpy.context.scene
@@ -1121,7 +1126,17 @@ def _build_veils(focus, smoke, speed, frames, seed, air_mat, view=None, max_veil
             u, x, y = cell(ic, jc)
             if u[0] <= 0.35 + 0.5 * smoke:                                # more cells hold a veil as smoke rises
                 chosen[(ic, jc)] = (u, x, y)
-    if cams:
+    # a camera ABOVE the beach layer (a gun on the bluff looking down) gets no forced veils: seen from above a veil
+    # is paler than the wet sand under it and, 40-160 m long, covers the whole of a long-lens frame - it took the
+    # dark out of the bluff test frame (sand 0.45 where R1 holds 0.35; 0.30 without the veils).  Such a shot sees the
+    # hashed veils only, and wants smoke <= 0.15.
+    # The same goes for a long lens at ground level (narrower than ~12 degrees, i.e. longer than ~170 mm): a veil put
+    # on its axis fills the frame from edge to edge, so it cannot read as a veil - it only greys the picture (the
+    # sea-wall test frame at 130 m: hedgehogs pale silhouettes at smoke 0.12).
+    low_cam = bool(cams) and float(c0['p'][2]) - max(float(ground_z(float(c0['p'][0]), float(c0['p'][1]))),
+                                                      float(sc.get('omaha_sea_z', 0.0))) < 12.0
+    low_cam = low_cam and float(c0['tx']) > 0.14          # View pads tx: 170 mm on a 36 mm gate = 0.139
+    if cams and low_cam:
         # at least three veils across the view between 20 and 200 m: the cells under three points along the axis
         right = np.array([f2[1], -f2[0]])
         hit = 0

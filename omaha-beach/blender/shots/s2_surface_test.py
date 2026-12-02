@@ -23,7 +23,8 @@ local cache, never in the repository):
 
   OMAHA_CACHE=... python omaha-beach/blender/shots/s2_surface_test.py -- --out DIR [--view bluff|seawall|ground|awash|edge|closeup|sheet|elementc|sand]
       [--t HH:MM] [--res 640x360] [--samples 24] [--s -1780]        shore position of the set-up (m along the shingle)
-      [--vis 2.0] [--smoke 0.35] [--air 1]      aerial perspective (world.build_air): visibility km (bluff: 4), veils
+      [--vis 2.0] [--smoke 0.35] [--air 1]      aerial perspective (world.build_air): visibility km (bluff: 4, seawall: 3), veils
+                                                (bluff / seawall: 0.12 - seen from above a veil blankets the frame)
       [--dense 1]                               local obstacle density (world_props.DENSITY) around the set-up
       [--clutter 1.0] [--trample 0.5]           dressing.scatter amount; footprints / churned sand amount
       [--disp 0|1]                              world.build(sand_patch=True): true relief on the sand in front of the
@@ -66,8 +67,8 @@ T = A.get('t', dict(ground='07:00', awash='08:10', bluff='07:56', seawall='07:56
                     edge='08:10', closeup='08:10', elementc='05:50')[VIEW])
 S0 = float(A.get('s', -1780.0))
 AIR = int(A.get('air', 1))
-VIS = float(A.get('vis', 4.0 if VIEW == 'bluff' else 2.0))     # looking down from 200 m: see world.build_air
-SMOKE = float(A.get('smoke', 0.35))
+VIS = float(A.get('vis', dict(bluff=4.0, seawall=3.0).get(VIEW, 2.0)))     # long lens at 130-200 m: see world.build_air
+SMOKE = float(A.get('smoke', 0.12 if VIEW in ('bluff', 'seawall') else 0.35))    # from above veils blanket a long lens
 DENSE = float(A.get('dense', 1))
 CLUTTER = float(A.get('clutter', 1.3))
 TRAMPLE = float(A.get('trample', 0.6))

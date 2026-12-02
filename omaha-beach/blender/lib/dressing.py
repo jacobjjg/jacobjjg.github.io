@@ -30,7 +30,7 @@ scatter(s0, s1, d0=None, d1=None, t=, amount=1.0, seed=0, zones=ZONES, kinds=Non
                 'obstacles'  round every obstacle that is not under water, mostly on its landward side   0.85 (r < 3.2 m,
                              times 0.15-2 per obstacle: about 1 to 12 pieces each)
                 'shingle'    the last 7 m of sand and the shingle bank, where men lay                    0.26
-                'flat'       a thin trail across the open flat in lanes up the beach                      0.035
+                'flat'       a thin trail across the open flat in lanes up the beach                      0.07
     kinds     dict name -> weight to change the mix (default MIX); view (world_props.View) culls to the camera and
               drops small pieces (SMALL) beyond 90 m; far = no pieces beyond that distance from the view.
     Every piece is hashed from its own 1.25 m world cell and layer (shore coordinates): position, kind, heading, tilt
@@ -62,7 +62,8 @@ from nb import new_material
 ZONES = ('edge', 'obstacles', 'shingle', 'flat')
 # pieces per m^2 at amount 1 (round 2b: three to five times the first pass - R5 holds 40+ pieces in the area where
 # the first pass had 8)
-DENSITY = dict(edge=0.24, obstacles=0.85, shingle=0.26, flat=0.035)
+DENSITY = dict(edge=0.24, obstacles=0.85, shingle=0.26, flat=0.07)      # flat: twice the first figure - a long lens
+#                                                                         from the sea wall saw one piece on 100 m of sand
 # name -> weight in the mix; 'float' pieces may lie in the shallows; 'small' pieces are dropped beyond 90 m
 MIX = dict(helmet=0.09, helmet_up=0.03, pack=0.14, rifle=0.10, ammo_can=0.10, crate=0.05, lifebelt=0.08,
            lifebelt_s=0.08, gasmask_bag=0.08, bangalore=0.02, wire_coil=0.015, paper=0.07, carton=0.04, bedroll=0.03,
@@ -108,12 +109,12 @@ def _m(key):
     spec = dict(
         od=((0.060, 0.066, 0.038), 0.55),             # olive-drab paint (helmets, bangalores)
         od_dark=((0.026, 0.029, 0.020), 0.45),        # ammunition cans: dark OD, nearly black when wet
-        canvas=((0.150, 0.135, 0.082), 0.9),          # khaki / light OD web and canvas
+        canvas=((0.092, 0.086, 0.050), 0.9),          # OD canvas and web, damp (darker than the sand: R4 / R5)
         black=((0.014, 0.014, 0.016), 0.38),          # rubberised gas-mask bag
         belt=((0.44, 0.40, 0.29), 0.55),              # lifebelt: pale khaki rubberised fabric
-        wood=((0.47, 0.38, 0.25), 0.8),               # raw pine crates
+        wood=((0.43, 0.32, 0.185), 0.8),             # raw pine crates (warm: the sky's light is blue)
         paper=((0.70, 0.68, 0.62), 0.85),
-        carton=((0.40, 0.32, 0.19), 0.8),             # waxed ration cartons and cases
+        carton=((0.33, 0.245, 0.13), 0.8),            # waxed ration cartons and cases
         steel=((0.060, 0.050, 0.045), 0.5),
         blanket=((0.105, 0.098, 0.072), 0.95),
         tarp=((0.040, 0.044, 0.030), 0.35),           # raincoat / shelter half, wet
