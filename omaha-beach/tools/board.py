@@ -12,13 +12,24 @@ Writes OUT_DIR/board.png (one row per shot: reference | our frame graded), OUT_D
 OUT_DIR/mock.mp4 (the clips graded and joined, each behind a one-second title card; needs ffmpeg).
 The reference frames are only read, never copied: board.png contains them, so it stays out of the repository too.
 """
-import json, os, subprocess, sys, tempfile
+import json, os, shutil, subprocess, sys
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import grade as G
 
 W, H = 960, 540
+
+
+def font(size):
+    for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/System/Library/Fonts/Helvetica.ttc',
+              '/Library/Fonts/Arial.ttf'):
+        if os.path.exists(p):
+            return ImageFont.truetype(p, size)
+    try:
+        return ImageFont.load_default(size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def fit(img, w=W, h=H):
@@ -51,8 +62,9 @@ def main():
         row.paste(fit(Image.open(s['ref']).convert('RGB')), (0, 0))
         row.paste(fit(to_img(g)), (W + 12, 0))
         d = ImageDraw.Draw(row)
-        d.text((8, H + 6), 'reference', fill=(170, 170, 170))
-        d.text((W + 20, H + 6), s['name'] + ('   -   ' + s['note'] if s.get('note') else ''), fill=(230, 230, 230))
+        d.text((8, H + 8), 'reference', fill=(170, 170, 170), font=font(20))
+        d.text((W + 20, H + 8), s['name'] + ('   -   ' + s['note'] if s.get('note') else ''), fill=(230, 230, 230),
+               font=font(20))
         rows.append(row)
     board = Image.new('RGB', (W * 2 + 12, sum(r.height for r in rows)), (14, 14, 14))
     y = 0
@@ -61,13 +73,15 @@ def main():
     board.save(os.path.join(out, 'board.png'))
     print('board', os.path.join(out, 'board.png'))
     # the mock film
-    tmp = tempfile.mkdtemp(prefix='mock_')
+    tmp = os.path.join(out, 'mock_frames')
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
     n = 0
     for k, s in enumerate(spec):
         if not s.get('clip') or not os.path.isdir(s['clip']):
             continue
         card = Image.new('RGB', (W, H), (0, 0, 0))
-        ImageDraw.Draw(card).text((40, H - 60), s['name'], fill=(200, 200, 200))
+        ImageDraw.Draw(card).text((48, H - 90), s['name'], fill=(210, 210, 210), font=font(30))
         for _ in range(fps):
             card.save(os.path.join(tmp, f'f_{n:05d}.png')); n += 1
         for j, f in enumerate(sorted(x for x in os.listdir(s['clip']) if x.endswith('.png'))):
