@@ -25,11 +25,30 @@ README
   API
     set_hold(s, mode, frame=None)   'sling' | 'port' | 'aim' | 'drop' | 'none'   (keyable influences + finger presets)
     pose(s, name, frame=None, hold=None, aim=(yaw, pitch), vary=1.0, ground=True, ground_z=0.0)
-         names: apose, stand, crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded, dead, drag
+         names: apose, stand, stand_hunched (round 2b), crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded,
+         dead, drag
+         round 2 (the poses of the reference frames, LOOK.md R4 / R1 / R7): huddle, huddle_lean (on both knees behind
+         cover, chest on the thighs, head down, rifle hugged upright), kneel_low, sit_hunched, prone_hug (flat, head
+         turned, hands by the helmet), hands_knees, medic_kneel, dragged (pairs with drag), run_a / run_b / run_c
+         (bent-double run stride phases), wade_high (rifle over the head), slumped (against an obstacle), dead_back,
+         float (face down; not grounded: put the origin on the water surface).  LOW_POSES lists the poses that
+         place() tilts to the ground.
+         Round 2b: run_a / run_b / run_c / crouch_run are SAMPLED from the animated gait cycles (SAMPLED: motion_lib
+         sprint_crouched / run_loaded at a contact, a flight and a passing phase, the man's own stride and a phase
+         jitter from his seed), so stills match the animated crowd: bent double (hips-to-head lean over 40 degrees),
+         rifle low.  They are not grounded by the lowest vertex (a flight phase is in the air); place() tilts them
+         to the ground plane.  pose(..., sampled=False) or hold= gives the old hand-authored specs.
          Every pose is solved analytically in body space (two-bone limb solves with hinge-correct knees and elbows,
          planted feet, rounded spines), small seeded per-man variation, then grounded (lowest vertex of the body,
          clothes and kit on ground_z).  With frame= every bone and influence is keyframed (blend poses over time).
     ground(s, frame=None, z=0.0)    shift the Hips so the lowest body/cloth/kit vertex sits on z.
+    place(s, name, xy, bearing=compass deg | rot_z=, ground_z=callable(x, y), hold=, aim=, vary=, z=)
+         round 2: THE way to put a static man on real ground.  Low poses are solved flat and the whole figure is
+         tilted to the fitted ground plane (every contact stays down); upright poses stay vertical with each foot
+         planted on the slope (pose(slope=)); 'float' goes to z.  ground_plane(ground_z, x, y) is the plane fit.
+    balance(s, ground_z=None) -> dict(com, contacts, margin, low, parts)   centre of mass (segment masses) against
+         the support polygon of everything that touches the ground: margin < 0 = he would fall over.  The static
+         poses are checked with it in blender/shots/s2_men_test.py --mode balance (flat and on a 5 degree slope).
     retarget(s, fbx, frames=None, start=1, in_place=False, step=1)  bake a CMU clip ($OMAHA_CACHE/cmu-mocap/...)
          onto the soldier: world-space rotation copy with per-bone rest alignment (+ a global facing fix), hips
          translation scaled by leg length; deterministic; returns (first, last) frame written.
@@ -596,28 +615,44 @@ POSES = {
         root=dict(pos=(0, 0.10, -0.30)),
         spine=[('Hips', 20, 0, 4), ('Spine', 13, 0, 0), ('Spine1', 9, 0, -3), ('Spine2', 5, 0, -2),
                ('Neck', -24, 0, 0), ('Head', -24, 0, 2)],
-        legs=dict(L=dict(ankle=(0.03, -0.20, 0), knee=(0.25, -1, 0.1), foot=(10, 0, 0)),
-                  R=dict(ankle=(-0.02, 0.24, 0.035), knee=(-0.2, -1, -0.2), foot=(-12, 32, 0), toe=0)),
+        legs=dict(L=dict(ankle=(0.0, -0.20, 0), knee=(0.12, -1, 0.1), foot=(8, 0, 0)),
+                  R=dict(ankle=(0.01, 0.24, 0.035), knee=(-0.10, -1, -0.2), foot=(-9, 32, 0), toe=0)),
         arms=dict(L=dict(wrist=(0.0, -0.28, -0.40), elbow=(0.6, 0.3, -0.6), hand=((0, -0.6, -1), (-1, 0, 0))),
                   R=dict(wrist=(-0.03, -0.25, -0.42), elbow=(-0.6, 0.3, -0.6), hand=((0, -0.6, -1), (1, 0, 0)))),
         clav=dict(L=(6, 0), R=(6, 0)),
         weapon='port', hold='port'),
+    # round 2b: a man standing in a packed craft or a file - hunched under his load, knees unlocked, head pulled in
+    # between the shoulders, rifle at port (ref dday/barge.jpg: nobody stands at attention)
+    'stand_hunched': dict(
+        root=dict(pos=(0, 0.05, -0.10)),
+        spine=[('Hips', 11, 0, 3), ('Spine', 9, 0, 0), ('Spine1', 7, 0, -2), ('Spine2', 5, 0, -1),
+               ('Neck', -4, 0, 0), ('Head', -14, 0, 2)],
+        legs=dict(L=dict(ankle=(0.02, -0.10, 0), knee=(0.12, -1, 0.1), foot=(8, 0, 0)),
+                  R=dict(ankle=(-0.01, 0.12, 0.0), knee=(-0.10, -1, -0.1), foot=(-9, 0, 0))),
+        arms=dict(L=dict(wrist=(0.0, -0.28, -0.40), elbow=(0.6, 0.3, -0.6), hand=((0, -0.6, -1), (-1, 0, 0))),
+                  R=dict(wrist=(-0.03, -0.25, -0.42), elbow=(-0.6, 0.3, -0.6), hand=((0, -0.6, -1), (1, 0, 0)))),
+        clav=dict(L=(10, 6), R=(10, 6)),
+        weapon='port', hold='port'),
+    # round 2: was 50 deg of lean over a 0.8 m split with the rear foot in the air (read as a man falling); now a
+    # balanced low run caught with both feet near the ground, 36 deg of lean, head up
     'crouch_run': dict(
-        root=dict(pos=(0, 0.02, -0.22)),
-        spine=[('Hips', 26, 0, -6), ('Spine', 12, 0, 4), ('Spine1', 8, 0, 4), ('Spine2', 4, 0, 2),
-               ('Neck', -24, 0, 0), ('Head', -24, 0, 0)],
-        legs=dict(L=dict(ankle=(0.0, -0.36, 0.0), knee=(0.1, -1, 0.3), foot=(4, -8, 0)),
-                  R=dict(ankle=(-0.03, 0.42, 0.16), knee=(-0.05, -1, -0.4), foot=(-4, 48, 0), toe=8)),
+        root=dict(pos=(0, -0.02, -0.20)),
+        spine=[('Hips', 17, 0, -6), ('Spine', 9, 0, 4), ('Spine1', 6, 0, 4), ('Spine2', 4, 0, 2),
+               ('Neck', -16, 0, 0), ('Head', -16, 0, 0)],
+        legs=dict(L=dict(ankle=(0.0, -0.33, 0.0), knee=(0.1, -1, 0.3), foot=(4, -6, 0)),
+                  R=dict(ankle=(-0.03, 0.36, 0.05), knee=(-0.05, -1, -0.4), foot=(-4, 52, 0), toe=6)),
         arms=dict(L=dict(wrist=(-0.05, -0.30, -0.30), elbow=(0.6, 0.4, -0.6), hand=((0, -1, -0.3), (-1, 0, 0))),
                   R=dict(wrist=(0.02, 0.10, -0.40), elbow=(-0.4, 0.8, -0.4), hand=((0, 0.2, -1), (1, 0, 0)))),
         clav=dict(L=(8, 0), R=(4, 0)),
         weapon='low', hold='port'),
     'kneel_aim': dict(
+        tilt=True,
         root=dict(pos=(0, 0.14, -0.46)),
         spine=[('Hips', 8, 0, -22), ('Spine', 8, 0, -8), ('Spine1', 6, 3, -6), ('Spine2', 4, 3, -4),
                ('Neck', 0, 0, 18), ('Head', 0, 0, 14)],
         legs=dict(L=dict(ankle=(0.10, -0.40, 0), knee=(0.35, -1, 0.3), foot=(2, 0, 0)),
-                  R=dict(ankle=(-0.04, 0.40, 0.05), knee=(-0.2, -0.2, -1), foot=(-25, 68, 0), toe=-12)),
+                  R=dict(ankle=(-0.04, 0.40, 0.05), knee=(-0.2, -0.2, -1), foot=(-25, 68, 0), toe=-12,
+                         kneel=dict(dir=(0.25, 0.5), shin=(0.25, 1.0)))),
         arms=None, clav=dict(L=(16, 2), R=(0, 12)),
         weapon='aim', hold='aim'),
     'prone': dict(
@@ -652,16 +687,19 @@ POSES = {
                   R=dict(wrist=(-0.10, -0.32, 0.05), elbow=(-0.8, 0.2, -0.5), hand=((0, -0.3, 1), (1, 0, 0)))),
         clav=dict(L=(6, 12), R=(6, 12)),
         weapon='high', hold='port'),
+    # round 2: he sat leaning back 24 deg on nothing; now 15 deg, propped on the right hand behind him
     'wounded': dict(
-        root=dict(pos=(0, 0.20, -0.70), rot=(-24, 4, 0)),
-        spine=[('Hips', 0, 0, 0), ('Spine', 12, 4, 0), ('Spine1', 12, 2, 4), ('Spine2', 8, 0, 2),
-               ('Neck', 18, 4, 8), ('Head', 12, 6, 6)],
+        tilt=True, seat=True,
+        root=dict(pos=(0, 0.20, -0.70), rot=(-30, 20, 0)),
+        spine=[('Hips', 0, 0, 0), ('Spine', 8, -4, 0), ('Spine1', 8, -4, 4), ('Spine2', 6, -4, 2),
+               ('Neck', 20, -6, 8), ('Head', 12, -4, 6)],
         legs=dict(L=dict(ankle=(0.10, -0.86, 0.0), knee=(0.3, -0.2, 1), foot=(18, -20, -8)),
                   R=dict(ankle=(-0.04, -0.48, 0.0), knee=(-0.3, -0.3, 1), foot=(-12, 0, 0))),
         arms=dict(L=dict(wrist=(-0.16, -0.30, -0.38), elbow=(0.6, 0.2, -0.6), hand=((-0.6, -0.4, -0.6), (0, 0.2, -1))),
-                  R=dict(wrist=(-0.07, -0.06, -0.52), elbow=(-0.6, 0.6, 0), hand=((0, -0.2, -1), (0.2, 0, -1)))),
-        clav=dict(L=(8, -4), R=(0, 2)),
-        weapon='drop', hold='drop', fingers=dict(L=0.6, R=0.4)),
+                  R=dict(wrist=(-0.07, 0.10, -0.44), elbow=(-0.5, 1, 0.3), hand=((-0.6, 0.8, 0), (0, 0, -1)),
+                         ground=0.045)),
+        clav=dict(L=(8, -4), R=(-6, 6)),
+        weapon='drop', hold='drop', fingers=dict(L=0.6, R=0.15)),
     'dead': dict(
         frame='body',
         root=dict(pos=(0, 0, 0), rot=(90, 8, -10)),
@@ -683,7 +721,240 @@ POSES = {
                   R=dict(wrist=(0.08, -0.48, -0.30), elbow=(-0.7, 0.4, -0.4), hand=((0, -0.4, -1), (0, 1, 0)))),
         clav=dict(L=(12, 0), R=(12, 0)),
         weapon='sling', hold='sling', fingers=dict(L=0.85, R=0.85)),
+    # ------------------------------------------------------------------------------------------------ round 2
+    # The poses the reference frames show (LOOK.md R4 / R1 / R7): men low behind steel, hunched, hugging the sand,
+    # on hands and knees, working on a wounded man, dragging, running bent double, wading, dead.  'tilt' = the whole
+    # figure follows the ground plane in place() (low poses: every contact stays on the sand); 'vary' scales the
+    # seeded variation (contact-critical poses vary less); 'flat' False skips the lay-flat fit; 'float' = not
+    # grounded at all (put the armature at the water surface).
+    # huddled behind cover: on both knees, sitting on the heels, chest on the thighs, head down, rifle upright
+    'huddle': dict(
+        tilt=True, vary=0.6,
+        root=dict(pos=(0, 0.07, -0.64)),
+        spine=[('Hips', 30, 0, 0), ('Spine', 18, 0, 0), ('Spine1', 14, 0, 0), ('Spine2', 10, 0, 0),
+               ('Neck', 4, 0, 0), ('Head', 4, 0, 0)],
+        legs=dict(L=dict(ankle=(-0.05, 0.15, 0.035), knee=(0.30, -1, -0.25), foot=(6, 74, 0), toe=-12,
+                         kneel=dict(dir=(0.34, -1.0), shin=(-0.26, 1.0))),
+                  R=dict(ankle=(0.05, 0.15, 0.035), knee=(-0.30, -1, -0.25), foot=(-6, 74, 0), toe=-12,
+                         kneel=dict(dir=(0.30, -1.0), shin=(-0.24, 1.0)))),
+        arms=dict(L=dict(wrist=(-0.05, -0.20, -0.36), elbow=(0.7, 0.3, -0.5), hand=((0, -0.5, -1), (-1, 0, 0))),
+                  R=dict(wrist=(0.05, -0.20, -0.36), elbow=(-0.7, 0.3, -0.5), hand=((0, -0.5, -1), (1, 0, 0)))),
+        clav=dict(L=(10, 6), R=(10, 6)),
+        weapon='upright', hold='port', upright=(0.04, -0.22, -0.20)),
+    # the same, pressed sideways against the steel: leaning on the right shoulder, head tucked and turned
+    'huddle_lean': dict(
+        tilt=True, vary=0.6,
+        root=dict(pos=(0, 0.02, -0.64), rot=(0, 9, 0)),
+        spine=[('Hips', 26, 4, -6), ('Spine', 16, 4, -4), ('Spine1', 12, 4, 0), ('Spine2', 8, 2, 4),
+               ('Neck', 10, -6, 18), ('Head', 6, -4, 16)],
+        legs=dict(L=dict(ankle=(-0.03, 0.10, 0.035), knee=(0.40, -1, -0.25), foot=(10, 74, 0), toe=-12,
+                         kneel=dict(dir=(0.48, -1.0), shin=(-0.30, 1.0))),
+                  R=dict(ankle=(0.06, 0.12, 0.035), knee=(-0.22, -1, -0.25), foot=(-4, 74, 0), toe=-12,
+                         kneel=dict(dir=(0.16, -1.0), shin=(-0.20, 1.0)))),
+        arms=dict(L=dict(wrist=(-0.08, -0.22, -0.30), elbow=(0.7, 0.3, -0.5), hand=((0, -0.5, -1), (-1, 0, 0))),
+                  R=dict(wrist=(0.03, -0.16, -0.40), elbow=(-0.7, 0.3, -0.5), hand=((0, -0.5, -1), (1, 0, 0)))),
+        clav=dict(L=(12, 4), R=(4, 12)),
+        weapon='upright', hold='port', upright=(0.06, -0.22, -0.20)),
+    # one knee down, bent low, head up toward the enemy, rifle low in both hands (waiting to move)
+    'kneel_low': dict(
+        tilt=True, vary=0.7,
+        root=dict(pos=(0, 0.12, -0.47)),
+        spine=[('Hips', 24, 0, -8), ('Spine', 14, 0, -2), ('Spine1', 10, 0, 2), ('Spine2', 6, 0, 2),
+               ('Neck', -20, 0, 4), ('Head', -18, 0, 4)],
+        legs=dict(L=dict(ankle=(0.08, -0.36, 0), knee=(0.3, -1, 0.3), foot=(6, 0, 0)),
+                  R=dict(ankle=(-0.04, 0.40, 0.05), knee=(-0.2, -0.2, -1), foot=(-20, 68, 0), toe=-12,
+                         kneel=dict(dir=(0.25, 0.4), shin=(0.25, 1.0)))),
+        arms=dict(L=dict(wrist=(-0.02, -0.30, -0.30), elbow=(0.6, 0.3, -0.6), hand=((0, -0.6, -1), (-1, 0, 0))),
+                  R=dict(wrist=(-0.02, -0.22, -0.36), elbow=(-0.6, 0.3, -0.6), hand=((0, -0.6, -1), (1, 0, 0)))),
+        clav=dict(L=(8, 2), R=(6, 2)),
+        weapon='low', hold='port'),
+    # sitting on the sand, knees drawn up, back rounded, head down, rifle upright between the knees
+    'sit_hunched': dict(
+        tilt=True, vary=0.6, seat=True,
+        root=dict(pos=(0, 0.26, -0.84), rot=(-12, 0, 0)),
+        spine=[('Hips', 0, 0, 0), ('Spine', 22, 0, 0), ('Spine1', 20, 0, 0), ('Spine2', 14, 0, 0),
+               ('Neck', 12, 0, 0), ('Head', 10, 0, 0)],
+        legs=dict(L=dict(ankle=(-0.02, -0.24, 0.0), knee=(0.25, -0.3, 1), foot=(10, 0, 0)),
+                  R=dict(ankle=(0.03, -0.30, 0.0), knee=(-0.25, -0.3, 1), foot=(-12, 0, 0))),
+        arms=dict(L=dict(wrist=(-0.04, -0.30, -0.16), elbow=(0.7, 0.2, -0.6), hand=((-0.3, -0.8, -0.4), (0, 0, -1))),
+                  R=dict(wrist=(0.04, -0.30, -0.16), elbow=(-0.7, 0.2, -0.6), hand=((0.3, -0.8, -0.4), (0, 0, -1)))),
+        clav=dict(L=(12, 4), R=(12, 4)),
+        weapon='upright', hold='port', upright=(0.02, -0.33, -0.16)),
+    # flat on the sand, head turned on its side, hands by the helmet, rifle dropped alongside
+    'prone_hug': dict(
+        frame='body', tilt=True, vary=0.7,
+        root=dict(pos=(0, 0, 0), rot=(88, 0, 4)),
+        spine=[('Hips', 0, 0, 0), ('Spine', -2, 0, 0), ('Spine1', -3, 0, 0), ('Spine2', -3, 0, 0),
+               ('Neck', -4, 0, 34), ('Head', 2, 0, 38)],
+        legs=dict(L=dict(ankle=(0.14, 0.03, 0.03), knee=(1, 0.1, 0), foot=(50, 78, 0), toe=78),
+                  R=dict(ankle=(-0.10, 0.02, 0.10), knee=(-1, 0.1, 0), foot=(-40, 78, 0), toe=78)),
+        arms=dict(L=dict(wrist=(0.20, -0.07, 0.26), elbow=(1, 0.05, -0.3), hand=((-0.4, 0, 1), (0, -1, 0))),
+                  R=dict(wrist=(-0.16, -0.07, 0.30), elbow=(-1, 0.05, -0.3), hand=((0.4, 0, 1), (0, -1, 0)))),
+        clav=dict(L=(4, 22), R=(4, 22)),
+        weapon='drop', hold='drop', fingers=dict(L=0.35, R=0.35)),
+    # on hands and knees (getting up, or crawling high), head up, rifle slung
+    'hands_knees': dict(
+        tilt=True, vary=0.4,
+        root=dict(pos=(0, 0.10, -0.42), rot=(74, 0, 0)),
+        spine=[('Hips', 0, 0, 0), ('Spine', 4, 0, 0), ('Spine1', 2, 0, 0), ('Spine2', -2, 0, 0),
+               ('Neck', -26, 0, 0), ('Head', -26, 0, 0)],
+        legs=dict(L=dict(ankle=(-0.03, 0.52, 0.03), knee=(0.15, -0.3, -1), foot=(4, 74, 0), toe=-10,
+                         kneel=dict(dir=(0.2, 1.0), shin=(-0.05, 1.0), h=0.062)),
+                  R=dict(ankle=(0.03, 0.38, 0.03), knee=(-0.15, -0.3, -1), foot=(-4, 74, 0), toe=-10,
+                         kneel=dict(dir=(0.2, -1.0), shin=(-0.05, 1.0), h=0.062))),
+        arms=dict(L=dict(wrist=(0.02, -0.10, -0.45), elbow=(0.5, 1, 0.2), hand=((0, -1, 0.22), (0, 0, -1)), ground=0.06),
+                  R=dict(wrist=(-0.02, 0.02, -0.46), elbow=(-0.5, 1, 0.2), hand=((0, -1, 0.22), (0, 0, -1)), ground=0.06)),
+        clav=dict(L=(4, 6), R=(4, 6)),
+        weapon='sling', hold='sling', fingers=dict(L=0.0, R=0.0)),
+    # kneeling over a wounded man (the aid man; any man helping): both knees down, bent forward, hands on him
+    'medic_kneel': dict(
+        tilt=True, vary=0.6,
+        root=dict(pos=(0, 0.12, -0.50)),
+        spine=[('Hips', 20, 0, 0), ('Spine', 15, 0, 0), ('Spine1', 10, 0, 0), ('Spine2', 6, 0, 0),
+               ('Neck', 12, 0, 0), ('Head', 8, 0, 0)],
+        legs=dict(L=dict(ankle=(-0.04, 0.44, 0.035), knee=(0.25, -0.5, -1), foot=(6, 74, 0), toe=-12,
+                         kneel=dict(dir=(0.36, -1.0), shin=(-0.22, 1.0))),
+                  R=dict(ankle=(0.04, 0.44, 0.035), knee=(-0.25, -0.5, -1), foot=(-6, 74, 0), toe=-12,
+                         kneel=dict(dir=(0.30, -1.0), shin=(-0.20, 1.0)))),
+        arms=dict(L=dict(wrist=(-0.07, -0.30, -0.38), elbow=(0.7, 0.4, -0.3), hand=((0, -0.7, -0.7), (0, 0.3, -1))),
+                  R=dict(wrist=(0.05, -0.36, -0.33), elbow=(-0.7, 0.4, -0.3), hand=((0, -0.7, -0.7), (0, 0.3, -1)))),
+        clav=dict(L=(10, 0), R=(10, 0)),
+        weapon='sling', hold='sling', fingers=dict(L=0.3, R=0.3)),
+    # the man being dragged by his collar / webbing: on his back, shoulders off the sand, legs and arms trailing
+    'dragged': dict(
+        vary=0.5, seat=True,
+        root=dict(pos=(0, 0.10, -0.80), rot=(-58, 0, 0)),
+        spine=[('Hips', 0, 0, 0), ('Spine', 6, 0, 0), ('Spine1', 6, 0, 0), ('Spine2', 4, 0, 0),
+               ('Neck', 14, 0, 10), ('Head', 10, 6, 14)],
+        legs=dict(L=dict(ankle=(0.06, -0.70, 0.0), knee=(0.3, -0.2, 1), foot=(22, -30, 0)),
+                  R=dict(ankle=(-0.03, -0.66, 0.0), knee=(-0.4, -0.2, 1), foot=(-28, -30, 0))),
+        arms=dict(L=dict(wrist=(0.14, -0.20, -0.36), elbow=(0.8, 0.5, 0), hand=((0, -0.9, -0.4), (0, 0, 1))),
+                  R=dict(wrist=(-0.14, -0.16, -0.38), elbow=(-0.8, 0.5, 0), hand=((0, -0.9, -0.4), (0, 0, 1)))),
+        clav=dict(L=(0, 14), R=(0, 14)),
+        weapon='drop', hold='drop', fingers=dict(L=0.4, R=0.4)),
+    # bent-double run, three stride phases (a: left foot down, right knee driving through; b: full stride, rear toe
+    # leaving, front heel coming down; c: right foot down, left knee through)
+    'run_a': dict(
+        root=dict(pos=(0, -0.02, -0.18)),
+        spine=[('Hips', 27, 0, 8), ('Spine', 11, 0, -4), ('Spine1', 8, 0, -4), ('Spine2', 5, 0, -4),
+               ('Neck', -22, 0, 0), ('Head', -20, 0, 0)],
+        legs=dict(L=dict(ankle=(0.0, 0.14, 0.0), knee=(0.1, -1, 0.2), foot=(4, 10, 0), toe=0),
+                  R=dict(ankle=(-0.02, -0.02, 0.24), knee=(-0.05, -1, 0.1), foot=(-4, 46, 0), toe=34)),
+        arms=dict(L=dict(wrist=(-0.05, -0.30, -0.24), elbow=(0.6, 0.4, -0.6), hand=((0, -1, -0.3), (-1, 0, 0))),
+                  R=dict(wrist=(0.02, 0.14, -0.36), elbow=(-0.4, 0.8, -0.4), hand=((0, 0.2, -1), (1, 0, 0)))),
+        clav=dict(L=(8, 0), R=(4, 0)),
+        weapon='low', hold='port'),
+    'run_b': dict(
+        root=dict(pos=(0, 0.0, -0.17)),
+        spine=[('Hips', 27, 0, -8), ('Spine', 11, 0, 4), ('Spine1', 8, 0, 4), ('Spine2', 5, 0, 4),
+               ('Neck', -22, 0, 0), ('Head', -20, 0, 0)],
+        legs=dict(L=dict(ankle=(0.0, 0.46, 0.10), knee=(0.05, -1, -0.5), foot=(4, 62, 0), toe=10),
+                  R=dict(ankle=(-0.02, -0.40, 0.03), knee=(-0.1, -1, 0.3), foot=(-4, -14, 0))),
+        arms=dict(L=dict(wrist=(-0.05, -0.30, -0.24), elbow=(0.6, 0.4, -0.6), hand=((0, -1, -0.3), (-1, 0, 0))),
+                  R=dict(wrist=(0.02, 0.14, -0.36), elbow=(-0.4, 0.8, -0.4), hand=((0, 0.2, -1), (1, 0, 0)))),
+        clav=dict(L=(6, 0), R=(6, 0)),
+        weapon='low', hold='port'),
+    'run_c': dict(
+        root=dict(pos=(0, -0.02, -0.18)),
+        spine=[('Hips', 27, 0, -8), ('Spine', 11, 0, 4), ('Spine1', 8, 0, 4), ('Spine2', 5, 0, 4),
+               ('Neck', -22, 0, 0), ('Head', -20, 0, 0)],
+        legs=dict(L=dict(ankle=(0.02, -0.02, 0.24), knee=(0.05, -1, 0.1), foot=(4, 46, 0), toe=34),
+                  R=dict(ankle=(0.0, 0.14, 0.0), knee=(-0.1, -1, 0.2), foot=(-4, 10, 0), toe=0)),
+        arms=dict(L=dict(wrist=(-0.05, -0.30, -0.24), elbow=(0.6, 0.4, -0.6), hand=((0, -1, -0.3), (-1, 0, 0))),
+                  R=dict(wrist=(0.02, 0.14, -0.36), elbow=(-0.4, 0.8, -0.4), hand=((0, 0.2, -1), (1, 0, 0)))),
+        clav=dict(L=(4, 0), R=(8, 0)),
+        weapon='low', hold='port'),
+    # wading chest deep, the rifle held over the head in both hands, chin up
+    'wade_high': dict(
+        root=dict(pos=(0, 0.04, -0.04)),
+        spine=[('Hips', 8, 0, -4), ('Spine', 4, 0, 2), ('Spine1', 2, 0, 2), ('Spine2', -2, 0, 0),
+               ('Neck', -8, 0, 0), ('Head', -8, 0, 0)],
+        legs=dict(L=dict(ankle=(0.02, -0.26, 0.06), knee=(0.1, -1, 0.2), foot=(6, -10, 0)),
+                  R=dict(ankle=(-0.02, 0.28, 0.03), knee=(-0.1, -1, -0.2), foot=(-6, 22, 0), toe=8)),
+        arms=dict(L=dict(wrist=(0.10, -0.12, 0.42), elbow=(1, -0.3, 0.2), hand=((0, 0, 1), (-1, 0, 0))),
+                  R=dict(wrist=(-0.10, -0.12, 0.42), elbow=(-1, -0.3, 0.2), hand=((0, 0, 1), (1, 0, 0)))),
+        clav=dict(L=(0, 26), R=(0, 26)),
+        weapon='overhead', hold='port'),
+    # slumped against an obstacle (dead or badly wounded): sitting, back against the steel, head fallen, arms limp
+    'slumped': dict(
+        tilt=True, vary=0.6, seat=True,
+        root=dict(pos=(0, 0.20, -0.80), rot=(-26, 7, 0)),
+        spine=[('Hips', 0, 0, 0), ('Spine', 10, 3, 0), ('Spine1', 10, 3, 2), ('Spine2', 8, 2, 2),
+               ('Neck', 26, 10, 14), ('Head', 20, 10, 12)],
+        legs=dict(L=dict(ankle=(0.12, -0.84, 0.0), knee=(0.3, -0.2, 1), foot=(26, -24, 0)),
+                  R=dict(ankle=(-0.20, -0.50, 0.0), knee=(-1, -0.4, 0.6), foot=(-40, -10, 0))),
+        arms=dict(L=dict(wrist=(0.16, -0.14, -0.44), elbow=(0.8, 0.5, 0), hand=((0, -0.9, -0.4), (0, 0, 1))),
+                  R=dict(wrist=(-0.10, -0.26, -0.36), elbow=(-0.8, 0.4, 0), hand=((0.5, -0.8, -0.3), (0, 0, 1)))),
+        clav=dict(L=(2, -6), R=(4, -4)),
+        weapon='drop', hold='drop', fingers=dict(L=0.45, R=0.5)),
+    # dead on his back (on his pack), one knee up, arms flung
+    'dead_back': dict(
+        frame='body', tilt=True,
+        root=dict(pos=(0, 0, 0), rot=(-90, 5, 8)),
+        spine=[('Hips', 0, 0, 0), ('Spine', -4, 3, 0), ('Spine1', -4, 3, 0), ('Spine2', -2, 2, 0),
+               ('Neck', -10, 6, 24), ('Head', -6, 6, 22)],
+        legs=dict(L=dict(ankle=(0.16, 0.03, -0.02), knee=(0.6, -1, 0), foot=(40, 30, 0)),
+                  R=dict(ankle=(-0.05, -0.02, 0.26), knee=(-0.25, -1, 0), foot=(-20, 30, 0))),
+        arms=dict(L=dict(wrist=(0.36, 0.06, 0.20), elbow=(1, 0.3, -0.2), hand=((0.5, 0, 1), (0, -1, 0))),
+                  R=dict(wrist=(-0.28, 0.06, -0.34), elbow=(-1, 0.3, 0), hand=((-0.3, 0, -1), (0, -1, 0)))),
+        clav=dict(L=(0, 16), R=(-4, -2)),
+        weapon='drop', hold='drop', fingers=dict(L=0.45, R=0.6)),
+    # floating face down at the water's edge (put the armature origin on the water surface: people.place(z=sea))
+    'float': dict(
+        frame='body', flat=False, float=True,
+        root=dict(pos=(0, 0, -0.985), rot=(86, 3, 0)),
+        spine=[('Hips', -6, 0, 0), ('Spine', 6, 2, 0), ('Spine1', 8, 2, 0), ('Spine2', 6, 0, 0),
+               ('Neck', 18, 0, 8), ('Head', 12, 0, 10)],
+        legs=dict(L=dict(ankle=(0.20, -0.07, 0.04), knee=(0.6, -1, 0), foot=(30, 78, 0), toe=78),
+                  R=dict(ankle=(-0.12, -0.04, 0.02), knee=(-0.6, -1, 0), foot=(-30, 78, 0), toe=78)),
+        arms=dict(L=dict(wrist=(0.34, -0.10, 0.22), elbow=(1, 0.2, -0.3), hand=((0.3, -0.2, 1), (0, -1, 0))),
+                  R=dict(wrist=(-0.38, -0.12, -0.02), elbow=(-1, 0.2, 0.2), hand=((-0.7, -0.2, 0.2), (0, -1, 0)))),
+        clav=dict(L=(0, 14), R=(0, 6)),
+        weapon='sling', hold='sling', fingers=dict(L=0.3, R=0.3)),
 }
+LOW_POSES = tuple(k for k, v in POSES.items() if v.get('tilt') or v.get('frame') == 'body')
+
+# Round 2b: the static run poses are no longer hand-authored - they are SAMPLED from the gait cycles the animated
+# crowd runs with (motion_lib generators, solved by motion_core.apply_spec), so a still runner and an animated one
+# in the same shot have the same bent-double carriage (the hand-authored ones measured 15-25 degrees of lean beside
+# 43-55 for the animated sprint; ref dday/charge.jpg shows backs pitched 50-60 degrees).
+#   name -> (generator, phase of the LEFT leg's cycle 0..1: 0 = left heel strike)
+# The POSES entries of the same names stay as the fallback (pose(..., sampled=False), or motion libs missing).
+SAMPLED = {
+    'run_a': ('sprint_crouched', 0.10),      # left foot down, body over it, right knee driving through
+    'run_b': ('sprint_crouched', 0.40),      # flight: left toe has just left, right foot reaching
+    'run_c': ('sprint_crouched', 0.62),      # right foot down (the mirror contact), left heel flicked up
+    'crouch_run': ('run_loaded', 0.16),      # the loaded run, mid-stance on the left foot
+}
+_SAMP = {}
+
+
+def _pose_sampled(s, name, frame=None):
+    """Apply SAMPLED[name] to the man (in place, feet on the armature's z = 0 plane as the cycle has them; a flight
+    phase really is off the ground).  Per man: his own stride (seed % 4 variants) and a small phase jitter."""
+    import motion_core as mc
+    import motion_lib as ml
+    gen, ph = SAMPLED[name]
+    arm = s['armature']
+    rc = mc.rc_for(s)
+    seed = int(arm.get('pe_seed', s.get('seed', 0)))
+    key = (rc.key, gen, seed % 4)
+    g = _SAMP.get(key)
+    if g is None:
+        if len(_SAMP) > 400:
+            _SAMP.clear()
+        g = ml.GENERATORS[gen](rc, 0, seed % 4)
+        _SAMP[key] = g
+    N = float(g['meta']['cycle'])
+    r = random.Random(zlib.crc32(f'{seed}:{name}:samp'.encode()))
+    f = 1.0 + ((ph + r.uniform(-0.035, 0.035)) % 1.0) * N + N * r.randrange(0, 2)
+    S = g['spec'](f)
+    mc.apply_spec(rc, arm, S, random.Random(seed), frame=frame)
+    bpy.context.view_layer.update()
+    s['pose'] = name
+    arm['pe_pose'] = name
+    return 'port'
+
 
 # butt plate centre (y, z) and sight-line height in weapon space (people_weapons dimensions)
 AIM = {'m1_garand': (-0.335, -0.02, 0.046), 'm1_carbine': (-0.31, -0.025, 0.036), 'bar': (-0.36, -0.03, 0.05),
@@ -693,6 +964,7 @@ AIM = {'m1_garand': (-0.335, -0.02, 0.046), 'm1_carbine': (-0.31, -0.025, 0.036)
 
 def _vary(spec, rng, amt):
     """Small seeded variation of a pose spec (angles +-4 deg, offsets +-2.5 cm)."""
+    amt = amt * spec.get('vary', 1.0)
     if amt <= 0:
         return spec
     import copy
@@ -715,8 +987,10 @@ def _eyes(rig):
     return V3(i.get('eye_r', (0, 0, 0))), V3(i.get('eye_l', (0, 0, 0)))
 
 
-def solve(s, name, aim=(0.0, 0.0), vary=1.0, root_dz=0.0, rng=None, dpitch=0.0, hold=None):
-    """Return (P, meta): armature-space posed matrices for every bone (deform + controls)."""
+def solve(s, name, aim=(0.0, 0.0), vary=1.0, root_dz=0.0, rng=None, dpitch=0.0, hold=None, slope=None, leg_dz=None):
+    """Return (P, meta): armature-space posed matrices for every bone (deform + controls).
+    slope=(ax, ay): the ground under the man is the plane z = ax*x + ay*y in ARMATURE space (upright poses on a
+    slope: each planted foot is put on the plane and pitched / rolled to it; see place())."""
     arm = s['armature']
     rig = Rig(arm)
     spec = POSES[name]
@@ -745,17 +1019,51 @@ def solve(s, name, aim=(0.0, 0.0), vary=1.0, root_dz=0.0, rng=None, dpitch=0.0, 
         else:
             rig.set_delta(P, n, B(body_rot(p_, r_, y_)))
     # ---- legs
+    kneel_drop = 0.0
     for k_, side, sx in SIDES:
         L = spec['legs'][k_]
         ank0 = rig.head(P_ + f'{side}Foot')
         tgt = ank0 + V3(L['ankle']) * k
+        Rs = Matrix.Identity(3)
         if frame == 'body':
             tgt = T_root @ tgt
-        rig.two_bone(P, P_ + f'{side}UpLeg', P_ + f'{side}Leg', P_ + f'{side}Foot', tgt, Fr @ V3(L['knee']))
+        elif slope is not None:
+            tgt.z += slope[0] * tgt.x + slope[1] * tgt.y
+            nrm = Vector((-slope[0], -slope[1], 1.0)).normalized()
+            Rs = Vector((0, 0, 1)).rotation_difference(nrm).to_matrix()
+        if frame != 'body' and leg_dz:
+            tgt.z += leg_dz.get(k_, 0.0)
+        pole = Fr @ V3(L['knee'])
+        if L.get('kneel') is not None and frame != 'body':
+            # round 2: a knee ON the ground.  The knee joint is put kneel['h'] above the sand at thigh length from the
+            # posed hip, in the horizontal direction kneel['dir'] (x toward the man's own side, y: -1 forward); the
+            # shin runs back along kneel['shin'] to an ankle kneel['ankle_h'] up (toes tucked under).  Exact for every
+            # body size; if the hip is too high for the thigh to reach, meta['kneel_drop'] says by how much.
+            kn_ = L['kneel']
+            Hj = rig.inherit(P, P_ + f'{side}UpLeg').translation
+            l1 = (rig.head(P_ + f'{side}Leg') - rig.head(P_ + f'{side}UpLeg')).length
+            l2 = (rig.head(P_ + f'{side}Foot') - rig.head(P_ + f'{side}Leg')).length
+            gl_ = s.get('_ground_local', 0.0)
+            kz = gl_ + kn_.get('h', 0.072) * k        # (round 2b: 0.058 before the legs and trousers got thicker)
+            dzk = kz - Hj.z
+            if -dzk > 0.985 * l1:
+                kneel_drop = max(kneel_drop, -dzk - 0.985 * l1)
+                dzk = -0.985 * l1
+            reach = math.sqrt(max(l1 * l1 - dzk * dzk, 0.0))
+            dx_, dy_ = kn_.get('dir', (0.3, -1.0))
+            dv = Vector((dx_ * sx, dy_, 0.0)).normalized()
+            K = Vector((Hj.x + dv.x * reach, Hj.y + dv.y * reach, kz))
+            ah = gl_ + kn_.get('ankle_h', 0.175) * k + (leg_dz or {}).get(k_, 0.0)
+            hx_, hy_ = kn_.get('shin', (-0.15, 1.0))
+            bv = Vector((hx_ * sx, hy_, 0.0)).normalized()
+            hor = math.sqrt(max(l2 * l2 - (ah - kz) ** 2, 0.0))
+            tgt = Vector((K.x + bv.x * hor, K.y + bv.y * hor, ah))
+            pole = K - (Hj + tgt) * 0.5
+        rig.two_bone(P, P_ + f'{side}UpLeg', P_ + f'{side}Leg', P_ + f'{side}Foot', tgt, pole)
         yaw, pitch, roll = L.get('foot', (0, 0, 0))
-        Rf = Fr @ Rz(yaw) @ Rx(pitch) @ Ry(roll * sx)
+        Rf = Rs @ Fr @ Rz(yaw) @ Rx(pitch) @ Ry(roll * sx)
         rig.set_abs(P, P_ + f'{side}Foot', Rf @ rig.rrot(P_ + f'{side}Foot'))
-        Rt = Fr @ Rz(yaw) @ Rx(L.get('toe', pitch)) @ Ry(roll * sx)
+        Rt = Rs @ Fr @ Rz(yaw) @ Rx(L.get('toe', pitch)) @ Ry(roll * sx)
         rig.set_abs(P, P_ + f'{side}ToeBase', Rt @ rig.rrot(P_ + f'{side}ToeBase'))
     # ---- clavicles
     for k_, side, sx in SIDES:
@@ -775,7 +1083,7 @@ def solve(s, name, aim=(0.0, 0.0), vary=1.0, root_dz=0.0, rng=None, dpitch=0.0, 
         hold = 'sling'
     Pw = None
     if wk:
-        Pw = _weapon_place(rig, P, wk, wmode, R0, Fr, aim, s)
+        Pw = _weapon_place(rig, P, wk, wmode, R0, Fr, aim, s, spec)
         if Pw is not None and wmode == 'aim':
             Pw = _cheek_weld(rig, P, Pw, wk, R0)
         if Pw is not None and hold in ('port', 'aim'):
@@ -795,6 +1103,10 @@ def solve(s, name, aim=(0.0, 0.0), vary=1.0, root_dz=0.0, rng=None, dpitch=0.0, 
             if k_ == 'L' and P.get('_slide'):
                 tgtM = Matrix.Translation(carry.to_3x3() @ Vector((0, -P['_slide'], 0))) @ tgtM
             pole = Fr @ V3((0.75 * sx, 0.2, -0.65) if (wmode == 'aim' and k_ == 'R') else (0.35 * sx, 0.45, -0.85))
+            if wmode == 'overhead':
+                pole = Fr @ V3((1.0 * sx, -0.2, 0.1))
+            elif wmode == 'upright':
+                pole = Fr @ V3((0.8 * sx, 0.25, -0.55))
             if wmode == 'aim' and k_ == 'R':
                 pole = Fr @ V3((-0.85, 0.1, -0.5))
         elif (not use_ik) and k_ == 'L' and ex == 'bangalore' and hold != 'drop':
@@ -810,12 +1122,20 @@ def solve(s, name, aim=(0.0, 0.0), vary=1.0, root_dz=0.0, rng=None, dpitch=0.0, 
         A = A[k_]
         sh = rig.inherit(P, upper).translation
         wr = sh + Fr @ (V3(A['wrist']) * k)
+        if A.get('ground') is not None and frame != 'body':
+            # the hand is ON the ground (propping, all fours): the wrist goes to its height above the sand
+            wr.z = s.get('_ground_local', 0.0) + float(A['ground']) * k
+            if slope is not None:
+                wr.z += slope[0] * wr.x + slope[1] * wr.y
+        elif frame != 'body':
+            # a free hand never goes under the sand (a man without a rifle huddled with his chest on his knees)
+            wr.z = max(wr.z, s.get('_ground_local', 0.0) + 0.07 * k)
         rig.two_bone(P, upper, lower, end, wr, Fr @ V3(A['elbow']))
         fd, palm = A['hand']
         rig.set_abs(P, end, rig.hand_rot(side, Fr @ V3(fd), Fr @ V3(palm)))
         _distribute_twist(rig, P, side)
     rig.fill(P)
-    return P, dict(hold=hold, wmode=wmode, frame=frame, R0=R0, off=off, spec=spec)
+    return P, dict(hold=hold, wmode=wmode, frame=frame, R0=R0, off=off, spec=spec, kneel_drop=kneel_drop)
 
 
 def _reach_fix(rig, P, Pw, mode, frac=0.98, max_slide=0.17):
@@ -872,8 +1192,9 @@ def _distribute_twist(rig, P, side):
     P[fa] = TR(Pf.translation, Qf @ half)
 
 
-def _weapon_place(rig, P, wk, mode, R0, Fr, aim, s):
+def _weapon_place(rig, P, wk, mode, R0, Fr, aim, s, spec=None):
     """Armature-space matrix for ctl_weapon (the weapon frame) for a pose's weapon mode."""
+    spec = spec or {}
     chest = rig.inherit(P, 'ctl_weapon')                    # the port frame riding on the posed chest
     k = rig.k
     H = rig.inherit(P, P_ + 'Hips')
@@ -897,6 +1218,21 @@ def _weapon_place(rig, P, wk, mode, R0, Fr, aim, s):
         o = sh + Fr @ Vector((0.02, -0.36, 0.06)) * k
         y = Fr @ Vector((0.55, -0.8, 0.12))
         return TR(o, rot_map(Vector((0, 1, 0)), Vector((0, 0, 1)), y.normalized(), Fr @ Vector((0, 0, 1))))
+    if mode == 'upright':
+        # round 2: hugged upright in front of the chest, muzzle up (leaning a little onto the left shoulder), butt
+        # toward the ground between the knees - how huddled and sitting men hold a rifle (LOOK.md R4)
+        sh = (rig.inherit(P, P_ + 'RightArm').translation + rig.inherit(P, P_ + 'LeftArm').translation) / 2
+        o = sh + Fr @ (V3(spec.get('upright', (0.04, -0.24, -0.20))) * k)
+        by = AIM.get(wk, (-0.33, -0.02, 0.045))[0]
+        o.z = max(o.z, s.get('_ground_local', 0.0) - by * 0.96 + 0.01)      # the butt never goes into the ground
+        y = (Fr @ Vector((0.10, 0.04, 1.0))).normalized()
+        return TR(o, rot_map(Vector((0, 1, 0)), Vector((0, 0, 1)), y, Fr @ Vector((0, 1, 0))))
+    if mode == 'overhead':
+        # round 2: wading chest deep - the rifle held level over the helmet in both hands, muzzle to the left
+        hd = rig.inherit(P, P_ + 'Head').translation
+        o = hd + Fr @ (Vector((-0.10, -0.08, 0.36)) * k)
+        y = (Fr @ Vector((1.0, -0.12, 0.06))).normalized()
+        return TR(o, rot_map(Vector((0, 1, 0)), Vector((0, 0, 1)), y, Fr @ Vector((0, 0.25, 1))))
     if mode == 'cradle':
         # crawling: the weapon lies across in front of the head, a few cm off the ground, muzzle forward-left
         sh = (rig.inherit(P, P_ + 'RightArm').translation + rig.inherit(P, P_ + 'LeftArm').translation) / 2
@@ -970,10 +1306,36 @@ def _cheek_weld(rig, P, Pw, wk, R0):
     return Matrix.Translation((0, 0, best[3])) @ Pw
 
 
-def _min_z(s, split=None):
+_CARRIED = {}
+
+
+def _carried_mask(o):
+    """Crowd LOD: vertices of the joined mesh that belong to the weapon / the carried extra (skinned to ctl_carry /
+    ctl_extra).  They must not count as 'the body' when a man is grounded or laid flat (round 2: a dropped rifle
+    lying on the sand made the lay-flat fit tip dead men 45 degrees into the air)."""
+    me = o.data
+    key = (me.name, len(me.vertices))
+    m = _CARRIED.get(key)
+    if m is None:
+        idx = {g.index for g in o.vertex_groups if g.name in ('ctl_carry', 'ctl_extra')}
+        m = np.zeros(len(me.vertices), dtype=bool)
+        if idx:
+            for v in me.vertices:
+                for g in v.groups:
+                    if g.group in idx and g.weight > 0.5:
+                        m[v.index] = True
+                        break
+        if len(_CARRIED) > 400:
+            _CARRIED.clear()
+        _CARRIED[key] = m
+    return m
+
+
+def _min_z(s, split=None, plane=None, band=None):
     """Lowest world z of the soldier's body, clothes and kit (weapon and carried extras excluded).
     split=h: also return (z, xy) of the lowest point among vertices whose REST height is above h ('upper') and
-    below 0.55*h ('lower') - used to lay a lying body flat."""
+    below 0.55*h ('lower') - used to lay a lying body flat.
+    plane=(ax, ay, x0, y0): heights are measured above the world plane z = ax*(x-x0) + ay*(y-y0)."""
     arm = s['armature']
     dg = bpy.context.evaluated_depsgraph_get()
     skip = set()
@@ -995,15 +1357,28 @@ def _min_z(s, split=None):
             co = co.reshape(-1, 3)
             M = np.array(o.matrix_world)
             W = co @ M[:3, :3].T + M[:3, 3]
+            if plane is not None:
+                W[:, 2] -= plane[0] * (W[:, 0] - plane[2]) + plane[1] * (W[:, 1] - plane[3])
             keep = np.ones(n, dtype=bool)
+            if s.get('lod') == 'crowd':
+                cm = _carried_mask(o)
+                if len(cm) == n:
+                    keep = ~cm
             rp = me.attributes.get('rest_position')
+            if band is not None:
+                # only the vertices whose REST height is inside the band (e.g. the seat of the trousers)
+                if rp is None:
+                    ev.to_mesh_clear()
+                    continue
+                r = np.empty(n * 3, dtype=np.float32)
+                rp.data.foreach_get('vector', r)
+                rz = r.reshape(-1, 3)[:, 2]
+                keep = keep & (rz > band[0]) & (rz < band[1])
             if rp is not None and split is not None:
                 r = np.empty(n * 3, dtype=np.float32)
                 rp.data.foreach_get('vector', r)
                 rz = r.reshape(-1, 3)[:, 2]
-                if s.get('lod') == 'crowd':
-                    keep = rz > 0.03        # the joined crowd mesh carries the weapon near the ground in 'drop'
-                for msk, ref in ((rz > split, 'u'), (rz < split * 0.55, 'l')):
+                for msk, ref in ((keep & (rz > split), 'u'), (keep & (rz < split * 0.55), 'l')):
                     if msk.any():
                         i = int(np.argmin(np.where(msk, W[:, 2], 1e9)))
                         if ref == 'u' and W[i, 2] < up[0]:
@@ -1014,6 +1389,21 @@ def _min_z(s, split=None):
         ev.to_mesh_clear()
     if split is not None:
         return lo, up, low
+    return lo
+
+
+def _foot_low(rig, P, side, gl=0.0, slope=None):
+    """Height above the ground (armature space) of the lowest point of a shoe sole: heel, ball and toe tip carried by
+    the posed Foot / ToeBase bones."""
+    k = rig.k
+    foot, toe = P_ + f'{side}Foot', P_ + f'{side}ToeBase'
+    a, t = rig.head(foot), rig.head(toe)
+    lo = 9.0
+    for b, p in ((foot, Vector((a.x, a.y + 0.055 * k, 0.0))), (foot, Vector((t.x, t.y, 0.0))),
+                 (toe, Vector((t.x, t.y - 0.085 * k, 0.004)))):
+        w = P[b] @ rig.rest[b].inverted() @ p
+        g = gl + ((slope[0] * w.x + slope[1] * w.y) if slope else 0.0)
+        lo = min(lo, w.z - g)
     return lo
 
 
@@ -1034,9 +1424,23 @@ def ground(s, frame=None, z=0.0):
     return d
 
 
-def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, ground=True, ground_z=0.0):
-    """Pose a soldier (see module README).  Returns the hold mode used."""
+def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, ground=True, ground_z=0.0, slope=None,
+         sampled=True):
+    """Pose a soldier (see module README).  Returns the hold mode used.
+    slope=(ax, ay): WORLD slopes of the ground plane through (armature x, y, ground_z) - upright poses plant each
+    foot on it (the armature must not be tilted; use place() which chooses between this and tilting the figure).
+    sampled=True: the run poses in SAMPLED come from the animated gait cycles (round 2b); False = the old
+    hand-authored spec of the same name."""
     arm = s['armature']
+    if sampled and name in SAMPLED and hold is None:
+        try:
+            bpy.context.view_layer.update()
+            dz = (ground_z - arm.matrix_world.translation.z)
+            if abs(dz) > 1e-5:
+                arm.location.z += dz
+            return _pose_sampled(s, name, frame)
+        except Exception as e:                     # motion libs unavailable: fall back to the authored pose
+            print('people_pose: sampled pose failed (%s), using the authored %s' % (e, name))
     if name == 'apose':
         for pbn in arm.pose.bones:
             pbn.rotation_mode = 'QUATERNION'
@@ -1052,17 +1456,28 @@ def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, groun
     s['_ground_local'] = (ground_z - arm.matrix_world.translation.z) / max(arm.matrix_world.to_scale().z, 1e-6)
     if hold is None and rig.info.get('extra') == 'bangalore' and POSES[name].get('hold') == 'port':
         hold = 'sling'          # gap-assault engineers keep the bangalore in hand, the carbine slung
-    P, meta = solve(s, name, aim, vary, hold=hold)
+    spec0 = POSES[name]
+    aslope = plane = None
+    if slope is not None and spec0.get('frame') != 'body':
+        # world slopes -> armature space (the armature is upright: only its yaw matters)
+        Mi = arm.matrix_world.to_3x3().inverted()
+        g = Mi @ Vector((slope[0], slope[1], 0.0))
+        aslope = (g.x, g.y)
+        o = arm.matrix_world.translation
+        plane = (slope[0], slope[1], o.x, o.y)
+    P, meta = solve(s, name, aim, vary, hold=hold, slope=aslope)
     h = hold or meta['hold']
     main = set(pb.BONES) | {'ctl_weapon'}
     set_hold(s, h, None)
     apply(arm, P, rig, names=main)
     bpy.context.view_layer.update()
-    if ground:
+    if ground and not spec0.get('float'):
         sc = max(arm.matrix_world.to_scale().z, 1e-6)
         dpitch = 0.0
-        if POSES[name].get('frame') == 'body':
+        if spec0.get('frame') == 'body' and spec0.get('flat', True):
             # lay the body flat: tilt the root until the chest and the legs touch the ground together
+            # (face down: more pitch lowers the head; on the back it is the other way round)
+            sgn = 1.0 if spec0.get('root', {}).get('rot', (90, 0, 0))[0] >= 0 else -1.0
             for it in range(3):
                 lo, up, low = _min_z(s, split=1.05 * rig.k)
                 if up[1] is None or low[1] is None:
@@ -1073,13 +1488,56 @@ def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, groun
                 dd = math.degrees(math.atan2(low[0] - up[0], L))
                 if abs(dd) < 0.5:
                     break
-                dpitch -= dd
+                dpitch -= dd * sgn
                 P, meta = solve(s, name, aim, vary, dpitch=dpitch, hold=hold)
                 apply(arm, P, rig, names=main)
                 bpy.context.view_layer.update()
-        d = _min_z(s) - ground_z
-        if abs(d) > 1e-4:
-            P, meta = solve(s, name, aim, vary, root_dz=-d / sc, dpitch=dpitch, hold=hold)
+        if spec0.get('frame') == 'body':
+            d = _min_z(s) - ground_z
+            if abs(d) > 1e-4:
+                P, meta = solve(s, name, aim, vary, root_dz=-d / sc, dpitch=dpitch, hold=hold)
+        else:
+            # round 2: contacts are solved one by one instead of 'lowest vertex on the ground' (which left pitched
+            # feet under the sand and kneeling knees in the air):
+            #   1. every foot that is at the ground is put exactly ON it (heel / ball / toe tip, on the slope too);
+            #      a foot the pose holds in the air only comes up if it would go into the ground;
+            #   2. legs with kneel=dict(..) put that knee joint exactly on the sand (solve); the root only comes
+            #      down if the hip is too high for the thigh to reach;
+            #   3. poses with seat=True sit: the root moves until the seat of the trousers (and the kit on the belt)
+            #      touches;
+            #   4. nothing else may be under the ground: the root comes up if the body still goes in.
+            gl = s['_ground_local']
+            leg_dz = {'L': 0.0, 'R': 0.0}
+            dz_tot = 0.0
+            kn = any(L.get('kneel') is not None for L in spec0['legs'].values())
+            for it in range(6):
+                P, meta = solve(s, name, aim, vary, root_dz=dz_tot, hold=hold, slope=aslope, leg_dz=leg_dz)
+                moved = 0.0
+                for k_, side, sx in SIDES:
+                    low = _foot_low(rig, P, side, gl, aslope)
+                    if low < 0.07 * rig.k or leg_dz[k_] != 0.0:
+                        leg_dz[k_] -= low
+                        moved = max(moved, abs(low))
+                if meta.get('kneel_drop', 0.0) > 0.001:
+                    dz_tot -= meta['kneel_drop'] + 0.004
+                    moved = max(moved, meta['kneel_drop'])
+                if moved < 0.002:
+                    break
+            P, meta = solve(s, name, aim, vary, root_dz=dz_tot, hold=hold, slope=aslope, leg_dz=leg_dz)
+            for it in range(3):
+                apply(arm, P, rig, names=main)
+                bpy.context.view_layer.update()
+                if spec0.get('seat'):
+                    d = _min_z(s, plane=plane, band=(0.74 * rig.k, 1.14 * rig.k)) - ground_z
+                    if abs(d) < 0.004:
+                        break
+                else:
+                    d = _min_z(s, plane=plane) - ground_z
+                    if d > (-0.035 if kn else -0.012):
+                        break
+                    d += 0.004
+                dz_tot -= d / sc
+                P, meta = solve(s, name, aim, vary, root_dz=dz_tot, hold=hold, slope=aslope, leg_dz=leg_dz)
     set_hold(s, h, frame)
     apply(arm, P, rig, frame=frame, names=main)
     g = arm.pose.bones.get('ctl_grip.L')
@@ -1104,6 +1562,172 @@ def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, groun
     s['pose'] = name
     arm['pe_pose'] = name
     return h
+
+
+def ground_plane(ground_z, x, y, r=0.45, heading=None, length=0.0):
+    """Least-squares plane of the ground round (x, y): returns (z0, ax, ay) with z ~ z0 + ax*dx + ay*dy.  For a lying
+    body pass heading (unit xy of the body axis, feet -> head) and length: the samples follow the body."""
+    pts = [(0.0, 0.0), (r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)]
+    if heading is not None and length > 0:
+        hx, hy = heading
+        pts = [(hx * t - hy * w, hy * t + hx * w) for t in (-0.15 * length, 0.3 * length, 0.75 * length, length)
+               for w in (-0.25, 0.25)]
+    A = np.array([[1.0, dx, dy] for dx, dy in pts])
+    b = np.array([float(ground_z(x + dx, y + dy)) for dx, dy in pts])
+    c, *_ = np.linalg.lstsq(A, b, rcond=None)
+    return float(c[0]), float(c[1]), float(c[2])
+
+
+def place(s, name, xy, bearing=None, ground_z=None, rot_z=None, hold=None, aim=(0.0, 0.0), vary=1.0, frame=None,
+          z=None, max_tilt_deg=22.0):
+    """Pose a man ON THE GROUND at xy (round 2).  bearing = compass degrees he faces (0 north = +Y, 90 east), or
+    rot_z (radians; the model faces -Y at 0).  ground_z = callable(x, y) (None: flat at z, default 0).
+      * low poses (kneeling, sitting, lying, on all fours - POSES[..]['tilt'] or frame 'body'): the pose is solved
+        on a flat floor and the whole figure is tilted to the local ground plane, so knees, seat, hands, chest and
+        feet all stay on the sand on any slope up to max_tilt_deg;
+      * upright poses (stand, crouch, runs, wade): the figure stays vertical, each foot is planted on the slope
+        (pose(slope=)) and the lowest point is put on the plane;
+      * 'float' (and z given): the armature origin is put at z (the water surface) and nothing is grounded.
+    Returns the hold mode.  Keyframed when frame is given (bones only)."""
+    arm = s['armature']
+    x, y = float(xy[0]), float(xy[1])
+    if rot_z is None:
+        rot_z = math.radians(180.0 - (bearing or 0.0))
+    spec = POSES[name]
+    arm.rotation_mode = 'XYZ'
+    if ground_z is None or spec.get('float'):
+        z0 = 0.0 if z is None else z
+        if ground_z is not None and z is None:
+            z0 = float(ground_z(x, y))
+        arm.location = (x, y, z0)
+        arm.rotation_euler = (0.0, 0.0, rot_z)
+        bpy.context.view_layer.update()
+        return pose(s, name, frame=frame, hold=hold, aim=aim, vary=vary, ground=not spec.get('float'), ground_z=z0)
+    low = spec.get('tilt') or spec.get('frame') == 'body' or (name in SAMPLED and hold is None)
+    fwd = (math.sin(rot_z), -math.cos(rot_z))               # world xy the man faces
+    if spec.get('frame') == 'body':
+        sgn = 1.0 if spec.get('root', {}).get('rot', (90, 0, 0))[0] >= 0 else -1.0
+        z0, ax, ay = ground_plane(ground_z, x, y, heading=(fwd[0] * sgn, fwd[1] * sgn), length=1.5)
+    else:
+        z0, ax, ay = ground_plane(ground_z, x, y, r=0.5 if low else 0.35)
+    if z is not None:
+        z0 = z
+    sl = math.hypot(ax, ay)
+    lim = math.tan(math.radians(max_tilt_deg))
+    if sl > lim:
+        ax, ay = ax * lim / sl, ay * lim / sl
+    arm.location = (x, y, z0)
+    arm.rotation_euler = (0.0, 0.0, rot_z)
+    bpy.context.view_layer.update()
+    if low:
+        h = pose(s, name, frame=frame, hold=hold, aim=aim, vary=vary, ground=True, ground_z=z0)
+        nrm = Vector((-ax, -ay, 1.0)).normalized()
+        q = Vector((0, 0, 1)).rotation_difference(nrm) @ Quaternion((0, 0, 1), rot_z)
+        arm.rotation_euler = q.to_euler('XYZ')
+        bpy.context.view_layer.update()
+    else:
+        h = pose(s, name, frame=frame, hold=hold, aim=aim, vary=vary, ground=True, ground_z=z0, slope=(ax, ay))
+    if sl > 0.08 and z is None:        # steeper than about 4.5 degrees (costs a mesh evaluation: not on the flat)
+        # uneven ground (the shingle bank, a runnel edge): the plane is only a fit - nothing may end up in the ground
+        lo = balance(s, ground_z)['low']
+        if lo < -0.02:
+            arm.location.z -= lo + 0.012
+            bpy.context.view_layer.update()
+    return h
+
+
+# segment mass fractions (Dempster / Winter): (bone, fraction, fraction of the bone length from its head)
+_MASS = (('Hips', 0.14, 0.5), ('Spine', 0.10, 0.5), ('Spine1', 0.11, 0.5), ('Spine2', 0.15, 0.5), ('Head', 0.08, 0.5),
+         ('LeftArm', 0.028, 0.44), ('RightArm', 0.028, 0.44), ('LeftForeArm', 0.022, 0.6), ('RightForeArm', 0.022, 0.6),
+         ('LeftUpLeg', 0.10, 0.43), ('RightUpLeg', 0.10, 0.43), ('LeftLeg', 0.0465, 0.43), ('RightLeg', 0.0465, 0.43),
+         ('LeftFoot', 0.0145, 0.5), ('RightFoot', 0.0145, 0.5))
+
+
+def balance(s, ground_z=None, tol=0.035, plane=None):
+    """Is the pose balanced?  Returns dict(com=(x, y, z) world, contacts=n, margin=m, low=lowest point above the
+    ground, parts={bone: height of its head above the ground}).  margin = distance (m) of the centre of mass inside
+    the convex hull of the points of the body / kit that touch the ground (within tol); negative = the centre of mass
+    is outside the support: the man would fall (running stride phases are allowed about -0.25: they are dynamic)."""
+    arm = s['armature']
+    bpy.context.view_layer.update()
+    gz = (lambda x, y: 0.0) if ground_z is None else ground_z
+    Mw = arm.matrix_world
+    com = Vector((0, 0, 0)); tot = 0.0
+    for bn, m, f in _MASS:
+        pbn = arm.pose.bones.get(P_ + bn)
+        if pbn is None:
+            continue
+        com += (Mw @ (pbn.head.lerp(pbn.tail, f))) * m; tot += m
+    com /= max(tot, 1e-6)
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    lo = 1e9
+    for o in s['objects']:
+        if o.type != 'MESH' or (s.get('weapon') and s['weapon'].get('obj') is o):
+            continue
+        ev = o.evaluated_get(dg); me = ev.to_mesh(); n = len(me.vertices)
+        if n:
+            co = np.empty(n * 3, dtype=np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+            M = np.array(o.matrix_world); W = co @ M[:3, :3].T + M[:3, 3]
+            if s.get('lod') == 'crowd':
+                cm = _carried_mask(o)
+                if len(cm) == n:
+                    W = W[~cm]
+            if ground_z is None:
+                h = W[:, 2].copy()
+            else:
+                g = None
+                try:                                   # a ground function that takes arrays (planes, world.ground_z)
+                    g = np.asarray(gz(W[:, 0].astype(float), W[:, 1].astype(float)), dtype=float)
+                    if g.shape != (len(W),):
+                        g = None
+                except Exception:
+                    g = None
+                if g is None:
+                    # scalar-only ground: the low vertices only (they are the ones that can touch)
+                    zc = float(gz(float(com.x), float(com.y)))
+                    W = W[W[:, 2] < zc + 0.6]
+                    g = np.array([gz(float(a), float(b)) for a, b in W[:, :2]])
+                h = W[:, 2] - g
+            lo = min(lo, float(h.min()))
+            pts.append(W[h < tol][:, :2])
+        ev.to_mesh_clear()
+    pts = np.vstack(pts) if pts else np.zeros((0, 2))
+    margin = -9.0
+    if len(pts) >= 3:
+        # convex hull (monotone chain) and signed distance of the com to it
+        P2 = np.unique(np.round(pts, 3), axis=0)
+        P2 = P2[np.lexsort((P2[:, 1], P2[:, 0]))]
+
+        def half(seq):
+            h = []
+            for q in seq:
+                while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (q[1] - h[-2][1]) -
+                                       (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0])) <= 0:
+                    h.pop()
+                h.append(q)
+            return h
+        hull = half(P2)[:-1] + half(P2[::-1])[:-1]
+        if len(hull) >= 3:
+            c = np.array([com.x, com.y]); margin = 9.0
+            for i in range(len(hull)):
+                a = np.array(hull[i]); b = np.array(hull[(i + 1) % len(hull)])
+                e = b - a; L = np.linalg.norm(e)
+                if L < 1e-6:
+                    continue
+                nrm = np.array([-e[1], e[0]]) / L          # inward for a counter-clockwise hull
+                margin = min(margin, float((c - a) @ nrm))
+        elif len(hull) == 2:
+            a, b = np.array(hull[0]), np.array(hull[1])
+            margin = -float(abs(np.cross(b - a, np.array([com.x, com.y]) - a)) / max(np.linalg.norm(b - a), 1e-6))
+    parts = {}
+    for bn in ('Head', 'Hips', 'LeftHand', 'RightHand', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot',
+               'LeftToeBase', 'RightToeBase'):
+        w = Mw @ arm.pose.bones[P_ + bn].head
+        parts[bn] = round(w.z - (gz(w.x, w.y) if plane is None else
+                                 plane[0] + plane[1] * (w.x - plane[3]) + plane[2] * (w.y - plane[4])), 3)
+    return dict(com=tuple(round(v, 3) for v in com), contacts=int(len(pts)), margin=round(margin, 3),
+                low=round(lo, 3), parts=parts)
 
 
 # ====================================================================================================== retarget

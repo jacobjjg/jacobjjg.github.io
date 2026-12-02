@@ -36,6 +36,7 @@ omaha-beach/
 | `forts.py` + `forts_guns.py` | The WN60-WN74 fortifications: H677, H669, H667, R612 casemates, Tobruks, MG pits, trenches, wire, the D-1 anti-tank wall, signs and nets; the MG 42, Lafette, Pak 43/41, FK, KwK and R35 turret. Damage states. |
 | `people.py` + `people_body.py`, `people_cloth.py`, `people_garments.py`, `people_gear.py`, `people_kit.py`, `people_mat.py`, `people_pose.py`, `people_face.py`, `people_weapons.py` | US assault infantry and German defenders on MakeHuman (MPFB2, CC0) bodies: generated uniforms, kit, helmets and weapons; poses, weapon holds, wet / sand / mud / dirt states; hero, mid and crowd LODs. |
 | `motion.py` + `motion_core.py`, `motion_lib.py`, `motion_acts.py` | Action library (boat idles, ramp exit, wading, running, crawling, falls, MG 42 fire and loading, two-man carries) and the crowd system (boat teams leaving LCVPs and LCAs, phase-matched gaits, foot locking, per-zone casualties, floating bodies). |
+| `dressing.py` | Battlefield clutter on the sand, instanced and seeded: helmets, packs, rifles, ammunition cans and crates, lifebelts, gas-mask bags, bangalore sections, wire, paper - `dressing.scatter(s0, s1, t=, amount=)` for a stretch of beach. |
 | `battle.py` | Fills a stretch of beach for a given time: grounded and approaching craft, burning wrecks, men pinned at the shingle, casualties, boat teams and men crossing the flat. |
 | `shot.py` | The shot harness: arguments, preview and final quality presets, handheld and drift camera moves, rendering and a JSON manifest. |
 

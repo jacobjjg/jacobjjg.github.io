@@ -14,6 +14,19 @@ README
   Y-straps).  attach_weights() gives rigid kit the blended weights of one anchor point (pouches move with the skin).
   LOD: ctx.lod in ('hero', 'mid', 'crowd'): hero = 1 extra subdivision before folds + render subsurf + 3 mm solidify;
   mid = folds on the base resolution + solidify; crowd = base resolution, no folds, no solidify.
+
+  Round 2b (reference-driven: refs spr010 / spr016 show jackets bagging over the belt, deep folds at elbow, knee and
+  crotch, trousers bloused over the leggings - ours were smooth tubes with 2-8 mm ripples):
+    EASE_EXTRA   metres added to the ease of every body_patch garment where it is loose (about 6 cm more
+                 circumference), so there is cloth to fold;
+    DRAPE        gain of drape(): a second, LARGE fold layer (1-2.5 cm ridges) added by finish_garment to jackets
+                 (recognised by their 'f_au' attribute) and trousers ('f_lu'): compression rings at the elbow and
+                 the knee, diagonal drag folds on upper arm and thigh, the sleeve bagging above the cuff, the
+                 jacket bloused over the belt in vertical pleats, the trousers bloused over the legging top.
+                 Ridges only push OUTWARD (crease_field >= 0), so nothing sinks into the body;
+    MID_SUBDIV   mid LOD garments get this many subdivisions before the folds (1: a 2 cm mesh cannot hold a crease);
+    CROWD_DRAPE  gain of the same layer on the crowd LOD (base resolution; the broad folds survive the decimation).
+  Set DRAPE = 0, EASE_EXTRA = 0, MID_SUBDIV = 0, CROWD_DRAPE = 0 for the round-2 garments.
 """
 import bpy, bmesh, math, random
 import numpy as np
@@ -22,6 +35,10 @@ from mathutils.bvhtree import BVHTree
 import people_body as pb
 
 P_ = pb.P
+EASE_EXTRA = 0.009
+DRAPE = 1.0
+MID_SUBDIV = 1
+CROWD_DRAPE = 0.8
 
 
 def _ss(a, b, t):
@@ -284,6 +301,8 @@ def body_patch(ctx, name, sel, cuts, ease, coll, smooth_it=12, min_frac=0.55, fi
             P[i] = p
             N[i] = nrm
     e = ease[used]
+    if EASE_EXTRA:
+        e = e + EASE_EXTRA * _ss(0.008, 0.016, e)       # loose parts only: tucked hems and cuffs stay tight
     Q = P + N * e[:, None]
     E = np.unique(edges_of(Fl), axis=0)
     mn = e * min_frac
@@ -353,12 +372,112 @@ def hang_folds(P, rng, axis, lam=(0.05, 0.11), n=4, tilt=0.35):
     return wave_field(P, dirs, [rng.uniform(*lam) for _ in range(n)], [rng.uniform(0, 6.3) for _ in range(n)])
 
 
+def _lowfreq(P, rng, lam=(0.18, 0.40), n=3):
+    """Smooth pseudo-noise in about -1..1 (a few long sine waves in random directions)."""
+    f = np.zeros(len(P))
+    for _ in range(n):
+        d = np.array([rng.gauss(0, 1) for _ in range(3)]); d /= max(1e-9, np.linalg.norm(d))
+        f += np.sin(2 * np.pi * (P @ d) / rng.uniform(*lam) + rng.uniform(0, 6.3))
+    return f / n ** 0.5 * 0.8
+
+
+def crease_field(P, rng, axis, lam=(0.05, 0.09), n=3, tilt=0.5, around=False, sharp=1.5, patch=0.25):
+    """Cloth creases: sharp-crested ridges (>= 0, crest about 1) with wide flat valleys, wandering (the phase is
+    warped by low-frequency noise) and present only in patches - unlike wave_field they do not read as corrugated
+    iron when the amplitude is centimetres.  around=False: rings round `axis` (compression folds, tilted into
+    diagonals by `tilt`); around=True: ridges running ALONG the axis (pleats, hanging folds)."""
+    axis = np.asarray(axis, dtype=float); axis = axis / np.linalg.norm(axis)
+    if around:
+        a = np.cross(axis, [0.31, 0.47, 0.83]); a /= np.linalg.norm(a)
+        b = np.cross(axis, a)
+        dirs = []
+        for _ in range(n):
+            ph = rng.uniform(0, 2 * np.pi); t = rng.uniform(-tilt, tilt)
+            d = (a * math.cos(ph) + b * math.sin(ph)) * math.cos(t) + axis * math.sin(t)
+            dirs.append(d / np.linalg.norm(d))
+    else:
+        dirs = rand_dirs(rng, axis, n, tilt)
+    f = np.zeros(len(P))
+    for d in dirs:
+        l = rng.uniform(*lam)
+        x = np.pi * (P @ d) / l + _lowfreq(P, rng) * 1.3 + rng.uniform(0, 6.3)
+        ridge = (1.0 - np.abs(np.sin(x))) ** sharp
+        f += ridge * _ss(-patch, 0.75 - patch, _lowfreq(P, rng, (0.12, 0.3)))
+    return f / max(1, n) ** 0.5
+
+
+def _bump(x, c, w):
+    return np.exp(-0.5 * ((x - c) / w) ** 2)
+
+
+def drape(ctx, me, P, rng):
+    """The large fold layer of round 2b (module README): outward displacement in metres per vertex for a jacket
+    (has 'f_au') or trousers ('f_lu'); zeros for anything else.  Amplitudes are ours, judged beside refs spr010 /
+    spr016 (elbow and knee rings 1.5-2 cm, blouse over the belt 2 cm, trousers over the leggings 2.5 cm)."""
+    d = np.zeros(len(P))
+    names = {a.name for a in me.attributes}
+    un = lambda v: np.asarray(v, dtype=float) / np.linalg.norm(v)
+    if 'f_au' in names:
+        au = read_attr(me, 'f_au'); arm = np.clip(read_attr(me, 'f_arm'), 0, 1); zz = read_attr(me, 'f_z')
+        zb = float(ctx.bone('Spine')[0][2]) + 0.01
+        for side in ('Left', 'Right'):
+            m = (P[:, 0] >= 0) if side == 'Left' else (P[:, 0] < 0)
+            h1, t1 = ctx.bone(f'{side}Arm'); h2, t2 = ctx.bone(f'{side}ForeArm')
+            ua, fa = un(t1 - h1), un(t2 - h2)
+            el = crease_field(P, rng, un(ua + fa), (0.034, 0.055), 3, 0.75, patch=0.45)
+            up = crease_field(P, rng, ua, (0.06, 0.10), 3, 0.9)
+            lo = crease_field(P, rng, fa, (0.04, 0.07), 3, 0.65, patch=0.35)
+            a_el = 0.017 * _bump(au, 1.0, 0.24)
+            a_up = 0.010 * _ss(0.12, 0.38, au) * (1 - _ss(0.75, 0.98, au))
+            a_lo = 0.012 * _ss(1.15, 1.5, au) * (1 - _ss(1.83, 1.91, au))
+            bag = 0.007 * _bump(au, 1.62, 0.17)                        # the sleeve bags above the knitted cuff
+            cap = 0.006 * _bump(au, 0.12, 0.14)                        # sleeve head
+            d += m * arm * (el * a_el + up * a_up + lo * a_lo + bag + cap)
+        tors = 1 - arm
+        pleat = crease_field(P, rng, [0, 0, 1], (0.045, 0.085), 3, 0.3, around=True, patch=0.4)
+        d += tors * _bump(zz, zb + 0.055, 0.045) * (0.007 + 0.016 * pleat)        # bloused over the belt
+        d += tors * _ss(zb - 0.025, zb - 0.11, zz) * (0.003 + 0.012 * pleat)       # the skirt flares in pleats
+        d -= tors * _bump(zz, zb, 0.018) * min(0.006, EASE_EXTRA)                  # the belt cinches it
+        drag = crease_field(P, rng, [0.55, 0.0, 0.83], (0.07, 0.12), 2, 0.6)
+        drag2 = crease_field(P, rng, [-0.55, 0.0, 0.83], (0.07, 0.12), 2, 0.6)
+        d += tors * _ss(zb + 0.11, zb + 0.20, zz) * (drag + drag2) * 0.006         # chest / shoulder-blade drag
+        pit = _bump(arm, 0.5, 0.25)
+        d += pit * crease_field(P, rng, [0.0, 0.0, 1.0], (0.04, 0.06), 2, 0.5) * 0.008
+    elif 'f_lu' in names:
+        lu = read_attr(me, 'f_lu')
+        leg = lu >= 0
+        tuck = float(lu.max()) - 0.12
+        for side in ('Left', 'Right'):
+            m = ((P[:, 0] >= 0) if side == 'Left' else (P[:, 0] < 0)) & leg
+            h1, t1 = ctx.bone(f'{side}UpLeg'); h2, t2 = ctx.bone(f'{side}Leg')
+            ul, lg = un(t1 - h1), un(t2 - h2)
+            thigh = crease_field(P, rng, ul, (0.07, 0.12), 3, 0.9)
+            knee = crease_field(P, rng, un(ul + lg), (0.036, 0.06), 3, 0.7, patch=0.45)
+            shin = crease_field(P, rng, lg, (0.04, 0.07), 3, 0.55, patch=0.4)
+            hang = crease_field(P, rng, ul, (0.06, 0.10), 2, 0.3, around=True)
+            pleat = crease_field(P, rng, lg, (0.04, 0.07), 3, 0.3, around=True, patch=0.45)
+            crotch = crease_field(P, rng, [0.9 if side == 'Left' else -0.9, 0.0, 0.45], (0.05, 0.08), 2, 0.4, patch=0.45)
+            dd = 0.011 * _ss(0.10, 0.30, lu) * (1 - _ss(0.78, 0.95, lu)) * thigh
+            dd += 0.017 * _bump(lu, 1.0, 0.15) * knee
+            dd += 0.012 * _ss(1.08, 1.20, lu) * (1 - _ss(tuck - 0.04, tuck + 0.01, lu)) * shin
+            dd += 0.006 * (lu < 1.0) * hang
+            dd += _bump(lu, tuck - 0.075, 0.06) * (lu > 1.0) * (0.006 + 0.020 * pleat)      # bloused over the legging
+            dd += 0.012 * _bump(lu, 0.10, 0.11) * crotch
+            dd *= 1 - _ss(tuck - 0.005, tuck + 0.02, lu)                                    # tucked part stays tight
+            d += m * dd
+        seat = crease_field(P, rng, [0.0, 0.3, 0.95], (0.06, 0.10), 3, 0.7)
+        d += (~leg) * seat * 0.007
+    return d
+
+
 def finish_garment(ctx, ob, fold_fn=None, thickness=0.003, hem=0.012, hem_bulge=0.0012, subdiv_render=1,
                    pre_subdiv=None, mats=None):
     """Subdivide (hero), displace folds, add hem bands, solidify + render subdivision modifiers, armature later."""
     lod = ctx.lod
     if pre_subdiv is None:
         pre_subdiv = 1 if lod == 'hero' else 0
+        if lod == 'mid' and MID_SUBDIV and ob.get('pe_src') == 'body_patch' and DRAPE:
+            pre_subdiv = MID_SUBDIV
     if pre_subdiv:
         apply_subsurf(ob, pre_subdiv)
     me = ob.data
@@ -367,6 +486,13 @@ def finish_garment(ctx, ob, fold_fn=None, thickness=0.003, hem=0.012, hem_bulge=
         amp = 1.0 if lod == 'hero' else 0.7
         d = fold_fn(P, N, me) * amp
         P = P + N * d[:, None]
+    g = DRAPE if lod != 'crowd' else CROWD_DRAPE
+    if g and ob.get('pe_src') == 'body_patch':
+        # round 2b: the large folds (README).  Seeded from the garment's own geometry so a man is reproducible
+        dr = random.Random(int(abs(float(P[:, 2].sum())) * 1e4) % (1 << 30) + len(P))
+        d = drape(ctx, me, P, dr) * g
+        if np.abs(d).max() > 0:
+            P = P + N * d[:, None]
     # hem band: a slightly raised double-fabric band along every open edge, with a stitch groove
     if hem > 0 and lod != 'crowd':
         bm = bmesh.new(); bm.from_mesh(me)

@@ -64,6 +64,9 @@ README
                                         0.62 m > wade_knee > 0.28 m > the flat), and on the flat from FATIGUE: run_loaded
                                         until the man has covered tire_s metres (12-122 m from his seeded fatigue), then
                                         walk_loaded with staggers; crawl_surf men drag themselves out of the wash,
+          run='run_loaded' | 'sprint_crouched' | dict(run_loaded=0.4, sprint_crouched=0.6)   (round 2: the gait on
+                                        the flat, mixed per man; sprint_crouched = bent double, the look of men
+                                        crossing open sand under fire),
           fatigue=0.35 (group mean), walk_above=0.85, crawl_surf=0.0, stagger=0.3, drift=(0.12, -0.04) m/s (bodies),
           fall=dict(zones=dict(ramp=p, deep=p, shallow=p, sand=p), delay=dict(zone=frames), frames=(a, b) window,
                     drown=0.35, ramp_back=0.3, acts=HITS)
@@ -91,6 +94,13 @@ README
         orientation kept) - cross-fades and slopes no longer slide or sink the feet.
       * state=True keys people.set_state: the soaked line rises to the highest water mark on the man's body and stays,
         sand on the front once he has gone down on the beach.
+      * Round 2b (review: every hit froze for a frame, popped and held): a one-shot that interrupts a moving man
+        (hit falls, stagger, dive) takes over his root speed and eases into its own travel over 5 frames (the first
+        frame of a one-shot used to add no travel: a one-frame stall); the foot lock keeps an upright man's toes at
+        least 3 cm above the terrain; the three hit falls were re-authored on ground-true key poses
+        (motion_acts._preground) - no hovering upright through the fall, no 13-17 cm hip pops, no hold on the
+        impact pose, an engineer lets go of his bangalore.  Check a saved clip with
+        blender/shots/s2_men_test.py --mode audit (root speed steps, toes under the sand, stance slide, freezes).
     Measured (tools/motion_audit.py, 60-man test, frames 1-120): stance-foot slide p50 / p90 0.00 / 0.15 m/s steady,
     0.00 / 1.0 m/s inside cross-fades (was 1.40 / 2.65); root-z kinks > 1 cm/frame^2 in locomotion: 0 of 60 men
     (was 35).  Builds are bit-identical across processes (tools/motion_tests.py det).
@@ -470,6 +480,10 @@ def crowd(spec, coll=None, ground_z=None, water_z=None, camera=None, frames=(1, 
             m.fatigue = fat
             m.tire_s = 12.0 + 110.0 * (1.0 - fat)
             m.walker = fat > G.get('walk_above', 0.85)
+            # round 2: the run on the flat can be mixed per man: run='sprint_crouched' | 'run_loaded' (default) or
+            # dict(run_loaded=0.4, sprint_crouched=0.6) - under fire most men go bent double (LOOK.md, dday/charge.jpg)
+            rn = G.get('run', 'run_loaded')
+            m.run = _pick_kind(rn, random.Random(ms * 7919 + 13)) if isinstance(rn, dict) else rn
             m.crawler = rm.random() < G.get('crawl_surf', 0.0)
             m.stagger_p = G.get('stagger', 0.3) * (0.5 + fat)
             fall = G.get('fall') or {}
@@ -630,8 +644,10 @@ def _ride_craft(m, arm, frames):
         c.keyframe_insert('influence', frame=f)
 
 
-def _loco_for(depth, cur, G):
-    run = G.get('run', 'run_loaded')
+def _loco_for(depth, cur, G, run=None):
+    run = run or G.get('run', 'run_loaded')
+    if isinstance(run, dict):
+        run = max(run, key=run.get)
     want = run
     for d, name in LOCO_BY_DEPTH:
         if depth > d:
@@ -718,6 +734,7 @@ def _simulate(m, s, gz, water_z, f_lo, f_hi, blend, var_of):
     last_loco = None
     fell = False
     pending = None                 # a regait / one-shot waiting for its phase
+    last_v = (0.0, 0.0)            # root travel per frame (along, lateral) of the latest frame simulated
     while pi < len(prog) and f <= f_hi:
         step = prog[pi]
         name = step['act']
@@ -760,6 +777,11 @@ def _simulate(m, s, gz, water_z, f_lo, f_hi, blend, var_of):
             m.zmode = 'deck'
         fs = f
         nxt = 'next'
+        # round 2b (review: every hit froze for one frame, then ran on at 60 % of the speed): a one-shot that
+        # interrupts a moving man takes over his root speed and eases into its own travel over CARRY frames.
+        # Before, the first frame of a one-shot added no travel at all (a one-frame stall of the root).
+        carry_v = last_v if (not cyc and m.segs and len(m.segs) > 1 and math.hypot(*last_v) > 0.02) else None
+        CARRY = 5
         while True:
             if f > f_hi:
                 nxt = 'end'
@@ -769,6 +791,7 @@ def _simulate(m, s, gz, water_z, f_lo, f_hi, blend, var_of):
                 dx, dy = am.get('dir', (0.0, -1.0))
                 st_['s'] += -dy * spd / FPS
                 st_['lat'] += dx * spd / FPS
+                last_v = (-dy * spd / FPS, dx * spd / FPS)
                 fa = afs + (f - fs) / scale
             else:
                 fa = a0 + (f - fs)
@@ -776,10 +799,21 @@ def _simulate(m, s, gz, water_z, f_lo, f_hi, blend, var_of):
                     break
                 if fa > a0:
                     r0, r1 = root_at(am, fa - 1), root_at(am, fa)
-                    st_['s'] += -(r1[1] - r0[1])
-                    st_['lat'] += (r1[0] - r0[0])
+                    ds_, dl_ = -(r1[1] - r0[1]), (r1[0] - r0[0])
+                    if carry_v is not None and f - fs < CARRY:
+                        w_ = smooth01((f - fs + 1) / (CARRY + 1.0))
+                        ds_ = carry_v[0] * (1 - w_) + ds_ * w_
+                        dl_ = carry_v[1] * (1 - w_) + dl_ * w_
+                    st_['s'] += ds_
+                    st_['lat'] += dl_
                     st_['yaw'] += math.radians(r1[2] - r0[2])
                     st_['z'] += (r1[3] - r0[3])
+                    last_v = (ds_, dl_)
+                elif carry_v is not None:
+                    w_ = smooth01(1.0 / (CARRY + 1.0))
+                    r0, r1 = root_at(am, a0), root_at(am, min(a1, a0 + 1))
+                    st_['s'] += carry_v[0] * (1 - w_) + -(r1[1] - r0[1]) * w_
+                    st_['lat'] += carry_v[1] * (1 - w_) + (r1[0] - r0[0]) * w_
                 if m.zmode == 'deck' and am.get('takeoff') is not None and fa >= am['takeoff']:
                     m.zmode = 'blend'
                     m.zblend = dict(seg=j, takeoff=am['takeoff'], land=am['land'])
@@ -928,13 +962,13 @@ def _simulate(m, s, gz, water_z, f_lo, f_hi, blend, var_of):
 def _auto_gait(m, f, water_z, gz, cur, G):
     x, y, h = m.path.at(m.cur_s)
     dep = _water(water_z, f) - gz(x, y)
-    want = _loco_for(dep, cur, G)
+    want = _loco_for(dep, cur, G, getattr(m, 'run', None))
     if dep <= 0.28 or (cur in ('crawl_from_surf', 'walk_loaded') and dep <= 0.34):
         if m.crawler and m.was_wet and dep > 0.02 and cur != 'walk_loaded':
             return 'crawl_from_surf'
         if m.walker or m.run_s > m.tire_s or cur == 'walk_loaded' or (m.crawler and m.was_wet):
             return 'walk_loaded'
-        return G.get('run', 'run_loaded')
+        return getattr(m, 'run', None) or G.get('run', 'run_loaded')
     return want
 
 
@@ -1348,6 +1382,18 @@ def foot_lock_pass(men, gz, f0, f1, verbose=False):
                 else:
                     corr[k] = 0.0
             corr[:, 2] = dz
+            # (3) round 2b: never under the sand - an upright man's toe joint (about 5 cm up when the foot is flat)
+            # is lifted to at least 3 cm above the terrain under it (cross-fades into a hit used to push a toe 5 cm
+            # into the ground for a frame)
+            for k in range(n):
+                if not okm[k]:
+                    continue
+                hip_h = (d['M'][k] @ d['P']['Hips'][k].translation).z - zr[k]
+                if hip_h < 0.55:
+                    continue
+                lack = gz(ball[k, 0] + corr[k, 0], ball[k, 1] + corr[k, 1]) + 0.03 - (ball[k, 2] + corr[k, 2])
+                if lack > 0:
+                    corr[k, 2] += lack
             out[side] = corr
             if np.abs(corr).max() > 1e-3:
                 changed = True

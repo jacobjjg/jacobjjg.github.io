@@ -5,6 +5,12 @@ in frames at 24 fps and interpolated by motion_core.Keys (Kochanek-Bartels; tens
 with overlap lags (head and arms trail the torso, the weapon trails the hands).  Procedural layers on top: breathing,
 seeded aim drift, recoil impulses (decaying springs), flinches, head glances.  Feet that must stay put use a
 footstep Plan (planted positions in the action's world frame, converted to in-place targets every frame).
+
+Round 2b: the hit falls (hit_fall_forward / hit_fall_back / hit_spin_fall) are keyed on GROUND-TRUE mid-fall poses:
+_preground(rc, pose, ...) solves a body-frame key once and moves its root until its lowest point touches the sand.
+Before, the buckling / kneeling keys had their feet 30-40 cm under the ground and the per-frame clamp carried the
+whole man back up (hips at 1.1 m through half the fall, then a pop).  Measured hips height per two frames now, e.g.
+hit_fall_back var 0: 1.01 1.01 1.05 0.90 0.67 0.51 0.34 0.25 0.27 (was 1.10 1.10 1.15 1.15 1.15 0.97 0.69 0.47).
 """
 import math, random, zlib, copy
 import numpy as np
@@ -635,6 +641,26 @@ def gen_huddle_shingle(rc, var, seed):
 
 
 # ------------------------------------------------------------------------------------------------------ hits
+def _preground(rc, *poses):
+    """Round 2b: put a mid-fall key pose (body frame) ON the ground: solve it once and move its root so that its
+    lowest point touches the sand.  The hit falls were authored with the feet of the buckling / kneeling keys 30-40 cm
+    under the ground; the per-frame clamp then lifted the whole man back up (he hovered upright through the 'fall',
+    hips at 1.1 m - the review's 'tipped mannequin on tiptoe') and released him in one frame (hips popping 13-17 cm).
+    With ground-true keys the hips come down along the interpolation and the clamp has nothing left to do."""
+    for o in poses:
+        S = copy.deepcopy(o)
+        S['frame'] = 'body'
+        S['gnd'] = dict(clamp=1.0, contact=1.0, flat=0.0)
+        for k in ('L', 'R'):
+            S['legs'][k]['plant'] = 0.0
+        try:
+            _P, ex = mc.solve(rc, sp(S))
+        except Exception:
+            continue
+        o['root']['pos'] = [o['root']['pos'][0], o['root']['pos'][1], o['root']['pos'][2] + ex['dz'] / rc.k]
+    return poses
+
+
 def _momentum(f, v0=2.5, tau=0.35, extra=0.0, f_extra=(1, 2)):
     t = (f - 1) / FPS
     return -v0 * tau * (1 - math.exp(-t / tau)) - extra * smooth((f - f_extra[0]) / max(1, f_extra[1] - f_extra[0]))
@@ -660,35 +686,50 @@ def gen_hit_fall_forward(rc, var, seed):
     buck['spine'].update(Hips=[10, 0, 0], Spine=[10, 0, 0], Spine1=[10, 0, 0], Spine2=[8, 0, 0], Neck=[10, 0, 0],
                          Head=[12, 0, 0])
     for side, sx in (('L', 1), ('R', -1)):
-        buck['legs'][side].update(ankle=[sx * 0.06, 0.36, 0.12], foot=[sx * 6, 60, 0], toe=-30, plant=0.0,
+        # round 2b: the feet trail on the sand behind the folding knees (ankle z was 0.12: 30 cm UNDER the ground
+        # once the root had dropped 0.40 - see _preground)
+        buck['legs'][side].update(ankle=[sx * 0.06, 0.30, 0.36], foot=[sx * 6, 50, 0], toe=-30, plant=0.0,
                                   knee=[sx * 0.2, -1, -0.2])
         buck['arms'][side].update(wrist=[sx * 0.25, -0.30, -0.20], elbow=[sx * 0.7, 0.5, -0.3], fd=[sx * 0.3, -0.7, -0.5],
                                   palm=[0, 0.3, -1])
     buck['w'] = W(port=0.5, drop=0.5); buck['ik'] = dict(L=0.0, R=0.0)
     buck['wpn'] = dict(off=[0, -0.4, 0.3], rot=[-30, 20, 30])
-    fall = merge(buck, dict(root=dict(rot=[60, 0, 0], pos=[0, -0.10, -0.40])))
-    fall['arms']['L'].update(wrist=[0.20, -0.40, 0.05], elbow=[0.8, 0.3, -0.2])
-    fall['arms']['R'].update(wrist=[-0.25, -0.35, 0.0], elbow=[-0.8, 0.3, -0.2])
+    fall = merge(buck, dict(root=dict(rot=[72, 0, 0], pos=[0, -0.10, -0.55])))
+    for side, sx in (('L', 1), ('R', -1)):          # sprawling: the legs straighten out behind as he pitches forward
+        fall['legs'][side].update(ankle=[sx * 0.09, 0.10, 0.05], foot=[sx * 10, 60, 0], toe=0)
+    # the back straightens and the head comes up as the chest goes for the sand (with the buckle's curled spine the
+    # helmet was the lowest point and the hips were carried up over it)
+    fall['spine'].update(Hips=[2, 0, 0], Spine=[-2, 0, 0], Spine1=[-5, 0, 0], Spine2=[-6, 0, 0], Neck=[-16, 0, 0],
+                         Head=[-14, 0, 0])
+    fall['arms']['L'].update(wrist=[0.22, -0.30, 0.30], elbow=[0.8, 0.3, -0.2])
+    fall['arms']['R'].update(wrist=[-0.26, -0.26, 0.26], elbow=[-0.8, 0.3, -0.2])
     fall['w'] = W(drop=1.0)
     fall['wpn'] = dict(off=[0, -0.2, 0.25], rot=[0, 40, 20])
     down = facedown(var)
     bounce = merge(down, dict(root=dict(rot=[84, down['root']['rot'][1], down['root']['rot'][2]]),
                               spine=dict(Neck=[-10, 0, 20], Head=[-8, 0, 30])))
     bounce['gnd'] = dict(clamp=1.0, contact=0.0, flat=0.0)
-    keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(12), buck, dict(t=0.0)), (T(17), fall, dict(t=0.0)),
+    _preground(rc, fall)            # (buck is the knees folding in the air: feet on the sand, knees not yet)
+    buck['root']['pos'][2] = max(buck['root']['pos'][2], fall['root']['pos'][2] + 0.10)
+    keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(11), buck, dict(t=0.0)), (T(16), fall, dict(t=0.0)),
             (T(21), down, dict(t=0.0)), (T(24), bounce, dict(t=0.0)), (T(28), down, dict(t=0.5)),
             (T(40), down, dict(t=1.0))]
     if var == 1:            # stumble first
-        st = run_pose(0.5)
+        st = run_pose(0.0)          # (round 2b: the same planted foot as the impact pose - a key that swaps the
+        #                             planted foot switches it in one frame and the hips jump with it)
         st['root']['rot'] = [12, 0, 0]
         st['root']['pos'] = [0, -0.04, -0.18]
         st['spine'].update(Neck=[-14, 0, 0], Head=[-10, 0, 0])
         st['ik'] = dict(L=0.3, R=0.7)
-        keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(9), st), (T(14), run_pose(0.0)),
-                (T(19), buck, dict(t=0.0)), (T(24), fall, dict(t=0.0)), (T(28), down, dict(t=0.0)),
-                (T(31), bounce, dict(t=0.0)), (T(35), down, dict(t=0.5)), (T(46), down, dict(t=1.0))]
+        # round 2b: he does not get back up to a run (the half-recovered key made the hips jump 13-16 cm in one
+        # frame): one lurching step on the far leg, then the knees go
+        _preground(rc, buck, fall)
+        keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(10), st), (T(16), buck, dict(t=0.0)),
+                (T(21), fall, dict(t=0.0)), (T(26), down, dict(t=0.0)), (T(29), bounce, dict(t=0.0)),
+                (T(33), down, dict(t=0.5)), (T(44), down, dict(t=1.0))]
     if var == 2:
         tw = merge(buck, dict(root=dict(rot=[30, -25, 30]), spine=dict(Spine1=[10, -10, 20], Spine2=[6, -6, 14])))
+        _preground(rc, tw)
         keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(11), tw, dict(t=0.0)), (T(17), fall),
                 (T(21), down, dict(t=0.0)), (T(24), bounce, dict(t=0.0)), (T(28), down, dict(t=0.5)),
                 (T(40), down, dict(t=1.0))]
@@ -701,7 +742,9 @@ def gen_hit_fall_forward(rc, var, seed):
         S['frame'] = 'body'
         S['travel'] = [0.0, _momentum(f, 2.5, 0.38 if var != 1 else 0.6), 0.0, 0.0]
         S['carry'] = 1.0
-        S['gnd'] = dict(clamp=1.0, contact=ramp(f, land - 3, land + 1), flat=ramp(f, land, land + 6))
+        S['xin'] = 1.0 - ramp(f, T(5), T(10))            # an engineer lets go of the bangalore as he goes down
+        f_b = T(8) if var != 1 else T(13)
+        S['gnd'] = dict(clamp=1.0, contact=ramp(f, f_b, f_b + 4), flat=ramp(f, land, land + 6))
         S['relax'] = dict(L=1.0 + 0.4 * ramp(f, land, land + 8), R=1.0 + 0.4 * ramp(f, land, land + 8))
         return S
     frames = [float(f) for f in range(1, F + 1)]
@@ -734,7 +777,7 @@ def gen_hit_fall_back(rc, var, seed):
     sit['spine'] = dict(Hips=[0, 0, 0], Spine=[-4, 0, 0], Spine1=[-4, 0, 0], Spine2=[-4, 0, 0], Neck=[-10, 0, 0],
                         Head=[-12, 0, 0])
     for side, sx in (('L', 1), ('R', -1)):
-        sit['legs'][side].update(ankle=[sx * 0.06, -0.36, 0.36], knee=[sx * 0.3, -1, 0.3], foot=[sx * 8, -20, 0],
+        sit['legs'][side].update(ankle=[sx * 0.06, -0.36, 0.50], knee=[sx * 0.3, -1, 0.3], foot=[sx * 8, -20, 0],
                                  toe=0, plant=0.0)
         sit['arms'][side].update(wrist=[sx * 0.35, 0.05, 0.05], elbow=[sx * 0.8, 0.4, -0.2], fd=[sx * 0.4, 0, 1],
                                  palm=[0, -1, 0])
@@ -747,9 +790,16 @@ def gen_hit_fall_back(rc, var, seed):
         sit['root']['rot'] = [-25, 10, 50]
         down['root']['rot'] = [-90, 6, 90]
         bounce['root']['rot'] = [-80, 6, 90]
-    keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(9), imp), (T(15), sit, dict(t=0.0)),
-            (T(22), down, dict(t=0.0)), (T(25), bounce, dict(t=0.0)), (T(29), down, dict(t=0.6)),
-            (T(42), down, dict(t=1.0))]
+    # round 2b: no hold on the impact pose (he stood leaning back for 4 frames): the knees give at once
+    fold = merge(imp, dict(root=dict(rot=[-16, 0, 0], pos=[0, 0.04, -0.30])))
+    for side, sx in (('L', 1), ('R', -1)):
+        fold['legs'][side].update(ankle=[sx * 0.05, -0.10, 0.26], knee=[sx * 0.3, -1, 0.2], foot=[sx * 8, 10, 0],
+                                  toe=0, plant=0.0)
+    fold['w'] = W(port=0.3, drop=0.7); fold['ik'] = dict(L=0.0, R=0.0)
+    _preground(rc, fold, sit)
+    keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(9), fold, dict(t=0.0)), (T(14), sit, dict(t=0.0)),
+            (T(21), down, dict(t=0.0)), (T(24), bounce, dict(t=0.0)), (T(28), down, dict(t=0.6)),
+            (T(41), down, dict(t=1.0))]
     if var == 2:
         kn = B('kneel_aim', frame='body')
         kn['root']['pos'] = [0, 0.04, -0.50]
@@ -757,7 +807,7 @@ def gen_hit_fall_back(rc, var, seed):
         kn['spine'].update(Hips=[0, 0, 0], Spine=[-4, 0, 0], Spine1=[-4, 0, 0], Spine2=[-6, 0, 0], Neck=[16, 0, 0],
                            Head=[20, 0, 0])
         for side, sx in (('L', 1), ('R', -1)):
-            kn['legs'][side].update(ankle=[sx * 0.06, 0.40, 0.10], foot=[sx * 6, 70, 0], toe=-55, plant=0.0,
+            kn['legs'][side].update(ankle=[sx * 0.06, 0.40, 0.56], foot=[sx * 6, 70, 0], toe=-55, plant=0.0,
                                     knee=[sx * 0.2, -1, -0.2])
             kn['arms'][side].update(wrist=[sx * 0.05, -0.20, -0.20], elbow=[sx * 0.6, 0.5, -0.3], fd=[0, -0.4, -1],
                                     palm=[-sx, 0, 0])
@@ -765,9 +815,14 @@ def gen_hit_fall_back(rc, var, seed):
         down2 = supine()
         down2['legs']['L'].update(ankle=[0.10, 0.40, 0.30], knee=[0.3, -1, 0.1], foot=[10, 60, 0])
         down2['legs']['R'].update(ankle=[-0.08, 0.40, 0.30], knee=[-0.3, -1, 0.1], foot=[-10, 60, 0])
-        keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(12), kn, dict(t=0.2)), (T(26), kn, dict(t=0.8)),
-                (T(34), down2, dict(t=0.0)), (T(37), merge(down2, dict(root=dict(rot=[-82, 0, 0]))), dict(t=0.0)),
-                (T(41), down2, dict(t=0.6)), (T(52), down2, dict(t=1.0))]
+        # round 2b: on his knees by frame 11 (was: hovering upright to frame 27), sways there for half a second -
+        # sinking back onto his heels - then topples
+        _preground(rc, kn)
+        kn2 = merge(kn, dict(spine=dict(Neck=[-8, 0, 6], Head=[-12, 0, 8])))      # (the head goes back, no more)
+        # ... then goes over backwards off his knees onto his seat (the 'sit' key of var 0) and onto his back
+        keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(11), kn, dict(t=0.3)), (T(18), kn2, dict(t=0.5)),
+                (T(24), sit, dict(t=0.0)), (T(30), down, dict(t=0.0)), (T(33), bounce, dict(t=0.0)),
+                (T(37), down, dict(t=0.6)), (T(48), down, dict(t=1.0))]
     K = Keys(keys, lag=dict(head=2, arms=2, wpn=1))
     F = int(math.ceil(keys[-1][0]))
     land = keys[-4][0]
@@ -775,9 +830,10 @@ def gen_hit_fall_back(rc, var, seed):
     def spec(f):
         S = K(f)
         S['frame'] = 'body'
-        S['travel'] = [0.0, _momentum(f, 2.5, 0.16), (35.0 * smooth((f - T(5)) / (T(22) - T(5))) if var == 1 else 0.0), 0.0]
+        S['travel'] = [0.0, _momentum(f, 2.5, 0.22), (35.0 * smooth((f - T(5)) / (T(22) - T(5))) if var == 1 else 0.0), 0.0]
         S['carry'] = 1.0
-        S['gnd'] = dict(clamp=1.0, contact=ramp(f, land - 6, land), flat=ramp(f, land, land + 6))
+        S['xin'] = 1.0 - ramp(f, T(5), T(10))            # an engineer lets go of the bangalore as he goes down
+        S['gnd'] = dict(clamp=1.0, contact=ramp(f, T(8), T(12)), flat=ramp(f, land, land + 6))
         S['relax'] = dict(L=1.0 + 0.4 * ramp(f, land, land + 8), R=1.0 + 0.4 * ramp(f, land, land + 8))
         return S
     frames = [float(f) for f in range(1, F + 1)]
@@ -825,7 +881,15 @@ def gen_hit_spin_fall(rc, var, seed):
     bounce = copy.deepcopy(down)
     bounce['root']['rot'] = [down['root']['rot'][0] * 0.9, down['root']['rot'][1], down['root']['rot'][2]]
     bounce['gnd'] = dict(clamp=1.0, contact=0.0, flat=0.0)
-    keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(13), twist, dict(t=0.0)), (T(21), down, dict(t=0.0)),
+    # round 2b: a second mid-fall key (the legs gone, the body half-way down and still turning) - the fall used to
+    # drop the hips 45 cm in two frames between 'twist' and the ground
+    drop = merge(twist, dict(root=dict(rot=[down['root']['rot'][0] * 0.55, 14 * dirn, spin * 0.8], pos=[0, 0, -0.55])))
+    for side, sx in (('L', 1), ('R', -1)):
+        drop['legs'][side].update(ankle=[sx * 0.10, 0.05 if side == 'L' else 0.25, 0.45], knee=[sx * 0.4, -1, 0.0],
+                                  foot=[sx * 10, 50, 0], toe=-10, plant=0.0)
+    _preground(rc, twist, drop)
+    keys = [(1, run), (T(3), run), (T(5), imp, dict(t=0.0)), (T(12), twist, dict(t=0.0)), (T(17), drop, dict(t=0.0)),
+            (T(21), down, dict(t=0.0)),
             (T(24), bounce, dict(t=0.0)), (T(28), down, dict(t=0.5)), (T(40), down, dict(t=1.0))]
     K = Keys(keys, lag=dict(head=2, arms=2, wpn=1))
     F = int(math.ceil(keys[-1][0]))
@@ -836,7 +900,8 @@ def gen_hit_spin_fall(rc, var, seed):
         S['frame'] = 'body'
         S['travel'] = [0.25 * dirn * smooth((f - T(5)) / (T(20) - T(5))), _momentum(f, 2.5, 0.25), 0.0, 0.0]
         S['carry'] = 1.0
-        S['gnd'] = dict(clamp=1.0, contact=ramp(f, land - 4, land), flat=ramp(f, land, land + 6))
+        S['xin'] = 1.0 - ramp(f, T(5), T(10))            # an engineer lets go of the bangalore as he goes down
+        S['gnd'] = dict(clamp=1.0, contact=ramp(f, T(10), T(14)), flat=ramp(f, land, land + 6))
         S['relax'] = dict(L=1.0 + 0.4 * ramp(f, land, land + 8), R=1.0 + 0.4 * ramp(f, land, land + 8))
         return S
     frames = [float(f) for f in range(1, F + 1)]

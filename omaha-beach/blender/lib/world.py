@@ -11,6 +11,27 @@ README
 Frame: geo.py (origin 49.3690 N 0.8820 W, +X east, +Y north, z = 0 mean sea level).  Time: the H-Hour clock (BDST),
 given as 'HH:MM[:SS]' or minutes after midnight.
 
+Round 2 - the reference-driven look (LOOK.md; test frames: shots/s2_surface_test.py).  A reference-matched shot calls
+    world_props.set_density([(s0, s1, 1.0)])                     # before placing men behind obstacles (optional)
+    W = world.build(camera=cam, frames=(f0, f1), t=T, lod=S.lod,
+                    air=dict(visibility_km=2.0, smoke=0.35),     # in-render aerial perspective + drifting veils
+                    pools=1.0, trample=0.5,                      # standing water on the flat; boot prints / churn
+                    obstacle_density=[(s0, s1, 1.0)])            # thicken the recorded bands locally
+    world.add_trample([(s0, s1, d0, d1, 0.8)])                   # paint churned sand where a boat team crossed
+    dressing.scatter(s0, s1, t=T, amount=1.0, view=W['view'])    # helmets, packs, rifles, cans, lifebelts ...
+    look.setup(sc, preset='neutral')                             # no look in the render: tools/grade.py --look beach
+  What changed against round 1 (all defaults of build() keep the round-1 behaviour except the materials):
+  * the flat (world_mats.ground_material): a patchwork of matt dark damp sand and mirror sheets of standing water -
+    pools in the hollows of a micro-relief, densest at the water's edge and in the runnels, ponds further up, a
+    swash sheet with a foam line at the edge, 9 cm ripple marks and ~0.9 m megaripples, boot prints
+    (scene['omaha_pools'], scene['omaha_trample'], vertex attribute 'w_tramp'); sand colours are brown-grey;
+  * the air (build_air): absorbing / emitting slabs = noise-free aerial perspective at any sample count, a dense
+    beach layer under clearer air, drifting veils; costs +5-15 % render time, +30-50 % with veils (measured at
+    640x360 / 24 samples on 4 CPU cores);
+  * the sky (world_mats.sky_world): a colder blue-grey deck; the warm glow only while the sun is low;
+  * obstacles (world_props): heavy notched hedgehogs in three variants, local density regions;
+  * clutter: dressing.py.
+
 build(camera=, frames=) is the normal call: terrain and sea LOD rings centre on the camera and near-field instances
 (pebbles, plants) fill the union of its frusta over the shot with a soft distance falloff (world_props.View).
 build(focus=(x, y)) is the older single-point mode.  Every instance is hashed from world-anchored integers, so the
@@ -37,7 +58,11 @@ Pieces (each callable on its own; build() calls them all):
                                     copses, orchards, bluff scrub masses (world_trees: procedural branching trees).
   world_props.build_structures(...) sea wall (masonry then timber) + concertina wire, beach-road villas (most ruined),
                                     houses up the draws, Vierville / St-Laurent / Colleville (world_houses).
-  build_haze()                      in-render aerial perspective volume; added automatically for lod='final' (then
+  build_air(visibility_km, smoke)   ROUND 2: the in-render aerial perspective of the reference frames - analytic
+                                    (absorb + emit) haze slabs and drifting smoke veils; build(air=...) at any lod.
+  add_trample(regions)              paint churned sand / boot prints on the terrain (vertex attribute 'w_tramp').
+  build_haze()                      (round 1) scattering aerial-perspective volume; added for lod='final' when no
+                                    air= is given (then
                                     look.setup uses haze_mode='volume' and skips the Depth-pass haze, which is not
                                     anti-aliased).  Previews use the compositor haze (faster, no volume noise).
   look.py                           the grade (compositor): haze, halation, bleach bypass, cool grade, vignette, grain.
@@ -472,6 +497,10 @@ def build_terrain(focus=(0.0, 0.0), lod='preview', rings=None, coll=None, name='
     set_attr(me, 's_shore', s_sh)
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
     disp = (lod == 'final') if displacement is None else displacement
+    sc = bpy.context.scene
+    for k_, v_ in (('omaha_pools', 1.0), ('omaha_trample', 0.0)):       # the ground material reads these (keyable)
+        if k_ not in sc:
+            sc[k_] = v_
     ob.data.materials.append(wm.ground_material(displacement=disp))
     if disp:
         m = ob.modifiers.new('Adaptive', 'SUBSURF')
@@ -828,6 +857,21 @@ def set_time(t, frame=None, scene=None):
             sun.keyframe_insert('rotation_euler', frame=frame)
             sun.data.keyframe_insert('energy', frame=frame)
             sun.data.keyframe_insert('color', frame=frame)
+    air = bpy.data.objects.get('omaha_air')
+    for mat in bpy.data.materials:
+        if 'omaha_air_sigma' in mat and mat.node_tree is not None:
+            nd = mat.node_tree.nodes.get('air_bright')
+            if nd is not None:
+                nd.outputs[0].default_value = L['bright']
+                if frame is not None:
+                    nd.outputs[0].keyframe_insert('default_value', frame=frame)
+    if air is not None and sun is not None:
+        # the slab absorbs the sun lamp on its slant path (real haze scatters it forward): give most of it back
+        tau = float(air['omaha_air_tau']) / max(math.sin(math.radians(max(L['alt'], 2.0))), 0.03)
+        comp = min(math.exp(min(tau, 20.0)), 4.0)
+        sun.data.energy = L['sun_strength'] * comp
+        if frame is not None:
+            sun.data.keyframe_insert('energy', frame=frame)
     for ob in bpy.data.objects:
         if ob.get('omaha_sea'):
             gm = ob.modifiers.get('SeaSurf')
@@ -891,8 +935,189 @@ def build_haze(focus=(0.0, 0.0), visibility_km=16.0, top=600.0, size=90000.0, co
     return ob
 
 
+# ======================================================================================================== air (round 2)
+AIR_COLOR = (0.332, 0.412, 0.492)       # pale blue-grey (linear), times the sky brightness: LOOK.md 3 / 4
+VEIL_COLOR = (0.44, 0.485, 0.53)      # drifting smoke / dust veils: paler and greyer than the haze
+WIND_TO = (0.707, -0.707)               # NW wind (defences.json weather.wind): the air moves toward the SE
+
+
+def build_air(focus=(0.0, 0.0), visibility_km=2.0, smoke=0.35, high_visibility_km=10.0, layer_top=(6.0, 12.0),
+              top=160.0, size=90000.0, veil_speed=5.0, frames=None, seed=0, coll=None, scatter=0.0):
+    """The air of the reference frames (LOOK.md 3: haze eats the distance), rendered in the picture itself.
+
+    Homogeneous slabs that only ABSORB and EMIT: along every ray Cycles integrates them in closed form,
+    L = L_surface * exp(-sigma d) + L_haze * (1 - exp(-sigma d)),  sigma = 3.912 / visibility (Koschmieder).  That
+    is exactly aerial perspective, and because nothing is sampled there is no volume noise, no flicker and no banding
+    at any sample count - the same picture at preview and at final quality - and smoke, fire and spray inside it are
+    hazed correctly (a compositor depth haze cannot do that).  The haze colour follows the light (world.set_time);
+    the sky low down is seen through kilometres of it, so the horizon melts into the sky.
+
+    Two layers, because the references differ by camera height: at ground level (R2, R4) the distance goes pale
+    within 100-300 m, but a gun looking DOWN from the bluff (R1) still sees dark sand and steel at its range.
+      visibility_km       2.0: the BEACH LAYER - smoke, dust and spray hanging over the flat and the shingle, from the
+                          sea up to layer_top (two stacked slabs, tops at z 6 and 12 m MSL, half the density each, so
+                          the layer has no edge).  A camera inside it loses a fifth of its contrast by 100 m, has
+                          pale silhouettes at 300 m and nothing distinct beyond ~1.5 km.  This is the film look and a
+                          deliberate departure from the record for the picture.
+      high_visibility_km  10.0: the general air above, to 'top' metres (the record: about 10 miles outside the smoke,
+                          defences.json weather.visibility = 16; 10 keeps the ships of the bombardment line as pale
+                          shapes).  A camera on the bluff looks through only 30-60 m of the beach layer.
+      smoke               0..1: drifting pale veils near the ground (thin, flattened lumps of denser air, 40-160 m
+                          long, 2-9 m thick, moving with the wind at veil_speed m/s; optical depth along the long axis
+                          = smoke * 0.5..1.5, so they lower contrast and never read as solid).  World-anchored (hashed
+                          180 x 90 m cells): every shot of the same place and frame sees the same veils.  0 = none.
+      scatter             fraction of the extinction that scatters instead of emitting (0 = analytic; > 0 lets fires
+                          and flashes light the haze, at the price of volume noise - for final renders only).
+    The slabs also dim the sun lamp (absorbed, not scattered forward); set_time gives most of it back.
+    Returns the top slab object ('omaha_air'); the veils are in the collection 'air_veils'.
+    look.setup(haze_mode='volume') (the default once this exists) switches the compositor haze off."""
+    import nb
+    sc = bpy.context.scene
+    L = light_state(sc.get('omaha_time_min', 6 * 60 + 35))
+
+    def air_mat(name, sig, col):
+        mat, g = nb.new_material(name)
+        dn = g.value(sig * (1.0 - scatter), 'air_sigma')
+        ab = g.node('ShaderNodeVolumeAbsorption')
+        g.set(ab.inputs['Color'], (0.0, 0.0, 0.0)); g.set(ab.inputs['Density'], dn)
+        em = g.node('ShaderNodeEmission')
+        rgb = g.node('ShaderNodeRGB'); rgb.name = 'air_color'
+        rgb.outputs[0].default_value = (*col, 1.0)
+        br = g.value(L['bright'], 'air_bright')
+        g.set(em.inputs['Color'], rgb.outputs[0])
+        g.set(em.inputs['Strength'], g.mul(dn, br))                      # emission per metre = sigma * L_haze
+        out = g.addshader(ab.outputs[0], em.outputs[0])
+        if scatter > 0:
+            vs = g.node('ShaderNodeVolumeScatter')
+            g.set(vs.inputs['Color'], (1.0, 1.0, 1.0)); g.set(vs.inputs['Density'], sig * scatter)
+            g.set(vs.inputs['Anisotropy'], 0.5)
+            out = g.addshader(out, vs.outputs[0])
+        g.output_material(volume=out)
+        mat['omaha_air_sigma'] = sig
+        return mat
+    sig_hi = 3.912 / (high_visibility_km * 1000.0)
+    sig_lo = max(0.0, 3.912 / (visibility_km * 1000.0) - sig_hi)
+    slabs = [('omaha_air', sig_hi, top)] + [(f'omaha_air_layer{k}', sig_lo / len(layer_top), zt)
+                                           for k, zt in enumerate(layer_top)]
+    import bmesh
+    first = None
+    for name, sig, zt in slabs:
+        mat = air_mat(name, sig, AIR_COLOR)
+        ob = bpy.data.objects.get(name)
+        if ob is None:
+            bm = bmesh.new()
+            bmesh.ops.create_cube(bm, size=1.0)
+            me = bpy.data.meshes.new(name)
+            bm.to_mesh(me); bm.free()
+            ob = bpy.data.objects.new(name, me)
+            (coll or sc.collection).objects.link(ob)
+            me.materials.append(mat)
+        ob.scale = (size, size, zt + 40.0)
+        ob.location = (focus[0], focus[1], (zt + 40.0) / 2 - 40.0)
+        ob.visible_shadow = True
+        first = first or ob
+    # vertical optical depth from the sand (z ~ 1 m) to space: what the sun lamp loses per unit of 1 / sin(altitude)
+    first['omaha_air_tau'] = sig_hi * top + sum((sig_lo / len(layer_top)) * max(zt - 1.0, 0.0) for zt in layer_top)
+    sc['omaha_haze_mode'] = 'volume'
+    sc['omaha_air_vis_km'] = visibility_km
+    if smoke > 0:
+        _build_veils(focus, smoke, veil_speed, frames, seed, air_mat)
+    set_time(sc.get('omaha_time_min', 6 * 60 + 35))
+    return first
+
+
+def _build_veils(focus, smoke, speed, frames, seed, air_mat):
+    """Drifting pale veils: flattened, lumpy ellipsoids of denser absorbing / emitting air (see build_air)."""
+    import bmesh, world_props as wp
+    from mathutils import Vector, noise as mnoise
+    sc = bpy.context.scene
+    fps = sc.render.fps or FPS_DEFAULT
+    f0, f1 = frames or (sc.frame_start, sc.frame_end)
+    vc = bpy.data.collections.get('air_veils') or bpy.data.collections.new('air_veils')
+    if vc.name not in sc.collection.children:
+        sc.collection.children.link(vc)
+    for o in list(vc.objects):
+        bpy.data.objects.remove(o)
+    # three lumpy unit blobs shared by all veils
+    blobs = []
+    for k in range(3):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+        for v in bm.verts:
+            n = mnoise.noise(v.co * 1.3 + Vector((k * 7.3, 1.1, 2.9))) * 0.30 + \
+                mnoise.noise(v.co * 2.9 + Vector((3.1, k * 5.7, 0.4))) * 0.12
+            v.co *= 1.0 + n
+        me = bpy.data.meshes.new(f'air_veil_{k}')
+        bm.to_mesh(me); bm.free()
+        me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
+        blobs.append(me)
+    fs, fd = shore_sd(focus[0], focus[1])
+    CS, CD = 180.0, 90.0
+    n = 0
+    for ic in range(int(math.floor((fs - 700.0) / CS)), int(math.ceil((fs + 700.0) / CS))):
+        for jc in range(-1, 4):                                           # d from -90 (bluff foot) to 270 m (the surf)
+            u = wp.H(np.array([ic] * 8), np.array([jc] * 8), 900 + seed + np.arange(8))
+            if u[0] > 0.35 + 0.5 * smoke:                                  # more cells hold a veil as smoke rises
+                continue
+            s = (ic + u[1]) * CS; d = (jc + u[2]) * CD
+            x, y = shore_xy(s, d)
+            x, y = float(x), float(y)
+            k = int(u[3] * 3) % 3
+            length = 40.0 + 120.0 * u[4]; width = length * (0.25 + 0.3 * u[5]); thick = 2.0 + 7.0 * u[6]
+            zg = max(float(ground_z(x, y)), float(sc.get('omaha_sea_z', 0.0)))
+            # optical depth along the long axis = smoke * (0.5 .. 1.5): a veil lowers contrast, it is never a wall
+            me = blobs[k].copy()
+            me.materials.append(air_mat(f'omaha_veil_{n:02d}', smoke * (0.5 + u[1]) / length, VEIL_COLOR))
+            ob = bpy.data.objects.new(f'air_veil_{n:02d}', me)
+            vc.objects.link(ob)
+            ob.scale = (length * 0.5, width * 0.5, thick * 0.5)
+            ob.rotation_euler = (0.0, 0.0, math.atan2(WIND_TO[1], WIND_TO[0]) + (u[7] - 0.5) * 0.5)
+            z = zg + thick * (0.25 + 0.9 * u[5])
+            for f in (f0, f1 + 1):
+                tsec = f / fps
+                ob.location = (x + WIND_TO[0] * speed * tsec, y + WIND_TO[1] * speed * tsec, z)
+                ob.keyframe_insert('location', frame=f)
+            _linear(ob)
+            ob.visible_shadow = False
+            n += 1
+            if n >= 14:                                                    # keep the volume stack shallow
+                break
+        if n >= 14:
+            break
+    print(f'[world] air: {n} smoke veils (smoke {smoke})')
+    return vc
+
+
+def add_trample(regions, terrain=None):
+    """Paint churned sand / footprints on the ground where men have crossed: regions = [(s0, s1, d0, d1, amount), ...]
+    in shore coordinates (amount 0..1, soft 3 m edges).  Writes the vertex attribute 'w_tramp' of the terrain mesh,
+    which the ground material adds to the global scene['omaha_trample'] lanes.  Call after build()."""
+    ob = terrain or bpy.data.objects.get('terrain')
+    if ob is None:
+        return None
+    me = ob.data
+    n = len(me.vertices)
+    co = np.empty(n * 3, np.float32)
+    me.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    w = np.zeros(n, np.float32)
+    foc = ob.get('omaha_focus', (0.0, 0.0))
+    near = (np.abs(co[:, 0] - foc[0]) < 1300) & (np.abs(co[:, 1] - foc[1]) < 1300)
+    s, d = shore_sd_fast(co[near, 0], co[near, 1], foc)
+    wn = np.zeros(len(s), np.float32)
+    for (s0, s1, d0, d1, amt) in regions:
+        e = 3.0
+        ws = np.clip((s - s0) / e, 0, 1) * np.clip((s1 - s) / e, 0, 1)
+        wd = np.clip((d - d0) / e, 0, 1) * np.clip((d1 - d) / e, 0, 1)
+        wn = np.maximum(wn, amt * ws * wd)
+    w[near] = wn
+    set_attr(me, 'w_tramp', w)
+    return ob
+
+
 # ======================================================================================================== one call
-def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=None, camera=None):
+def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=None, camera=None,
+          air=None, pools=1.0, trample=0.0, obstacle_density=None, gaps=None):
     """Build the world for a shot.
       camera: the shot camera (animated or not) - recommended.  Near-field instances (pebbles, plants) fill the union
               of its frusta over frames=(f0, f1); terrain and sea LOD rings centre on it.  Without frames the scene
@@ -901,7 +1126,15 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
               if both are given.
     parts: subset of ('terrain', 'sea', 'sky', 'haze', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees').
            lod='final' adds 'haze' (in-render aerial perspective; look.setup(haze_mode='volume') then skips the
-           compositor haze).  radius: dict overriding instance ranges per part.  Returns dict of objects (+ 'view')."""
+           compositor haze).  radius: dict overriding instance ranges per part.  Returns dict of objects (+ 'view').
+    Round 2 (reference-driven look, LOOK.md) - all optional, the defaults keep the round-1 behaviour:
+      air:     True or dict(visibility_km=2.0, smoke=0.35, ...) -> build_air(): the in-render aerial perspective and
+               drifting smoke veils, at every lod (replaces 'haze'; use look.setup(haze_mode='volume')).
+      pools:   amount of standing water on the flat (scene['omaha_pools'], 1 = default patchwork, 0.5 sparse, 1.5 a
+               sheet); trample: 0..1 footprints / churned sand in lanes up the beach (scene['omaha_trample']; see also
+               add_trample for painted regions).  Both are scene properties and can be keyed.
+      obstacle_density: [(s0, s1, k), ...] local thickening of the obstacle bands (world_props.obstacles(density=));
+               gaps: [(s0, s1), ...] lanes blown by the engineers."""
     import world_props as wp
     parts = parts or ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees') + \
         (('haze',) if lod == 'final' else ())
@@ -920,6 +1153,8 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
     if focus is None:
         focus = ring_focus if camera is not None else (0.0, 0.0)
     out = {'view': view}
+    sc['omaha_pools'] = float(pools)
+    sc['omaha_trample'] = float(trample)
 
     def V(part, r):
         """The view for an instance layer: the camera's, or a circle of radius r around focus."""
@@ -928,7 +1163,10 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
         out['sky'] = build_sky(t)
     else:
         set_time(t)
-    if 'haze' in parts:
+    if air:
+        akw = dict(air) if isinstance(air, dict) else {}
+        out['air'] = build_air(focus, coll=env, frames=frames, **akw)
+    elif 'haze' in parts:
         out['haze'] = build_haze(focus, coll=env)
         sc['omaha_haze_mode'] = 'volume'
     if 'terrain' in parts:
@@ -937,7 +1175,9 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
         out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames)
     if 'obstacles' in parts:
         r = radius.get('obstacles', 2500 if lod != 'final' else 6000)
-        out['obstacles'] = wp.build_obstacles(focus, r, lod=lod, coll=env, view=V('obstacles', r))
+        if obstacle_density is not None:
+            wp.set_density(obstacle_density)
+        out['obstacles'] = wp.build_obstacles(focus, r, lod=lod, coll=env, view=V('obstacles', r), gaps=gaps)
     if 'shingle' in parts:
         r = radius.get('shingle', 18 if lod != 'final' else 45)
         out['shingle'] = wp.build_shingle(focus, r, lod=lod, coll=env, view=V('shingle', r))

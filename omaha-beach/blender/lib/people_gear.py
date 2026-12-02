@@ -7,6 +7,16 @@ US Navy two-cell life belt with two CO2 cylinders; SCR-300 about 43 x 28 x 18 cm
 
 Helmets are separate objects bone-parented to mixamorig:Head; all web gear on the body is one Kit mesh per man,
 skinned (each item borrows the skin weights of its attachment point), so it follows the body in motion.
+
+Round 2b (measured against refs dday/barge.jpg, spr016, spr010):
+  * M1 helmet: half-axes 0.130 x 0.1125 m (28 x 24 cm over the brim; it was 30.9 x 29.3 cm with net and rim and
+    gave helmet / shoulder width 0.51-0.56 against 0.37-0.46 in the photograph), brow ring 1.6 cm above the eyes,
+    no backward tilt, a thinner rolled rim; the inner-tube band only at hero LOD and tight on the shell (at mid LOD
+    it read as a second brim).
+  * haversack, assault-jacket back pouches and front pockets, meat-can pouch, medical pouches: people_kit.bag
+    (flat sides, flap, straps, buckles, sag); small belt pouches flatter with tighter corners; rolls: people_kit.roll.
+  * life belt: flat by default (1.5 cm; a quarter are inflated, 3.4 cm), riding unevenly, skinned to Hips / Spine*
+    with the jacket's own weights (it was a rigid ring on one bone standing off a crouched man).
 """
 import bpy, math, random
 import numpy as np
@@ -145,7 +155,8 @@ def head_frame(ctx):
     crown = hv[:, 2].max()
     back = hv[:, 1].max()
     front = ec[1] - 0.02
-    o = np.array([0.0, (front + back) / 2 + 0.006, ec[2] + 0.024])
+    # round 2b: the brow ring sits 1.6 cm above the eyes (was 2.4: the helmet rode high like a hat)
+    o = np.array([0.0, (front + back) / 2 + 0.006, ec[2] + 0.016])
     return o, crown, hv
 
 
@@ -156,7 +167,9 @@ def helmet_us(ctx, coll, rng, marking=None, net=True, strap='hang', name='helmet
       'medic' red cross on white disc front, sides, back; 'officer' white vertical bar on the back; 'nco' horizontal."""
     lod = ctx.lod
     o, crown, hv = head_frame(ctx)
-    R = dict(a=0.142, b=0.121, H=max(0.155, crown - o[2] + 0.036), side=0.030, back=0.024, flare=0.007, visor=0.006)
+    # round 2b: the M1 shell is about 28 cm long and 24 cm wide OVER the brim (the round-1/2 shell measured
+    # 30.9 x 29.3 cm with net and rim - the review's 'toy-soldier heads'): half-axes without the brim flare
+    R = dict(a=0.130, b=0.1125, H=max(0.150, crown - o[2] + 0.030), side=0.030, back=0.024, flare=0.007, visor=0.006)
     nphi = {'hero': 72, 'mid': 40, 'crowd': 16}[lod]
     na = {'hero': 22, 'mid': 12, 'crowd': 5}[lod]
     phis = np.linspace(0, 2 * math.pi, nphi, endpoint=False)
@@ -166,7 +179,7 @@ def helmet_us(ctx, coll, rng, marking=None, net=True, strap='hang', name='helmet
     P, F = pc.cap_rings(P, np.array(F), nphi, 1)
     F = [list(f) for f in F]
     # orientation: tilt the helmet slightly back (worn high on the forehead) and put it on the head
-    M = Matrix.Translation(Vector(o)) @ Matrix.Rotation(math.radians(-4 + rng.uniform(-4, 6)), 4, 'X') @ \
+    M = Matrix.Translation(Vector(o)) @ Matrix.Rotation(math.radians(-1 + rng.uniform(-4, 5)), 4, 'X') @ \
         Matrix.Rotation(math.radians(rng.uniform(-3, 3)), 4, 'Y')
     kit = pk.Kit(ctx, name)
     sh = pk.xform(P, M)
@@ -180,7 +193,7 @@ def helmet_us(ctx, coll, rng, marking=None, net=True, strap='hang', name='helmet
     # the stainless rim, rolled: a tube along the edge (joins shell and liner)
     rim = (rings[0] + inner[0]) / 2 if False else rings[0] * 1.0
     seg = 6 if lod == 'hero' else 4
-    Pr, Fr = pk.tube_along(np.vstack([rim, rim[:1]]), 0.0032, seg, caps=False)
+    Pr, Fr = pk.tube_along(np.vstack([rim, rim[:1]]), 0.0024, seg, caps=False)
     kit.add(pk.xform(Pr, M), Fr, 'pe_od_paint', bone='Head')
     # chinstrap bails and straps
     for sx in (-1, 1):
@@ -208,10 +221,11 @@ def helmet_us(ctx, coll, rng, marking=None, net=True, strap='hang', name='helmet
             Pq, Fq = pk.softbox((0.004, 0.024, 0.03), 0.002)
             kit.add(Pq + path[-1] + [0.002, 0, -0.01], Fq, 'pe_parker', bone='Head')
     band = rng.random() < (0.35 if net else 0.12)
-    if band and lod != 'crowd':
-        # a band cut from an inner tube round the crown, for tucking in foliage / scrim
+    if band and lod == 'hero':
+        # a band cut from an inner tube round the crown, for tucking in foliage / scrim.  Round 2b: hero only and
+        # tight on the shell - standing 9 mm off at mid LOD it read as a second brim half-way up the helmet
         ab = 0.42 + rng.uniform(-0.05, 0.05)
-        Rb = {**R, 'a': R['a'] + 0.009, 'b': R['b'] + 0.009, 'H': R['H'] + 0.008}
+        Rb = {**R, 'a': R['a'] + 0.005, 'b': R['b'] + 0.005, 'H': R['H'] + 0.004}
         path = np.array([_m1_shell_pt(ph, ab, Rb) for ph in np.append(phis, phis[:1])])
         cen = np.array([0.0, 0.0, path[:, 2].mean()])
         nr = path - cen; nr[:, 2] = 0; nr /= np.linalg.norm(nr, axis=1, keepdims=True)
@@ -506,8 +520,10 @@ def helmet_de(ctx, coll, rng, model='m40', cover=None, name='helmet'):
 def _pouch(size, flap=True, puff=0.003, snap=True, lod='hero'):
     """Canvas pouch with its back on y = 0, front toward -Y (local), centred in x, top at z = 0."""
     seg = 2 if lod == 'hero' else 1
-    P, F = pk.softbox(size, min(0.014, size[1] * 0.42), seg + 1 if lod == 'hero' else seg, puff + size[1] * 0.12)
+    # round 2b: flatter and tighter-cornered (they were inflated pillows): less puff, a smaller corner radius
+    P, F = pk.softbox(size, min(0.006, size[1] * 0.25), seg + 1 if lod == 'hero' else seg, puff * 0.6 + size[1] * 0.04)
     P = P + [0, -size[1] / 2, -size[2] / 2]
+    P[:, 1] *= 1.0 + 0.18 * np.clip(-P[:, 2] / size[2] - 0.5, -0.5, 0.5)       # the load sits at the bottom
     parts = [(P, F)]
     if flap and lod != 'crowd':
         Pf, Ff = pk.softbox((size[0] * 1.04, 0.004, size[2] * 0.42), 0.0018, 1)
@@ -519,10 +535,19 @@ def _pouch(size, flap=True, puff=0.003, snap=True, lod='hero'):
     return parts
 
 
-def _put(kit, parts, origin, normal, mat, anchor=None, up=(0, 0, 1), mats=None, k=6):
-    for i, (P, F) in enumerate(parts):
-        kit.add(place(P, F, origin, normal, up), F, (mats[i] if mats and i < len(mats) else mat),
-                anchor=origin if anchor is None else anchor, k=k)
+def _put(kit, parts, origin, normal, mat, anchor=None, up=(0, 0, 1), mats=None, k=6, offset=None):
+    """Place parts ((P, F) or the (P, F, role) of people_kit.bag: straps get the web material, buckles steel)."""
+    for i, part in enumerate(parts):
+        P, F = part[0], part[1]
+        role = part[2] if len(part) > 2 else None
+        m = (mats[i] if mats and i < len(mats) else mat)
+        if role == 'strap':
+            m = 'pe_web'
+        elif role == 'buckle':
+            m = 'pe_parker'
+        if offset is not None:
+            P = P + np.asarray(offset, dtype=float)
+        kit.add(place(P, F, origin, normal, up), F, m, anchor=origin if anchor is None else anchor, k=k)
 
 
 def torso_dims(ctx):
@@ -612,12 +637,19 @@ def us_gear(ctx, coll, rng, surf, opt, name='kit'):
             kit.add(place(Pt + [0, -0.03, 0.22], Ft, p, n), Ft, 'pe_walnut', anchor=p)
     # ---- haversack M1928 on the upper back
     if opt.get('pack') == 'haversack':
+        # round 2 (LOOK.md R7: the back view must read as a loaded man): the packed haversack stands 15 cm off the
+        # back from the shoulders to the belt, the meat-can pouch on its flap, a rolled raincoat under the top flap
         p, n = surf.hit(T['chest_z'] - 0.05, 180, out=0.003)
-        Ph, Fh = pk.softbox((0.27, 0.10, 0.36), 0.035, 2 if lod == 'hero' else 1, 0.012)
-        kit.add(place(Ph + [0, -0.05, -0.12], Fh, p, n), Fh, 'pe_canvas', anchor=p)
-        for sx in (-1, 1):
-            Pf, Ff = pk.softbox((0.05, 0.006, 0.22), 0.002, 1)
-            kit.add(place(Pf + [0.08 * sx, -0.103, -0.08], Ff, p, n), Ff, web, anchor=p)
+        # round 2b: a flat-sided canvas pack with a flap, two straps that cut in and the load sagged to the bottom
+        # (people_kit.bag) instead of a rounded pillow; the meat-can pouch is a small flat bag on its flap
+        br = random.Random(rng.random())
+        _put(kit, pk.bag((0.30, 0.135, 0.42), flap=0.38, straps=2, sag=0.14, puff=0.014, rng=br, lod=lod), p, n,
+             'pe_canvas', offset=(0, 0, 0.09))
+        _put(kit, pk.bag((0.19, 0.05, 0.19), flap=0.45, straps=1, sag=0.10, puff=0.006, rng=br, lod=lod), p, n,
+             'pe_canvas_khaki', offset=(0, -0.150, -0.10))
+        if rng.random() < 0.7:
+            Pr_, Fr_ = pk.roll(0.058, 0.37, 10 if lod != 'crowd' else 7, rng=br)
+            kit.add(place(Pr_ + [0, -0.085, 0.125], Fr_, p, n), Fr_, 'pe_rubber_od', anchor=p)
     # ---- SCR-300 radio on the back with whip antenna
     if opt.get('pack') == 'radio':
         p, n = surf.hit(T['chest_z'] - 0.05, 180, out=0.004)
@@ -639,7 +671,8 @@ def us_gear(ctx, coll, rng, surf, opt, name='kit'):
     if opt.get('pack') == 'medic':
         for sx in (-1, 1):
             p, n = band_point(binfo, zb - 0.03, 55 * sx, 0.008)
-            _put(kit, _pouch((0.17, 0.08, 0.20), lod=lod, puff=0.008), p, n, 'pe_canvas_khaki')
+            _put(kit, pk.bag((0.17, 0.075, 0.20), flap=0.5, straps=1, sag=0.12, puff=0.006,
+                             rng=random.Random(rng.random()), lod=lod), p, n, 'pe_canvas_khaki')
             pts = [p + [0, 0, 0.1], surf.hit(T['chest_z'], 22 * sx)[0], np.array([0.1 * sx, float(T['neck'][1]), T['sh_z'] + 0.06]),
                    np.array([0.0, 0.15, T['sh_z'] - 0.12])]
             path, nr = pc.project_path(surf.bvh, pts, 0.006, 40)
@@ -683,10 +716,28 @@ def us_gear(ctx, coll, rng, surf, opt, name='kit'):
     lb = opt.get('lifebelt')
     if lb:
         z0 = zb + 0.075 if lb == 'waist' else T['chest_z'] - 0.06
-        Pl, Fl, linfo = band(surf, z0, 0.06, 0.022, out=0.006, n=64 if lod != 'crowd' else 20, lobes=1)
-        kit.add(Pl, Fl, 'pe_rubber_od')
+        # round 2: the two-cell belt is a broad double roll round the waist (about 8.5 cm deep, 3 cm thick flat,
+        # 4.5 cm when a man has fired the CO2 cylinders - a third of them here): it has to read from behind at 30 m
+        # round 2b: beside the references the round-2 belt was a stiff tyre standing off the body.  Most belts are
+        # flat (not inflated: 1.5 cm, two flat cells lying on the cloth), a quarter are blown up (3.4 cm); the belt
+        # rides unevenly (it dips at the back and one side) and is skinned to the TORSO bones only (Hips / Spine*,
+        # the jacket's own weights without legs and arms), so it bends with a crouch instead of tilting as a ring
+        infl = rng.random() < 0.25
+        lth = 0.034 if infl else 0.015
+        nb_ = 64 if lod != 'crowd' else 20
+        Pl, Fl, linfo = band(surf, z0, 0.088 if infl else 0.094, lth, out=0.002, n=nb_, lobes=1)
+        ang = np.arctan2(Pl[:, 0], -(Pl[:, 1] - linfo[1]))
+        Pl[:, 2] += -0.018 * np.cos(ang - math.pi) ** 2 * (np.cos(ang - math.pi) > 0) + 0.010 * np.sin(ang + rng.uniform(0, 6.3))
+        Wl = ctx.weights_at(Pl, 4)
+        names = pb.weight_matrix()[1]
+        keepc = [j for j, nme in enumerate(names) if nme.split(':')[-1] in ('Hips', 'Spine', 'Spine1', 'Spine2')]
+        Wt = np.zeros_like(Wl); Wt[:, keepc] = Wl[:, keepc]
+        lost = Wt.sum(1) < 0.2
+        Wt[lost] = 0.0; Wt[lost, names.index(P_ + 'Spine')] = 1.0
+        Wt /= Wt.sum(1, keepdims=True)
+        kit.add(Pl, Fl, 'pe_rubber_od', W=Wt)
         for sx in (-1, 1):
-            p, n = band_point(linfo, z0, 14 * sx, 0.026)
+            p, n = band_point(linfo, z0, 14 * sx, lth + 0.004)
             Pc, Fc = pk.cyl(0.011, 0.10, 10, axis='X')
             kit.add(place(Pc + [0.02 * sx, -0.01, 0], Fc, p, n), Fc, 'pe_parker', anchor=p)
             Pt, Ft = pk.softbox((0.012, 0.004, 0.05), 0.001, 1)
@@ -810,11 +861,29 @@ def vest_pockets(ctx, coll, rng, surf, zb, name='vest_kit'):
     T = torso_dims(ctx)
     for sx in (-1, 1):
         p, n = surf.hit(zb + 0.12, 34 * sx, out=0.003)
-        _put(kit, _pouch((0.16, 0.045, 0.18), lod=lod, puff=0.01), p, n, 'pe_canvas', up=(0.12 * sx, 0, 1))
+        _put(kit, pk.bag((0.16, 0.042, 0.18), flap=0.42, straps=1, sag=0.12, puff=0.006,
+                         rng=random.Random(rng.random()), lod=lod, buckle=False), p, n, 'pe_canvas',
+             up=(0.12 * sx, 0, 1))
         p, n = surf.hit(T['chest_z'] + 0.07, 33 * sx, out=0.003)
         _put(kit, _pouch((0.11, 0.025, 0.12), lod=lod, puff=0.006), p, n, 'pe_canvas')
-    p, n = surf.hit(T['chest_z'] + 0.02, 180, out=0.004)
-    _put(kit, _pouch((0.28, 0.075, 0.28), lod=lod, puff=0.02), p, n, 'pe_canvas')
+    # round 2 (LOOK.md R7): the assault jacket's two big back pouches, packed: the upper one from the shoulders to
+    # the small of the back, the lower one over the belt - together the bulging back load of the reference frames
+    sg = 2 if lod != 'crowd' else 1
+    w1 = rng.uniform(0.26, 0.29)
+    p, n = surf.hit(T['chest_z'] + 0.06, 180, out=0.004)
+    # round 2b: flat-sided canvas with a flap, straps that cut in, buckles and sag (people_kit.bag) - the round-2
+    # softboxes read as inflated pillows beside refs dday/barge.jpg and spr016
+    br = random.Random(rng.random())
+    dx = rng.uniform(-0.01, 0.01)
+    _put(kit, pk.bag((w1, 0.105, 0.27), flap=0.40, straps=2, sag=0.16, puff=0.012, rng=br, lod=lod), p, n,
+         'pe_canvas', offset=(dx, 0, 0.0))
+    p2, n2 = surf.hit(T['chest_z'] - 0.22, 180, out=0.004)
+    _put(kit, pk.bag((w1 - 0.02, 0.085, 0.175), flap=0.45, straps=2, sag=0.14, puff=0.010, rng=br, lod=lod), p2, n2,
+         'pe_canvas', up=(rng.uniform(-0.08, 0.08), 0, 1), offset=(0, 0, -0.005))
+    if rng.random() < 0.6:
+        # rolled raincoat / blanket strapped across the top of the pack (LOOK.md R7: the roll over the shoulders)
+        Pr_, Fr_ = pk.roll(rng.uniform(0.042, 0.055), rng.uniform(0.30, 0.36), 10 if lod != 'crowd' else 7, rng=br)
+        kit.add(place(Pr_ + [0, -0.07, 0.04], Fr_, p, n, up=(rng.uniform(-0.1, 0.1), 0, 1)), Fr_, 'pe_wool_od', anchor=p)
     # front closure: buckles and straps
     for dz in (0.0, 0.12):
         p, n = surf.hit(zb + 0.03 + dz, 0, out=0.006)

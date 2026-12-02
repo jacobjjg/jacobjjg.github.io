@@ -13,6 +13,11 @@ Continuity contract (every placement is identical in every shot, whatever the ca
     ending at a hard circle.  Ranges (preview / final): pebbles 40 / 65 m (+ fine gravel to 8 m), plants 120 / 180 m,
     scrub, hedges and trees 3.5 / 6 km.  focus= still works (a circular 'view' with the same soft edge).
 
+Obstacles (round 2): hedgehogs are three heavy notched steel angles (20 cm legs) in three variants, checked against
+LOOK.md R1 / R2; set_density([(s0, s1, k)]) / obstacles(density=) thickens the recorded bands locally within the
+record (see DENSITY) so a long-lens frame holds 10-25 obstacles overlapping in depth; the default stays the recorded
+belts.  Clutter (helmets, packs, rifles ...) is dressing.py.
+
 All instancing goes through instance_points(): a vertex cloud with per-point attributes (proto, rot, scale, sway and
 any shader attributes) and a geometry-nodes 'Instance on Points' over a prototype collection.  Prototype collections
 are excluded from the view layer (named 'proto_*').  Instances with sway > 0 move in the wind (gusts travel SE).
@@ -302,6 +307,51 @@ def _beam_L(bm, a, b, w=0.10, t=0.012, up=Vector((0, 0, 1)), mat=0):
             f.material_index = mat
 
 
+def _plate(bm, outline, o, ax, u, n, t, mat=0):
+    """A flat steel plate: 2-D outline [(a, b), ...] (metres along ax and u from the point o), thickness t along n."""
+    o = Vector(o); ax = Vector(ax); u = Vector(u); n = Vector(n)
+    lo = [bm.verts.new(o + ax * a + u * b) for a, b in outline]
+    hi = [bm.verts.new(o + ax * a + u * b + n * t) for a, b in outline]
+    faces = []
+    try:
+        faces.append(bm.faces.new(lo[::-1]))
+        faces.append(bm.faces.new(hi))
+    except ValueError:
+        pass
+    k = len(outline)
+    for i in range(k):
+        j = (i + 1) % k
+        faces.append(bm.faces.new((lo[i], lo[j], hi[j], hi[i])))
+    for f in faces:
+        f.material_index = mat
+    return faces
+
+
+def _angle_beam(bm, a, b, w=0.20, t=0.02, up=Vector((0, 0, 1)), notch=(0.22, 0.5), notch_b=None, mat=0, flip=False):
+    """A heavy steel angle (L section, legs w wide, t thick) from a to b with NOTCHED ends: the outer part of each leg
+    is cut back by notch[0] metres over notch[1] of its width, so the end bites like a claw (hedgehog beams were cut
+    this way to hold in a hull / in the sand; LOOK.md R2).  notch_b: the notch of the b end (default the same)."""
+    a = Vector(a); b = Vector(b)
+    ax = b - a
+    L = ax.length
+    if L < 1e-6:
+        return
+    ax.normalize()
+    u = Vector(up) - ax * Vector(up).dot(ax)
+    if u.length < 1e-3:
+        u = Vector((1, 0, 0)) - ax * ax.x
+    u.normalize()
+    v = ax.cross(u)
+    if flip:
+        v = -v
+    n0, f0 = notch
+    n1, f1 = notch_b or notch
+    for (du, dn) in ((u, v), (v, u)):
+        out = [(0.0, 0.0), (L, 0.0), (L, w * (1 - f1)), (L - n1, w * (1 - f1)), (L - n1, w),
+               (n0, w), (n0, w * (1 - f0)), (0.0, w * (1 - f0))]
+        _plate(bm, out, a, ax, du, dn, t, mat)
+
+
 def _cyl(bm, a, b, r0, r1=None, seg=10, mat=0, wob=0.0, rnd=None):
     a = Vector(a); b = Vector(b)
     r1 = r0 if r1 is None else r1
@@ -342,10 +392,70 @@ OBSTACLE_EXTENT = (-2500.0, 4400.0)            # s range: Dog Green west end .. 
 _OBS_CACHE = {}
 
 
-def obstacles(gaps=None):
+# Local density (round 2).  The recorded belts stay the default.  obstacles(density=[(s0, s1, k)]) thickens them
+# between s0 and s1 WITHIN the record (defences.json obstacles: belts 'neither continuous nor uniform ... densest in
+# front of the draws'; hedgehog spacing 5-10 m; hedgehog distance 119 m per Omaha Beachhead, 150 m per Wikipedia;
+# ramps 4-6 m long, ~450 in all; stakes a continuous line 3-5 m apart), so that a long-lens frame holds 10-25
+# obstacles overlapping in depth (LOOK.md 6) without inventing a different beach:
+#   hedgehogs  both recorded distances get a staggered double row (119 + 128 m, 141 + 150 m), 6-7 m apart in the row;
+#   ramps      one every ~9 m in their band (168 m) with a second staggered row 8 m landward;
+#   stakes     the line is closed where the base model left it open, 4 m apart.
+# k = 1 is that (about four times the hedgehogs and twice the ramps and stakes of the default in the region - the
+# default model has one hedgehog row and a sparse second one); k < 1 keeps that fraction of the extra items; k > 1 tightens the spacing toward the 5 m end of the
+# recorded range (never below it).  The staggered double rows and the second ramp row are an INTERPRETATION of 'more
+# than one row' (the record gives no row count); every extra item is hashed from its world position like the others.
+DENSITY = dict(hedgehog=[(119.0, 6.5, 0.0), (128.0, 6.5, 0.5), (141.0, 7.0, 0.25), (150.0, 7.0, 0.75)],
+               ramp=[(168.0, 9.0, 0.0), (160.0, 9.0, 0.5)], stake=[(198.0, 4.0, 0.0)])
+
+
+_DENSITY_REGIONS = []
+
+
+def set_density(regions):
+    """Set the density regions [(s0, s1, k), ...] used by every later obstacles() / build_obstacles() call that does
+    not pass its own (world.build(obstacle_density=) calls this).  A shot that places men behind obstacles BEFORE
+    world.build() must call this first, so that the men and the render see the same obstacles.  None / [] = off."""
+    global _DENSITY_REGIONS
+    _DENSITY_REGIONS = [tuple(r) for r in (regions or [])]
+
+
+def _dense_items(density, existing):
+    """Extra (kind, s, d) for the density regions; none closer than 4 m (stakes 2 m) to an obstacle of its kind."""
+    out = []
+    have = {}
+    for o in existing:
+        have.setdefault(o['kind'], []).append((o['s'], o['d']))
+    for (s0, s1, k) in density:
+        if k <= 0:
+            continue
+        for kind, rows in DENSITY.items():
+            pts = have.setdefault(kind, [])
+            clear = 2.0 if kind == 'stake' else 4.0
+            for (d_row, pitch, stag) in rows:
+                pitch = max(5.0 if kind != 'stake' else 3.0, pitch / max(k, 1.0))
+                for i in range(int(math.ceil(s0 / pitch)), int(math.floor(s1 / pitch)) + 1):
+                    u = tm._hash(np.array([i] * 3), np.array([int(d_row * 10 + pitch * 100)] * 3), 5200 + np.arange(3))
+                    if u[2] > k:
+                        continue
+                    s = (i + stag + (u[0] - 0.5) * 0.45) * pitch
+                    d = d_row + (u[1] - 0.5) * (5.0 if kind != 'stake' else 3.0)
+                    if not (s0 <= s <= s1):
+                        continue
+                    if any(abs(s - ps) < clear and abs(d - pd) < clear for ps, pd in pts):
+                        continue
+                    pts.append((s, d))
+                    out.append((kind, s, d))
+    return out
+
+
+def obstacles(gaps=None, density=None):
     """Deterministic list of beach obstacles: dicts kind, x, y, z, yaw (rad, front faces the sea), mined, s, d.
-    gaps: [(s0, s1), ...] lanes cleared by the engineers (none intact at 06:30: obstacles.clearance_context)."""
-    key = tuple(gaps or ())
+    gaps: [(s0, s1), ...] lanes cleared by the engineers (none intact at 06:30: obstacles.clearance_context).
+    density: [(s0, s1, k), ...] local thickening of the bands within the record (see DENSITY above); None = the
+    recorded default belts only."""
+    if density is None:
+        density = _DENSITY_REGIONS
+    key = (tuple(gaps or ()), tuple(tuple(d) for d in (density or ())))
     if key in _OBS_CACHE:
         return _OBS_CACHE[key]
     _, _, model = world._data()
@@ -397,6 +507,14 @@ def obstacles(gaps=None):
         if weight(s) > 0.7 and rnd.random() < 0.5:
             add('hedgehog', s + 2.5, 150.0 + rnd.uniform(-3, 3), 0.6)
         s += rnd.uniform(5.0, 10.0)
+    # local density regions (round 2): extra items hashed from their own world position, never from the rnd stream
+    for kind, s_, d_ in _dense_items(density or (), out):
+        i_ = int(round(s_ * 10))
+        mined = {'hedgehog': False, 'ramp': True, 'stake': i_ % 3 == 0}[kind]
+        x, y, nx, ny = model.shore.point(s_, d_)
+        x, y = float(x), float(y)
+        yaw = math.atan2(ny, nx) - math.pi / 2 + (_h1(kind, s_, 9) - 0.5) * 0.3
+        out.append(dict(kind=kind, x=x, y=y, z=world.ground_z(x, y), yaw=yaw, mined=mined, s=s_, d=d_))
     # occasional doubled stakes (two logs driven side by side)
     for o in list(out):
         if o['kind'] == 'stake' and _h1('pair', o['s'], 1) < 0.06:
@@ -426,7 +544,9 @@ def obstacles(gaps=None):
         else:
             o['tilt'] = ((u[0] - 0.5) * math.radians(3), (u[1] - 0.5) * math.radians(2))
             o['hscale'] = 1.0; o['broken'] = False
-        o['var'] = int(u[6] * 2)
+        o['var'] = int(u[6] * 2) if k != 'hedgehog' else int(u[3] * 3)
+        # hedgehogs settle into the sand by different amounts (0.10-0.34 m); the others as before
+        o['sink'] = {'element_c': 0.06, 'stake': 0.0, 'ramp': 0.05, 'hedgehog': 0.10 + 0.24 * u[4]}[k]
         o['scour'] = {'element_c': 2.6, 'stake': 0.9, 'ramp': 1.6, 'hedgehog': 1.5}[k] * (0.8 + 0.5 * u[7])
     if gaps:
         out = [o for o in out if not any(a <= o['s'] <= b for a, b in gaps)]
@@ -496,31 +616,52 @@ def _obstacle_protos(lod):
     _cyl(bm, (0.0, -0.6, -0.3), (0.0, -1.7, 1.55), 0.09, 0.08, seg=8, mat=1, wob=0.1, rnd=rnd)
     _teller(bm, (0, -2.25, 2.2), Vector((0, 0.3, 1)))
     _bm_obj('04_ramp', bm, c, mats)
-    # 5: hedgehog - three steel angles crossing, ~1.7 m (5.5 ft) high standing on three ends
-    bm = bmesh.new()
-    L = 2.95
+    # 5-7: hedgehog (round 2, checked against LOOK.md R1 / R2 and the 1944 low-tide photographs): three HEAVY steel
+    # angles (20 cm legs, 2 cm thick, ~2.9 m long) bolted across each other through gusset plates, mutually at right
+    # angles, standing on three ends; ~1.7 m (5.5 ft) high (defences.json bands[3].dimensions), ends notched.
+    # Generally unmined (bands[3].mines) - so no mines and no paint: bare steel, rust, weed.  Three variants:
+    # standard, a lighter / lower one, one with a beam cut short by a hit.  Round 1 used 13 cm angles, which read as
+    # two sticks from 100 m.
     R = Vector((1, 1, 1)).normalized().to_track_quat('Z', 'Y').to_matrix()
     Rinv = R.inverted()
-    zc = L / (2 * math.sqrt(3))
-    for e in (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))):
-        a = Rinv @ (-e * L / 2) + Vector((0, 0, zc)); b = Rinv @ (e * L / 2) + Vector((0, 0, zc))
-        _beam_L(bm, a, b, w=0.13, t=0.014, up=Rinv @ Vector((0, 0, 1)).cross(e) if False else Vector((0, 0, 1)))
-    geom = bmesh.ops.create_cube(bm, size=0.3)
-    for vt in geom['verts']:
-        vt.co = vt.co + Vector((0, 0, zc))
-    _bm_obj('05_hedgehog', bm, c, mats, smooth=False)
+    E3 = (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
+    for var, (L, w, t, cut) in enumerate(((2.95, 0.20, 0.020, None), (2.65, 0.18, 0.018, None),
+                                           (2.95, 0.21, 0.020, 0.62))):
+        bm = bmesh.new()
+        zc = L / (2 * math.sqrt(3))
+        for i, e in enumerate(E3):
+            e2 = E3[(i + 1) % 3]; e3 = E3[(i + 2) % 3]
+            off = e2 * (w * 0.52) - e3 * (w * 0.5)                     # the beams lie against each other
+            l0, l1 = -L / 2, L / 2
+            if cut is not None and i == 2:
+                l1 = L * (cut - 0.5)                                    # top of one beam shot off
+            a_ = Rinv @ (e * l0 + off) + Vector((0, 0, zc)); b_ = Rinv @ (e * l1 + off) + Vector((0, 0, zc))
+            _angle_beam(bm, a_, b_, w=w, t=t, up=Rinv @ e3, notch=(0.24, 0.5),
+                        notch_b=(0.03, 0.9) if (cut is not None and i == 2) else (0.20 + 0.05 * i, 0.5),
+                        flip=bool(i % 2))
+            # gusset plate in the plane of this beam and the next (a 45 cm triangle either side of the joint)
+            g0 = Rinv @ (e * 0.05 + e2 * 0.05) + Vector((0, 0, zc))
+            _plate(bm, [(0, 0), (0.48, 0), (0, 0.48)], g0, Rinv @ e, Rinv @ e2, Rinv @ e3, t * 0.8)
+            _plate(bm, [(0, 0), (0.42, 0), (0, 0.42)], Rinv @ (-e * 0.05 - e2 * 0.05) + Vector((0, 0, zc)),
+                   Rinv @ -e, Rinv @ -e2, Rinv @ e3, t * 0.8)
+        # bolt heads on the gussets (read as a knuckle at the joint)
+        for i in range(6):
+            d = Rinv @ (E3[i % 3] * (0.16 if i < 3 else -0.16)) + Vector((0, 0, zc))
+            _cyl(bm, d - Vector((0, 0, 0.03)), d + Vector((0, 0, 0.03)), 0.03, seg=6)
+        _bm_obj(f'{5 + var:02d}_hedgehog', bm, c, mats, smooth=False)
     return c
 
 
-KIND_PROTO = {'element_c': (0, 2), 'stake': (2, 2), 'ramp': (4, 1), 'hedgehog': (5, 1)}
+KIND_PROTO = {'element_c': (0, 2), 'stake': (2, 2), 'ramp': (4, 1), 'hedgehog': (5, 3)}
 
 
-def build_obstacles(focus=(0, 0), radius=2500.0, lod='preview', coll=None, gaps=None, view=None):
+def build_obstacles(focus=(0, 0), radius=2500.0, lod='preview', coll=None, gaps=None, view=None, density=None):
     """Instance every obstacle inside the view (or within radius of focus) plus a scour hollow around each.
-    Returns the instancer object (the scour decals are a second instancer, '<name>_scour')."""
+    density: see obstacles().  Returns the instancer object (the scour decals are a second instancer,
+    '<name>_scour')."""
     protos = _obstacle_protos(lod)
     v = _view(view, focus, radius)
-    allo = obstacles(gaps)
+    allo = obstacles(gaps, density)
     X = np.array([o['x'] for o in allo]); Y = np.array([o['y'] for o in allo]); Z = np.array([o['z'] for o in allo])
     w = v.weight(X, Y, Z + 1.0, radius, fade=0.02, size=3.0)
     obs = [o for o, ww in zip(allo, w) if ww > 0]
@@ -531,7 +672,7 @@ def build_obstacles(focus=(0, 0), radius=2500.0, lod='preview', coll=None, gaps=
             pi = base + (1 if o['mined'] else 0)
         else:
             pi = base + (o['var'] % nvar)
-        sink = {'element_c': 0.06, 'stake': 0.0, 'ramp': 0.05, 'hedgehog': 0.12}[o['kind']]
+        sink = o.get('sink', 0.06)
         pts.append((o['x'], o['y'], o['z'] - sink))
         proto.append(pi)
         rot.append((o['tilt'][0], o['tilt'][1], o['yaw']))

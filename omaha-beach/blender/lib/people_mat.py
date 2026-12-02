@@ -20,6 +20,32 @@ README
   (pose-driven knee / elbow creases, see people._wrinkle_setup); face-detail attributes pe_occ / pe_tear / pe_lash_t
   (people_face).
   Colours are linear-RGB reflectances chosen from descriptions in research/forces.json (usKit.clothing, germanKit).
+
+  Round 2 (reference-driven, LOOK.md R4 / R7): the US cloth, canvas and web colours were lifted to what the reference
+  frames show under an overcast sky (jackets light khaki-olive, trousers dark brown wool, PALE canvas packs, leggings
+  and webbing that separate from the jacket); WET cloth is dark (albedo about 0.07 for the jacket, 0.04 for the wool
+  trousers - under an overcast sky that is what the references show) but no longer formless: it gets a clear-coat
+  sheen (WET_COAT) so shoulders, fold ridges, helmets and packs catch the sky, canvas and webbing darken much less
+  than cloth so the kit separates from the jacket; a second, coarse bump (FOLD_BUMP) gives
+  the cloth rumples that still read at 30 m; sand is the pale grey-beige mud of the references and collects on knees,
+  seat, elbows-height bands and boots (rest-height bands, so it works on the joined crowd mesh too).  The tunables
+  are the module constants WET_DARKEN, WET_ROUGH, WET_COAT, FOLD_BUMP, SAND_DRY, SAND_WET.
+
+  Round 2b (after the side-by-side review: men a mid-grey clump on mid-grey sand, 'smooth clay'):
+    - wet cloth is DARKER and less hazy: lower WET_DARKEN for cloth / wool, the base specular of fabric is cut to
+      CLOTH_SPEC (the grey veil over the whole figure was sky reflected by the default 0.5 specular), and the water
+      film (coat) now sits only where the cloth is really soaked - in broken patches, strongest on up-facing
+      surfaces (shoulders, pack tops, thighs of a kneeling man) - so it reads as a sheen, not as a paler man;
+    - canvas, webbing and packs darken much less than the jacket when wet (about 2 : 1 against the jacket, the
+      ratio measured on refs spr013 / spr016), so the kit separates;
+    - the painted light / dark mottle of the fold bump is nearly gone (real folds are geometry now, people_cloth
+      drape); FOLD_BUMP is lower;
+    - sand is CAKED: a crisp-edged layer with its own grain and thickness (bump) on knees, seat, elbows / forearms,
+      leggings and shoes, plus a spatter higher up; grey-beige mud (SAND_WET) when wet;
+    - helmets: darker paint, a water film broken by caked sand so the crown shows a ragged highlight;
+    - skin: SKIN_DESAT / SKIN_DARK (cold, wet, dirty hands and necks: the reference hands are grey-pale, ours were
+      clean salmon and caught the eye first); blood on skin and cloth is darker and wetter;
+    - leggings / canvas: vertical wrinkles and a lacing shadow in the bump; shoes dark, soles near black.
 """
 import bpy, os
 
@@ -142,7 +168,10 @@ class NB:
 
     def bump(self, h, strength, dist=0.001, normal=None):
         b = self.n.new('ShaderNodeBump')
-        b.inputs['Strength'].default_value = strength
+        if hasattr(strength, 'node'):
+            self.l.new(strength, b.inputs['Strength'])
+        else:
+            b.inputs['Strength'].default_value = strength
         b.inputs['Distance'].default_value = dist
         self.l.new(self.sock(h), b.inputs['Height'])
         if normal is not None:
@@ -199,32 +228,69 @@ def _wet_mask(nb, noise_vec):
     rag = nb.math('MULTIPLY', nb.math('SUBTRACT', nb.noise(9.0, 3, vec=noise_vec), 0.5), 0.10)
     d = nb.math('SUBTRACT', nb.math('SUBTRACT', sep.outputs['Z'], wz), rag)
     below = nb.smooth(d, 0.06, -0.02)          # 1 below the line, ragged 6-8 cm wicking band
-    return nb.math('MAXIMUM', below, nb.attr('pe_wet'), clamp=True)
+    # round 2: the overall soak is patchy - at pe_wet 1 everything is wet, at 0.8 about half has begun to dry in
+    # broad blotches (shoulders, upper back, thighs), which is what breaks a uniform up at 30 m (LOOK.md R4)
+    pat = nb.math('SUBTRACT', nb.math('MULTIPLY', nb.attr('pe_wet'), 1.3),
+                  nb.math('MULTIPLY', nb.noise(2.6, 3, 0.55, vec=noise_vec, dist=0.6), 0.9))
+    soak = nb.smooth(pat, 0.42, 0.74)
+    return nb.math('MAXIMUM', nb.math('MULTIPLY', below, nb.smooth(nb.attr('pe_wet'), 0.0, 0.05)), soak, clamp=True)
+
+
+# wet state (round 2): multipliers on the base colour, roughness when soaked, clear-coat weight when soaked
+WET_DARKEN = {'cloth': 0.27, 'wool': 0.36, 'canvas': 0.58, 'leather': 0.55, 'skin': 0.86, 'steel': 0.80, 'web': 0.74,
+              'rubber': 0.9, 'wood': 0.7, 'suede': 0.42}
+WET_ROUGH = {'cloth': 0.50, 'wool': 0.56, 'canvas': 0.50, 'leather': 0.25, 'skin': 0.30, 'steel': 0.16, 'web': 0.46,
+             'rubber': 0.12, 'wood': 0.3, 'suede': 0.5}
+WET_COAT = {'cloth': 0.55, 'wool': 0.45, 'canvas': 0.35, 'web': 0.15, 'leather': 0.5, 'suede': 0.3, 'steel': 0.45,
+            'wood': 0.5}
+FOLD_BUMP = 0.3             # strength of the coarse cloth-rumple bump (0 = round-1 look)
+SAND_DRY = (0.50, 0.45, 0.35)
+SAND_WET = (0.21, 0.195, 0.165)        # grey-beige mud on dark wet cloth (LOOK.md R4)
+CLOTH_SPEC = 0.22           # Specular IOR Level of fabric (default 0.5 veils dark wet cloth in reflected sky)
+SKIN_DESAT = 0.45           # 0 = round-2 skin; fraction of the colour taken out of exposed skin
+SKIN_DARK = 0.80            # multiplier on the skin albedo
 
 
 def _grime_layers(nb, base_col, rough, vec, kind='cloth', normal=None):
     """Apply wet, sand, mud and blood on top of a base colour / roughness. Returns (col, rough, wet)."""
     wet = _wet_mask(nb, vec)
-    darken = {'cloth': 0.50, 'wool': 0.45, 'canvas': 0.52, 'leather': 0.62, 'skin': 0.86, 'steel': 0.85, 'web': 0.5,
-              'rubber': 0.9, 'wood': 0.7, 'suede': 0.42}[kind]
+    darken = WET_DARKEN[kind]
     wet_col = nb.mix(1.0, base_col, (darken, darken, darken), 'MULTIPLY')
     # wet cloth also saturates slightly toward its own colour
     col = nb.mix(wet, base_col, wet_col)
-    wet_rough = {'cloth': 0.55, 'wool': 0.62, 'canvas': 0.5, 'leather': 0.25, 'skin': 0.30, 'steel': 0.18, 'web': 0.5,
-                 'rubber': 0.12, 'wood': 0.3, 'suede': 0.6}[kind]
+    wet_rough = WET_ROUGH[kind]
     rough = nb.mixf(wet, rough, wet_rough)
-    # sand: lower body heavier (object z), blotchy, more where surfaces face down/forward (kneeling, crawling)
+    # sand (round 2b: CAKED - crisp-edged patches with grain and thickness, not a soft tint).  Where a man kneels,
+    # sits and crawls: knees (rest height 0.40-0.62 m), shins / leggings / shoes (< 0.36 m), the seat and belly band
+    # (0.85-1.10 m), elbows and forearms (rest A-pose: |x| > 0.27 m, 0.92-1.22 m); a thin spatter everywhere low
     sep = nb.n.new('ShaderNodeSeparateXYZ'); nb.l.new(nb.rest(), sep.inputs[0])
-    low = nb.smooth(sep.outputs['Z'], 1.1, 0.1)
-    blot = nb.smooth(nb.noise(6.0, 6, 0.65, vec=vec), 0.42, 0.62)
+    zr = sep.outputs['Z']
+    low = nb.smooth(zr, 1.1, 0.1)
     grit = nb.noise(240.0, 2, vec=vec)
-    sandm = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.attr('pe_sand'), nb.math('ADD', nb.math('MULTIPLY', low, 0.8), 0.25)), blot)
-    sandm = nb.math('MULTIPLY', sandm, nb.ramp(grit, 0.6, 1.4), clamp=True)
-    sand_dry = (0.46, 0.40, 0.29)
-    sand_wet = (0.20, 0.175, 0.13)
-    sand_c = nb.mix(wet, sand_dry, sand_wet)
+    knee = nb.math('MULTIPLY', nb.smooth(zr, 0.38, 0.46), nb.smooth(zr, 0.66, 0.56))
+    boot = nb.math('MULTIPLY', nb.smooth(zr, 0.38, 0.20), 0.85)
+    belly = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.smooth(zr, 0.84, 0.92), nb.smooth(zr, 1.10, 1.00)), 0.55)
+    elbow = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.smooth(nb.math('ABSOLUTE', sep.outputs['X']), 0.25, 0.31),
+                                        nb.math('MULTIPLY', nb.smooth(zr, 0.90, 0.97), nb.smooth(zr, 1.24, 1.16))), 0.8)
+    zones = nb.math('MAXIMUM', nb.math('MAXIMUM', knee, boot), nb.math('MAXIMUM', belly, elbow))
+    zones = nb.math('ADD', zones, nb.math('MULTIPLY', low, 0.16))
+    cake_n = nb.math('ADD', nb.math('MULTIPLY', nb.noise(7.0, 6, 0.68, vec=nb.vadd(vec, (7.3, 1.1, 0.0)), dist=0.5), 0.75),
+                     nb.math('MULTIPLY', nb.noise(38.0, 4, 0.6, vec=vec), 0.25))
+    # coverage: amount x zone against the noise - a hard-ish threshold gives the caked edge
+    cov = nb.math('ADD', nb.math('MULTIPLY', nb.math('SUBTRACT', nb.math('MULTIPLY', nb.attr('pe_sand'), zones), 0.58), 0.55),
+                  nb.math('MULTIPLY', nb.math('SUBTRACT', 0.5, cake_n), 1.5))
+    sandm = nb.smooth(cov, 0.0, 0.14)
+    spat = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.smooth(nb.noise(90.0, 3, 0.6, vec=vec), 0.60, 0.68),
+                                       nb.math('ADD', nb.math('MULTIPLY', low, 0.8), 0.2)), nb.attr('pe_sand'))
+    sandm = nb.math('MAXIMUM', sandm, nb.math('MULTIPLY', spat, 0.8), clamp=True)
+    if kind == 'rubber':                   # soles, rubberised bags: sand does not cake on them
+        sandm = nb.math('MULTIPLY', sandm, 0.3)
+    sand_c = nb.mix(wet, SAND_DRY, SAND_WET)
+    sand_c = nb.mix(nb.ramp(grit, 0.0, 0.45), sand_c, nb.mix(1.0, sand_c, (0.62, 0.62, 0.62), 'MULTIPLY'))
     col = nb.mix(sandm, col, sand_c)
-    rough = nb.mixf(sandm, rough, nb.mixf(wet, 0.95, 0.6))
+    rough = nb.mixf(sandm, rough, nb.mixf(wet, 0.95, 0.72))
+    nb._sand = sandm
+    nb._sand_h = nb.math('MULTIPLY', sandm, nb.math('ADD', 0.55, nb.math('MULTIPLY', nb.noise(420.0, 3, 0.7, vec=vec), 0.9)))
     # mud / oily grime: low and in blotches
     mudm = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.attr('pe_mud'), low), nb.smooth(nb.noise(3.5, 5, 0.6, vec=vec), 0.45, 0.7), clamp=True)
     col = nb.mix(mudm, col, (0.06, 0.055, 0.045))
@@ -232,8 +298,15 @@ def _grime_layers(nb, base_col, rough, vec, kind='cloth', normal=None):
     # blood: one or two irregular stains placed by the seed; dark, mostly dried brown-red; restrained
     bl = nb.smooth(nb.noise(2.2, 7, 0.7, vec=nb.vadd(vec, (3.1, 0.0, 0.0)), dist=0.4), 0.72, 0.80)
     blm = nb.math('MULTIPLY', bl, nb.attr('pe_blood'), clamp=True)
-    col = nb.mix(blm, col, (0.075, 0.012, 0.008))
-    rough = nb.mixf(blm, rough, 0.35)
+    # round 2b: above pe_blood 0.5 the stain spreads (a casualty: soaked dressings, a dark wet sleeve or trouser leg)
+    bl2 = nb.smooth(nb.math('ADD', nb.noise(1.6, 5, 0.65, vec=nb.vadd(vec, (1.7, 4.0, 0.0)), dist=0.5),
+                            nb.math('MULTIPLY', nb.math('SUBTRACT', nb.attr('pe_blood'), 0.5), 0.22)), 0.66, 0.72)
+    blm = nb.math('MAXIMUM', blm, nb.math('MULTIPLY', bl2, nb.smooth(nb.attr('pe_blood'), 0.45, 0.6)), clamp=True)
+    # dark: blood in wet olive cloth is a brown-black stain with a red edge, not paint (a first try at pe_blood 0.8
+    # turned a whole man bright red)
+    col = nb.mix(nb.math('MULTIPLY', blm, 0.92), col, nb.mix(wet, (0.055, 0.010, 0.007), (0.060, 0.006, 0.005)))
+    rough = nb.mixf(blm, rough, nb.mixf(wet, 0.35, 0.18))
+    nb._blood = blm
     return col, rough, wet
 
 
@@ -321,10 +394,16 @@ def skin():
     grime_c = nb.mix(nb.noise(30.0, 3, vec=vec), (0.085, 0.072, 0.055), (0.19, 0.16, 0.115))
     base = nb.mix(nb.math('MULTIPLY', dm, 0.85), base, grime_c)
     rough = nb.mixf(dm, rough, 0.62)
+    if SKIN_DESAT or SKIN_DARK != 1.0:
+        # round 2b: cold, wet, grimy skin - grey-pale, not salmon (the reference hands; module README)
+        hs = nb.n.new('ShaderNodeHueSaturation')
+        hs.inputs['Saturation'].default_value = 1.0 - SKIN_DESAT; hs.inputs['Value'].default_value = SKIN_DARK
+        nb.l.new(base, hs.inputs['Color'])
+        base = hs.outputs['Color']
     col, rough, wet = _grime_layers(nb, base, rough, vec, 'skin')
     nb.set('Base Color', col)
     nb.set('Roughness', rough)
-    nb.set('Subsurface Weight', 1.0)
+    nb.set('Subsurface Weight', 0.6 if SKIN_DESAT else 1.0)
     nb.set('Subsurface Radius', (1.0, 0.30, 0.15))
     nb.set('Subsurface Scale', 0.0025)
     nb.set('Specular IOR Level', 0.5)
@@ -481,27 +560,29 @@ def mouth():
 # name: (base colour, roughness, kind, weave scale, sheen)
 SURF = {
     # M1941 field jacket: light OD cotton poplin (khaki-tan, Shade 2/3) - forces.json usKit.clothing
-    'pe_m41_poplin': ((0.150, 0.125, 0.078), 0.78, 'cloth', 2400.0, 0.15),
+    'pe_m41_poplin': ((0.168, 0.164, 0.086), 0.78, 'cloth', 2400.0, 0.15),
     # wool OD shirt / trousers (Shade 33/32, gas-impregnated: stiff, slightly waxy) - forces.json usKit.clothing
-    'pe_wool_od': ((0.072, 0.056, 0.037), 0.88, 'wool', 1500.0, 0.45),
+    'pe_wool_od': ((0.105, 0.080, 0.050), 0.88, 'wool', 1500.0, 0.45),
     # HBT fatigues (herringbone twill, sage green OD7)
-    'pe_hbt': ((0.080, 0.078, 0.050), 0.82, 'cloth', 1800.0, 0.1),
+    'pe_hbt': ((0.125, 0.125, 0.078), 0.82, 'cloth', 1800.0, 0.1),
     # cotton duck canvas: leggings, assault vest, pouches, haversack (OD #7 / khaki mix)
-    'pe_canvas': ((0.100, 0.090, 0.055), 0.84, 'canvas', 1200.0, 0.05),
-    'pe_canvas_khaki': ((0.160, 0.138, 0.088), 0.84, 'canvas', 1200.0, 0.05),
+    'pe_canvas': ((0.185, 0.168, 0.105), 0.84, 'canvas', 1200.0, 0.05),
+    'pe_canvas_khaki': ((0.215, 0.190, 0.125), 0.84, 'canvas', 1200.0, 0.05),
+    # M1938 leggings (round 2b: their own, darker canvas - with the pack khaki they read as pale rubber boots)
+    'pe_legging': ((0.150, 0.135, 0.095), 0.86, 'canvas', 1200.0, 0.05),
     # web gear (woven cotton webbing)
-    'pe_web': ((0.115, 0.100, 0.062), 0.85, 'web', 900.0, 0.05),
+    'pe_web': ((0.250, 0.225, 0.142), 0.85, 'web', 900.0, 0.05),
     # russet / rough-out service shoes
-    'pe_russet': ((0.075, 0.042, 0.024), 0.55, 'leather', 0.0, 0.0),
+    'pe_russet': ((0.060, 0.036, 0.022), 0.55, 'leather', 0.0, 0.0),
     # rough-out (flesh side out) russet service shoe leather: suede-like nap, matte, scuffs darker / glossier
-    'pe_roughout': ((0.110, 0.066, 0.038), 0.9, 'suede', 0.0, 0.3),
+    'pe_roughout': ((0.085, 0.052, 0.032), 0.9, 'suede', 0.0, 0.3),
     # composition / leather soles: dark, worn smooth on the tread, sand in the welt
-    'pe_sole': ((0.030, 0.024, 0.020), 0.7, 'rubber', 0.0, 0.0),
+    'pe_sole': ((0.016, 0.014, 0.012), 0.7, 'rubber', 0.0, 0.0),
     'pe_leather_black': ((0.020, 0.018, 0.016), 0.55, 'leather', 0.0, 0.0),
     'pe_leather_brown': ((0.090, 0.048, 0.025), 0.5, 'leather', 0.0, 0.0),
     # rubberised: M7 assault gas mask bag, M1926 life belt
     'pe_rubber_black': ((0.020, 0.020, 0.019), 0.48, 'rubber', 0.0, 0.0),
-    'pe_rubber_od': ((0.055, 0.052, 0.036), 0.5, 'rubber', 0.0, 0.0),
+    'pe_rubber_od': ((0.060, 0.058, 0.040), 0.55, 'rubber', 0.0, 0.0),
     # German Feldgrau wool (green-grey to brown-grey; varied wartime dyes) - forces.json germanKit.uniforms
     'pe_feldgrau': ((0.058, 0.061, 0.048), 0.9, 'wool', 1500.0, 0.45),
     'pe_feldgrau_dark': ((0.040, 0.043, 0.036), 0.9, 'wool', 1500.0, 0.45),
@@ -511,7 +592,7 @@ SURF = {
     'pe_beech': ((0.150, 0.080, 0.040), 0.45, 'wood', 0.0, 0.0),
     'pe_blued': ((0.020, 0.021, 0.022), 0.38, 'steel', 0.0, 0.0),
     'pe_parker': ((0.030, 0.031, 0.030), 0.55, 'steel', 0.0, 0.0),
-    'pe_od_paint': ((0.070, 0.068, 0.045), 0.62, 'steel', 0.0, 0.0),
+    'pe_od_paint': ((0.034, 0.040, 0.025), 0.66, 'steel', 0.0, 0.0),
     # German helmets / MG ammo boxes: field-grey to slate-grey paint, often roughened (forces.json germanKit Helmet)
     'pe_fg_paint': ((0.058, 0.062, 0.058), 0.6, 'steel', 0.0, 0.0),
     'pe_feldgrau_helmet': ((0.058, 0.062, 0.058), 0.6, 'steel', 0.0, 0.0),
@@ -527,7 +608,7 @@ SURF = {
     'pe_orange': ((0.62, 0.25, 0.03), 0.6, 'steel', 0.0, 0.0),
     'pe_paper': ((0.30, 0.28, 0.20), 0.85, 'cloth', 0.0, 0.0),
     'pe_cord': ((0.10, 0.09, 0.06), 0.9, 'web', 0.0, 0.0),
-    'pe_plastic_bag': ((0.6, 0.6, 0.58), 0.12, 'rubber', 0.0, 0.0),
+    'pe_plastic_bag': ((0.14, 0.145, 0.13), 0.30, 'rubber', 0.0, 0.0),      # round 2: was a white plank at 5 m
 }
 
 
@@ -601,6 +682,14 @@ def surface(name):
             chip = nb.math('MULTIPLY', nb.smooth(geo.outputs['Pointiness'], 0.53, 0.60), nb.smooth(nb.noise(60.0, 5, vec=vec), 0.45, 0.6))
             b = nb.mix(chip, b, (0.04, 0.04, 0.04))
             rough = nb.mixf(chip, rough, 0.35)
+            if name == 'pe_od_paint':
+                # round 2b: sand and mud dried onto the helmet (ref spr015: caked crowns) - follows pe_sand
+                mudm = nb.math('MULTIPLY', nb.smooth(nb.noise(8.0, 6, 0.7, vec=nb.vadd(vec, (2.2, 5.1, 0.7)), dist=0.7), 0.50, 0.60),
+                               nb.smooth(nb.attr('pe_sand'), 0.1, 0.6))
+                b = nb.mix(nb.math('MULTIPLY', mudm, 0.9), b, nb.mix(nb.noise(120.0, 3, vec=vec), (0.16, 0.15, 0.12), (0.30, 0.275, 0.225)))
+                rough = nb.mixf(mudm, rough, 0.92)
+                hgt = nb.math('ADD', hgt, nb.math('MULTIPLY', mudm, 3.0))
+                nb._dry = mudm
             if name == 'pe_feldgrau_helmet':
                 # 1944: roughened (sand / sawdust in the paint), faded per man, rust at the rolled rim and the chips
                 b = nb.mix(nb.ramp(tint, 0.0, 0.5), b, nb.mix(1.0, b, (1.25, 1.22, 1.12), 'MULTIPLY'))
@@ -626,16 +715,56 @@ def surface(name):
     if sheen:
         nb.set('Sheen Weight', nb.math('MULTIPLY', nb.math('SUBTRACT', 1.0, wet), sheen))
         nb.set('Sheen Roughness', 0.5)
+    fabric = kind in ('cloth', 'wool', 'canvas', 'web')
+    if fabric:
+        nb.set('Specular IOR Level', CLOTH_SPEC)
     if kind == 'rubber':
-        nb.set('Coat Weight', nb.math('MULTIPLY', wet, 0.8)); nb.set('Coat Roughness', 0.05)
+        nb.set('Coat Weight', nb.math('MULTIPLY', wet, 0.45)); nb.set('Coat Roughness', 0.12)
+    elif WET_COAT.get(kind) and not metal:
+        # the film of water on soaked cloth / canvas / paint (LOOK.md R4: 'a wet sheen on the shoulders and helmet').
+        # Round 2b: only where it is really soaked - broken patches, strongest on surfaces that face the sky, none
+        # where sand is caked on - so it is a sheen with an edge, not a uniform veil
+        geo2 = nb.n.new('ShaderNodeNewGeometry')
+        sn = nb.n.new('ShaderNodeSeparateXYZ'); nb.l.new(geo2.outputs['Normal'], sn.inputs[0])
+        upf = nb.ramp(sn.outputs['Z'], 0.25, 1.0, -0.2, 0.8)
+        film = nb.smooth(nb.noise(5.0 if fabric else 14.0, 5, 0.65, vec=nb.vadd(vec, (0.0, 3.3, 9.1)), dist=0.8), 0.40, 0.62)
+        cw = nb.math('MULTIPLY', nb.math('MULTIPLY', wet, WET_COAT[kind]), nb.math('MULTIPLY', film, upf))
+        cw = nb.math('MULTIPLY', cw, nb.math('SUBTRACT', 1.0, nb._sand), clamp=True)
+        if getattr(nb, '_dry', None) is not None:
+            cw = nb.math('MULTIPLY', cw, nb.math('SUBTRACT', 1.0, nb._dry), clamp=True)
+        nb.set('Coat Weight', cw)
+        nb.set('Coat Roughness', 0.22 if kind == 'steel' else 0.30)
     if name == 'pe_plastic_bag':
-        nb.set('Transmission Weight', 0.85); nb.set('IOR', 1.45); nb.set('Alpha', 0.55)
+        # round 2b: a milky, crumpled film, not a sheet of glass
+        nb.set('Transmission Weight', 0.0); nb.set('IOR', 1.3); nb.set('Alpha', 0.24)
+        hgt = nb.noise(38.0, 3, 0.6, vec=vec, dist=1.5)
     if hgt is not None:
         strength = {'canvas': 0.35, 'cloth': 0.3, 'wool': 0.35, 'web': 0.4, 'leather': 0.25, 'steel': 0.2, 'wood': 0.15,
-                    'suede': 0.45}[kind]
+                    'suede': 0.45, 'rubber': 0.6}[kind]
         if name.endswith('_paint') or name == 'pe_feldgrau_helmet':
             strength = 0.5
-        nb.set('Normal', nb.bump(hgt, strength, 0.0008))
+        nrm = None
+        if FOLD_BUMP > 0 and kind in ('cloth', 'wool', 'canvas'):
+            # coarse rumples (3-8 cm, running mostly across the limb / down the body): the form that still reads at
+            # 30 m under a flat sky; deeper when the cloth is soaked and hangs
+            fv = nb.n.new('ShaderNodeMapping'); fv.inputs['Scale'].default_value = (1.0, 1.0, 0.45)
+            nb.l.new(vec, fv.inputs['Vector'])
+            big = nb.noise(11.0, 2.5, 0.5, vec=fv.outputs[0], dist=1.6)
+            big2 = nb.noise(23.0, 2.0, 0.5, vec=vec, dist=0.8)
+            fh = nb.math('ADD', big, nb.math('MULTIPLY', big2, 0.45))
+            nrm = nb.bump(fh, nb.mixf(wet, FOLD_BUMP * 0.75, FOLD_BUMP), 0.03 if kind != 'canvas' else 0.016)
+            # the valleys of the rumples a little darker (round 2b: nearly off - it read as a painted mottle)
+            col = nb.mix(1.0, col, nb.mix(nb.smooth(fh, 0.52, 0.92), (0.86, 0.86, 0.86), (1.05, 1.05, 1.05)), 'MULTIPLY')
+            nb.set('Base Color', col)
+        if kind == 'canvas':
+            # stiff canvas (leggings, packs, pouches): vertical wrinkles and stitched seams - not a smooth tube
+            wv = nb.n.new('ShaderNodeMapping'); wv.inputs['Scale'].default_value = (1.0, 1.0, 0.12)
+            nb.l.new(vec, wv.inputs['Vector'])
+            wr = nb.noise(55.0, 3, 0.6, vec=wv.outputs[0], dist=1.2)
+            nrm = nb.bump(wr, 0.55, 0.006, normal=nrm)
+        if getattr(nb, '_sand_h', None) is not None:
+            nrm = nb.bump(nb._sand_h, 0.8, 0.004, normal=nrm)          # caked sand stands proud of the surface
+        nb.set('Normal', nb.bump(hgt, strength, 0.0008, normal=nrm))
     return m
 
 

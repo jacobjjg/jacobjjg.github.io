@@ -265,7 +265,7 @@ def gen_run_loaded(rc, var, seed):
     G = Gait(rc, N, v, duty=r.uniform(0.39, 0.42), lift=r.uniform(0.24, 0.30), seed=seed + 11 * var, cycles=3,
              width=0.10, toe_out=6, heel=-4, toeoff=50, sink=0.012, slip=0.025, peak=0.30, pull=0.04, y0=0.08,
              knee_out=0.2)
-    lean = r.uniform(13, 17)
+    lean = r.uniform(19, 25)          # round 2: was 13-17 (read as an upright jog next to the reference frames)
     base = sp(arm_frame='chest', w=W(port=0.55, low=0.45))
     F = G.F
     bob = r.uniform(0.04, 0.055)
@@ -279,7 +279,7 @@ def gen_run_loaded(rc, var, seed):
         S['root']['pos'] = [0.035 * G.c(f, 'L', G.duty / 2) * 0.5,
                             -0.03, z0 - bob * comp + 0.012 * G.pn(f, 'rz', 1)]
         ly, lp = _look(seed + var, f, F, 22, 6)
-        S['spine'] = _spine_osc(G, f, (lean, 7 + G.pn(f, 'sp', 2), 5, 2, -16, -14 + lp), pel_yaw=7, pel_roll=4.5,
+        S['spine'] = _spine_osc(G, f, (lean, 8 + G.pn(f, 'sp', 2), 6, 3, -19, -17 + lp), pel_yaw=7, pel_roll=4.5,
                                 chest_yaw=5, bob_pitch=2.5, look=(ly, 0))
         S['arms'] = _arm_swing(G, f, 0.10, FREE_RUN['L'], FREE_RUN['R'])
         # the rifle swings across the chest with the torso and lags the landings
@@ -300,7 +300,8 @@ def gen_sprint_crouched(rc, var, seed):
     G = Gait(rc, N, v, duty=r.uniform(0.33, 0.36), lift=r.uniform(0.2, 0.26), seed=seed + 13 * var, cycles=3,
              width=0.10, toe_out=5, heel=-3, toeoff=55, sink=0.01, slip=0.03, peak=0.34, pull=0.05, y0=0.08,
              knee_out=0.2)
-    lean = r.uniform(26, 32)
+    lean = r.uniform(36, 43)          # round 2: 31-38 (was 26-32); round 2b: deeper still - bent double with the
+    #                                   helmet ahead of the knees (dday/charge.jpg: backs pitched 50-60 degrees)
     base = sp(arm_frame='chest', w=W(low=0.8, port=0.2))
     F = G.F
     z0 = min(-0.16, G.fit_z((0.0, -0.04)) - 0.01)
@@ -312,7 +313,7 @@ def gen_sprint_crouched(rc, var, seed):
         comp = (0.5 + 0.5 * b2) ** 0.8
         S['root']['pos'] = [0.03 * G.c(f, 'L', G.duty / 2) * 0.5, -0.04, z0 - 0.05 * comp]
         ly, lp = _look(seed + var + 5, f, F, 14, 4, glances=1)
-        S['spine'] = _spine_osc(G, f, (lean, 9, 6, 3, -28, -20), pel_yaw=9, pel_roll=4, chest_yaw=6, bob_pitch=3,
+        S['spine'] = _spine_osc(G, f, (lean, 10, 7, 4, -28, -20), pel_yaw=9, pel_roll=4, chest_yaw=6, bob_pitch=3,
                                 look=(ly, 0))
         S['arms'] = _arm_swing(G, f, 0.14, FREE_RUN['L'], FREE_RUN['R'])
         S['wpn'] = dict(off=[0.0, -0.03, -0.02 + 0.02 * G.c2(f - 2)],

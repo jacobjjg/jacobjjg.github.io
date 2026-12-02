@@ -6,6 +6,12 @@ README
     look.setup(scene, preset='omaha')     # after the render settings; call world.set_time afterwards (sets the haze)
     look.set(scene, grain=0.05)           # tweak any parameter later (values live on named nodes; keyable)
 
+Round 2 (LOOK.md): the film look is no longer made here.  Reference-matched shots render NEUTRAL and are graded
+afterwards with tools/grade.py --look beach:
+    look.setup(scene, preset='neutral')    # passes only; with world.build(air=...) the haze is in the render itself
+                                           # (scene['omaha_haze_mode'] = 'volume' switches the Depth-pass haze off)
+The 'omaha' preset below is the round-1 in-compositor look (h01-h03) and stays as it was.
+
 What it does, in order (scene-linear, before the AgX view transform):
   1. aerial perspective (visibility ~10 miles, defences.json weather.visibility): the volume light (Volume Direct +
      Indirect passes: smoke, dust, spray mist) is split off first, the remaining surfaces are hazed by the Depth pass

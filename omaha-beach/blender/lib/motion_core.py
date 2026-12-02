@@ -23,6 +23,9 @@ is derived from STD with sp(...) so that all specs share one layout and can be f
     fist / relax  finger curl presets per hand (blended over the grip preset)
     gnd        clamp (no body point below z = 0), contact (lowest body point exactly on z = 0), flat (lay a lying body
                flat: chest and legs touching together)
+
+Round 2b: apply_spec(rc, arm, S, rng=None, frame=None) solves ONE spec and writes it into the pose bones of any
+armature on rc's rig, without an Action - people_pose uses it to make its static run poses from the gait cycles.
 """
 import bpy, math, json, random, zlib, copy
 import numpy as np
@@ -906,6 +909,52 @@ def basis(rc, P):
         loc, q, _ = Bm.decompose()
         out[n] = (loc if (p is None or n.startswith('ctl_')) else Vector((0, 0, 0)), q)
     return out
+
+
+def apply_spec(rc, arm, S, rng=None, frame=None):
+    """Round 2b: solve ONE spec and write it straight into the pose bones of `arm` (any armature on rc's rig) - no
+    Action.  This is how people_pose makes its static run poses from the very cycles the crowd runs with
+    (people_pose.SAMPLED), so stills and animation agree.  Keyframed when frame is given.  Returns (P, ex)."""
+    rig = rc.rig
+    P, ex = solve(rc, S, rng or random.Random(0))
+    Bs = basis(rc, P)
+    deform = set(pb.BONES)
+    pbs = arm.pose.bones
+    for n, (loc, q) in Bs.items():
+        if not (n in deform or n == 'ctl_weapon') or n not in pbs:
+            continue
+        b = pbs[n]
+        b.rotation_mode = 'QUATERNION'
+        b.rotation_quaternion = q
+        b.scale = (1, 1, 1)
+        root = rig.parent[n] is None or n.startswith('ctl_')
+        b.location = loc if root else Vector((0, 0, 0))
+        if frame is not None:
+            b.keyframe_insert('rotation_quaternion', frame=frame)
+            if root:
+                b.keyframe_insert('location', frame=frame)
+    for n, q in ex['fingers'].items():
+        if n in pbs:
+            pbs[n].rotation_mode = 'QUATERNION'
+            pbs[n].rotation_quaternion = q
+            if frame is not None:
+                pbs[n].keyframe_insert('rotation_quaternion', frame=frame)
+    for path, v in ex['infl'].items():
+        head, attr = path.rsplit('.', 1)
+        try:
+            ob = arm.path_resolve(head)
+        except ValueError:
+            continue
+        setattr(ob, attr, float(v))
+        if frame is not None:
+            ob.keyframe_insert(attr, frame=frame)
+    if 'ctl_grip.L' in rig.rest and 'ctl_grip.L' in pbs:
+        b = arm.data.bones['ctl_grip.L']
+        Rc = arm.data.bones['ctl_carry'].matrix_local.to_3x3()
+        pbs['ctl_grip.L'].location = b.matrix_local.to_3x3().inverted() @ (Rc @ Vector((0, -ex['slide'], 0)))
+        if frame is not None:
+            pbs['ctl_grip.L'].keyframe_insert('location', frame=frame)
+    return P, ex
 
 
 # ====================================================================================================== baking

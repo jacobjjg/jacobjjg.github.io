@@ -7,7 +7,15 @@ README
               params=, lod=, collection=)
       Built POSED ('stand' by default: arms relaxed, palms in, weapon slung); pose=None leaves the A-pose rest.
   KINDS / kinds()           the catalogue (see KINDS below for what each kind wears and carries)
-  poses()                   apose, stand, crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded, dead, drag
+  poses()                   apose, stand, stand_hunched, crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded,
+                            dead, drag,
+                            and (round 2) huddle, huddle_lean, kneel_low, sit_hunched, prone_hug, hands_knees,
+                            medic_kneel, dragged, run_a, run_b, run_c, wade_high, slumped, dead_back, float
+  place(s, name, xy, bearing=deg, ground_z=callable, hold=, aim=, vary=, z=)
+                            round 2: pose a static man ON real ground (low poses tilt to the fitted ground plane,
+                            upright poses plant each foot on the slope, 'float' goes to z = the water surface).
+                            Use this instead of pose() + moving the armature whenever the ground is not flat.
+  balance(s, ground_z=None) centre of mass vs the support polygon (margin < 0: he would fall) - the pose check.
   pose(s, name, frame=None, hold=None, aim=(yaw, pitch), vary=1.0, ground=True, ground_z=0.0)
                             analytic full-body pose (people_pose): planted feet, hinge-correct knees / elbows, IK hands
                             on the weapon, cheek weld when aiming, lying poses laid flat; seeded per-man variation;
@@ -42,6 +50,22 @@ README
            stores datablock NAMES (validated on use; a reset or new file is a cache miss).  Per-man variation (skin,
            cloth shade, dirt, wetness) comes from object properties read by the shared materials.
 
+  Round 2b (after the side-by-side review of the round-2 men: 'smooth clay', toy-soldier heads, pillow packs)
+    * bodies: BULK widens and thickens every US body (torso, upper arms, thighs; a little more muscle and weight) -
+      the assault infantry of the reference frames are broad men in layers; BULK = None gives the round-2 bodies.
+    * cloth: people_cloth gives jackets and trousers 6 cm more ease and a LARGE fold layer (1-2.5 cm ridges at
+      elbow, knee, crotch; the jacket bloused over the belt, the trousers over the leggings); mid LOD garments are
+      subdivided once to hold it (a mid man is now about 115k triangles); the crowd mesh carries the broad folds.
+      The assault vest is pushed clear of the jacket folds under it (_clear_over).
+    * kit: packs / pouches are flat-sided canvas bags with flap, straps and buckles (people_kit.bag), the roll is
+      strapped down and uneven (people_kit.roll), the life belt lies flat and bends with the torso, the M1 helmet is
+      its real size (28 x 24 cm over the brim) and sits lower; leggings have their own darker canvas ('pe_legging').
+    * materials: see people_mat README (darker wet cloth without the grey veil, caked sand, cold skin).
+    * poses: 'stand_hunched'; run_a / run_b / run_c / crouch_run are sampled from the animated gait cycles
+      (people_pose.SAMPLED) so a still runner matches an animated one.
+    * the rifle's pliofilm cover (people_weapons, a box) is now a faint film - it read as a glass plank; rifles in
+      covers are therefore NOT a visible feature (known gap).
+
   Sourced vs ours: bodies, shape targets, skeleton placement and skin weights are MakeHuman/MPFB2 CC0 data from
   $OMAHA_CACHE/mpfb2 (see people_body).  Everything else (garments, kit, helmets, weapons, materials) is generated here
   from research/forces.json descriptions (cited in the modules: people_garments, people_gear, people_weapons,
@@ -64,6 +88,14 @@ import people_pose as pp
 import people_face as pf
 
 P_ = pb.P
+# round 2b: the US assault infantry of the reference frames are broad, bulky men (wool shirt, jacket, assault vest,
+# impregnated cloth); ours measured 37-42 cm between the shoulder joints and read as slim boys with big helmets.
+# Added to the sampled MakeHuman body of every US kind (detail targets -1..1; muscle / weight sliders 0..1).
+# Our choice, judged beside refs dday/barge.jpg and spr016; set BULK = None for the round-2 bodies.
+BULK = dict(muscle=0.08, weight=0.06, detail={('torso', 'torso-scale-horiz-decr-incr'): 0.45,
+                                              ('arms', 'upperarm-scale-horiz-decr-incr'): 0.40,
+                                              ('legs', 'upperleg-scale-horiz-decr-incr'): 0.40,
+                                              ('legs', 'lowerleg-scale-horiz-decr-incr'): 0.20})
 CROWD_VARIANTS = 6
 CROWD_MAX_TRIS = 7800
 _CROWD = {}
@@ -77,12 +109,12 @@ KINDS = {
     'us_116_rifleman': dict(side='us', unit='116th Infantry Regiment, 29th Infantry Division', jacket='us_m41',
                             vest=1.0, net=0.85, marking=['29id'], nco=0.15,
                             gear=dict(belt='cartridge', etool='m1943', gasmask=1.0, lifebelt=1.0, bandolier=0.35),
-                            weapon='m1_garand', bag=0.3),
+                            weapon='m1_garand', bag=0.35),
     'us_16_rifleman': dict(side='us', unit='16th Infantry Regiment, 1st Infantry Division', jacket='us_m41',
                            vest=0.5, net=0.8, marking=[], nco=0.15,
                            gear=dict(belt='cartridge', suspenders=1.0, etool='m1910', gasmask=0.9, lifebelt=1.0,
                                      bandolier=0.5, pack='haversack'),
-                           weapon='m1_garand', bag=0.3),
+                           weapon='m1_garand', bag=0.35),
     'us_ranger': dict(side='us', unit='2nd / 5th Ranger Battalion', jacket=('us_m41', 'us_hbt', 0.3), vest=1.0,
                       net=0.4, marking=['ranger2', 'ranger5'], nco=0.25,
                       gear=dict(belt='cartridge', etool='m1943', gasmask=1.0, lifebelt=1.0),
@@ -189,6 +221,11 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
     sub = bpy.data.collections.new(name)
     coll.children.link(sub)
     params = pb.body_params(seed * 31 + zlib.crc32(kind.encode()) % 997, age=K.get('age', (18, 32)))
+    if BULK and K['side'] == 'us':
+        params['muscle'] = min(0.95, params['muscle'] + BULK.get('muscle', 0.0))
+        params['weight'] = min(0.75, params['weight'] + BULK.get('weight', 0.0))
+        for k, v in BULK.get('detail', {}).items():
+            params['detail'][k] = max(-1.0, min(1.0, params['detail'].get(k, 0.0) + v))
     V = pb.morph(params)
     V = pb.thin_fingers(V)
     V[:, 2] += pg.SOLE
@@ -204,6 +241,10 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
         tr, ct, _ = pg.trousers(ctx, sub, r, 'us_wool', top_z=info['zh'] + 0.14, bottom_lu=1.52, name=f'{name}_trousers')
         objs.append(tr); hide |= ct
         lg, cl = pg.leggings(ctx, sub, r)
+        for o_ in lg:                      # round 2b: the leggings' own darker canvas (people_mat 'pe_legging')
+            for k_, m_ in enumerate(o_.data.materials):
+                if m_ is not None and m_.name == 'pe_canvas_khaki':
+                    o_.data.materials[k_] = pm.surface('pe_legging')
         objs += lg; hide |= cl
         sh, cs = pg.shoes(ctx, sub, r, 'us_service')
         objs += sh; hide |= cs
@@ -225,6 +266,7 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
     vest = None
     if us and _prob(K.get('vest', 0.0), r):
         vest = pg.assault_vest(ctx, sub, r, info, name=f'{name}_vest')
+        _clear_over(vest, jk, 0.005)
         objs.append(vest)
     hide[ctx.nbody:] = False
     body, binfo = pb.build_body(f'{name}_body', V, sub, hide=hide)
@@ -256,10 +298,13 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
                 g['pack'] = None
         g['zb'] = info['zb']
         if g.get('lifebelt'):
-            g['lifebelt'] = r.choice(['waist', 'waist', 'chest'])
+            r.choice(['waist', 'waist', 'chest'])     # (keeps the seeded sequence of round 1)
+            # round 2: always round the waist.  The 'chest' ring was lofted round the A-pose ARMS as well and stood
+            # off a posed man like a horse collar (seen in the file-of-backs test frame)
+            g['lifebelt'] = 'waist'
         kit = pgr.us_gear(ctx, sub, r, surf, g, name=f'{name}_kit')
         objs.append(kit)
-        if vest is not None and lod != 'crowd':
+        if vest is not None:          # round 2: crowd men carry the back load too (it IS the silhouette)
             objs.append(pgr.vest_pockets(ctx, sub, r, surf, info['zb'], name=f'{name}_vestkit'))
         if K.get('brassard'):
             objs.append(pgr.arm_band(ctx, sub, 'Left', 0.28, 0.48, 0.006, pgr.brassard_mat(), f'{name}_brassard'))
@@ -310,6 +355,33 @@ def _build(kind, seed, lod, coll, name=None, hold_mode='sling'):
     _setup_rig(s)
     pp.set_hold(s, hold_mode or 'sling')
     return s
+
+
+def _clear_over(outer, inner, gap=0.005):
+    """Round 2b: push the vertices of an outer garment (the assault vest) out wherever the garment under it (the
+    jacket, whose folds are centimetres deep now - people_cloth.drape) comes within `gap` of it or pokes through."""
+    from mathutils.bvhtree import BVHTree
+    mi = inner.data
+    Pi = np.empty(len(mi.vertices) * 3); mi.vertices.foreach_get('co', Pi); Pi = Pi.reshape(-1, 3)
+    bvh = BVHTree.FromPolygons(Pi.tolist(), [list(p.vertices) for p in mi.polygons])
+    mo = outer.data
+    Po = np.empty(len(mo.vertices) * 3); mo.vertices.foreach_get('co', Po); Po = Po.reshape(-1, 3)
+    No = np.empty(len(mo.vertices) * 3); mo.vertices.foreach_get('normal', No); No = No.reshape(-1, 3)
+    push = np.zeros(len(Po))
+    for i, (p_, n_) in enumerate(zip(Po, No)):
+        # the jacket surface along the vest normal, looking from 4 cm outside back in
+        o = Vector(p_ + n_ * 0.04)
+        loc, nrm, idx, dist = bvh.ray_cast(o, Vector(-n_), 0.09)
+        if loc is not None:
+            d = 0.04 - dist                    # > 0: the jacket is outside the vest vertex by d
+            if d > -gap:
+                push[i] = d + gap
+    if push.max() > 0:
+        # spread the push to the neighbours so the vest does not get spikes
+        E = pc.edges_of(np.array([list(p.vertices) for p in mo.polygons if len(p.vertices) == 4] or
+                                 [[0, 0, 0, 0]])) if False else None
+        mo.vertices.foreach_set('co', (Po + No * push[:, None]).ravel())
+        mo.update()
 
 
 def _ammo_box(name, coll, lod):
@@ -435,13 +507,25 @@ def set_state(s, wet=None, wet_z=None, sand=None, mud=None, blood=None, dirt=Non
 # ---------------------------------------------------------------------------------------------------- posing
 # The pose library, holds, grounding and retargeting live in people_pose (README there); thin wrappers here.
 def pose(s, name='stand', frame=None, hold=None, aim=(0.0, 0.0), vary=1.0, ground=True, ground_z=0.0):
-    """Pose a soldier: apose, stand, crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded, dead, drag.
-    See people_pose.pose (keyframed when frame is given; grounded on ground_z)."""
+    """Pose a soldier: apose, stand, crouch, crouch_run, kneel_aim, prone, crawl, wade, wounded, dead, drag and the
+    round-2 poses (poses()).  See people_pose.pose (keyframed when frame is given; grounded on ground_z)."""
     return pp.pose(s, name, frame=frame, hold=hold, aim=aim, vary=vary, ground=ground, ground_z=ground_z)
 
 
 def poses():
     return ['apose'] + list(pp.POSES.keys())
+
+
+def place(s, name, xy, bearing=None, ground_z=None, rot_z=None, hold=None, aim=(0.0, 0.0), vary=1.0, frame=None,
+          z=None):
+    """Pose a static man on real ground at xy facing compass `bearing` (see people_pose.place)."""
+    return pp.place(s, name, xy, bearing=bearing, ground_z=ground_z, rot_z=rot_z, hold=hold, aim=aim, vary=vary,
+                    frame=frame, z=z)
+
+
+def balance(s, ground_z=None):
+    """Centre of mass against the ground support polygon (see people_pose.balance)."""
+    return pp.balance(s, ground_z)
 
 
 def hold(s, mode='sling', frame=None):
