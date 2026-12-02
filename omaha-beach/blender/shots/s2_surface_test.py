@@ -29,7 +29,8 @@ local cache, never in the repository):
       [--disp 0|1]                              world.build(sand_patch=True): true relief on the sand in front of the
                                                 camera (default: 1 for ground / sand / edge / awash)
       [--swash 0.28]                            run-up of the swash in metres of height (edge: 0.10, a quiet edge)
-      [--wet_reach 1.0]                         height (m) above the water to which the sand stays dark (edge: 0.22)
+      [--wet_reach 1.0]                         height (m) above the water to which the sand stays dark (edge: 0.22,
+                                                bluff / seawall: 1.5 - the dark foreshore of R1)
       [--fg 0|1]                                the out-of-focus sandbag parapet in front of the bluff / seawall lens
       [--parts terrain,sea,sky,obstacles]       world parts (add vegetation,shingle,structures,trees for wide frames)
       [--save scene.blend] [--norender 1]       then re-frame with tools/lookdev.py
@@ -142,8 +143,8 @@ if TRAMPLE > 0:
 DISP = int(A.get('disp', 1 if VIEW in ('ground', 'sand', 'edge', 'awash') else 0))
 if DISP:
     kw['sand_patch'] = True
-if 'wet_reach' in A or VIEW == 'edge':
-    kw['wet_reach'] = float(A.get('wet_reach', 0.22))
+if 'wet_reach' in A or VIEW in ('edge', 'bluff', 'seawall'):
+    kw['wet_reach'] = float(A.get('wet_reach', 0.22 if VIEW == 'edge' else 1.5))
 if 'swash' in A or VIEW == 'edge':
     kw['swash'] = float(A.get('swash', 0.10))
 W = world.build(focus=(float(fx_), float(fy_)), camera=cams[views[0]] if len(views) == 1 else None, t=T, lod=LOD,

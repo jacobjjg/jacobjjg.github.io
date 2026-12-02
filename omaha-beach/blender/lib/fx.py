@@ -13,63 +13,77 @@ Everything is deterministic (seeded by position and frame) and time-parameterise
 frame and evaluated analytically at any frame, so shots can be rendered in any order, on any machine, frame by frame.
 
 ROUND 2 - built against reference frames (LOOK.md; test frames: blender/shots/s2_fx_test.py, one view per effect,
-each reviewed beside its reference with tools/compare.py).  What a shot script calls:
+each reviewed beside its reference with tools/compare.py).  ROUND 2b rebuilt most of it after a review that measured
+the first pass against the stills: every volume effect was a bunch of soft round puffs, the muzzle flash a flower,
+the fire cream cones, the flash lit the beach instead of the gun.  What a shot script calls:
 
   bullet strikes   fx.impact(pos, frame, surface, seed=, direction=, scale=1, mist=True, normal=)
-                     'water'              tight white column of distinct drops 0.5-2 m (different every time), low
-                                          crown, foam ring, mist that hangs ~1 s          (R7 dday/barge.jpg, R1)
-                     'sand' / 'wet_sand'  small dark clod spray 0.25-0.75 m + short grey-brown puff           (R4)
-                     'dry_sand'           pale dust puff drifting ~3 s
-                     'steel'              sparks about normal=, grey puff, one-frame glint
+                     'water'              a narrow white spike of 3-6 needles (fx.jet), opaque, hard-edged, brighter
+                                          than the sky, 0.4-2 m and different every time; it tears into drops
+                                          (radius 5-25 mm, 1:5) after a few frames; low crown, foam ring, a little
+                                          low mist                                        (R7 dday/barge.jpg, R1)
+                     'sand' / 'wet_sand'  a dark fingered spray thrown FORWARD along direction= from the point of
+                                          impact, clods 5-40 mm that land and stay, a dark crater mark        (R4)
+                     'dry_sand'           a pale soft puff that starts on the ground, is thrown forward and low,
+                                          then drifts ~3 s
+                     'steel'              15-30 thin spark streaks off the surface for 1-2 frames, a two-frame
+                                          glint (no lamp), a small grey puff that leaves the surface
   machine guns     fx.mg_fire(gun, targets, f0, f1, kind='mg42', walk=True, range_dispersion=2.5, gas=True,
-                              receiver=(x, y, z), cases=(x, y, z), right=(x, y, z), times=[frames], water_z=)
-                     rounds, tracers (1 in 5: thin white-hot streaks, as long as the round travels while the
-                     shutter is open), strikes by surface (water / wet sand / dry sand from the ground and the
-                     tide), muzzle flash, gas, cases; walk=True walks a burst from aim point to aim point.
-                   fx.muzzle_flash(pos, direction, frames, kind)   R9 dday/mitrailleuse.jpg: a star - long forward
-                     tongue + 2-5 side jets, yellow-white core, orange edge, a new shape for every round, and only
-                     on the frames whose shutter is open while a round's flash burns (fx.flash_frames: about one
-                     frame in four for an MG 42 at 24 fps / 90 degrees); a point light on the gun.
-                   fx.muzzle_gas(pos, direction, frames, receiver=)   pale grey gas from muzzle and receiver
+                              receiver=(x, y, z), cases=(x, y, z), right=(x, y, z), times=[frames], water_z=,
+                              gun_ob=the gun's object)
+                     rounds, tracers (1 in 5: thin white-hot streaks with a hot head, as long as the round travels
+                     while the shutter is open), strikes by surface (water / wet sand / dry sand from the ground
+                     and the tide), muzzle flash, gas, cases; walk=True walks a burst from aim point to aim point.
+                   fx.muzzle_flash(pos, direction, frames, kind, gun_ob=)   R9 dday/mitrailleuse.jpg: ONE ragged
+                     forward tongue with hard torn streaks + 0-2 thin raked spikes, white-hot core -> yellow ->
+                     orange edge, a new shape for every round, and only on the frames whose shutter is open while a
+                     round's flash burns (fx.flash_frames: 7 of 64 frames for an MG 42 at 24 fps / 90 degrees).
+                     Its spill light dies out within 1.1 m (the sand is not lit); with gun_ob= a second lamp lights
+                     ONLY the gun (light linking).
+                   fx.muzzle_gas(pos, direction, frames, receiver=)   pale gas on every 2nd round: born at the
+                     muzzle drawn out along the bore, swelling to 0.5-0.9 m, drifting; wisps from the receiver
                    fx.ejected_cases(pos, right, frames, kind='mg42', forward=)   tumbling brass cylinders; the MG 42
-                     drops them from the bottom of the receiver.  NO loose belt links for the MG 34 / 42: the Gurt 34
-                     belt does not disintegrate (see ejected_cases) - a departure from the brief, for the record.
+                     drops them from the bottom of the receiver (4-6 in the air during a burst) and they stay
+                     where they land.  NO loose belt links for the MG 34 / 42: the Gurt 34 belt does not
+                     disintegrate (see ejected_cases) - a departure from the brief, for the record.
   bursts           fx.shell_burst(pos, frame, 'sand' | 'water' | 'craft', calibre=105)
                    fx.mortar_burst(pos, frame, 'sand' | 'water')            # 81 mm, low wide fan
-                     sand: flash, dark ejecta column in jets, grey base surge, rain of fine sand, a pale smoke
-                     ball that drifts and thins (~12 s); water: white column with a dark core, lower and dirtier
-                     in the shallows (depth=), mist, foam ring.
-  fire             fx.burning_craft(pos, f0, f1, length=7, beam=2.2, heading_deg=, intensity=1)   R3 spr011.jpg
-                     = fx.fire() seats along the hull + fx.fire_sparks + fx.embers + lights + smoke_column('oil')
-                   fx.fire(pos, f0, f1, width=1.4, height=2.8, heat=1)      # flames: emission volumes, yellow-white
-                     core to orange edge, torn tips, leaning downwind; flickering lights give the glow on wet sand
-                     and water, the mirror image comes from the flames themselves
+                     sand: one frame of incandescence inside the foot, a dark fountain of 20-40 radial fingers of
+                     different lengths with hard torn edges (fx.jet) and a low skirt, standing on the ground, that
+                     rise, fall back and tear; grains and clods (1:8 in size), a grey base surge, a rain of fine
+                     sand, a pale smoke ball that drifts and thins (~12 s); water: a white fingered column, shaded
+                     from above, with a dirty core in the shallows (depth=), a low white skirt, drops, mist,
+                     foam ring.
+                   fx.jet(pos, frame, height, width, color, dens=, axis=, fingers=, spread=, hang=, breakup=,
+                          core=, amb=, lit=, heat=, grit=)   the building block of all of the above: ONE volume
+                     object = one fingered, streaked, hard-edged fountain (see jet() and _jet_material)
+  fire             fx.burning_craft(pos, f0, f1, length=7, beam=2.2, heading_deg=, intensity=1, spill=True,
+                                    spill_drop=1.2)                                        R3 spr011.jpg
+                     = a ragged wall of flame along the well + two taller seats + fuel burning on the water beside
+                     one end (it lights the hull side and ~3 m of sand) + sparks + embers + smoke_column('oil')
+                   fx.fire(pos, f0, f1, width=1.4, height=2.8, heat=1, length=None, heading_deg=0)
+                     flames: emission volumes with hard torn edges and holes, dark smoke rolling inside, yellow-
+                     white core -> yellow body -> orange edge, leaning downwind; lamps that die out a few metres
+                     from the fire give the glow on what is next to it, the mirror image in wet sand and water
+                     comes from the flames themselves
                    fx.smoke_column(base, f0, f1, 'oil' | 'white' | 'grass', dens_scale=, height=)
-                     oil smoke is soft-edged, brown-black at the fire, sheared by the wind; never an opaque blob
-  smoke veils      fx.smoke_veil(center, f0, f1, length=50, width=18, height=4, tau=0.5, kind='smoke' | 'dust')
-                   fx.ground_smoke(s0, s1, d0, d1, f0, f1, amount=1.0)      # a stretch of beach full of veils
-                     pale drifting ground smoke that lowers contrast between depth layers (R4, spr017): absorb +
-                     emit volumes - no scattering, no noise, the same picture at any sample count.  Put them
-                     BETWEEN the layers of a shot.  (world.build(air=dict(smoke=...)) adds even, world-anchored
-                     veils; these are the wispy, placed ones.)
-  also             fx.sparks, fx.flash, fx.puff, fx.embers, fx.debris_rain, fx.bow_spray, fx.grass_fire_smoke,
-                   fx.group(name), fx.scorch, fx.foam_ring, fx.shutter()
+                     oil smoke starts inside the flame tips as one column (dense and hard-edged at its foot, drawn
+                     out upward), a grey bank of it lies downwind behind the fire, soft-edged, sheared by the
+                     wind; never an opaque blob
+  smoke veils      fx.smoke_veil(center, f0, f1, length=50, width=18, height=4, tau=0.5, kind='smoke' | 'dust',
+                                 speed=0.8, adv=1.2)
+                   fx.ground_smoke(s0, s1, d0, d1, f0, f1, amount=1.0, clear=(cam_x, cam_y, radius))
+                     pale drifting ground smoke that lowers contrast between depth layers (R4, spr013, spr017):
+                     absorb + emit volumes - no scattering, no noise, the same picture at any sample count - made of
+                     banks and gaps 4-10 m across that travel on the wind.  Put them BETWEEN the layers of a shot:
+                     a veil of tau ~0.6 lying across the line of sight between the first and second row of
+                     obstacles turns the second row grey (its darkest pixel 0.20 -> 0.35-0.45).
+                     (world.build(air=dict(smoke=...)) adds even, world-anchored veils; these are the wispy,
+                     placed ones.)
+  also             fx.sparks, fx.flash(..., reach=), fx.puff(..., stretch=, hard=), fx.embers, fx.debris_rain,
+                   fx.bow_spray, fx.grass_fire_smoke, fx.group(name), fx.scorch, fx.foam_ring, fx.shutter()
 
-Render-time cost, measured on the s2_fx_test set (CPU, 4 cores shared with other jobs at load 6-8, 90 degree shutter;
-seconds per frame WITH the effect / the same frame WITHOUT, rendered back to back - the load moved the numbers by
-+-25 %, so read them as ratios):
-  640x360, 24 samples                                   480x270, 16 samples
-    MG burst of ~30 strikes at 12-30 m   85-99 / 72-96    strikes in sand + on steel at 10 m     56 / 43
-    MG 42 flash + gas at 3 m            188 / 141         tracers + gas + flash over the gun     64 / 48
-    mortar + 105 mm on sand at 32-45 m  102 / 41          the same                               48 / 26
-    the same in the shallows            224 / 55          the same                           98-126 / 35
-    burning craft at 27 m               116 / 42          with plume 71, without 55 / 39
-                                                          ground smoke, 10 veils (amount 2.5)    44 / 36
-  So: particles, tracers, cases, flashes, flames and veils are cheap (+0-35 %); what costs is many scattering puffs
-  overlapping on screen - a shell burst filling the frame is x2-2.5 on sand and x3-4 in water for the second or two
-  it stands, a burning craft's smoke x1.4 (plume=False) to x1.8-2.8.  Every overlapping puff is evaluated at every
-  ray-march step: fewer, bigger, soft puffs (the cheaper 'fx_smoke_soft' shader) are the lever.  Previews use volume
-  step rate 4 and no volume bounces; finals 1 and >= 4 (not measured here).
+@@COSTS@@
 
 How it works
   * Particles (sand grains, clods, droplets, sparks, embers, ash, tracers, cases) are vertices of a few point meshes
@@ -80,22 +94,40 @@ How it works
     works on them: under the 90 degree shutter drops and clods are short dashes, not smears.
   * Cycles is switched to ray-marched ('biased') volumes by init(): the unbiased 5.0 path costs ~10 s of sync per
     procedural volume object on CPU (measured: 12 puffs 136 s -> 1 s).
+  * JETS (round 2b).  Ejecta - water, wet sand, dust, a shell's fountain - are one volume object each with the
+    'fx_jet' shader: the reach of the material in every direction comes from a noise over the direction sphere
+    (fingers, of very different lengths), a noise that is fast across directions and slow along them draws radial
+    streaks, a fine 3-D noise breaks the body into clots, and the edge is a hard threshold.  jet() keys the object's
+    scale (a ballistic rise and fall-back, or a rise that hangs), the erosion that tears it, density and edge.
+    Absorb + emit only: its light is the ambient term with a fake top light (the shape is evaluated again a little
+    higher: material overhead = darker), so there are no light samples in it and no noise.
+    STEP SIZE: Cycles marches a procedural volume at 1/10 of its bounding box x the material's step rate (x 4 in
+    previews).  At rate 0.5 the fingers render as a soft ghost; JET_STEP = 0.2 gives the hard edges (+60 % time
+    on a frame the burst fills).  Flames use 0.4, muzzle flashes 0.35.
   * Smoke, dust and spray mist are volume puffs: unit icospheres with the shared 'fx_smoke' volume shader, whose
     density / colour / emission / edge softness / noise evolution come from keyed object custom properties (dens,
     age, emit, smoke_col, seed, soft, amb) read with the Attribute node.  Puff motion (rise, expansion, wind drift and
-    shear) is keyed from a simple plume model.
-  * THE AMBIENT TERM (round 2): pale smoke is pale because the whole overcast lights it and the light scatters many
+    shear) is keyed from a simple plume model; stretch= draws a young puff out along its velocity, hard= gives it a
+    hard edge for its first moments.
+  * THE AMBIENT TERM: pale smoke is pale because the whole overcast lights it and the light scatters many
     times.  Previews render single scattering only, which made white smoke grey-black in round 1.  The puff shader
-    now scatters 60 % of its albedo (fire, flashes and the sun still light it) and gives the rest back as emission
+    scatters 60 % of its albedo (fire, flashes and the sun still light it) and gives the rest back as emission
     = density x colour x sky brightness: an absorb / emit medium, noise-free, the same at preview and final.  Black
     oil smoke (colour ~0) gets nothing and stays dark.  Finals (>= 4 volume bounces) come out a little brighter in
-    thick white smoke than previews; AMB_K is the one number to trim.
+    thick white smoke than previews; AMB_K is the one number to trim (JET_AMB for jets, which do not scatter).
   * Flames, muzzle flashes and veils are emission (+ absorption) volumes with procedural shapes in object space:
     nothing is scattered, so they cost a ray march and add no noise.  Flames flow with a keyed time property;
     flashes are re-seeded per round; values that must be constant over a frame's shutter are keyed half a frame
     early with CONSTANT interpolation.
+    EXPOSURE OF FIRE: under the neutral view transform an emitter many times brighter than diffuse white bleaches
+    to white / cream whatever its colour.  Flame bodies and the body of a muzzle flash are therefore held near 2x
+    diffuse white (FLAME_K, FLASH_K) with a yellow emission colour, and only their cores go higher.  That is why
+    they are yellow in the frame; do not 'make the fire brighter' by raising those constants.
+  * Lamps of flashes and fires carry a distance cut-off in their shader (_light_cutoff): in overcast daylight a
+    flash or a fire lights what is next to it, not the beach.  The muzzle's gun lamp uses light linking.
   * Tracers are emissive streaks whose length is the distance flown while the shutter is open (630 m/s x 1/96 s =
-    6.5 m at 24 fps / 90 degrees; fx.shutter() reads the scene), 12 mm half-width, excluded from motion blur.
+    6.5 m at 24 fps / 90 degrees; fx.shutter() reads the scene), 12 mm half-width, head four times as bright as
+    the tail, soft-edged, excluded from motion blur.
   * All fx lights and emitters are multiplied by the overcast's brightness (init(t=...)), so fire and flashes sit
     the same number of stops over the ambient at any time of the morning.
 Sources: forces.json soundPhysics (MG 42 20 rounds/s 'tearing', MG 34 13-15/s), defences.json smoke_dust (grass fires
@@ -395,11 +427,17 @@ def _flame_material():
     # the body's radiance (emission x 1-2 m of flame) is kept near 2x diffuse white, where the view transform shows
     # a saturated yellow; only the core goes to yellow-white.  Brighter than that and the whole fire bleaches to
     # cream (review 2), dimmer and it is orange-brown against the sky.
-    g.set(e.inputs['Strength'], g.mul(g.mul(heat, fire), g.add(g.madd(deep, 0.9, 0.25), g.mul(g.pow(deep, 3.0), 0.8))))
-    # absorption: the flame has some body; the smoke pockets are black
+    # (the foot of the fire - fuel-rich, and where every flame is at its thickest - is held back, or the whole
+    # base of a wall of flame burns out to one white band)
+    foot = g.madd(g.smooth(0.0, 0.30, hh), 0.55, 0.45)
+    g.set(e.inputs['Strength'], g.mul(g.mul(g.mul(heat, fire), foot),
+                                      g.add(g.madd(deep, 0.9, 0.25), g.mul(g.pow(deep, 3.0), 0.8))))
+    # absorption: the flame has body (about 1 / m: a metre of flame hides two thirds of the bright sky behind it,
+    # so its colour is its own and not a cream wash over the sky, and a thick flame saturates at emission /
+    # absorption instead of adding up to white); the smoke pockets are black
     ab = g.node('ShaderNodeVolumeAbsorption')
     g.set(ab.inputs['Color'], (0.0, 0.0, 0.0))
-    g.set(ab.inputs['Density'], g.mul(inten, g.madd(smk, 2.4, 0.25)))
+    g.set(ab.inputs['Density'], g.mul(inten, g.madd(smk, 2.0, 1.0)))
     g.output_material(volume=g.addshader(e.outputs[0], ab.outputs[0]))
     try:
         mat.cycles.volume_step_rate = 0.4              # (1/10 of the box x this x 4 in previews: tongues need it)
@@ -471,7 +509,7 @@ def _jet_material():
     c = g.mix(g.clamp01(cm), col, ccol)
     amb_c = g.vscale(g.mix(1.0, c, AMB_TINT, blend='MULTIPLY'), g.mul(g.mul(dfin, amb), shade))
     hot = g.mul(g.mul(heat, d), g.mul(g.one_minus(g.smooth(0.1, 0.8, g.div(rho, g.mx(reach, 0.05)))), g.mul(g.smooth(0.38, 0.62, ns), 2.0)))
-    em_c = g.vmath('ADD', amb_c, g.vscale((1.0, 0.72, 0.30), hot))
+    em_c = g.vmath('ADD', amb_c, g.vscale((1.0, 0.62, 0.16), hot))
     # absorb + emit only (as the veils): nothing is scattered, so there are no light samples and no noise inside the
     # jet, and it costs a ray march; its light is the ambient term (x JET_AMB: all of the overcast's light, not the
     # 40 % a scattering puff gets as emission) with the top-light shading
@@ -535,7 +573,7 @@ def _mflash_material():
     fs = g.mul(fs, g.mul(lobe, side))
     f = g.mx(ft, fs)
     inten = g.smooth(0.0, 0.12, f)                                             # hard edge
-    deep = g.smooth(0.0, 1.1, f)
+    deep = g.smooth(0.0, 1.9, f)                                               # white-hot only on the axis
     colr = g.ramp(deep, [(0.0, (1.0, 0.45, 0.07)), (0.25, (1.0, 0.66, 0.13)), (0.6, (1.0, 0.80, 0.22)),
                          (1.0, (1.0, 0.92, 0.55))])
     e = g.node('ShaderNodeEmission')
@@ -543,7 +581,7 @@ def _mflash_material():
     # edge ~1.5 %, yellow body ~8 %, core 100 % of the scale: only the core burns out to white; the body's radiance
     # (emission x ~0.2 m of flame) stays near 2x diffuse white, where the view transform still shows it YELLOW
     # (review 2: the first version was 10x that everywhere and came out white-pink)
-    st = g.add(g.madd(g.pow(deep, 2.0), 0.20, 0.014), g.mul(g.pow(deep, 6.0), 0.8))
+    st = g.add(g.madd(deep, 0.16, 0.022), g.mul(g.pow(deep, 5.0), 0.85))
     g.set(e.inputs['Strength'], g.mul(g.mul(fl, inten), st))
     g.output_material(volume=e.outputs[0])
     try:
@@ -558,7 +596,7 @@ def _veil_material():
     scatters, so Cycles integrates it without noise at any sample count; the 'emission' is the overcast's light on
     pale smoke.  Review 2: the first version was a featureless fog band.  The density is now modulated by a 3-D
     noise in METRES (the object's size comes in as 'veil_size'): banks and gaps 4-10 m across with a contrast of
-    about 0.15 : 1, finer wisps on them, flattened into layers; the pattern is carried through the veil at
+    about 1 : 5, finer wisps on them, flattened into layers; the pattern is carried through the veil at
     'veil_adv' m/s on top of the veil's own drift and evolves, so the smoke visibly moves on the wind.
     Object properties: dens (mean extinction per metre at the core), veil_col (colour x sky brightness), seed,
     age (s), wisp (0 = an even bank, 1 = torn), veil_size (half length, half width, half height in m), veil_adv."""
@@ -576,7 +614,7 @@ def _veil_material():
     n2 = g.noise(pm, 1.0 / 2.2, 2, 0.6, dist=0.3, dims='4D', w=g.add(g.mul(age, 0.2), g.mul(seed, 2.0)))
     body = g.pow(g.clamp01(g.one_minus(g.mul(r, r))), 1.5)                    # soft ellipsoid, no edge
     bank = g.smooth(0.36, 0.64, g.madd(g.sub(n2, 0.5), 0.45, n1))
-    k = g.mul(body, g.mixf(wisp, 1.0, g.madd(bank, 1.55, 0.12)))               # 0.12 .. 1.67, mean ~0.9
+    k = g.mul(body, g.mixf(wisp, 1.0, g.madd(bank, 1.25, 0.30)))               # 0.30 .. 1.55, mean ~0.9
     sig = g.mul(dens, k)
     ab = g.node('ShaderNodeVolumeAbsorption')
     g.set(ab.inputs['Color'], (0.0, 0.0, 0.0)); g.set(ab.inputs['Density'], sig)
@@ -990,7 +1028,7 @@ def jet(pos, frame, height, width, color, dens=6.0, axis=(0, 0, 1), seed=0.0, so
         ob['erode'] = c01((x - breakup[0]) / max(breakup[1] - breakup[0], 1e-3)) ** 1.3
         ob['dens'] = dens * (1 - (1 - dens_end) * c01((x - 0.6) / 1.4)) * (1 - c01((t - 0.85 * life) / (0.15 * life)))
         ob['soft'] = soft * (1 + 3.0 * hang * t / life)
-        ob['heat'] = heat * STATE.get('bright', 1.0) * math.exp(-t * fps / 0.7)
+        ob['heat'] = heat * STATE.get('bright', 1.0) * math.exp(-t * fps / 0.45)
         f = frame + t * fps
         for path in ('location', 'scale', '["reach"]', '["erode"]', '["dens"]', '["soft"]', '["heat"]'):
             ob.keyframe_insert(path, frame=f)
@@ -1107,7 +1145,7 @@ def shell_burst(pos, frame, surface='sand', calibre=105, seed=None, shape='shell
         # for a flash'): the body is now two jets (fx.jet) - a fountain of 20-40 radial fingers with hard torn edges
         # and a low, wide skirt that ties it to the ground - both of which rise ballistically, fall back and tear;
         # the flash is one frame of incandescence INSIDE the foot of the fountain, with the dirt already leaving.
-        objs += flash(pos + Vector((0, 0, 0.8 * s)), frame, 1.5e4 * s, 0.4 * s, 1, core=False, reach=6.0 * s)
+        objs += flash(pos + Vector((0, 0, 0.8 * s)), frame, 1.5e3 * s, 0.4 * s, 1, core=False, reach=5.0 * s)
         cone_a = 60 if low else 34
         v_top = (12.0 if low else 18.0) * s ** 0.5
         Hc = (6.5 if low else 12.5) * s ** 0.7
@@ -1115,7 +1153,7 @@ def shell_burst(pos, frame, surface='sand', calibre=105, seed=None, shape='shell
         lean = Vector((rs.normal(0, 0.10), rs.normal(0, 0.10), 1.0))
         objs.append(jet(pos, frame, Hc, Wc, EJECTA_DARK, dens=14.0, axis=lean, seed=rs.uniform(0, 100), soft=0.05,
                         fingers=5.5, spread=0.5 if low else 0.10, breakup=(0.85, 2.0), amb=0.55, lit=0.55,
-                        heat=500.0, drift=0.25, widen=1.5))
+                        heat=110.0, drift=0.25, widen=1.5))
         objs.append(jet(pos, frame, Hc * 0.30, Wc * 1.35, (0.12, 0.11, 0.10), dens=10.0, seed=rs.uniform(0, 100),
                         soft=0.07, fingers=7.0, spread=1.0, breakup=(0.9, 2.0), amb=0.7, lit=0.5, heat=0.0,
                         drift=0.25, widen=1.7))
@@ -1448,7 +1486,7 @@ def fire(pos, f0, f1, width=1.4, height=2.8, seed=0, heat=1.0, flames=3, light=T
         R = Matrix.Rotation(math.radians(lean_deg * rs.uniform(0.6, 1.3)), 3, axis)
         if length:
             ob.rotation_euler = (R @ Rh).to_euler()
-            ob.scale = (length * 0.5, ww * 0.75, hh * 0.5)
+            ob.scale = (length * 0.5, ww * 0.5, hh * 0.5)
             ob['sheet'] = 1.0
         else:
             ob.rotation_euler = R.to_euler()
@@ -1539,7 +1577,7 @@ def burning_craft(pos, f0, f1, length=7.0, beam=2.2, heading_deg=0.0, seed=0, in
     objs = []
     k0 = intensity
     # the wall of flame along the well
-    objs += fire(pos, f0, f1, width=min(beam, 1.9) * 0.9, height=3.6 * k0, seed=seed * 10 + 7, heat=0.62,
+    objs += fire(pos, f0, f1, width=min(beam, 1.9) * 0.9, height=3.6 * k0, seed=seed * 10 + 7, heat=0.8,
                  length=length * 0.95, heading_deg=heading_deg, light=True, light_scale=0.6, sparks=True)
     n = 2
     big = int(rs.integers(0, n))
@@ -1551,7 +1589,7 @@ def burning_craft(pos, f0, f1, length=7.0, beam=2.2, heading_deg=0.0, seed=0, in
         q = pos + ax * (u * length * 0.8) + side * rs.uniform(-0.25, 0.25) * beam
         k = (1.25 if i == big else rs.uniform(0.6, 0.9)) * intensity
         objs += fire(q, f0, f1, width=min(beam, 1.9) * (0.6 + 0.4 * k), height=4.6 * k, seed=seed * 10 + i,
-                     heat=0.65 + 0.25 * k, flames=2, light=False, sparks=False)
+                     heat=0.8 + 0.3 * k, flames=2, light=False, sparks=False)
     if spill:
         end = 1.0 if rs.random() < 0.5 else -1.0
         q = pos + ax * (end * length * 0.56) + side * (rs.uniform(-0.5, 0.5) * beam) - Vector((0, 0, spill_drop))
@@ -1604,7 +1642,7 @@ def smoke_veil(center, f0, f1, length=50.0, width=18.0, height=4.0, tau=0.5, kin
     center is where it is at frame f0; it moves with the wind * speed, and its banks travel through it at adv m/s
     more and evolve - at 24 fps the smoke visibly drifts.
     tau: MEAN optical depth through its middle across the width - 0.2 a breath of haze, 0.5 half the contrast gone,
-    1.5 a wall (use rarely); in the banks it is about twice that, in the gaps a fifth.
+    1.5 a wall (use rarely); in the banks it is about 1.7 times that, in the gaps a third.
     kind 'smoke' | 'dust' (colour; or color=(r, g, b) before the sky brightness).
     Put veils BETWEEN depth layers (between the foreground men and the obstacles behind them, between the first
     and the second row of obstacles): that separation is what the reference frames have.
@@ -1885,9 +1923,9 @@ def impact(pos, frame, surface='sand', seed=0, scale=1.0, mist=True, normal=None
         h = (0.30 + 0.30 * rs.random()) * scale
         v = math.sqrt(2 * G * h) * 1.2
         ax = (fwd * rs.uniform(0.9, 1.5) + Vector((0, 0, 1.0))).normalized()
-        jet(pos, frame, h * 1.1, 0.45 * scale, DUST_PALE, dens=5.0, axis=ax, seed=rs.uniform(0, 100), soft=0.35,
-            fingers=2.6, spread=0.7, hang=1.0, life=rs.uniform(1.0, 1.5), breakup=(0.5, 2.0), amb=0.45, lit=0.5,
-            drift=0.7, widen=1.8, grit=0.3)
+        jet(pos, frame, h * 1.1, 0.45 * scale, DUST_PALE, dens=4.0, axis=ax, seed=rs.uniform(0, 100), soft=0.7,
+            fingers=2.2, spread=0.8, hang=1.0, life=rs.uniform(1.0, 1.5), breakup=(0.5, 2.0), amb=0.45, lit=0.5,
+            drift=0.7, widen=1.8, grit=0.15)
         n = 24
         dirs = _cone(rs, n, 24, axis=tuple(ax))
         _emit('dust', P0(n), dirs * (v * rs.uniform(0.4, 1.2, n))[:, None], t0, 1.5, rs.uniform(0.6, 1.6, n),
@@ -2123,13 +2161,22 @@ def ejected_cases(pos, right, frames, seed=0, kind=None, forward=None, floor=Non
     kind None / 'rifle' / 'bar': thrown to the gun's right and up (round 1).  kind 'mg42' / 'mg34': they drop out of
     the bottom of the receiver, a little forward (the MG 34 / 42 eject downward; their belts - Gurt 34 - do not
     disintegrate, the empty belt runs out to the right in one piece, so there are no loose links to throw).
-    floor: z where they come to rest (default 0.4 m below pos)."""
+    floor: z where they come to rest (default: the ground under pos if world.py is loaded, else 0.4 m below pos)."""
     rs = _rng(pos[0], pos[1], seed, 9)
     n = len(frames)
     if n == 0:
         return
     r = Vector(right).normalized()
     fw = Vector(forward).normalized() if forward is not None else r.cross(Vector((0, 0, 1))) * -1.0
+    if floor is None:
+        floor = pos[2] - 0.4
+        if 'world' in sys.modules:
+            try:
+                zg = float(sys.modules['world'].ground_z(float(pos[0]), float(pos[1]))) + 0.006
+                if pos[2] - 3.0 < zg < pos[2]:
+                    floor = zg
+            except Exception as e:
+                print('[fx] ground under the gun unknown:', e)
     if kind in ('mg42', 'mg34'):
         # they fall out, they are not thrown: 0.2-0.6 m/s down, so a case is in the air for the 0.25-0.3 s it takes
         # to drop 0.3 m and four to six are falling at any moment of a burst (review 2: one was)
@@ -2138,7 +2185,7 @@ def ejected_cases(pos, right, frames, seed=0, kind=None, forward=None, floor=Non
     else:
         v = np.array([tuple(r * rs.uniform(2, 4) + Vector((0, 0, rs.uniform(1, 3)))) for _ in range(n)])
     _emit('case', np.repeat([tuple(pos)], n, 0) + rs.normal(0, 0.008, (n, 3)), v, np.array(sorted(frames)) / STATE['fps'],
-          90.0, 0.3, 0.006, floor=(pos[2] - 0.4) if floor is None else floor)     # they stay where they land
+          90.0, 0.3, 0.006, floor=floor)     # they stay where they land
 
 
 # ======================================================================================================== craft / ambient

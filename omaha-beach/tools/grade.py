@@ -109,6 +109,11 @@ def _blur(a, r):
     return _gauss1(_gauss1(a, r, 0), r, 1)
 
 
+def _max3(a):
+    """Brightest channel (several times faster than a.max(2) on a 4K frame)."""
+    return np.maximum(np.maximum(a[..., 0], a[..., 1]), a[..., 2])
+
+
 def _wobble(seed, k):
     """Smooth pseudo-random value in -1..1 for frame number 'seed' (channel k): slow sines, so consecutive frames
     are related (gate weave is a drift, not a jump)."""
@@ -161,7 +166,7 @@ def grade(img, look='beach', seed=0, **over):
     hi = min(0.62, max(p50, lo + 0.10))                    # ... none above this
     ws = np.clip((np.float32(hi) - lum) / np.float32(hi - lo), 0, 1)
     if L.get('shadow_neutral', 0) > 0:                     # cold shadows only: rust, olive, blood keep their hue
-        cold = np.clip((a[..., 2:3] - a[..., 0:1]) * 12.0, 0, 1)
+        cold = np.clip((a[..., 2:3] - a[..., 0:1]) / (lum + 0.02) * 8.0, 0, 1)   # relative: dark blues count too
         a = a + (lum - a) * (ws * cold * np.float32(L['shadow_neutral']))
     wh = np.clip((lum - 0.55) / 0.40, 0, 1) * (1 - ws)
     wm = np.clip(1 - ws - wh, 0, 1)
@@ -175,7 +180,7 @@ def grade(img, look='beach', seed=0, **over):
     #    flat bright sky or a field of white water does not lift itself (review 2: it did, and clipped 10-26 % of
     #    the frame to paper white).  Added before the shoulder, so the glow cannot clip either.
     if L['halation'] > 0 or L['bloom'] > 0:
-        m = a.max(2)
+        m = _max3(a)
         hot = np.clip((m - np.float32(L['glow_thr'])) / np.float32(0.22), 0, 1)
         src = np.clip(hot - _blur(hot, 0.06 * w) * np.float32(1.6), 0, 1)
         g = _blur(src, max(1.0, L['halation_r'] * w))
@@ -187,7 +192,7 @@ def grade(img, look='beach', seed=0, **over):
     # a per-channel shoulder bleaches bright saturated colours (red clips first, green and blue catch up): right
     # for the sky and for white water, wrong for fire - the reference's flames stay deep yellow.  Warm highlights
     # are therefore compressed on their brightest channel only, keeping the ratio of the three.
-    m = a.max(2, keepdims=True)
+    m = _max3(a)[..., None]
     warm_hi = np.clip((a[..., 0:1] - a[..., 2:3]) * 3.0, 0, 1) * np.float32(L['warm_keep'])
     a = sh(a) * (1 - warm_hi) + a * (sh(m) / np.maximum(m, 1e-6)) * warm_hi
     a = np.clip(a, 0, 1)

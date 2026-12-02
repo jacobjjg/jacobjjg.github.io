@@ -170,8 +170,8 @@ elif VIEW in ('mg', 'tracer', 'cases'):
         frames = sorted(set(fl[:4] + [fl[0] + 1, fl[1] + 2]))[:6]
     elif VIEW == 'cases':
         # the receiver from the gun's right at 1.6 m: the spent cases dropping out underneath, gas from the cover
-        c = gpos + right * 1.6 - d * 0.2 + Vector((0, 0, -0.05))
-        cam_xyz, aim_xyz = c, gpos + d * 0.05 + Vector((0, 0, -0.12))
+        c = gpos + right * 1.6 - d * 0.2 + Vector((0, 0, -0.02))
+        cam_xyz, aim_xyz = c, gpos + d * 0.05 + Vector((0, 0, -0.20))     # the sand under the gun is in frame
         frames = sorted(set([fl[0] + 1, fl[1], fl[1] + 2, fl[2] + 1, fl[2] + 6, fl[2] + 20]))[:6]
     else:
         # over the gun, 2.6 m behind it, the receiver soft in the bottom of the frame
@@ -221,9 +221,9 @@ elif VIEW == 'veil':
         los = (ap - cp).normalized()
         vc = cp + los * 20.0 + Vector((0, 0, 1.2))
         w = fx.STATE['wind']
-        vc -= Vector((w.x, w.y, 0.0)) * 0.8 * 1.5                # it is in place 1.5 s into the strip
-        fx.smoke_veil(vc, 1, 120, length=44.0, width=11.0, height=4.5, tau=0.55, seed=11,
-                      yaw=math.atan2(los.y, los.x) + math.pi / 2)
+        vc -= Vector((w.x, w.y, 0.0)) * 0.2 * 2.5                # it is in place 2.5 s into the strip
+        fx.smoke_veil(vc, 1, 120, length=44.0, width=11.0, height=4.5, tau=0.6, seed=11, speed=0.2, adv=3.0,
+                      yaw=math.atan2(los.y, los.x) + math.pi / 2)   # a slow bank; its wisps run through it
     frames = [1, 25, 49, 73, 97, 120]
     ref = 'spr/spr013.jpg'
 else:

@@ -237,8 +237,12 @@ def ground_material(name='omaha_ground', displacement=False):
     rough = g.mixf(wetness, 0.90, 0.58)
     rough = g.mixf(dry, rough, 0.92)
     rough = g.add(rough, g.mul(g.sub(g_cm, 0.5), g.mul(near_cm, 0.14)))
-    wb_r = g.mixf(g.smooth(0.0, g.add(SW, 0.03), wb_h), 0.16, 0.40)       # glossier toward the water
-    rough = g.mixf(wetband, rough, wb_r)
+    # the band the swash has left is dark wet sand with a dull sheen; only the strip the last swash has JUST left
+    # (within ~3 m of the present front) still shines like a mirror.  (A glossy band 15-20 m wide turned the whole
+    # foreshore into a pale sheet from the bluff; R1 shows dark sand right down to the water.)
+    fresh = g.mul(g.one_minus(g.smooth(0.0, 0.06, dfr)), wetband)
+    rough = g.mixf(wetband, rough, 0.50)
+    rough = g.mixf(fresh, rough, 0.14)
     wet_fp = g.mul(g.mx(foot, g.mul(drag, 0.5)), g.mul(wetness, g.one_minus(dry)))    # prints in wet sand seep full
     rough = g.mixf(g.mul(wet_fp, 0.8), rough, 0.12)
     # standing water and the swash sheet: the sand seen through a thin sheet, the sky mirrored on top.  Wind ruffle
@@ -403,7 +407,7 @@ def ground_material(name='omaha_ground', displacement=False):
     # swash band and seeping boot prints shine.
     is_sand = g.clamp01(g.sub(1.0, g.add(g.add(sh_w, vmask), g.add(g.add(rd, rk), g.add(W('dune'), W('marsh'))))))
     spec_l = g.mixf(is_sand, 0.5, g.mul(wet_fp, 0.5))
-    spec_l = g.mixf(g.mul(wetband, g.one_minus(sh_w)), spec_l, 0.5)      # the band the swash has just left: glossy
+    spec_l = g.mx(spec_l, g.mul(g.add(g.mul(wetband, 0.10), g.mul(fresh, 0.40)), g.one_minus(sh_w)))
     spec_w = g.mixf(g.mul(foam, g.one_minus(sh_w)), g.mixf(water, spec_l, 1.0), 0.3)
     bsdf = g.principled(base=col, rough=rough, normal=nrm, spec=spec_w)
     disp = None
