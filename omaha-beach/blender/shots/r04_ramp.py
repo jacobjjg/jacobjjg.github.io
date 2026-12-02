@@ -7,10 +7,13 @@ of that frame, not its set-up.  This is the round-1 shot h01_ramp.py (see its no
 LCA and the guns: A Company, 116th Infantry, off Dog Green at 06:36, WN71 and WN72 firing) re-shot by the round-2
 rules: a longer lens lower among the men, a 90 degree shutter, the haze of world.build(air=...), a neutral render
 graded with tools/grade.py.
+Craft: the default here is an LCVP, whose open well lets the lens stand among the men (the reference's craft; the
+neighbouring companies of the 116th landed from LCVPs).  A Company itself came in British LCAs: --craft lca gives
+that, with the camera on the engine-room deck looking over the files (the LCA's well is narrow and decked over).
 
   OMAHA_CACHE=... python omaha-beach/blender/shots/r04_ramp.py -- --out DIR [--quality preview|final]
-      [--stills 20,45,70] [--res 960x540] [--samples 32] [--t 06:36] [--craft lca|lcvp] [--exit 14] [--men 31]
-      [--lens 35] [--cam_y -4.45] [--cam_z 1.5] [--neighbours 1|0] [--men_ahead 1.0] [--vis 2.5] [--smoke 0.3]
+      [--stills 12,40,70] [--res 960x540] [--samples 32] [--t 06:36] [--craft lcvp|lca] [--exit 14] [--men 31]
+      [--lens 32] [--cam_x 0.3 --cam_y -2.9 --cam_z 1.22 --tgt_z 0.9]   (boat coordinates; the LCVP's well) [--neighbours 1|0] [--men_ahead 1.0] [--vis 2.5] [--smoke 0.3]
       [--save r04.blend] [--norender 1]
   then  python3 omaha-beach/tools/grade.py --dir DIR OUT --look beach
 """
@@ -25,7 +28,7 @@ import ok, world, craft, forts, motion, fx, look, people, battle
 
 T = S.t
 SEA = world.sea_level(T)
-CRAFT = S.get('craft', 'lca')
+CRAFT = S.get('craft', 'lcvp')
 S_POS = S.get('s', -1820.0, float)            # shore position: ~120 m east of the D-1 (Vierville) draw mouth
 EXIT = S.get('exit', 14, int)                 # frame the ramp is released
 NEIGH = S.get('neighbours', '1') != '0'
@@ -85,12 +88,12 @@ def boat_pt(x, y, z):
 # ------------------------------------------------------------------------------------------- camera (stern, 28 mm)
 # eye line just over the closed ramp: before it falls only the bluff tops show above it; then the beach opens up
 if CRAFT == 'lcvp':
-    cam_local, tgt_local = (S.get('cam_x', 0.40, float), S.get('cam_y', -4.05, float), S.get('cam_z', 1.36, float)), \
-        (-0.15, 9.0, S.get('tgt_z', 1.02, float))                      # crouched in the aft cockpit (floor 0.05)
+    cam_local, tgt_local = (S.get('cam_x', 0.30, float), S.get('cam_y', -2.9, float), S.get('cam_z', 1.22, float)), \
+        (-0.15, 9.0, S.get('tgt_z', 0.9, float))                      # crouched in the aft cockpit (floor 0.05)
 else:
     cam_local, tgt_local = (0.18, S.get('cam_y', -4.45, float), S.get('cam_z', 1.5, float)), (-0.12, 9.0, S.get('tgt_z', 0.85, float))       # crouched on the engine-room deck (0.58)
     #                                                    over the last files: sees the men going off past the bow
-cam = S.camera('cam_r04', boat_pt(*cam_local), boat_pt(*tgt_local), lens=S.get('lens', 35.0, float),
+cam = S.camera('cam_r04', boat_pt(*cam_local), boat_pt(*tgt_local), lens=S.get('lens', 32.0, float),
                fstop=S.get('fstop', 4.0, float), focus=S.get('focus', 9.0, float))
 shot.handheld(cam, amp_deg=0.7, amp_m=0.02, seed=S.seed + 11, jolts=[(EXIT + 23, 1.2)])
 
