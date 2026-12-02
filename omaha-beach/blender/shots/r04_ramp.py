@@ -85,7 +85,8 @@ def boat_pt(x, y, z):
 # ------------------------------------------------------------------------------------------- camera (stern, 28 mm)
 # eye line just over the closed ramp: before it falls only the bluff tops show above it; then the beach opens up
 if CRAFT == 'lcvp':
-    cam_local, tgt_local = (0.40, -4.05, 1.36), (-0.15, 9.0, 1.02)       # crouched in the aft cockpit (floor 0.05)
+    cam_local, tgt_local = (S.get('cam_x', 0.40, float), S.get('cam_y', -4.05, float), S.get('cam_z', 1.36, float)), \
+        (-0.15, 9.0, S.get('tgt_z', 1.02, float))                      # crouched in the aft cockpit (floor 0.05)
 else:
     cam_local, tgt_local = (0.18, S.get('cam_y', -4.45, float), S.get('cam_z', 1.5, float)), (-0.12, 9.0, S.get('tgt_z', 0.85, float))       # crouched on the engine-room deck (0.58)
     #                                                    over the last files: sees the men going off past the bow
