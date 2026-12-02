@@ -237,7 +237,7 @@ def _wet_mask(nb, noise_vec):
 
 
 # wet state (round 2): multipliers on the base colour, roughness when soaked, clear-coat weight when soaked
-WET_DARKEN = {'cloth': 0.27, 'wool': 0.36, 'canvas': 0.58, 'leather': 0.55, 'skin': 0.86, 'steel': 0.80, 'web': 0.74,
+WET_DARKEN = {'cloth': 0.34, 'wool': 0.40, 'canvas': 0.58, 'leather': 0.55, 'skin': 0.86, 'steel': 0.80, 'web': 0.74,
               'rubber': 0.9, 'wood': 0.7, 'suede': 0.42}
 WET_ROUGH = {'cloth': 0.50, 'wool': 0.56, 'canvas': 0.50, 'leather': 0.25, 'skin': 0.30, 'steel': 0.16, 'web': 0.46,
              'rubber': 0.12, 'wood': 0.3, 'suede': 0.5}

@@ -11,7 +11,7 @@
 The look is measured off reference frames of a 1998 war film's landing sequence (see omaha-beach/LOOK.md):
 bleach-bypass contrast, most of the colour taken out with fire, blood, rust and olive keeping some warmth, a cold
 blue-grey balance in the mid-tones and highlights over neutral, slightly warm, milky blacks, a soft shoulder,
-halation round bright edges, coarse grain.
+halation round small bright sources (fire, flashes, tracers - not the sky), coarse grain.
 Reference statistics (display values, eight stills): luminance p1 0.00-0.05 / p10 0.09-0.12 / p50 0.29-0.37 on the
 beach (0.6-0.8 when sky or sea fills the frame) / p90 0.67-0.90, mean saturation 0.13-0.20; colour relative to green:
 shadows (darkest 15 %) R 0.97-1.17, B 0.87-1.08 - neutral to warm, NOT blue; mid-tones R 0.92-0.99, B 1.05-1.11;
@@ -20,13 +20,32 @@ highlights R 0.90-0.97, B 1.00-1.06; grain (std of the luminance residual in fla
 Round 2 check against real renders (six neutral frames of the round-2 set beside six reference stills): the first
 version had three faults - grain 3-4 times too strong (0.042-0.050 measured) and one pixel wide at every size, blue
 shadows where the references have neutral-warm ones, and so much desaturation on top of renders that are already
-grey (saturation 0.05-0.11 as rendered) that rust, olive and sand all came out the same blue-grey.  Fixed here.
+grey (saturation 0.05-0.11 as rendered) that rust, olive and sand all came out the same blue-grey.  Fixed then.
+
+Round 2b (the reviewer's measurements on the effect frames) - what changed and why:
+  * HIGHLIGHTS.  Halation and bloom were a glow over every pixel above 0.72, so a flat bright sky lifted itself:
+    10-26 % of a frame came out over 0.95 and fire had nothing to be brighter than.  The glow's source is now what
+    is brighter than its own wide surroundings (a pixel over glow_thr minus 1.6 x its blur over 6 % of the frame
+    width) - fire, a muzzle flash, a tracer, a glint - and the shoulder (now from 0.72) is applied AFTER the glow.
+    Measured on six effect frames: an overcast sky rendered at 0.70-0.73 lands at 0.84-0.86, p99 0.84-0.91, nothing
+    over 0.95 in a frame without fire; highlight R/G 0.925-0.946 (stills 0.90-0.975).
+  * SHADOWS.  The shadow weight was 'below 0.30'; a frame of pale water has nothing below 0.30, so its darkest
+    quarter got the cold mid-tone tint and came out blue (R/G 0.84-0.92).  The weight is now relative to the frame
+    (full below its 25th percentile, none above its median, both clamped), cold shadows are pulled toward neutral
+    first (shadow_neutral; warm ones - rust, olive, blood - are left alone) and then tinted slightly warm.  The
+    darkest quarter now measures R/G 0.93-1.00, B/G 0.99-1.06 on water frames and stays warm where there are men
+    and steel.  (The two percentiles are per frame: they move smoothly in a shot, but a hard cut inside a
+    sequence graded with --dir is graded per frame, as it should be.)
+  * COLOUR.  desat 0.26 -> 0.15: the renders still carry little colour of their own.
+  * GRAIN.  One amplitude at every size (it used to be halved below one pixel, so the 640 px previews everybody
+    judges showed less than half of the final grain): 0.016 at 640, 0.019 at 1920 and 3840 by stats_full's measure
+    (stills: 0.004-0.018).
 
 Grain is a property of the film, not of the pixel grid: its size is given in pixels at 1920 wide and scales with
-the frame (0.53 px at 640 - where it is averaged, so previews show about half the amplitude - 1.6 px at 1920, 3.2 px
-at 3840), two octaves, mostly luminance, strongest in the mid-tones, new for every frame (seeded by seed + frame).
-Speed: float32 throughout, blurs at reduced size, no per-row Python loops - measured on 4 shared CPU cores:
-0.1 s at 640x360, 0.8 s at 1920x1080, 3.3 s at 3840x2160.
+the frame (1.6 px at 1920, 3.2 px at 3840; at 640 it is one pixel), two octaves, mostly luminance, strongest in
+the mid-tones, new for every frame (seeded by seed + frame; frame-to-frame correlation 0.00).
+Speed: float32 throughout, blurs at reduced size, no per-row Python loops - see the README of fx.py / the round
+report for timings (about 0.15 s at 640x360, 1.2 s at 1920x1080, 4-6 s at 3840x2160 on 4 shared CPU cores).
 
 Needs numpy and Pillow only.  Renders should come in neutral (AgX, no look), exposed for the mid-greys.
 8-bit in, 8-bit out (the grain dithers the steps away).
@@ -37,16 +56,16 @@ from PIL import Image
 
 LOOKS = {
     # the beach under the overcast (references R1-R5)
-    'beach': dict(desat=0.26, warm_keep=0.85, bypass=0.45, lift=0.030, gain=1.0, gamma=1.0, contrast=1.20,
-                  pivot=0.36, shadow_tint=(1.035, 1.00, 0.955), mid_tint=(0.955, 1.00, 1.065),
-                  high_tint=(0.935, 1.00, 1.04), shoulder=0.82, halation=0.22, halation_r=0.012, bloom=0.10,
-                  grain=0.022, grain_size=1.6, grain_color=0.20, soften=0.35, vignette=0.22, weave=0.0, flicker=0.0,
-                  target_p50=None),
+    'beach': dict(desat=0.15, warm_keep=0.85, bypass=0.45, lift=0.030, gain=1.0, gamma=1.0, contrast=1.20,
+                  pivot=0.36, shadow_tint=(1.02, 1.00, 0.97), shadow_neutral=0.85, mid_tint=(0.955, 1.00, 1.065),
+                  high_tint=(0.935, 1.00, 1.04), shoulder=0.72, glow_thr=0.90, halation=0.30, halation_r=0.012,
+                  bloom=0.14, grain=0.018, grain_size=1.6, grain_color=0.20, soften=0.35, vignette=0.22, weave=0.0,
+                  flicker=0.0, target_p50=None),
     # inside drifting smoke (reference spr017: p1 0.24 / p10 0.37 / p50 0.68 / p90 0.79, saturation 0.10): the
     # blacks lifted to a pale grey, the whites held under 0.87, low contrast, little colour, more bloom
     'smoke': dict(desat=0.45, warm_keep=0.6, bypass=0.25, lift=0.18, gain=0.86, gamma=1.0, contrast=1.25,
-                  pivot=0.62, shadow_tint=(0.99, 1.00, 1.06), mid_tint=(0.95, 1.00, 1.05),
-                  high_tint=(0.97, 1.00, 1.03), shoulder=0.80, halation=0.16, halation_r=0.016, bloom=0.22,
+                  pivot=0.62, shadow_tint=(0.99, 1.00, 1.06), shadow_neutral=0.0, mid_tint=(0.95, 1.00, 1.05),
+                  high_tint=(0.97, 1.00, 1.03), shoulder=0.80, glow_thr=0.88, halation=0.20, halation_r=0.016, bloom=0.25,
                   grain=0.024, grain_size=1.7, grain_color=0.20, soften=0.55, vignette=0.14, weave=0.0, flicker=0.0,
                   target_p50=None),
 }
@@ -130,16 +149,39 @@ def grade(img, look='beach', seed=0, **over):
         a = np.clip(a, 0, None) ** np.float32(L['gamma'])
     a = a * np.float32(L['gain'])
     a = np.float32(L['pivot']) + (a - np.float32(L['pivot'])) * np.float32(L['contrast'])
-    # 4. split tone: neutral-warm shadows, cold mid-tones, cold-cyan highlights (measured on the references)
+    # 4. split tone: neutral-warm shadows, cold mid-tones, cold-cyan highlights (measured on the references).
+    #    The shadow weight is relative to the frame: 'shadows' are what lies below about its 25th percentile, not
+    #    below a fixed 0.30 - a frame of pale water has shadows too (review 2: on water frames the darkest quarter
+    #    came out blue, R/G 0.84-0.92, where the stills are neutral to warm).  shadow_neutral pulls the colour of
+    #    those shadows toward a neutral grey first (the renders' dark water and wet sand come in blue), then the
+    #    shadow tint warms them.
     lum = np.clip((a @ LUMA)[..., None], 0, 1)
-    ws = np.clip(1 - lum / 0.30, 0, 1)
-    wh = np.clip((lum - 0.55) / 0.40, 0, 1)
-    wm = 1 - ws - wh
+    p25, p50 = (float(v) for v in np.percentile(lum[::4, ::4], [25, 50]))
+    lo = min(0.45, max(0.14, p25))                         # full shadow weight below this ...
+    hi = min(0.62, max(p50, lo + 0.10))                    # ... none above this
+    ws = np.clip((np.float32(hi) - lum) / np.float32(hi - lo), 0, 1)
+    if L.get('shadow_neutral', 0) > 0:                     # cold shadows only: rust, olive, blood keep their hue
+        cold = np.clip((a[..., 2:3] - a[..., 0:1]) * 12.0, 0, 1)
+        a = a + (lum - a) * (ws * cold * np.float32(L['shadow_neutral']))
+    wh = np.clip((lum - 0.55) / 0.40, 0, 1) * (1 - ws)
+    wm = np.clip(1 - ws - wh, 0, 1)
     tint = ws * np.array(L['shadow_tint'], np.float32) + wm * np.array(L['mid_tint'], np.float32) \
         + wh * np.array(L['high_tint'], np.float32)
     a = a * tint
-    # 5. milky blacks and a soft shoulder
+    # 5. milky blacks
     a = np.float32(L['lift']) + np.clip(a, 0, None) * np.float32(1 - L['lift'])
+    # 6. halation (red-orange glow round bright edges) and a little bloom - from SMALL bright sources only: the
+    #    source is what is brighter than its own wide surroundings (fire, a muzzle flash, a tracer, a glint), so a
+    #    flat bright sky or a field of white water does not lift itself (review 2: it did, and clipped 10-26 % of
+    #    the frame to paper white).  Added before the shoulder, so the glow cannot clip either.
+    if L['halation'] > 0 or L['bloom'] > 0:
+        m = a.max(2)
+        hot = np.clip((m - np.float32(L['glow_thr'])) / np.float32(0.22), 0, 1)
+        src = np.clip(hot - _blur(hot, 0.06 * w) * np.float32(1.6), 0, 1)
+        g = _blur(src, max(1.0, L['halation_r'] * w))
+        a = a + g[..., None] * (np.array([1.0, 0.45, 0.25], np.float32) * np.float32(L['halation'] * 0.6))
+        a = a + _blur(src, max(1.0, 0.004 * w))[..., None] * np.float32(L['bloom'])
+    # 6b. the soft shoulder, last of the tone steps
     s = np.float32(L['shoulder'])
     sh = lambda x: np.where(x > s, s + (1 - s) * np.tanh((x - s) / (1 - s)), x)
     # a per-channel shoulder bleaches bright saturated colours (red clips first, green and blue catch up): right
@@ -149,12 +191,6 @@ def grade(img, look='beach', seed=0, **over):
     warm_hi = np.clip((a[..., 0:1] - a[..., 2:3]) * 3.0, 0, 1) * np.float32(L['warm_keep'])
     a = sh(a) * (1 - warm_hi) + a * (sh(m) / np.maximum(m, 1e-6)) * warm_hi
     a = np.clip(a, 0, 1)
-    # 6. halation (red-orange glow round bright edges) and a little bloom
-    if L['halation'] > 0 or L['bloom'] > 0:
-        bright = np.clip((a.max(2) - 0.72) / 0.28, 0, 1)
-        g = _blur(bright, max(1.0, L['halation_r'] * w))
-        a = a + g[..., None] * (np.array([1.0, 0.45, 0.25], np.float32) * np.float32(L['halation'] * 0.6))
-        a = a + _blur(bright, max(1.0, 0.004 * w))[..., None] * np.float32(L['bloom'])
     # 7. slight softening (stripped lens coatings, film stock): mix with a small blur
     if L['soften'] > 0:
         a = a + (_blur(np.clip(a, 0, 1), max(0.6, 0.0009 * w)) - a) * np.float32(L['soften'])
@@ -180,7 +216,7 @@ def grain_field(h, w, seed, amount, size=1.6, color=0.2, lum=None):
     gs = size * w / 1920.0
     out = np.zeros((h, w), np.float32)
     for cell, wgt in ((gs, 0.80), (gs / 2.2, 0.55)):
-        k = wgt * min(1.0, cell)                           # sub-pixel grain: the pixel averages it
+        k = wgt                                            # (see README: the same amplitude at every size)
         c = max(1.0, cell)
         gh, gw = int(h / c) + 2, int(w / c) + 2
         n = rng.standard_normal((gh, gw), dtype=np.float32)
@@ -197,7 +233,7 @@ def grain_field(h, w, seed, amount, size=1.6, color=0.2, lum=None):
     if color > 0:
         c = max(1.0, gs)
         gh, gw = int(h / c) + 2, int(w / c) + 2
-        cn = rng.standard_normal((gh, gw, 3), dtype=np.float32) * np.float32(color * min(1.0, gs))
+        cn = rng.standard_normal((gh, gw, 3), dtype=np.float32) * np.float32(color)
         cn = _resize(cn, (w, h), Image.BICUBIC) if c > 1.0 else cn[:h, :w]
         return out[..., None] + cn * (amp[..., None] if lum is not None else amp)
     return np.repeat(out[..., None], 3, 2)

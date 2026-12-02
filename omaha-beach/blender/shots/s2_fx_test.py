@@ -11,8 +11,8 @@ frame (LOOK.md; the references are in the local cache, never in the repository).
   cases       the same gun's receiver from the right at 1.6 m: falling cases     (no reference frame)
   burst       an 81 mm mortar bomb (32 m) and a 105 mm shell (45 m) on the sand  dday/debarquement_omaha_beach.jpg
   wburst      the same in the shallows                                           dday/barge.jpg
-  fire        a landing craft (stand-in hull unless --craft 1) burning in the     spr/spr011.jpg (R3)
-              wash, 27 m: flames, sparks, oil smoke, glow on the water
+  fire        an LCVP (--craft 0: a grey stand-in hull) burning in the wash,     spr/spr011.jpg (R3)
+              27 m, seen downwind: flames, sparks, oil smoke, glow on the water
   veil        along the hedgehog rows: steel at 10-100 m with thick drifting     spr/spr013.jpg, spr/spr017.jpg (R4)
               smoke between the layers (--amount 2.5; the lens itself kept clear)
   The mg and tracer views take the frames that show a muzzle flash (fx.STATE['flash_frames']) and their neighbours.
@@ -24,7 +24,7 @@ frame (LOOK.md; the references are in the local cache, never in the repository).
                                       runs open it and only add the effect (seconds instead of a minute)
       [--nofx 1]                      the same frame without the effect (for the render-time cost)
       [--mb 0]                        motion blur off (default on, shutter 0.25 = 90 degrees: LOOK.md)
-      [--craft 1]                     fire: a real LCVP (craft.py) instead of the grey stand-in hull
+      [--craft 0]                     fire: the grey stand-in hull instead of the real LCVP (craft.py)
       [--noplume 1]                   fire: without the long high smoke plume (the cheap variant for beach cameras)
       [--cam_sdh S,D,H --aim_sdh S,D,H --lens L]    override the camera of the view (shore coordinates, metres)
       [--save scene.blend] [--norender 1]
@@ -141,7 +141,7 @@ elif VIEW == 'sand':
         standin_beam(bp)
         for i in range(4):
             fx.impact(bp + Vector((0.05 * i, -0.1, 0.7 + 0.2 * i)), E + 1 + i * 1.2, 'steel', seed=40 + i,
-                      normal=(-0.3, -0.8, 0.5))
+                      normal=(-0.3, -0.8, 0.5), direction=(1.0, 0.2, -0.15))
     frames = [E + 1, E + 3, E + 6, E + 9, E + 14, E + 26]
     ref = 'spr/spr016.jpg'
 elif VIEW in ('mg', 'tracer', 'cases'):
@@ -151,7 +151,8 @@ elif VIEW in ('mg', 'tracer', 'cases'):
     tgt = P(S0 + 85.0, WL + 2.0, 0.0)
     d = (tgt - gpos).normalized()
     right = d.cross(Vector((0, 0, 1))).normalized()
-    g = forts_guns.mg42('fx_test_mg42', bipod='open')
+    # (the cases view is framed without the belt: forts_guns' belt is a rigid strip that does not feed - review 2)
+    g = forts_guns.mg42('fx_test_mg42', bipod='open', belt=(VIEW != 'cases'))
     g.location = gpos
     g.rotation_euler = d.to_track_quat('Y', 'Z').to_euler()
     muzzle = gpos + d * 0.68 + Vector((0, 0, 0.02))
@@ -159,7 +160,7 @@ elif VIEW in ('mg', 'tracer', 'cases'):
         tg = [P(S0 + 85.0 + 4.0 * i, WL + 3.0 - 2.5 * i) for i in range(4)]
         ev = fx.mg_fire(muzzle, tg, 6, 70, 'mg42', seed=5, water_z=SEA, muzzle_dir=d, gas=True,
                         receiver=gpos + d * 0.05 + Vector((0, 0, 0.03)), cases=gpos - Vector((0, 0, 0.05)),
-                        right=right)
+                        right=right, gun_ob=g)
     fl = (sorted(set(fx.STATE.get('flash_frames', []))) + [10, 12, 14, 16])[:max(4, len(fx.STATE.get('flash_frames', [])))]
     log('frames with a muzzle flash:', fl)
     if VIEW == 'mg':
@@ -171,7 +172,7 @@ elif VIEW in ('mg', 'tracer', 'cases'):
         # the receiver from the gun's right at 1.6 m: the spent cases dropping out underneath, gas from the cover
         c = gpos + right * 1.6 - d * 0.2 + Vector((0, 0, -0.05))
         cam_xyz, aim_xyz = c, gpos + d * 0.05 + Vector((0, 0, -0.12))
-        frames = sorted(set([fl[0] + 1, fl[1], fl[1] + 2, fl[2] + 1]))[:4]
+        frames = sorted(set([fl[0] + 1, fl[1], fl[1] + 2, fl[2] + 1, fl[2] + 6, fl[2] + 20]))[:6]
     else:
         # over the gun, 2.6 m behind it, the receiver soft in the bottom of the frame
         c = gpos - d * 2.6 + right * 0.10 + Vector((0, 0, 0.16))
@@ -188,11 +189,12 @@ elif VIEW in ('burst', 'wburst'):
     frames = [E + 1, E + 4, E + 9, E + 18, E + 36, E + 72]
     ref = 'dday/debarquement_omaha_beach.jpg' if VIEW == 'burst' else 'dday/barge.jpg'
 elif VIEW == 'fire':
-    # a craft broached in the wash, burning from the well; seen along the wet sand from 26 m
+    # a craft broached in the wash, burning from the well; seen along the water's edge from 27 m, looking east and
+    # downwind, so that its smoke lies behind and above the fire (as in R3).  The real LCVP unless --craft 0.
     cp = P(S0 + 12.0, WL + 3.0, 0.0)
-    cam_sdh, aim_sdh = (S0 - 9.0, WL - 13.0, 1.5), (S0 + 12.0, WL + 3.0, 1.6)
+    cam_sdh, aim_sdh = (S0 - 14.0, WL - 3.0, 1.4), (S0 + 12.0, WL + 3.0, 2.0)
     hdg = 205.0
-    if A.get('craft'):
+    if str(A.get('craft', 1)) != '0':
         import craft
         c = craft.build('lcvp', name='fx_test_lcvp', lod='mid')
         craft.place(c, cp.x, cp.y, heading_deg=hdg, z=SEA + 0.15, roll_deg=4.0)
@@ -213,6 +215,15 @@ elif VIEW == 'veil':
         cp = P(*cam_sdh)                                         # the foreground row keeps its blacks: no veil
         fx.ground_smoke(S0 - 20.0, S0 + 120.0, 95.0, 160.0, 1, 120, amount=float(A.get('amount', 2.5)), seed=4,
                         clear=(cp.x, cp.y, 14.0))                # within 14 m of the lens
+        # ... and one placed veil BETWEEN the first and the second row of steel, 15-25 m from the lens, lying
+        # across the line of sight (review 2: the second row has to go grey, as in spr013)
+        ap = P(*aim_sdh)
+        los = (ap - cp).normalized()
+        vc = cp + los * 20.0 + Vector((0, 0, 1.2))
+        w = fx.STATE['wind']
+        vc -= Vector((w.x, w.y, 0.0)) * 0.8 * 1.5                # it is in place 1.5 s into the strip
+        fx.smoke_veil(vc, 1, 120, length=44.0, width=11.0, height=4.5, tau=0.55, seed=11,
+                      yaw=math.atan2(los.y, los.x) + math.pi / 2)
     frames = [1, 25, 49, 73, 97, 120]
     ref = 'spr/spr013.jpg'
 else:

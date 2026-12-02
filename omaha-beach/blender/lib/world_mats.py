@@ -1,8 +1,16 @@
 """world_mats.py - materials and the sky for world.py (see world.py for the README).
 
-Round 2 (reference-driven, LOOK.md 4 / 5 / 7): ground_material's sand is a patchwork of matt damp sand and mirror
-pools (scene['omaha_pools'], ['omaha_trample'], vertex attribute 'w_tramp'), sand colours brown-grey instead of
-yellow-brown, a colder sky, more rust and less weed on the obstacle steel, a little more chop on the sea.
+Round 2 (reference-driven, LOOK.md 4 / 5 / 7; second pass after the review of the first):
+  ground_material   sand = wetness by height above the water, crisp pools with a dark halo, the swash zone with its
+                    foam front, stride-chain boot prints, churn, grain - driven by the scene properties omaha_pools,
+                    omaha_trample, omaha_wet_reach, omaha_swash and the vertex attributes 'w_tramp' / 'disp_fade';
+                    detail finer than a pixel fades with the distance from the camera; plain sand has no specular.
+                    ground_material('omaha_ground_disp', displacement=True) is the displaced copy on the sand patch.
+  sky_world         HORIZON (the low sky = the haze colour); nodes 'omaha_sky_hold' (how much the upper sky is held
+                    back for the camera and mirrors, default 1.3) and 'omaha_sky_light' (how much more light the sky
+                    gives than it shows, default 1.6) - both deliberate departures from a physical sky, see there.
+  sea_material      roughness grows with the distance from the camera (unresolved wavelets).
+  rust_steel        near-black steel with rust blooms, per-obstacle hue / value, matt rust, a wet foot.
 
 All colours are linear (scene-referred).  Values that change with the documentary clock (sea level, how much of the
 bluff has burnt) are read from scene custom properties through the Attribute node's View Layer lookup, so one keyframed
@@ -40,41 +48,49 @@ def ground_material(name='omaha_ground', displacement=False):
     burn = sc_attr(g, 'omaha_burn')
     wc = g.texcoord('Object')
     shore = _shore_coords(g)
-    # ---------------------------------------------------------------------- sand and wetness (round 2: reference-driven)
-    # References LOOK.md R1 / R3 / R5: the flat is a PATCHWORK - dark damp sand and mirror-bright sheets of standing
-    # water in the ripple troughs, hollows and runnels, densest at the water's edge - not one brown sheet.
-    # The model: a micro-relief (broad hollows + 3 m swells + ~0.9 m megaripples, all longer along the shore) and a
-    # water table that stands higher in it the closer the sand is to the sea level; water lies where relief < table.
-    # The flat was last covered by the evening high water (~22:00 on 5 June) and has been draining since: the lower
-    # beach stays saturated, the upper beach damp, only sand above the high-water mark (z = 2.75 m, defences.json
-    # tide.range 5.5 m) is dry.  Scene properties (keyable): omaha_pools (amount of standing water, 1 = default),
-    # omaha_trample (footprints / churned sand, 0..1).
+    # ---------------------------------------------------------------------- sand and wetness (round 2b: reference-driven)
+    # References LOOK.md R1 / R3 / R4 / R5 (and the review of the first pass):
+    #   * from a gun position (R1) the lower flat is DARK saturated sand with crisp-edged, mirror-bright amoeba pools
+    #     5-20 m across over a quarter of it; * at ground level further up (R4) the sand is PALE, granular, pocked and
+    #     kicked up; * at the edge (R5 / R3) there is a readable line: water, a white lacy foam front, a glossy dark
+    #     band the swash has just left, then paler sand.
+    # The model: (1) wetness by height above the present water (saturated within ~25 m of the edge, drained and pale
+    # from ~75 m up; the lowest part of the tidal range never drains), (2) pools where a LOW-frequency relief (hollows
+    # ~10 m, shore-parallel runnels 3-6 m wide) lies under a water table, with a dark wet halo, (3) the swash zone on
+    # the same phase as the sea mesh (world.SeaSurf2), (4) boot prints in stride chains, churn, grain.
+    # Scene properties (keyable): omaha_pools (amount of standing water, 1 = default), omaha_trample (0..1).
     h = g.sub(pz, sea_z)                                                  # metres above the water
     dsh = g.attr('d_shore')
     ssh = g.attr('s_shore')
     sd = g.combxyz(ssh, dsh, 0.0)
     pools_amt = sc_attr(g, 'omaha_pools')
     tramp_amt = sc_attr(g, 'omaha_trample')
+    # detail is faded out with the distance from the camera once it is smaller than a pixel: unresolved noise at a
+    # grazing angle is what the denoiser smeared into streaks in the first pass
+    vdist = g.node('ShaderNodeCameraData').outputs['View Distance']
+    near_mm = g.one_minus(g.smooth(1.2, 4.5, vdist))                      # millimetre grain
+    near_cm = g.one_minus(g.smooth(7.0, 22.0, vdist))                     # centimetre grain, pocks, ripple marks
+    near_dm = g.one_minus(g.smooth(30.0, 90.0, vdist))                    # boot prints, lumps
     n_big = g.noise(wc, 0.035, 4, 0.55)
     n_mid = g.noise(wc, 0.4, 5, 0.6)
     n_fine = g.noise(wc, 9.0, 6, 0.65)
+    n_tone = g.mixf(near_cm, 0.5, n_fine)
     dry = g.smooth(2.55, 3.3, g.add(pz, g.mul(g.sub(n_mid, 0.5), 0.8)))
-    # damp vs saturated by height: saturated below ~LW+2.4 m, damp to the high-water mark, dry above
-    damp_lim = g.add(-0.4, g.mul(g.sub(n_big, 0.5), 1.4))                # z of the saturated/damp transition
-    wet_h = g.one_minus(g.smooth(-1.0, 0.6, g.sub(pz, damp_lim)))
-    # --- micro-relief 0..1 (x 0.2 m = height): hollows 10-25 m, swells 2.5-5 m, megaripples ~0.9 m crest to crest
-    # (nearly isotropic: every camera of the film looks at the flat at 1-10 degrees, which already stretches a round
-    # pool 6-50 times sideways; pools drawn long-shore as well turned into hairlines)
-    r_big = g.noise(g.vmath('MULTIPLY', sd, (0.060, 0.075, 1.0)), 1.0, 4, 0.55, dist=0.7)
-    r_mid = g.noise(g.vmath('MULTIPLY', sd, (0.26, 0.30, 1.0)), 1.0, 4, 0.6, dist=0.5)
+    hj = g.add(h, g.mul(g.sub(n_big, 0.5), 0.6))                          # wobble +-0.3 m = +-15 m on the 1:50 flat
+    # omaha_wet_reach (m, default 1.0): how high above the water the sand is still saturated and dark - 1.0 is the
+    # broad dark foreshore of R1 (about 50 m up the 1:50 flat), 0.2 the pale sand a few metres from the edge of R5
+    wreach = g.mx(sc_attr(g, 'omaha_wet_reach'), 0.05)
+    sat = g.mx(g.one_minus(g.smooth(0.55, 1.45, g.div(hj, wreach))),
+               g.one_minus(g.smooth(-1.4, 0.0, g.add(pz, g.mul(g.sub(n_big, 0.5), 1.0)))))
+    # --- the low-frequency relief that holds the water (measured: mean 0.5, sd 0.087 each)
+    r_big = g.noise(g.vmath('MULTIPLY', sd, (0.055, 0.085, 1.0)), 1.0, 2, 0.45, dist=0.5)     # hollows 9-18 x 6-12 m
+    r_run = g.noise(g.vmath('MULTIPLY', sd, (0.013, 0.17, 1.0)), 1.0, 2, 0.5, dist=0.3)       # runnels ~80 x 3-6 m
     warp = g.vmath('SUBTRACT', g.noise(wc, 0.45, 3, 0.5, out='Color'), (0.5, 0.5, 0.5))
     rip_v = g.vmath('ADD', shore, g.vscale(warp, 0.9))
-    mega = g.wave(rip_v, 0.35, dist=6.0, detail=2.0, dscale=0.45, kind='BANDS', direction='Y', profile='SIN')
+    mega = g.wave(rip_v, 0.35, dist=1.6, detail=2.0, dscale=0.45, kind='BANDS', direction='Y', profile='SIN')
     mega_f = g.smooth(0.40, 0.62, g.noise(wc, 0.07, 2, 0.5))             # megaripples come in fields, not everywhere
     mega = g.mixf(mega_f, 0.5, mega)
-    relief = g.add(g.add(g.mul(r_big, 0.50), g.mul(r_mid, 0.40)), g.mul(mega, 0.10))
-    # --- the water table in that relief: high at the edge (h = 0), falling away up the beach; higher in the runnels
-    edge = g.math('EXPONENT', g.mul(g.mx(h, 0.0), -1.0 / 0.27))
+    edge = g.math('EXPONENT', g.mul(g.mx(h, 0.0), -1.0 / 0.6))
     cav = W('cav')                                                        # < 0.5 = a hollow of the real terrain
     hollow = g.smooth(0.47, 0.40, cav)
     bar = W('bar')
@@ -83,120 +99,184 @@ def ground_material(name='omaha_ground', displacement=False):
     lowb = g.mul(g.smooth(140.0, 200.0, dj), g.one_minus(dry))
     runnel = g.mul(g.mul(g.one_minus(g.smooth(0.05, 0.35, bar)), lowb), g.smooth(0.45, 0.6, g.noise(
         g.combxyz(g.div(ssh, 40.0), g.div(dsh, 6.0), 0.0), 1.0, 3, 0.6)))
-    lvl = g.add(g.add(0.428, g.mul(edge, 0.17)), g.add(g.mul(hollow, 0.10), g.mul(runnel, 0.22)))
-    # a few big ponds well up the flat (R1: sheets of water 5-15 m across far from the edge)
-    pond = g.smooth(0.60, 0.72, g.noise(g.vmath('MULTIPLY', sd, (0.022, 0.030, 1.0)), 1.0, 3, 0.5, dist=0.8))
-    lvl = g.add(lvl, g.mul(pond, 0.11))
-    lvl = g.add(lvl, g.mul(g.sub(pools_amt, 1.0), 0.12))
     upper = g.one_minus(g.smooth(0.9, 2.2, g.add(pz, g.mul(g.sub(n_big, 0.5), 1.0))))   # none on the upper beach
-    pool = g.mul(g.one_minus(g.smooth(-0.03, 0.03, g.sub(relief, lvl))), g.mul(upper, g.one_minus(dry)))
-    # saturated, glossy sand round the pools and on the capillary fringe above the water's edge; damp on the crests
-    satw = g.mul(g.one_minus(g.smooth(0.0, 0.085, g.sub(relief, lvl))), upper)
-    fringe = g.one_minus(g.smooth(0.02, 0.14, g.add(h, g.mul(g.sub(n_mid, 0.5), 0.12))))
-    wetness = g.mul(g.mx(g.mx(g.mul(wet_h, 0.55), satw), fringe), g.one_minus(dry))
-    # --- footprints and churned sand where men have crossed (omaha_trample; lanes up the beach from the craft, plus
-    # an optional painted vertex attribute 'w_tramp' - world.add_trample)
+    # sparser up the beach: the drained zone (more than ~1.5 m above the water) holds only the odd pool, unless it is
+    # the low part of the flat that never drains
+    thin = g.mul(g.smooth(0.45, 1.25, hj), g.smooth(-1.4, 0.0, g.add(pz, g.mul(g.sub(n_big, 0.5), 1.0))))
+    pa = g.mul(g.sub(pools_amt, 1.0), 0.09)
+    # thresholds: 0.425 -> 20 % cover, 0.395 -> 10 %; together ~28 % at the edge (R1: 19 % of the sand is water, the
+    # review asks for 20-35 %), ~10 % in the drained zone
+    t_big = g.add(g.add(0.425, pa), g.sub(g.add(g.mul(edge, 0.012), g.mul(hollow, 0.05)), g.mul(thin, 0.095)))
+    t_run = g.add(g.add(0.395, pa), g.sub(g.mul(runnel, 0.12), g.mul(thin, 0.065)))
+    # megaripples only crinkle the last half metre of a pool's edge
+    marg = g.add(g.mn(g.sub(r_big, t_big), g.sub(r_run, t_run)), g.mul(g.sub(mega, 0.5), 0.012))
+    # --- the swash: the same phase, period and run-up as the sea mesh (world._seasurf_group: 'Swash' 0.28 m), so the
+    # sheet drawn here ends exactly where the sea geometry thins out
+    # scene['omaha_swash'] (m of run-up, default 0.28 = a sheet running 14 m up the 1:50 flat, R3; 0.10 = the quiet
+    # edge of R5) is set together with the sea modifier's 'Swash' input by world.build_sea(swash=)
+    SW = g.mx(sc_attr(g, 'omaha_swash'), 0.02)
+    swk = g.div(SW, 0.28)
+    secs = sc_attr(g, 'omaha_secs')
+    phase_n = g.add(g.mul(g.noise(g.combxyz(g.div(ssh, 180.0), 0.0, 0.0), 1.0, 2), 1.6),
+                    g.mul(g.noise(g.combxyz(g.div(ssh, 40.0), g.div(dsh, 60.0), 0.0), 1.0, 3), 0.5))
+    sph = g.mul(6.2832, g.add(g.add(g.div(secs, 6.5), g.add(g.div(dsh, 34.0 / 0.978), g.div(ssh, 34.0 / 0.208))),
+                              phase_n))
+    run = g.pow(g.add(0.5, g.mul(g.math('COSINE', g.sub(sph, 0.4)), 0.5)), 1.5)
+    dfr = g.sub(h, g.add(g.mul(run, SW), g.mul(g.sub(n_mid, 0.5), 0.02)))   # < 0: under the swash sheet now
+    film = g.one_minus(g.smooth(-0.005, 0.005, dfr))
+    # the band the last swashes have just left: dark, glossy, no pools; its top wobbles 5-8 m along the shore
+    wb_h = g.add(h, g.mul(g.add(g.mul(g.sub(n_mid, 0.5), 0.10), g.mul(g.sub(n_big, 0.5), 0.10)), swk))
+    wetband = g.mul(g.one_minus(g.smooth(g.add(SW, 0.01), g.add(SW, g.mul(swk, 0.12)), wb_h)), g.one_minus(dry))
+    notsw = g.smooth(g.mul(SW, 0.85), g.add(SW, g.mul(swk, 0.10)), wb_h)
+    pmask = g.mul(g.mul(upper, g.one_minus(dry)), notsw)
+    pool = g.mul(g.one_minus(g.smooth(-0.004, 0.004, marg)), pmask)       # crisp: the edge is ~0.3 m wide
+    halo = g.mul(g.one_minus(g.smooth(0.0, 0.05, marg)), g.mul(upper, g.one_minus(dry)))    # 1-2 m of dark wet sand
+    wetness = g.mul(g.clamp01(g.mx(g.mx(g.mul(sat, 0.92), halo), wetband)), g.one_minus(dry))
+    # foam: a white lacy line at the swash front, lace in the sheet behind it, thin residue arcs higher up
+    lace_n = g.noise(g.vmath('MULTIPLY', sd, (0.9, 2.2, 1.0)), 1.0, 4, 0.65, dist=1.2)
+    ridge = g.one_minus(g.math('ABSOLUTE', g.sub(g.mul(lace_n, 2.0), 1.0)))
+    line = g.mul(g.smooth(0.026, 0.005, g.math('ABSOLUTE', g.add(dfr, 0.008))), g.smooth(0.04, 0.35, run))
+    line = g.mul(line, g.add(0.6, g.mul(g.smooth(0.36, 0.60, lace_n), 0.4)))
+    streaks = g.mul(g.mul(g.smooth(0.74, 0.92, ridge), film), g.mul(g.smooth(-0.14, -0.02, dfr), 0.85))
+    foam = g.mx(line, streaks)
+    for k, hk in enumerate((0.31, 0.225, 0.14)):
+        wob = g.mul(g.sub(g.noise(g.combxyz(g.div(ssh, 9.0), k * 7.3, 0.0), 1.0, 2, 0.5), 0.5), 0.11)
+        arc = g.smooth(0.0030, 0.0008, g.math('ABSOLUTE', g.sub(h, g.mul(g.add(hk, wob), swk))))
+        arc = g.mul(arc, g.smooth(0.42, 0.58, g.noise(g.vmath('MULTIPLY', sd, (1.3, 3.0, 1.0)), 1.0, 3, 0.6, w=None)))
+        foam = g.mx(foam, g.mul(g.mul(arc, g.one_minus(film)), 0.55))
+    foam = g.mul(g.clamp01(foam), g.one_minus(dry))
+    # --- footprints where men have crossed (omaha_trample; lanes up the beach from the craft, plus an optional
+    # painted vertex attribute 'w_tramp' - world.add_trample).  Boot prints are laid as left / right STRIDE CHAINS
+    # running up the beach (toe landward): heel and sole, ~0.8 m apart, each man's trackway wandering a little; some
+    # trackways are drag marks (a wounded man or a load pulled up the sand); between them the sand is churned.
     lanes = g.smooth(0.40, 0.62, g.noise(g.vmath('MULTIPLY', sd, (0.045, 0.011, 1.0)), 1.0, 3, 0.55))
-    tr = g.clamp01(g.add(g.mul(tramp_amt, g.add(0.2, g.mul(lanes, 1.5))), g.attr('w_tramp')))
-    warp2 = g.vmath('SUBTRACT', g.noise(wc, 5.0, 2, 0.5, out='Color'), (0.5, 0.5, 0.5))
-    fpv = g.vmath('ADD', g.vmath('MULTIPLY', sd, (3.1, 1.45, 1.0)),
-                  g.vmath('ADD', g.vscale(warp, 0.6), g.vscale(warp2, 0.28)))
-    vfp = g.node('ShaderNodeTexVoronoi', feature='F1', distance='EUCLIDEAN', voronoi_dimensions='2D')
-    g.set(vfp.inputs['Vector'], fpv)
-    vfp.inputs['Scale'].default_value = 1.0
-    vfp.inputs['Randomness'].default_value = 1.0
-    fp_r, _, _ = g.sepcolor(vfp.outputs['Color'])
-    has_fp = g.math('LESS_THAN', fp_r, g.mul(tr, 0.9))
-    foot = g.mul(g.smooth(0.30, 0.13, vfp.outputs['Distance']), has_fp)              # 1 inside a boot print
-    rim = g.mul(g.mul(g.smooth(0.42, 0.30, vfp.outputs['Distance']), g.smooth(0.13, 0.30, vfp.outputs['Distance'])),
-                has_fp)
-    churn = g.mul(g.sub(g.noise(wc, 13.0, 3, 0.6), 0.5), tr)
-    wetness = g.mx(wetness, g.mul(foot, g.mul(0.85, g.one_minus(dry))))             # prints fill with seep water
-    # --- colours: Normandy beach sand, fine quartz / shell sand: pale grey-buff dry, brown-grey damp, dark wet
-    c_dry = g.ramp(n_fine, [(0.3, (0.37, 0.335, 0.275)), (0.7, (0.44, 0.40, 0.335))])
-    c_damp = g.ramp(n_fine, [(0.3, (0.172, 0.144, 0.110)), (0.7, (0.212, 0.180, 0.140))])
-    c_wet = g.ramp(n_fine, [(0.3, (0.088, 0.071, 0.054)), (0.7, (0.114, 0.094, 0.072))])
-    # darker heavy-mineral streaks and broken-shell speckle on the lower beach
-    streak = g.smooth(0.6, 0.72, g.noise(g.vmath('MULTIPLY', shore, (0.15, 2.5, 1.0)), 1.2, 4, 0.5, dist=0.15))
-    c_wet = g.mix(g.mul(streak, 0.25), c_wet, (0.07, 0.064, 0.056))
-    col = g.mix(wetness, c_damp, c_wet)
+    tr = g.clamp01(g.add(g.mul(tramp_amt, g.add(0.3, g.mul(lanes, 1.4))), g.attr('w_tramp')))
+    foot = 0.0; rim = 0.0; drag = 0.0
+    for seed, width, step, ang in ((1.0, 0.56, 0.80, 0.0), (2.0, 0.64, 0.74, 0.16)):
+        rotn = g.node('ShaderNodeVectorRotate', rotation_type='Z_AXIS')
+        g.set(rotn.inputs['Vector'], sd); rotn.inputs['Angle'].default_value = ang
+        ts, td, _ = g.sepxyz(rotn.outputs[0])
+        wander = g.mul(g.sub(g.noise(g.combxyz(g.div(td, 7.0), g.div(ts, 30.0), seed * 3.7), 1.0, 2, 0.5), 0.5), 1.8)
+        u = g.div(g.add(ts, wander), width)
+        ci = g.math('FLOOR', u)
+        r1 = g.whitenoise(g.combxyz(ci, seed, 0.0), dims='2D')
+        r2 = g.whitenoise(g.combxyz(ci, seed + 11.0, 0.0), dims='2D')
+        present = g.math('LESS_THAN', r1, g.mul(tr, 0.85))
+        is_drag = g.mul(g.math('GREATER_THAN', r1, g.mul(tr, 0.85)), g.math('LESS_THAN', r1, g.mul(tr, 0.97)))
+        lat = g.mul(g.sub(g.math('FRACT', u), 0.5), width)                # metres from the trackway's axis
+        stp = g.add(step, g.mul(g.sub(r2, 0.5), 0.16))
+        v = g.add(g.div(td, stp), g.mul(r2, 9.0))
+        j = g.math('FLOOR', v)
+        side = g.sub(g.mul(g.math('FLOORED_MODULO', j, 2.0), 2.0), 1.0)   # left, right, left ...
+        jit = g.mul(g.sub(g.whitenoise(g.combxyz(ci, j, seed), dims='3D'), 0.5), 0.07)
+        al = g.mul(g.sub(g.math('FRACT', v), 0.5), stp)                   # metres along, + = seaward (the heel end)
+        x = g.sub(lat, g.add(g.mul(side, 0.105), jit))
+        d_sole = g.math('SQRT', g.add(g.pow(g.div(x, 0.055), 2.0), g.pow(g.div(g.add(al, 0.045), 0.098), 2.0)))
+        d_heel = g.math('SQRT', g.add(g.pow(g.div(x, 0.045), 2.0), g.pow(g.div(g.sub(al, 0.105), 0.047), 2.0)))
+        d_b = g.mn(d_sole, d_heel)
+        f_ = g.mul(g.smooth(1.0, 0.72, d_b), present)
+        foot = g.mx(foot, f_)
+        rim = g.mx(rim, g.mul(g.mul(g.smooth(1.75, 1.2, d_b), g.smooth(0.85, 1.2, d_b)), present))
+        groove = g.smooth(0.16, 0.07, g.math('ABSOLUTE', g.add(lat, g.mul(g.sub(g.noise(g.combxyz(g.div(td, 1.3), ci,
+                          0.0), 1.0, 2, 0.5), 0.5), 0.12))))
+        drag = g.mx(drag, g.mul(groove, is_drag))
+    foot = g.mul(foot, near_dm); rim = g.mul(rim, near_dm); drag = g.mul(drag, near_dm)
+    # churned sand: lumps kicked up between the prints (7-11 cm cells, a share of them raised), a rough turned surface
+    lv_c = g.voronoi(wc, 10.0, out='Color', rand=1.0)
+    lv_d = g.voronoi(wc, 10.0, out='Distance', rand=1.0)
+    lr, _, _ = g.sepcolor(lv_c)
+    lump = g.mul(g.mul(g.smooth(0.34, 0.10, lv_d), g.math('LESS_THAN', lr, g.mul(tr, 0.55))), near_dm)
+    churn_n = g.add(g.mul(g.noise(wc, 7.0, 3, 0.65), 0.6), g.mul(g.noise(wc, 19.0, 2, 0.6), 0.4))
+    churn = g.mul(g.mul(g.sub(churn_n, 0.5), g.smooth(0.15, 0.8, tr)), near_dm)
+    # --- colours (linear albedo).  Fine quartz / shell sand: pale buff dry, pale brown-grey drained, dark saturated.
+    # (the sky's light is blue: these are warmer than they render - drained sand lands on about 0.44 / 0.42 / 0.38)
+    c_dry = g.ramp(n_tone, [(0.3, (0.45, 0.385, 0.29)), (0.7, (0.52, 0.45, 0.34))])
+    c_drain = g.ramp(n_tone, [(0.3, (0.285, 0.238, 0.172)), (0.7, (0.340, 0.288, 0.212))])
+    c_wet = g.ramp(n_tone, [(0.3, (0.082, 0.066, 0.048)), (0.7, (0.108, 0.088, 0.064))])
+    col = g.mix(wetness, c_drain, c_wet)
     col = g.mix(dry, col, c_dry)
-    # drained megaripple crests are paler, their troughs darker: the ripple pattern reads at any distance
-    col = g.mix(g.mul(g.mul(g.smooth(0.45, 0.95, mega), 0.28), g.one_minus(dry)), col, g.mix(0.5, col, c_dry))
-    # the same on the 9 cm ripple marks (crest / trough tone: flat overcast light shows relief only through tone)
-    rip_t = g.wave(rip_v, 3.6, dist=5.0, detail=3.0, dscale=0.6, kind='BANDS', direction='Y', profile='SIN')
-    col = g.mix(g.mul(g.sub(rip_t, 0.35), g.mul(0.30, g.one_minus(dry))), col, g.mix(1.0, col, (0.55, 0.55, 0.56),
-                                                                                    blend='MULTIPLY'))
-    col = g.mix(g.mul(tr, 0.22), col, g.mix(1.0, col, (0.72, 0.70, 0.68), blend='MULTIPLY'))   # churned: darker
-    # damp and even saturated sand is MATT and dark seen at a low angle (R1, R4): only standing water, the swash sheet
-    # and the fringe right at the edge mirror the sky.  (Round 1 made the whole wet beach glossy -> one pale sheet.)
-    rough = g.mixf(wetness, 0.85, 0.60)
-    rough = g.mixf(dry, rough, 0.9)
-    rough = g.mixf(g.mul(fringe, g.one_minus(dry)), rough, 0.16)
-    rough = g.add(rough, g.mul(tr, g.mul(wetness, 0.12)))                 # trampled sheen is broken up
-    # a boot print reads through tone under flat light: a dark wet sole with a glint of seep water, a paler rim of
-    # pushed-up sand
-    col = g.mix(g.mul(foot, 0.55), col, g.mix(1.0, col, (0.45, 0.45, 0.47), blend='MULTIPLY'))
-    col = g.mix(g.mul(rim, 0.14), col, g.mix(0.5, col, c_damp))
-    rough = g.mixf(g.mul(foot, g.mul(0.6, g.one_minus(dry))), rough, 0.22)
-    # standing water: the sand seen through a thin sheet, the sky mirrored on top
-    col = g.mix(g.mul(pool, 0.55), col, g.mix(1.0, c_wet, (0.80, 0.80, 0.80), blend='MULTIPLY'))
-    rough = g.mixf(pool, rough, 0.025)
+    # drained megaripple crests are paler, their troughs darker: the pattern reads at 100 m
+    # (weaker with distance: from a bluff the crests are a pixel apart and drew scan lines across the flat)
+    mega_t = g.mul(g.one_minus(dry), g.sub(1.0, g.mul(g.smooth(50.0, 180.0, vdist), 0.7)))
+    col = g.mix(g.mul(g.sub(mega, 0.5), g.mul(0.22, mega_t)), col, g.mix(0.5, col, c_dry))
+    col = g.mix(g.mul(g.sub(0.5, mega), g.mul(0.26, mega_t)), col, g.mix(1.0, col, (0.6, 0.6, 0.61),
+                                                                         blend='MULTIPLY'))
+    # 9 cm ripple marks on the saturated lower flat (crest / trough tone; flat light shows relief only through tone)
+    rip_t = g.wave(rip_v, 3.6, dist=1.2, detail=2.0, dscale=0.6, kind='BANDS', direction='Y', profile='SIN')
+    rip_m = g.mul(g.mul(g.one_minus(dry), g.smooth(0.25, 0.6, g.noise(wc, 0.12, 2, 0.5))), g.mul(sat, near_cm))
+    col = g.mix(g.mul(g.sub(rip_t, 0.4), g.mul(0.30, rip_m)), col, g.mix(1.0, col, (0.6, 0.6, 0.61), blend='MULTIPLY'))
+    # grain: the sand is granular and pocked close to (R4), never a smooth sheet - 1-2 cm mottling, pock marks
+    # (worm casts, drip pits, spatter), pale shell grit and dark specks, millimetre grain under the lens
+    g_cm = g.noise(wc, 55.0, 3, 0.7)
+    g_mm = g.noise(wc, 300.0, 2, 0.6)
+    pk_d = g.voronoi(wc, 16.0, out='Distance', rand=1.0)
+    pk_c, _, _ = g.sepcolor(g.voronoi(wc, 16.0, out='Color', rand=1.0))
+    pock = g.mul(g.mul(g.smooth(0.22, 0.06, pk_d), g.math('LESS_THAN', pk_c, 0.45)), near_cm)
+    cast = g.mul(g.mul(g.smooth(0.20, 0.05, pk_d), g.math('GREATER_THAN', pk_c, 0.86)), near_cm)   # raised casts
+    grain = g.add(g.mul(g.sub(g_cm, 0.5), g.mul(near_cm, 0.9)), g.mul(g.sub(g_mm, 0.5), g.mul(near_mm, 0.7)))
+    col = g.mix(g.clamp01(g.mul(grain, 0.55)), col, g.mix(0.6, col, c_dry))
+    col = g.mix(g.clamp01(g.mul(grain, -0.75)), col, g.mix(1.0, col, (0.52, 0.51, 0.50), blend='MULTIPLY'))
+    col = g.mix(g.mul(pock, 0.45), col, g.mix(1.0, col, (0.5, 0.5, 0.5), blend='MULTIPLY'))
+    col = g.mix(g.mul(cast, 0.35), col, g.mix(0.5, col, c_dry))
+    shell = g.mul(g.smooth(0.76, 0.82, g.noise(wc, 95.0, 2, 0.5)), near_cm)
+    col = g.mix(g.mul(shell, 0.55), col, (0.60, 0.58, 0.52))
+    speck = g.mul(g.smooth(0.74, 0.80, g.noise(wc, 41.0, 2, 0.5)), near_cm)
+    col = g.mix(g.mul(speck, 0.6), col, (0.05, 0.045, 0.04))
+    # broad mottling (2-5 m) and faint heavy-mineral wash: isotropic blotches, not long-shore hairlines
+    c_mottle = g.noise(wc, 0.33, 3, 0.55)
+    col = g.mix(0.5, col, g.ramp(c_mottle, [(0.3, (0.86, 0.86, 0.86)), (0.7, (1.12, 1.10, 1.07))]), blend='MULTIPLY')
+    # trampled sand: darker damp sand turned up, pale lump tops, dark prints with a paler pushed-up rim
+    col = g.mix(g.mul(tr, 0.20), col, g.mix(1.0, col, (0.74, 0.72, 0.70), blend='MULTIPLY'))
+    col = g.mix(g.clamp01(g.mul(churn, 1.2)), col, g.mix(0.5, col, c_dry))
+    col = g.mix(g.clamp01(g.mul(churn, -1.6)), col, g.mix(1.0, col, (0.5, 0.5, 0.5), blend='MULTIPLY'))
+    col = g.mix(g.mul(lump, 0.5), col, g.mix(0.6, col, c_dry))
+    col = g.mix(g.mul(g.mx(foot, g.mul(drag, 0.7)), 0.62), col, g.mix(1.0, col, (0.42, 0.42, 0.44), blend='MULTIPLY'))
+    col = g.mix(g.mul(rim, 0.30), col, g.mix(0.6, col, c_dry))
+    # damp and saturated sand is MATT seen at a low angle (R1, R4): only standing water, the swash sheet and the band
+    # it has just left mirror the sky.  (Round 1 made the whole wet beach glossy -> one pale sheet.)
+    rough = g.mixf(wetness, 0.90, 0.58)
+    rough = g.mixf(dry, rough, 0.92)
+    rough = g.add(rough, g.mul(g.sub(g_cm, 0.5), g.mul(near_cm, 0.14)))
+    wb_r = g.mixf(g.smooth(0.0, g.add(SW, 0.03), wb_h), 0.16, 0.40)       # glossier toward the water
+    rough = g.mixf(wetband, rough, wb_r)
+    wet_fp = g.mul(g.mx(foot, g.mul(drag, 0.5)), g.mul(wetness, g.one_minus(dry)))    # prints in wet sand seep full
+    rough = g.mixf(g.mul(wet_fp, 0.8), rough, 0.12)
+    # standing water and the swash sheet: the sand seen through a thin sheet, the sky mirrored on top.  Wind ruffle
+    # too fine for a pixel is carried by roughness with distance (the bump map goes flat there, which made the first
+    # pass's reflections glassy smears)
+    water = g.mx(pool, film)
+    far_r = g.smooth(8.0, 140.0, vdist)
+    col = g.mix(g.mul(water, 0.6), col, g.mix(1.0, c_wet, (0.80, 0.80, 0.80), blend='MULTIPLY'))
+    rough = g.mixf(water, rough, g.add(0.022, g.mul(far_r, 0.085)))
+    col = g.mix(foam, col, (0.80, 0.80, 0.78))
+    rough = g.mixf(foam, rough, 0.7)
     # ---------------------------------------------------------------------- macro layer across the beach (by d_shore)
-    col = g.mix(g.mul(g.smooth(0.3, 0.8, bar), g.mul(lowb, 0.5)), col, g.mix(0.5, col, c_damp))   # drier bar crests
     # strand lines: last night's high-water wrack / shell lag a few metres seaward of the shingle (d 2-6 m), and a
-    # fainter neap line further down (d ~ 35-45 m); dark heavy-mineral wash in streaks across the swash zone
+    # fainter neap line further down (d ~ 35-45 m)
     strand = g.mul(g.one_minus(g.smooth(1.2, 3.0, g.math('ABSOLUTE', g.sub(dj, 4.0)))),
                    g.smooth(0.35, 0.65, g.noise(g.combxyz(g.div(ssh, 3.0), g.div(dsh, 0.8), 0.0), 1.0, 4, 0.6)))
     neap = g.mul(g.one_minus(g.smooth(2.0, 6.0, g.math('ABSOLUTE', g.sub(dj, 40.0)))), 0.5)
     c_wrack = g.ramp(n_fine, [(0.3, (0.05, 0.045, 0.03)), (0.6, (0.32, 0.30, 0.26)), (0.8, (0.11, 0.09, 0.05))])
-    col = g.mix(g.mul(g.mx(strand, g.mul(neap, strand)), 0.75), col, c_wrack)
-    mineral = g.smooth(0.62, 0.75, g.noise(g.combxyz(g.div(ssh, 18.0), g.div(dsh, 1.6), 0.0), 1.0, 5, 0.6))
-    col = g.mix(g.mul(g.mul(g.mul(mineral, g.one_minus(dry)), g.one_minus(pool)), 0.40), col, (0.045, 0.04, 0.036))
-    # the swash sheet: the last bore runs up and drains back with the surf period, leaving a mirror of water a few
-    # millimetres deep on the sand, a lacy foam line at its front (same phase as the SeaSurf geometry: period 6.5 s,
-    # crest spacing 34 m, ~12 deg oblique)
-    secs = sc_attr(g, 'omaha_secs')
-    sph = g.mul(6.2832, g.add(g.div(secs, 6.5), g.add(g.div(dsh, 34.0 / 0.978), g.div(ssh, 34.0 / 0.208))))
-    run = g.pow(g.add(0.5, g.mul(g.math('COSINE', g.sub(sph, 0.4)), 0.5)), 1.5)
-    runup = g.mul(run, g.add(0.03, g.mul(n_mid, 0.12)))                   # metres of height reached by the film
-    # (0.03-0.15 m = 1.5-7 m up the 1:50 flat; more made the whole foreshore one mirror at a low camera)
-    film = g.one_minus(g.smooth(-0.015, 0.02, g.sub(h, runup)))
-    col = g.mix(g.mul(film, 0.6), col, g.mix(1.0, c_wet, (0.80, 0.80, 0.80), blend='MULTIPLY'))
-    rough = g.mixf(film, rough, 0.03)
-    lace_n = g.noise(g.vmath('MULTIPLY', sd, (0.9, 2.2, 1.0)), 1.0, 4, 0.65, dist=1.2)
-    front = g.mul(g.smooth(0.10, 0.0, g.math('ABSOLUTE', g.sub(g.sub(h, runup), 0.0))), g.smooth(0.2, 0.9, run))
-    lace = g.mul(g.mul(front, g.smooth(0.42, 0.62, lace_n)), g.smooth(-0.3, 0.0, h))
-    col = g.mix(g.mul(lace, 0.8), col, (0.62, 0.62, 0.60))
-    rough = g.mixf(lace, rough, 0.6)
-    water = g.mx(pool, film)                                              # any standing / running water sheet
+    col = g.mix(g.mul(g.mul(g.mx(strand, g.mul(neap, strand)), 0.75), g.one_minus(water)), col, c_wrack)
     # --- relief as heights (m).  Ripple marks ~9 cm crest to crest on the wet lower beach (visible at 1 m), a second
-    # set crossing at ~60 deg in the runnels; megaripples and swells carry the pattern to 100 m and beyond.
-    ripples = rip_t
-    ripples2 = g.wave(rip_v, 1.5, dist=7.0, detail=2.0, dscale=0.3, kind='BANDS', direction='Y', profile='SAW')
+    # set crossing at ~60 deg in the runnels; megaripples carry the pattern to 100 m and beyond.
+    ripples2 = g.wave(rip_v, 1.5, dist=2.0, detail=2.0, dscale=0.3, kind='BANDS', direction='Y', profile='SAW')
     rotx = g.node('ShaderNodeVectorRotate', rotation_type='Z_AXIS')
     g.set(rotx.inputs['Vector'], rip_v); rotx.inputs['Angle'].default_value = math.radians(60)
-    ripples3 = g.wave(rotx.outputs[0], 3.0, dist=5.0, detail=2.0, dscale=0.5, kind='BANDS', direction='Y',
+    ripples3 = g.wave(rotx.outputs[0], 3.0, dist=1.5, detail=2.0, dscale=0.5, kind='BANDS', direction='Y',
                       profile='SIN')
-    ripples = g.mixf(g.mul(runnel, 0.6), ripples, g.mul(g.add(ripples, ripples3), 0.5))
-    rip_m = g.mul(g.one_minus(dry), g.smooth(0.25, 0.6, g.noise(wc, 0.12, 2, 0.5)))
+    ripples = g.mixf(g.mul(runnel, 0.6), rip_t, g.mul(g.add(rip_t, ripples3), 0.5))
     h_rip = g.mul(g.add(g.mul(ripples, 0.7), g.mul(ripples2, 0.3)), g.mul(rip_m, 0.011))
-    h_small = g.add(h_rip, g.mul(n_fine, 0.004))
-    # wind ripples and swash marks on the damp / dry upper beach
-    wind_r = g.wave(g.vmath('MULTIPLY', shore, (1.0, 1.0, 1.0)), 7.0, dist=12.0, detail=3.0, dscale=0.4, kind='BANDS',
-                    direction='X', profile='SIN')
-    h_small = g.add(h_small, g.mul(g.mul(wind_r, 0.006), g.one_minus(wetness)))
+    h_small = g.add(h_rip, g.mul(grain, 0.006))
+    h_small = g.add(h_small, g.add(g.mul(pock, -0.006), g.mul(cast, 0.007)))
     h_small = g.add(h_small, g.mul(g.sub(mega, 0.5), 0.03))
-    # boot prints (3-4 cm deep with a pushed-up rim) and churned sand
-    h_small = g.add(h_small, g.add(g.mul(foot, -0.035), g.add(g.mul(rim, 0.012), g.mul(churn, 0.03))))
-    c_mottle = g.noise(wc, 2.2, 4, 0.6)
-    col = g.mix(g.mul(0.35, g.one_minus(water)), col,
-                g.ramp(c_mottle, [(0.3, (0.8, 0.8, 0.8)), (0.7, (1.15, 1.12, 1.08))]), blend='MULTIPLY')
-    h_macro = g.mul(g.sub(g.add(g.mul(r_big, 0.50), g.mul(r_mid, 0.40)), 0.45), 0.2)
+    # boot prints (3-4 cm deep with a pushed-up rim), drag grooves, kicked-up lumps and churn
+    h_small = g.add(h_small, g.add(g.add(g.mul(foot, -0.035), g.mul(drag, -0.02)),
+                                   g.add(g.add(g.mul(rim, 0.014), g.mul(lump, 0.035)), g.mul(churn, 0.075))))
+    h_macro = g.mul(g.sub(g.add(r_big, r_run), 0.9), 0.25)
     # water is flat: inside a pool the height is the table's, not the sand's (a faint wind ruffle only)
-    ruffle = g.mul(g.noise(g.vmath('MULTIPLY', shore, (2.0, 5.0, 1.0)), 1.0, 2, 0.5), 0.0012)
-    h_table = g.mul(g.sub(lvl, 0.5), 0.2)
-    hgt = g.mixf(water, g.add(h_macro, h_small), g.add(h_table, ruffle))
+    ruffle = g.mul(g.noise(g.vmath('MULTIPLY', shore, (2.0, 5.0, 1.0)), 1.0, 2, 0.5), 0.0016)
+    hgt = g.mixf(water, g.add(h_macro, h_small), ruffle)
     hgt_fine = g.mul(h_small, g.one_minus(water))        # the part that is safe as true displacement (zero-mean, cm)
 
     # ---------------------------------------------------------------------- shingle (7-8 cm rounded flint / limestone)
@@ -311,12 +391,21 @@ def ground_material(name='omaha_ground', displacement=False):
     hgt_fine = g.mixf(rk, hgt_fine, g.mul(strata, 0.08))
 
     # ---------------------------------------------------------------------- output
-    nrm = g.bump(hgt, 1.0, 1.0)
+    # with true displacement the geometry carries the centimetre relief; the bump then only adds what is finer than
+    # the dicing (and the displacement graph is NOT also compiled into the surface shader - method 'DISPLACEMENT',
+    # not 'BOTH': with 'BOTH' this material ran out of SVM stack space)
+    nrm = g.bump(hgt, 0.55 if displacement else 1.0, 1.0)
     # water sheets get a stronger mirror than plain Fresnel water (specular level 1.0 = F0 0.08): on film the pools
     # read as bright as the sky (LOOK.md 4 / 5); everything else keeps the default 0.5
-    spec_l = g.mixf(g.clamp01(g.mul(g.sub(1.0, g.add(g.add(sh_w, vmask), g.add(rd, rk))), g.one_minus(dry))),
-                    0.5, 0.12)                                            # wet sand: a weak, broad sheen
-    bsdf = g.principled(base=col, rough=rough, normal=nrm, spec=g.mixf(water, spec_l, 1.0))
+    # round 2b: NO specular at all on plain sand, damp or saturated.  Any dielectric coat, however weak, mirrors a
+    # third of the sky at the 3-10 degree angles every camera of the film sees the flat at (Fresnel), and turned the
+    # dark wet sand of the first passes into a pale blue-grey sheet.  Sand grains shadow each other: only water, the
+    # swash band and seeping boot prints shine.
+    is_sand = g.clamp01(g.sub(1.0, g.add(g.add(sh_w, vmask), g.add(g.add(rd, rk), g.add(W('dune'), W('marsh'))))))
+    spec_l = g.mixf(is_sand, 0.5, g.mul(wet_fp, 0.5))
+    spec_l = g.mixf(g.mul(wetband, g.one_minus(sh_w)), spec_l, 0.5)      # the band the swash has just left: glossy
+    spec_w = g.mixf(g.mul(foam, g.one_minus(sh_w)), g.mixf(water, spec_l, 1.0), 0.3)
+    bsdf = g.principled(base=col, rough=rough, normal=nrm, spec=spec_w)
     disp = None
     if displacement:
         # zero-mean heights so the displaced surface stays on ground_z (feet and props do not sink): subtract the
@@ -326,12 +415,15 @@ def ground_material(name='omaha_ground', displacement=False):
         hmean = g.mixf(rd, hmean, 0.002)
         hmean = g.mixf(rk, hmean, 0.04)
         dn = g.node('ShaderNodeDisplacement')
-        g.set(dn.inputs['Height'], g.sub(hgt_fine, hmean)); dn.inputs['Scale'].default_value = 1.0
+        # 'disp_fade' (0 = full relief; a mesh without the attribute reads 0): world.build_sand_patch fades the
+        # relief out toward the edges of its patch
+        g.set(dn.inputs['Height'], g.mul(g.sub(hgt_fine, hmean), g.one_minus(g.attr('disp_fade'))))
+        dn.inputs['Scale'].default_value = 1.0
         dn.inputs['Midlevel'].default_value = 0.0
         disp = dn.outputs[0]
     g.output_material(bsdf.outputs[0], displacement=disp)
     try:
-        mat.displacement_method = 'BOTH' if displacement else 'BUMP'
+        mat.displacement_method = 'DISPLACEMENT' if displacement else 'BUMP'
     except Exception as e:
         print('[world_mats] skipped:', e)
     return mat
@@ -347,8 +439,8 @@ def sea_material(name='omaha_sea'):
     wc = g.texcoord('Object')
     P = g.geom('Position')
     # water body colour by depth: brown suspended sand near the shore -> murky grey-green offshore
-    c_shallow = (0.13, 0.105, 0.065)
-    c_mid = (0.06, 0.07, 0.05)
+    c_shallow = (0.17, 0.15, 0.105)                              # round 2b: a little paler - turbid, aerated surf
+    c_mid = (0.075, 0.088, 0.07)
     c_deep = (0.022, 0.034, 0.032)
     churn = g.noise(wc, 0.05, 3, 0.5)
     body = g.mix(g.smooth(0.2, 1.6, g.add(depth, g.mul(g.sub(churn, 0.5), 1.0))), c_shallow, c_mid)
@@ -360,7 +452,7 @@ def sea_material(name='omaha_sea'):
     n2 = g.noise(g.vmath('MULTIPLY', sh, (1.0, 1.8, 1.0)), 5.0, 4, 0.55)
     n3 = g.noise(wc, 22.0, 3, 0.5)
     # round 2: half as much chop again (R1: the shallows are ruffled, not a glass sheet), still a sky mirror
-    ripple = g.add(g.add(g.mul(n1, 0.13), g.mul(n2, 0.032)), g.mul(n3, 0.005))
+    ripple = g.add(g.add(g.mul(n1, 0.13), g.mul(n2, 0.045)), g.mul(n3, 0.006))
     nrm = g.bump(ripple, 0.9, 1.0)
     # foam: streaky lace (ridged, distorted noise stretched along the crests) + bubble speckle, gated by 'foam'
     fv = g.vmath('MULTIPLY', sh, (0.35, 1.0, 1.0))
@@ -377,7 +469,12 @@ def sea_material(name='omaha_sea'):
     foam = g.mx(foam, g.mul(g.smooth(0.8, 1.0, fa), g.add(0.6, g.mul(foam_tex, 0.4))))
     foam = g.mul(foam, g.smooth(-0.02, 0.05, depth))
     c_foam = g.mix(g.smooth(0.0, 1.0, depth), (0.55, 0.50, 0.42), (0.72, 0.72, 0.70))
-    water = g.principled(base=body, rough=0.045, ior=1.333, trans=trans, normal=nrm, spec=0.5)
+    # round 2b: wavelets smaller than a pixel cannot be carried by the bump map (it flattens with distance, which
+    # gave glassy reflections twice the height of the obstacles); their slopes go into the roughness instead, so
+    # reflections break up into a soft dark smear under each obstacle (R1: 'ruffled shallows')
+    vdist = g.node('ShaderNodeCameraData').outputs['View Distance']
+    w_rough = g.add(0.045, g.mul(g.smooth(5.0, 110.0, vdist), 0.20))
+    water = g.principled(base=body, rough=w_rough, ior=1.333, trans=trans, normal=nrm, spec=0.5)
     foam_b = g.principled(base=c_foam, rough=0.75, normal=nrm, sss=0.2, sss_radius=(0.1, 0.1, 0.1))
     out = g.mixshader(foam, water.outputs[0], foam_b.outputs[0])
     # the last few centimetres of the swash film are not drawn as geometry (a water mesh lying within millimetres of
@@ -395,6 +492,11 @@ def sea_material(name='omaha_sea'):
 
 
 # ======================================================================================================== sky
+HORIZON = (0.232, 0.292, 0.358)         # the low sky and the haze (linear, times the sky brightness): pale blue-grey
+SKY_LIGHT = 1.6                         # how much more light the sky gives than it shows (node 'omaha_sky_light')
+SKY_HOLD = 1.3                          # how much the upper sky is held back for the camera (node 'omaha_sky_hold')
+
+
 def sky_world(name='omaha_sky'):
     """Overcast dawn sky: a physical sky (sun position by time) under a stratocumulus deck with breaks; the deck is a
     plane at ~600 m projected per view direction, so it foreshortens correctly to the horizon.  Driven by world custom
@@ -414,7 +516,7 @@ def sky_world(name='omaha_sky'):
         if nd is None:
             nd = g.node('ShaderNodeValue'); nd.name = n; nd.label = n
             nd.outputs[0].default_value = {'omaha_sky_bright': 1.0, 'omaha_cover': 0.9, 'omaha_sun_el': 3.3,
-                                           'omaha_sun_az': 58.0}.get(n, 0.0)
+                                           'omaha_sun_az': 58.0, 'omaha_sky_hold': SKY_HOLD, 'omaha_sky_light': SKY_LIGHT}.get(n, 0.0)
         return nd.outputs[0]
     D = g.texcoord('Generated')                                   # view direction
     dx, dy, dz = g.sepxyz(D)
@@ -459,7 +561,7 @@ def sky_world(name='omaha_sky'):
     # round 2 (LOOK.md 4: 'a bright, flat, pale blue-grey'): the deck is a cold grey; the glow toward the sun is warm
     # only while the sun is low (dawn), a neutral brightening later in the morning
     warmf = g.clamp01(g.sub(1.0, g.div(sel, 18.0)))
-    base_grey = g.mix(thick, (0.445, 0.545, 0.635), (0.252, 0.31, 0.366))
+    base_grey = g.mix(thick, (0.470, 0.545, 0.615), (0.268, 0.310, 0.352))
     base_grey = g.mix(g.mul(g.add(glow, g.mul(glow_w, 2.0)), g.mul(g.one_minus(thick), 0.9)), base_grey,
                       g.mix(warmf, (0.78, 0.86, 0.94), (1.05, 0.86, 0.66)))
     # CIE overcast gradient: zenith ~3x horizon
@@ -470,11 +572,29 @@ def sky_world(name='omaha_sky'):
     col = g.mix(c_d, clear, cloud_col)
     # horizon haze band (visibility ~10 miles - weather.visibility): fade the deck into a pale grey-blue
     hz = g.one_minus(g.smooth(0.0, 0.16, dz))
-    haze_col = g.mix(g.mul(g.mul(glow, 0.8), warmf), (0.322, 0.395, 0.468), (0.62, 0.52, 0.42))
+    # round 2b: the low sky is DARKER than the deck overhead (CIE overcast: the zenith is about three times the
+    # horizon), so the ground - lit by the whole sky - stands at about half the brightness of the sky behind it
+    # instead of a quarter (the references: sand 0.45-0.63 against a sky of 0.70-0.78); HORIZON is also the colour
+    # of the in-render haze (world.AIR_COLOR)
+    haze_col = g.mix(g.mul(g.mul(glow, 0.8), warmf), HORIZON, (0.50, 0.42, 0.34))
     col = g.mix(hz, col, haze_col)
+    # what the camera (and a mirror) sees of the upper sky is held back and a little bluer: film holds a bright sky
+    # that a linear render clips (R2: a blue-grey gradient, paler at the horizon).  The light on the ground is not
+    # changed by this.
+    lp = g.node('ShaderNodeLightPath')
+    seen = g.mx(lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray'])
+    up = g.mx(dz, 0.0)
+    held = g.mix(1.0, col, g.mix(g.smooth(0.0, 0.6, up), (0.97, 1.0, 1.04), (0.80, 0.96, 1.15)), blend='MULTIPLY')
+    held = g.vscale(held, g.div(1.0, g.add(1.0, g.mul(up, A('omaha_sky_hold')))))
+    # ... and the light the sky gives is stronger than the sky looks ('omaha_sky_light', default 1.6): the references
+    # hold sand at 0.45-0.63 under a sky of 0.75 - less than a stop apart - where a linear render of a thick overcast
+    # puts wet sand two stops under the horizon.  A deliberate lighting cheat (a DP's fill), not physics.
+    col = g.mix(seen, g.vscale(col, A('omaha_sky_light')), held)
     # below the horizon: dark sea-grey (only seen in reflections / lighting)
+    # (a rough mirror at a grazing angle - the ruffled sea, the swash band - reaches below the horizon too: what it
+    # meets there in reality is more bright sea, not darkness)
     below = g.smooth(0.0, -0.05, dz)
-    col = g.mix(below, col, (0.05, 0.06, 0.065))
+    col = g.mix(below, col, g.mix(lp.outputs['Is Glossy Ray'], (0.05, 0.06, 0.065), tuple(0.85 * v for v in HORIZON)))
     bg = g.node('ShaderNodeBackground')
     g.set(bg.inputs['Color'], col)
     g.set(bg.inputs['Strength'], A('omaha_sky_bright'))
@@ -490,39 +610,57 @@ def sky_world(name='omaha_sky'):
 
 # ======================================================================================================== props
 def rust_steel(name='omaha_rust_steel'):
-    """Mild steel of the beach obstacles: mill scale under fresh rust, tidal staining below the high-water mark,
-    weed slime near the sand, wet sheen just above the water (by world z)."""
+    """Mild steel of the beach obstacles after months in the tide (round 2b, against LOOK.md R1 / R2 / R4 / R5 and the
+    production photograph): NEAR-BLACK mill scale and wet steel with orange rust in blooms, on the edges and in
+    vertical run-off streaks - about half the surface, different on every obstacle (per-instance offset, hue and
+    value) - a dark wet band with weed at the foot, a sheen on up-facing flanges.  The first pass was one flat
+    milk-chocolate brown and read as timber."""
     mat, g = new_material(name)
     wc = g.texcoord('Object')
     P = g.geom('Position'); _, _, pz = g.sepxyz(P)
     sea_z = sc_attr(g, 'omaha_sea_z')
     rnd = g.objinfo('Random')
-    n = g.noise(g.vmath('ADD', wc, g.combxyz(rnd, g.mul(rnd, 3.1), 0.0)), 6.0, 6, 0.65)
-    n2 = g.noise(wc, 30.0, 4, 0.6)
-    c = g.ramp(n, [(0.22, (0.05, 0.04, 0.035)), (0.40, (0.15, 0.068, 0.036)), (0.60, (0.26, 0.112, 0.05)),
-                   (0.8, (0.36, 0.18, 0.08))])
-    streaks = g.noise(g.vmath('MULTIPLY', wc, (8.0, 8.0, 0.6)), 3.0, 4, 0.6)
-    c = g.mix(g.mul(g.smooth(0.55, 0.75, streaks), 0.6), c, (0.22, 0.09, 0.035))
-    # tidal zone: whole obstacle sits below the high-water line; green-brown slime near the sand
+    p = g.vmath('ADD', wc, g.combxyz(g.mul(rnd, 17.0), g.mul(rnd, 31.0), g.mul(rnd, 7.0)))
+    n = g.noise(p, 1.5, 4, 0.55)                                   # blooms 30-70 cm across
+    n3 = g.noise(p, 7.0, 4, 0.65)
+    n2 = g.noise(p, 34.0, 4, 0.6)                                  # pitting
+    m = g.add(g.add(g.mul(n, 0.74), g.mul(n3, 0.16)), g.add(g.mul(n2, 0.10), g.mul(g.sub(rnd, 0.5), 0.12)))
+    c = g.ramp(m, [(0.385, (0.024, 0.022, 0.023)), (0.44, (0.070, 0.031, 0.019)), (0.50, (0.150, 0.054, 0.023)),
+                   (0.60, (0.215, 0.074, 0.027)), (0.78, (0.245, 0.092, 0.034))])
+    # pitting and flaking: dark specks and scabs through the rust, so a beam at arm's length is not one flat tone
+    scab = g.smooth(0.52, 0.66, g.noise(p, 16.0, 3, 0.7))
+    c = g.mix(g.mul(scab, 0.55), c, g.mix(1.0, c, (0.42, 0.36, 0.34), blend='MULTIPLY'))
+    c = g.mix(g.mul(g.smooth(0.62, 0.72, n2), 0.5), c, (0.030, 0.024, 0.022))
+    # per-obstacle value and hue (some nearly black, some red-brown, some ochre)
+    val = g.add(0.72, g.mul(g.math('FRACT', g.mul(rnd, 7.31)), 0.56))
+    c = g.vscale(c, val)
+    c = g.hsv(c, h=g.add(0.485, g.mul(g.math('FRACT', g.mul(rnd, 3.17)), 0.035)), s=1.0, v=1.0)
+    rusty = g.smooth(0.40, 0.52, m)
+    rough = g.add(g.mixf(rusty, 0.40, 0.85), g.mul(g.sub(n2, 0.5), 0.2))
+    # the foot: dark and wet below the last swash, weed slime near the sand
     _, _, z_local = g.sepxyz(wc)                                   # prototypes stand on their origin
-    slime = g.one_minus(g.smooth(0.1, 0.8, g.add(z_local, g.mul(n2, 0.3))))
-    c = g.mix(g.mul(slime, 0.5), c, g.mix(n2, (0.03, 0.035, 0.015), (0.06, 0.055, 0.025)))
-    wet = g.one_minus(g.smooth(0.0, 0.6, g.sub(pz, sea_z)))
-    c = g.mix(g.mul(wet, 0.3), c, g.mix(1.0, c, (0.5, 0.5, 0.5), blend='MULTIPLY'))
-    rough = g.mixf(wet, g.add(0.55, g.mul(n2, 0.35)), 0.32)
-    c, rough, barn = _intertidal(g, c, rough, pz, wc, n2)
-    nrm = g.bump(g.add(g.add(g.mul(n2, 0.6), g.mul(n, 0.4)), g.mul(barn, 0.6)), 0.25, 0.01)
-    b = g.principled(base=c, rough=rough, metal=g.mul(g.smooth(0.3, 0.2, n), 0.5), normal=nrm)
+    wet = g.one_minus(g.smooth(0.05, 0.55, g.add(g.sub(pz, sea_z), g.mul(g.sub(n3, 0.5), 0.25))))
+    c = g.mix(g.mul(wet, 0.6), c, g.mix(1.0, c, (0.38, 0.38, 0.40), blend='MULTIPLY'))
+    rough = g.mixf(wet, rough, 0.22)
+    slime = g.one_minus(g.smooth(0.05, 0.55, g.add(z_local, g.mul(n2, 0.3))))
+    c = g.mix(g.mul(slime, 0.45), c, g.mix(n2, (0.022, 0.028, 0.012), (0.05, 0.05, 0.022)))
+    c, rough, barn = _intertidal(g, c, rough, pz, wc, n2, weed=0.12)
+    nrm = g.bump(g.add(g.add(g.mul(n2, 0.6), g.mul(n3, 0.4)), g.mul(barn, 0.6)), 0.35, 0.012)
+    # rust is matt (no coat: at a grazing angle a coat mirrors the sky and the rust goes blue-grey at a distance);
+    # the black scale and the wet foot keep a sheen
+    b = g.principled(base=c, rough=rough, metal=g.mul(g.one_minus(rusty), 0.35), normal=nrm,
+                     spec=g.mx(g.mixf(rusty, 0.5, 0.04), g.mul(wet, 0.5)))
     g.output_material(b.outputs[0])
     return mat
 
 
-def _intertidal(g, c, rough, pz, wc, n):
+def _intertidal(g, c, rough, pz, wc, n, weed=0.30):
     """Intertidal fouling by world height (obstacles stood in the tide for months): green-brown weed slime below the
-    high-water mark (z 2.75 m MSL), thicker downward; white-grey barnacle speckle below mid-tide (z ~0)."""
-    weed = g.one_minus(g.smooth(-0.5, 2.9, g.add(pz, g.mul(g.sub(n, 0.5), 1.2))))
-    c = g.mix(g.mul(weed, 0.30), c, g.mix(n, (0.025, 0.032, 0.012), (0.06, 0.055, 0.02)))
-    rough = g.mixf(g.mul(weed, 0.6), rough, 0.25)
+    high-water mark (z 2.75 m MSL), thicker downward; white-grey barnacle speckle below mid-tide (z ~0).
+    weed: how much of the slime shows (the steel of round 2b keeps its rust: 0.12)."""
+    weed_m = g.one_minus(g.smooth(-0.5, 2.9, g.add(pz, g.mul(g.sub(n, 0.5), 1.2))))
+    c = g.mix(g.mul(weed_m, weed), c, g.mix(n, (0.025, 0.032, 0.012), (0.06, 0.055, 0.02)))
+    rough = g.mixf(g.mul(weed_m, 2.0 * weed), rough, 0.25)
     vd = g.voronoi(wc, 55.0, out='Distance')
     barn = g.mul(g.smooth(0.22, 0.12, vd), g.one_minus(g.smooth(-0.4, 0.4, g.add(pz, g.mul(g.sub(n, 0.5), 0.8)))))
     c = g.mix(g.mul(barn, 0.85), c, (0.42, 0.41, 0.38))

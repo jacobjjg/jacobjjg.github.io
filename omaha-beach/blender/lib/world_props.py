@@ -13,10 +13,12 @@ Continuity contract (every placement is identical in every shot, whatever the ca
     ending at a hard circle.  Ranges (preview / final): pebbles 40 / 65 m (+ fine gravel to 8 m), plants 120 / 180 m,
     scrub, hedges and trees 3.5 / 6 km.  focus= still works (a circular 'view' with the same soft edge).
 
-Obstacles (round 2): hedgehogs are three heavy notched steel angles (20 cm legs) in three variants, checked against
-LOOK.md R1 / R2; set_density([(s0, s1, k)]) / obstacles(density=) thickens the recorded bands locally within the
-record (see DENSITY) so a long-lens frame holds 10-25 obstacles overlapping in depth; the default stays the recorded
-belts.  Clutter (helmets, packs, rifles ...) is dressing.py.
+Obstacles (round 2): hedgehogs are three heavy notched steel angles (20 cm legs, chamfered edges) in three variants,
+checked against LOOK.md R1 / R2 / R4 / R5; each leans up to 9 degrees, about one in fourteen is toppled (tipped
+16-34 degrees, sunk 0.25-0.4 m; obstacles() gives 'toppled'), the others sink 0.04-0.15 m so that awash they still
+show the whole cross; the steel is world_mats.rust_steel.  set_density([(s0, s1, k)]) / obstacles(density=) thickens
+the recorded bands locally within the record (see DENSITY) so a long-lens frame holds 10-25 obstacles overlapping in
+depth; the default stays the recorded belts.  Clutter (helmets, packs, rifles ...) is dressing.py.
 
 All instancing goes through instance_points(): a vertex cloud with per-point attributes (proto, rot, scale, sway and
 any shader attributes) and a geometry-nodes 'Instance on Points' over a prototype collection.  Prototype collections
@@ -307,27 +309,49 @@ def _beam_L(bm, a, b, w=0.10, t=0.012, up=Vector((0, 0, 1)), mat=0):
             f.material_index = mat
 
 
-def _plate(bm, outline, o, ax, u, n, t, mat=0):
-    """A flat steel plate: 2-D outline [(a, b), ...] (metres along ax and u from the point o), thickness t along n."""
+def _plate(bm, outline, o, ax, u, n, t, mat=0, chamfer=0.0):
+    """A flat steel plate: 2-D outline [(a, b), ...] (metres along ax and u from the point o), thickness t along n.
+    chamfer > 0 breaks the long edges (rolled steel has a radius; the thin 45-degree faces catch the sky as a bright
+    line along every edge, which is what makes a dark beam read as steel and not as cardboard)."""
     o = Vector(o); ax = Vector(ax); u = Vector(u); n = Vector(n)
-    lo = [bm.verts.new(o + ax * a + u * b) for a, b in outline]
-    hi = [bm.verts.new(o + ax * a + u * b + n * t) for a, b in outline]
+    k = len(outline)
+    c = min(chamfer, t * 0.45)
+
+    def ring(pts, z):
+        return [bm.verts.new(o + ax * a + u * b + n * z) for a, b in pts]
+    if c <= 0:
+        rings = [ring(outline, 0.0), ring(outline, t)]
+    else:
+        # inset outline (miter offset; the sign follows the winding)
+        area = sum(outline[i][0] * outline[(i + 1) % k][1] - outline[(i + 1) % k][0] * outline[i][1] for i in range(k))
+        sg = 1.0 if area > 0 else -1.0
+        ins = []
+        for i in range(k):
+            p0 = Vector(outline[i - 1]); p1 = Vector(outline[i]); p2 = Vector(outline[(i + 1) % k])
+            e1 = (p1 - p0).normalized(); e2 = (p2 - p1).normalized()
+            n1 = Vector((-e1.y, e1.x)) * sg; n2 = Vector((-e2.y, e2.x)) * sg
+            m = n1 + n2
+            den = max(0.35, 1.0 + n1.dot(n2))
+            q = p1 + m * (c / den)
+            ins.append((q.x, q.y))
+        rings = [ring(ins, 0.0), ring(outline, c), ring(outline, t - c), ring(ins, t)]
     faces = []
     try:
-        faces.append(bm.faces.new(lo[::-1]))
-        faces.append(bm.faces.new(hi))
+        faces.append(bm.faces.new(rings[0][::-1]))
+        faces.append(bm.faces.new(rings[-1]))
     except ValueError:
         pass
-    k = len(outline)
-    for i in range(k):
-        j = (i + 1) % k
-        faces.append(bm.faces.new((lo[i], lo[j], hi[j], hi[i])))
+    for lo, hi in zip(rings[:-1], rings[1:]):
+        for i in range(k):
+            j = (i + 1) % k
+            faces.append(bm.faces.new((lo[i], lo[j], hi[j], hi[i])))
     for f in faces:
         f.material_index = mat
     return faces
 
 
-def _angle_beam(bm, a, b, w=0.20, t=0.02, up=Vector((0, 0, 1)), notch=(0.22, 0.5), notch_b=None, mat=0, flip=False):
+def _angle_beam(bm, a, b, w=0.20, t=0.02, up=Vector((0, 0, 1)), notch=(0.22, 0.5), notch_b=None, mat=0, flip=False,
+                chamfer=0.0):
     """A heavy steel angle (L section, legs w wide, t thick) from a to b with NOTCHED ends: the outer part of each leg
     is cut back by notch[0] metres over notch[1] of its width, so the end bites like a claw (hedgehog beams were cut
     this way to hold in a hull / in the sand; LOOK.md R2).  notch_b: the notch of the b end (default the same)."""
@@ -349,7 +373,7 @@ def _angle_beam(bm, a, b, w=0.20, t=0.02, up=Vector((0, 0, 1)), notch=(0.22, 0.5
     for (du, dn) in ((u, v), (v, u)):
         out = [(0.0, 0.0), (L, 0.0), (L, w * (1 - f1)), (L - n1, w * (1 - f1)), (L - n1, w),
                (n0, w), (n0, w * (1 - f0)), (0.0, w * (1 - f0))]
-        _plate(bm, out, a, ax, du, dn, t, mat)
+        _plate(bm, out, a, ax, du, dn, t, mat, chamfer=chamfer)
 
 
 def _cyl(bm, a, b, r0, r1=None, seg=10, mat=0, wob=0.0, rnd=None):
@@ -538,15 +562,24 @@ def obstacles(gaps=None, density=None):
             o['hscale'] = 0.9 + 0.2 * u[2]; o['broken'] = False
             o['yaw'] += (u[5] - 0.5) * 0.2
         elif k == 'hedgehog':
-            o['tilt'] = ((u[0] - 0.5) * math.radians(8), (u[1] - 0.5) * math.radians(8))
+            # round 2b: none stands dead upright after months of surf (the production photograph, R5): +-9 deg, and
+            # about one in fourteen has been knocked over or undermined - tipped 16-34 deg and half buried
+            o['tilt'] = ((u[0] - 0.5) * math.radians(18), (u[1] - 0.5) * math.radians(18))
             o['hscale'] = 1.0; o['broken'] = False
             o['yaw'] = u[5] * 2 * math.pi
+            o['toppled'] = u[2] < 0.07
+            if o['toppled']:
+                a_ = math.radians(16 + 18 * u[1])
+                o['tilt'] = (a_ * math.cos(u[0] * 6.2832), a_ * math.sin(u[0] * 6.2832))
         else:
             o['tilt'] = ((u[0] - 0.5) * math.radians(3), (u[1] - 0.5) * math.radians(2))
             o['hscale'] = 1.0; o['broken'] = False
         o['var'] = int(u[6] * 2) if k != 'hedgehog' else int(u[3] * 3)
-        # hedgehogs settle into the sand by different amounts (0.10-0.34 m); the others as before
-        o['sink'] = {'element_c': 0.06, 'stake': 0.0, 'ramp': 0.05, 'hedgehog': 0.10 + 0.24 * u[4]}[k]
+        # hedgehogs settle into the sand by different amounts; the others as before
+        # (round 2b: 0.04-0.15 m, so that awash they still show the whole cross; a toppled one lies 0.25-0.4 m deep)
+        o['sink'] = {'element_c': 0.06, 'stake': 0.0, 'ramp': 0.05, 'hedgehog': 0.04 + 0.11 * u[4]}[k]
+        if o.get('toppled'):
+            o['sink'] = 0.25 + 0.15 * u[4]
         o['scour'] = {'element_c': 2.6, 'stake': 0.9, 'ramp': 1.6, 'hedgehog': 1.5}[k] * (0.8 + 0.5 * u[7])
     if gaps:
         out = [o for o in out if not any(a <= o['s'] <= b for a, b in gaps)]
@@ -638,12 +671,12 @@ def _obstacle_protos(lod):
             a_ = Rinv @ (e * l0 + off) + Vector((0, 0, zc)); b_ = Rinv @ (e * l1 + off) + Vector((0, 0, zc))
             _angle_beam(bm, a_, b_, w=w, t=t, up=Rinv @ e3, notch=(0.24, 0.5),
                         notch_b=(0.03, 0.9) if (cut is not None and i == 2) else (0.20 + 0.05 * i, 0.5),
-                        flip=bool(i % 2))
+                        flip=bool(i % 2), chamfer=0.005)
             # gusset plate in the plane of this beam and the next (a 45 cm triangle either side of the joint)
             g0 = Rinv @ (e * 0.05 + e2 * 0.05) + Vector((0, 0, zc))
-            _plate(bm, [(0, 0), (0.48, 0), (0, 0.48)], g0, Rinv @ e, Rinv @ e2, Rinv @ e3, t * 0.8)
+            _plate(bm, [(0, 0), (0.48, 0), (0, 0.48)], g0, Rinv @ e, Rinv @ e2, Rinv @ e3, t * 0.8, chamfer=0.004)
             _plate(bm, [(0, 0), (0.42, 0), (0, 0.42)], Rinv @ (-e * 0.05 - e2 * 0.05) + Vector((0, 0, zc)),
-                   Rinv @ -e, Rinv @ -e2, Rinv @ e3, t * 0.8)
+                   Rinv @ -e, Rinv @ -e2, Rinv @ e3, t * 0.8, chamfer=0.004)
         # bolt heads on the gussets (read as a knuckle at the joint)
         for i in range(6):
             d = Rinv @ (E3[i % 3] * (0.16 if i < 3 else -0.16)) + Vector((0, 0, zc))

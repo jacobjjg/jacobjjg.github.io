@@ -15,22 +15,41 @@ Round 2 - the reference-driven look (LOOK.md; test frames: shots/s2_surface_test
     world_props.set_density([(s0, s1, 1.0)])                     # before placing men behind obstacles (optional)
     W = world.build(camera=cam, frames=(f0, f1), t=T, lod=S.lod,
                     air=dict(visibility_km=2.0, smoke=0.35),     # in-render aerial perspective + drifting veils
-                    pools=1.0, trample=0.5,                      # standing water on the flat; boot prints / churn
+                    pools=1.0, trample=0.6,                      # standing water on the flat; boot prints / churn
+                    sand_patch=True,                             # true relief on the sand in front of a LOW camera
+                    wet_reach=1.0, swash=0.28,                   # how far up the sand is dark; run-up of the swash
                     obstacle_density=[(s0, s1, 1.0)])            # thicken the recorded bands locally
-    world.add_trample([(s0, s1, d0, d1, 0.8)])                   # paint churned sand where a boat team crossed
-    dressing.scatter(s0, s1, t=T, amount=1.0, view=W['view'])    # helmets, packs, rifles, cans, lifebelts ...
+    world.add_trample([(s0, s1, d0, d1, 0.9)])                   # paint churned sand where a boat team crossed
+    dressing.scatter(s0, s1, t=T, amount=1.3, view=W['view'])    # helmets, packs, rifles, cans, lifebelts ...
     look.setup(sc, preset='neutral')                             # no look in the render: tools/grade.py --look beach
-  What changed against round 1 (all defaults of build() keep the round-1 behaviour except the materials):
-  * the flat (world_mats.ground_material): a patchwork of matt dark damp sand and mirror sheets of standing water -
-    pools in the hollows of a micro-relief, densest at the water's edge and in the runnels, ponds further up, a
-    swash sheet with a foam line at the edge, 9 cm ripple marks and ~0.9 m megaripples, boot prints
-    (scene['omaha_pools'], scene['omaha_trample'], vertex attribute 'w_tramp'); sand colours are brown-grey;
+  What the reference frames asked for, and where it is (materials, sky and light apply to EVERY shot; the build()
+  parameters default to the round-1 behaviour):
+  * the flat (world_mats.ground_material): wetness by height above the water (scene['omaha_wet_reach'], m: dark
+    saturated sand to that height - 1.0 = the dark foreshore of R1, ~50 m up the flat; 0.2 = pale sand a few metres
+    from the edge, R5 - then pale drained sand, R4); crisp-edged amoeba pools and shore-parallel runnels with a dark
+    wet halo, ~28 % cover near the edge, thinning out up the beach (scene['omaha_pools']); the swash zone on the
+    phase of the sea mesh: water sheet, white lacy foam front, lace behind it, the glossy band it has just left
+    (scene['omaha_swash'] = build_sea(swash=)); megaripples, 9 cm ripple marks, grain, pocks; boot prints in
+    left / right stride chains, drag marks, lumps and churn in lanes (scene['omaha_trample'], attribute 'w_tramp').
+    Plain sand has NO specular coat (a coat mirrors a third of the sky at the 3-10 degree angles the flat is seen at).
+  * true relief (build_sand_patch / build(sand_patch=True)): a fine fan-shaped mesh in front of the camera carrying
+    the same heights as real displacement - at a grazing angle the churned sand only reads as geometry;
   * the air (build_air): absorbing / emitting slabs = noise-free aerial perspective at any sample count, a dense
-    beach layer under clearer air, drifting veils; costs +5-15 % render time, +30-50 % with veils (measured at
-    640x360 / 24 samples on 4 CPU cores);
-  * the sky (world_mats.sky_world): a colder blue-grey deck; the warm glow only while the sun is low;
-  * obstacles (world_props): heavy notched hedgehogs in three variants, local density regions;
+    beach layer under clearer air, drifting veils that lie on the ground and are placed nearest the shot (with a
+    camera at least three cross the view between 20 and 200 m).  The haze has the colour of the low sky
+    (world_mats.HORIZON).  A camera looking DOWN from the bluff at 200 m wants visibility_km=4 (at 2 km the haze is
+    brighter than wet sand and the frame goes grey);
+  * the sky and the light (world_mats.sky_world, light_state): a darker, bluer low sky under the brighter deck; what
+    the camera sees of the upper sky is held back ('omaha_sky_hold'); the sky LIGHTS the ground 1.6 times more than
+    it looks ('omaha_sky_light' - a deliberate fill, so sand stands under a stop below the sky as in the
+    references); the veiled sun is three times round 1 (SUN_GAIN) so that relief casts soft shadows;
+  * the sea (world_mats.sea_material): wavelets too small for a pixel are carried by roughness with distance, so
+    reflections break up instead of standing as glassy smears;
+  * obstacles (world_props): heavy notched hedgehogs with chamfered edges, near-black steel with rust blooms
+    (world_mats.rust_steel), every one tilted, one in fourteen toppled and half buried; local density regions;
   * clutter: dressing.py.
+  Cost (640x360, 24 samples, 4 CPU cores): see the measured table in the round-2b report; the air adds 5-15 %,
+  veils in view 30-50 %, the sand patch 10-50 % depending on how much of the frame it fills.
 
 build(camera=, frames=) is the normal call: terrain and sea LOD rings centre on the camera and near-field instances
 (pebbles, plants) fill the union of its frusta over the shot with a soft distance falloff (world_props.View).
@@ -60,7 +79,9 @@ Pieces (each callable on its own; build() calls them all):
                                     houses up the draws, Vierville / St-Laurent / Colleville (world_houses).
   build_air(visibility_km, smoke)   ROUND 2: the in-render aerial perspective of the reference frames - analytic
                                     (absorb + emit) haze slabs and drifting smoke veils; build(air=...) at any lod.
-  add_trample(regions)              paint churned sand / boot prints on the terrain (vertex attribute 'w_tramp').
+  build_sand_patch(view, far=30)    ROUND 2: a fine mesh of the sand in front of a low camera with true displacement
+                                    (boot prints, lumps, churn); build(sand_patch=True | dict(far=, cols=, row=)).
+  add_trample(regions)              paint churned sand / boot prints on the terrain and the sand patch ('w_tramp').
   build_haze()                      (round 1) scattering aerial-perspective volume; added for lod='final' when no
                                     air= is given (then
                                     look.setup uses haze_mode='volume' and skips the Depth-pass haze, which is not
@@ -69,7 +90,11 @@ Pieces (each callable on its own; build() calls them all):
 
 LOD / quality: lod='preview' (fast CPU previews) | 'final' (Mac Studio).  rings=[(half_size_m, step_m), ...] overrides
 the terrain rings; radius={part: metres} overrides instance ranges.  Final turns on zero-mean shader displacement with
-Cycles adaptive subdivision near the camera, 3x denser foliage, finer pebbles and the haze volume.
+Cycles adaptive subdivision near the camera, 3x denser foliage, finer pebbles and the haze volume.  (Adaptive
+subdivision did nothing in the headless bpy 5.0.1 build used for previews, and the displaced material now uses the
+'DISPLACEMENT' method, not 'BOTH', which ran out of SVM stack space: sand_patch=True is the tested way to get relief
+on the sand - with it the terrain itself is not displaced, at any lod, and a final build gets a three times finer
+patch.)
 
 Sourced vs interpolated
   Sourced (research/defences.json, assault.json, forces.json): high-water line polyline, draw mouths, strongpoint
@@ -157,6 +182,9 @@ def sun_position(t, lat=geo.LAT0, lon=geo.LON0):
     return alt, az
 
 
+SUN_GAIN = 3.0
+
+
 def light_state(t):
     """Everything the sky / sun / grade need at documentary time t."""
     m = minutes(t)
@@ -166,11 +194,16 @@ def light_state(t):
     day = 1.0 / (1.0 + math.exp(-(alt + 2.0) / 2.2))                     # twilight ramp
     bright = 0.07 + 1.25 * day * (0.55 + 0.45 * min(1.0, max(0.0, alt / 20.0)))
     cover = 0.92 - 0.25 * min(1.0, max(0.0, (m - 8 * 60) / 150.0))       # breaks open up after ~08:00
-    sun_strength = max(0.0, min(1.0, (alt + 0.5) / 6.0)) * (0.25 + 1.6 * (1 - cover)) * 1.2
+    # round 2b: the veiled sun is three times stronger than in round 1 (still under a tenth of the sky's light on
+    # the sand): without a soft direction in the light the relief of the sand - boot prints, lumps, ripples - does
+    # not read at all, and the references show soft shadows under men and obstacles (R4, R5)
+    sun_strength = max(0.0, min(1.0, (alt + 0.5) / 6.0)) * (0.25 + 1.6 * (1 - cover)) * 1.2 * SUN_GAIN
     warm = max(0.0, min(1.0, 1 - alt / 25.0))
     sun_col = (1.0, 0.78 + 0.2 * (1 - warm), 0.58 + 0.38 * (1 - warm))
+    # 'fill' (round 2b): the sky lights the scene this many times more than its 'bright' shows (world_mats.SKY_LIGHT)
+    # - anything that balances its own lamps against the ambient light (fx) should use bright * fill
     return dict(alt=alt, az=az, bright=bright, cover=cover, sun_strength=sun_strength, sun_color=sun_col,
-                sea_z=sea_level(m), minutes=m)
+                sea_z=sea_level(m), minutes=m, fill=wm.SKY_LIGHT)
 
 
 def burn_progress(t):
@@ -498,7 +531,9 @@ def build_terrain(focus=(0.0, 0.0), lod='preview', rings=None, coll=None, name='
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
     disp = (lod == 'final') if displacement is None else displacement
     sc = bpy.context.scene
-    for k_, v_ in (('omaha_pools', 1.0), ('omaha_trample', 0.0)):       # the ground material reads these (keyable)
+    for k_, v_ in (('omaha_pools', 1.0), ('omaha_trample', 0.0), ('omaha_wet_reach', 1.0),
+                   ('omaha_swash', 0.28)):                              # read by the ground
+        #                                                                 material (keyable)
         if k_ not in sc:
             sc[k_] = v_
     ob.data.materials.append(wm.ground_material(displacement=disp))
@@ -704,9 +739,12 @@ def sea_cutters():
     return cut
 
 
-def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None, fps=None, frames=None, name='sea'):
+def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None, fps=None, frames=None, name='sea',
+              swash=0.28):
     """Ocean surface around focus.  The still-water level follows the tide (scene['omaha_sea_z'] / 'Sea Level'
-    socket, keyed by set_time).  Returns the object."""
+    socket, keyed by set_time).  swash: run-up of the last bore in metres of height (0.28 = a sheet running ~14 m up
+    the 1:50 flat and a wet band as wide; 0.10 = a quiet edge with a 5 m band) - the ground material draws the sheet,
+    its foam front and the wet band on the same phase (scene['omaha_swash']).  Returns the object."""
     import time
     t0 = time.time()
     fps = fps or bpy.context.scene.render.fps or FPS_DEFAULT
@@ -764,6 +802,8 @@ def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None,
     gm[modifier_input_id(ng, 'Fade Start')] = float(r_far * 0.8)
     gm[modifier_input_id(ng, 'Fade End')] = float(r_far * 1.6)
     gm[modifier_input_id(ng, 'Sea Level')] = sea_level(t)
+    gm[modifier_input_id(ng, 'Swash')] = float(swash)
+    sc['omaha_swash'] = float(swash)
     ob.data.materials.append(wm.sea_material())
     ob['omaha_sea'] = True
     print(f'[world] sea {len(V)} verts in {time.time() - t0:.1f}s')
@@ -790,7 +830,7 @@ def build_sky(t='06:35'):
         ld = bpy.data.lights.new('omaha_sun', 'SUN')
         sun = bpy.data.objects.new('omaha_sun', ld)
         bpy.context.scene.collection.objects.link(sun)
-    sun.data.angle = math.radians(12.0)               # the sun through thin cloud: a very soft source
+    sun.data.angle = math.radians(16.0)               # the sun through thin cloud: a very soft source
     # behind the deck the disc is never seen: no camera or mirror visibility (the sky's glow carries reflections)
     for k in ('visible_camera', 'visible_glossy', 'visible_transmission'):
         try:
@@ -936,13 +976,15 @@ def build_haze(focus=(0.0, 0.0), visibility_km=16.0, top=600.0, size=90000.0, co
 
 
 # ======================================================================================================== air (round 2)
-AIR_COLOR = (0.332, 0.412, 0.492)       # pale blue-grey (linear), times the sky brightness: LOOK.md 3 / 4
-VEIL_COLOR = (0.44, 0.485, 0.53)      # drifting smoke / dust veils: paler and greyer than the haze
+AIR_COLOR = wm.HORIZON                  # pale blue-grey (linear), times the sky brightness: LOOK.md 3 / 4; the same
+#                                         as the low sky, so the horizon melts and haze is never brighter than the sky
+VEIL_COLOR = (0.335, 0.375, 0.415)      # drifting smoke / dust veils: paler and greyer than the haze
 WIND_TO = (0.707, -0.707)               # NW wind (defences.json weather.wind): the air moves toward the SE
 
 
 def build_air(focus=(0.0, 0.0), visibility_km=2.0, smoke=0.35, high_visibility_km=10.0, layer_top=(6.0, 12.0),
-              top=160.0, size=90000.0, veil_speed=5.0, frames=None, seed=0, coll=None, scatter=0.0):
+              top=160.0, size=90000.0, veil_speed=5.0, frames=None, seed=0, coll=None, scatter=0.0, view=None,
+              max_veils=14):
     """The air of the reference frames (LOOK.md 3: haze eats the distance), rendered in the picture itself.
 
     Homogeneous slabs that only ABSORB and EMIT: along every ray Cycles integrates them in closed form,
@@ -1021,13 +1063,18 @@ def build_air(focus=(0.0, 0.0), visibility_km=2.0, smoke=0.35, high_visibility_k
     sc['omaha_haze_mode'] = 'volume'
     sc['omaha_air_vis_km'] = visibility_km
     if smoke > 0:
-        _build_veils(focus, smoke, veil_speed, frames, seed, air_mat)
+        _build_veils(focus, smoke, veil_speed, frames, seed, air_mat, view=view, max_veils=max_veils)
     set_time(sc.get('omaha_time_min', 6 * 60 + 35))
     return first
 
 
-def _build_veils(focus, smoke, speed, frames, seed, air_mat):
-    """Drifting pale veils: flattened, lumpy ellipsoids of denser absorbing / emitting air (see build_air)."""
+def _build_veils(focus, smoke, speed, frames, seed, air_mat, view=None, max_veils=14):
+    """Drifting pale veils: flattened, lumpy ellipsoids of denser absorbing / emitting air (see build_air).
+    Round 2b: the candidates are world-anchored hashed cells as before, but the cap now keeps the veils NEAREST the
+    shot (the first pass filled it from 700 m up the beach, so no frame ever showed one), a veil is as dense across
+    its short axis as the README says, and with a camera view at least three veils cross the frustum between 20 and
+    200 m (the cells there are made to hold their veil whatever their hash says - which cells do is then the only
+    thing that depends on the camera)."""
     import bmesh, world_props as wp
     from mathutils import Vector, noise as mnoise
     sc = bpy.context.scene
@@ -1051,73 +1098,207 @@ def _build_veils(focus, smoke, speed, frames, seed, air_mat):
         bm.to_mesh(me); bm.free()
         me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
         blobs.append(me)
-    fs, fd = shore_sd(focus[0], focus[1])
     CS, CD = 180.0, 90.0
-    n = 0
+    t_mid = 0.5 * (f0 + f1) / fps                          # the veils are where the hash says at the middle of the shot
+
+    def cell(ic, jc):
+        u = wp.H(np.array([ic] * 8), np.array([jc] * 8), 900 + seed + np.arange(8))
+        s = (ic + u[1]) * CS; d = (jc + u[2]) * CD
+        x, y = shore_xy(s, d)
+        return u, float(x), float(y)
+    # the anchor of the cap: the middle of the camera's 20-200 m range, or the focus
+    cams = getattr(view, 'cams', None) or []
+    if cams:
+        c0 = cams[len(cams) // 2]
+        f2 = np.array(c0['fwd'][:2]); f2 = f2 / max(np.linalg.norm(f2), 1e-6)
+        anchor = np.array(c0['p'][:2]) + f2 * 90.0
+    else:
+        anchor = np.array([focus[0], focus[1]], float)
+    fs, fd = shore_sd(float(anchor[0]), float(anchor[1]))
+    chosen = {}
     for ic in range(int(math.floor((fs - 700.0) / CS)), int(math.ceil((fs + 700.0) / CS))):
-        for jc in range(-1, 4):                                           # d from -90 (bluff foot) to 270 m (the surf)
-            u = wp.H(np.array([ic] * 8), np.array([jc] * 8), 900 + seed + np.arange(8))
-            if u[0] > 0.35 + 0.5 * smoke:                                  # more cells hold a veil as smoke rises
-                continue
-            s = (ic + u[1]) * CS; d = (jc + u[2]) * CD
-            x, y = shore_xy(s, d)
-            x, y = float(x), float(y)
-            k = int(u[3] * 3) % 3
-            length = 40.0 + 120.0 * u[4]; width = length * (0.25 + 0.3 * u[5]); thick = 2.0 + 7.0 * u[6]
-            zg = max(float(ground_z(x, y)), float(sc.get('omaha_sea_z', 0.0)))
-            # optical depth along the long axis = smoke * (0.5 .. 1.5): a veil lowers contrast, it is never a wall
-            me = blobs[k].copy()
-            me.materials.append(air_mat(f'omaha_veil_{n:02d}', smoke * (0.5 + u[1]) / length, VEIL_COLOR))
-            ob = bpy.data.objects.new(f'air_veil_{n:02d}', me)
-            vc.objects.link(ob)
-            ob.scale = (length * 0.5, width * 0.5, thick * 0.5)
-            ob.rotation_euler = (0.0, 0.0, math.atan2(WIND_TO[1], WIND_TO[0]) + (u[7] - 0.5) * 0.5)
-            z = zg + thick * (0.25 + 0.9 * u[5])
-            for f in (f0, f1 + 1):
-                tsec = f / fps
-                ob.location = (x + WIND_TO[0] * speed * tsec, y + WIND_TO[1] * speed * tsec, z)
-                ob.keyframe_insert('location', frame=f)
-            _linear(ob)
-            ob.visible_shadow = False
-            n += 1
-            if n >= 14:                                                    # keep the volume stack shallow
+        for jc in range(-1, 4):                                           # d from -90 (bluff foot) to 360 m (the surf)
+            u, x, y = cell(ic, jc)
+            if u[0] <= 0.35 + 0.5 * smoke:                                # more cells hold a veil as smoke rises
+                chosen[(ic, jc)] = (u, x, y)
+    if cams:
+        # at least three veils across the view between 20 and 200 m: the cells under three points along the axis
+        right = np.array([f2[1], -f2[0]])
+        hit = 0
+        for (u, x, y) in chosen.values():
+            v = np.array([x, y]) - np.array(c0['p'][:2])
+            z = float(v @ f2)
+            if 20.0 < z < 200.0 and abs(float(v @ right)) < z * c0['tx'] + 8.0:
+                hit += 1
+        for kf, (dist_, side_) in enumerate(((60.0, 0.4), (115.0, -0.5), (170.0, 0.3))):
+            if hit >= 3:
                 break
-        if n >= 14:
-            break
-    print(f'[world] air: {n} smoke veils (smoke {smoke})')
+            q = np.array(c0['p'][:2]) + f2 * dist_ + right * (side_ * dist_ * c0['tx'])
+            qs, qd = shore_sd(float(q[0]), float(q[1]))
+            u, _, _ = cell(int(math.floor(qs / CS)) + 7919 * (kf + 1), int(math.floor(qd / CD)))
+            chosen[('view', kf)] = (u, float(q[0]), float(q[1]))            # an extra veil on the view axis
+            hit += 1
+    order = sorted(chosen.items(), key=lambda kv: (kv[1][1] - anchor[0]) ** 2 + (kv[1][2] - anchor[1]) ** 2)
+    n = 0
+    for _key, (u, x, y) in order[:max_veils]:                              # keep the volume stack shallow
+        k = int(u[3] * 3) % 3
+        length = 40.0 + 120.0 * u[4]; width = length * (0.25 + 0.3 * u[5]); thick = 2.5 + 7.0 * u[6]
+        zg = max(float(ground_z(x, y)), float(sc.get('omaha_sea_z', 0.0)))
+        # optical depth ACROSS the short horizontal axis = smoke * (0.6 .. 2.0): at smoke 0.35 a veil takes 20-50 % of
+        # the contrast of what is behind it, at 1.0 up to 85 % - it lowers contrast and is never a wall
+        tau = smoke * (0.6 + 1.4 * u[1])
+        me = blobs[k].copy()
+        me.materials.append(air_mat(f'omaha_veil_{n:02d}', tau / width, VEIL_COLOR))
+        ob = bpy.data.objects.new(f'air_veil_{n:02d}', me)
+        vc.objects.link(ob)
+        ob.scale = (length * 0.5, width * 0.5, thick * 0.5)
+        ob.rotation_euler = (0.0, 0.0, math.atan2(WIND_TO[1], WIND_TO[0]) + (u[7] - 0.5) * 0.5)
+        # the veil lies ON the ground (its underside 5-25 % of its thickness below it): the first version floated
+        # up to 3 m above the sand, over the heads of everything a low camera looks at
+        z = zg + thick * (0.25 + 0.2 * u[5])
+        for f in (f0, f1 + 1):
+            tsec = f / fps - t_mid
+            ob.location = (x + WIND_TO[0] * speed * tsec, y + WIND_TO[1] * speed * tsec, z)
+            ob.keyframe_insert('location', frame=f)
+        _linear(ob)
+        ob.visible_shadow = False
+        ob['omaha_veil_tau'] = tau
+        n += 1
+    print(f'[world] air: {n} smoke veils (smoke {smoke}), nearest '
+          + ', '.join('%.0f m' % math.hypot(v[1] - anchor[0], v[2] - anchor[1]) for _, v in order[:4]))
     return vc
 
 
 def add_trample(regions, terrain=None):
     """Paint churned sand / footprints on the ground where men have crossed: regions = [(s0, s1, d0, d1, amount), ...]
-    in shore coordinates (amount 0..1, soft 3 m edges).  Writes the vertex attribute 'w_tramp' of the terrain mesh,
-    which the ground material adds to the global scene['omaha_trample'] lanes.  Call after build()."""
-    ob = terrain or bpy.data.objects.get('terrain')
-    if ob is None:
+    in shore coordinates (amount 0..1, soft 3 m edges).  Writes the vertex attribute 'w_tramp' of the terrain mesh
+    and of the sand patch (build_sand_patch), which the ground material adds to the global scene['omaha_trample']
+    lanes.  Call after build().  A later call replaces the earlier painting."""
+    ter = terrain or bpy.data.objects.get('terrain')
+    obs = ([ter] if ter is not None else []) + [o for o in bpy.data.objects if o.get('omaha_sand_patch')]
+    for ob in obs:
+        me = ob.data
+        n = len(me.vertices)
+        co = np.empty(n * 3, np.float32)
+        me.vertices.foreach_get('co', co)
+        co = co.reshape(-1, 3)
+        w = np.zeros(n, np.float32)
+        foc = ob.get('omaha_focus') or ob.get('omaha_patch') or (0.0, 0.0)
+        foc = (float(foc[0]), float(foc[1]))
+        near = (np.abs(co[:, 0] - foc[0]) < 1300) & (np.abs(co[:, 1] - foc[1]) < 1300)
+        s, d = shore_sd_fast(co[near, 0], co[near, 1], foc)
+        wn = np.zeros(len(s), np.float32)
+        for (s0, s1, d0, d1, amt) in regions:
+            e = 3.0
+            ws = np.clip((s - s0) / e, 0, 1) * np.clip((s1 - s) / e, 0, 1)
+            wd = np.clip((d - d0) / e, 0, 1) * np.clip((d1 - d) / e, 0, 1)
+            wn = np.maximum(wn, amt * ws * wd)
+        w[near] = wn
+        set_attr(me, 'w_tramp', w)
+    return ter
+
+
+# ======================================================================================================== sand patch
+def build_sand_patch(view=None, camera=None, frames=None, far=30.0, near=None, cols=300, row=0.035, coll=None,
+                     name='sand_patch', lower=0.08):
+    """True relief on the sand in front of a low camera (round 2b; LOOK.md R4: the sand at ground level is granular,
+    pocked and kicked up - at a grazing angle that only reads as GEOMETRY: lumps hide what is behind them).
+
+    A fan-shaped fine mesh of the ground inside the camera's view from the nearest visible sand to 'far' metres
+    (cols columns across the view, rows every 'row' metres growing slowly with distance: 300 x 0.035 m to 30 m is
+    ~210,000 vertices), carrying the ground material with TRUE displacement (boot prints, drag marks, lumps, churn,
+    megaripples, pocks - the same heights the terrain shows as bump).  The terrain underneath is pushed down by
+    'lower' metres so it cannot show through; the relief fades out over the last quarter of the range and at the
+    sides of the fan, so there is no seam.  Things placed at ground_z stand on it (the relief is zero-mean).
+    Works at every lod and needs no adaptive subdivision (which did nothing in the headless bpy build used for the
+    previews).  Use it for cameras up to ~3 m above the sand; from a bluff the bump is enough.
+    view: world_props.View (build() passes its own) or camera= / frames=.  Returns the object (None without a camera)."""
+    import time
+    import world_props as wp
+    t0 = time.time()
+    if view is None and camera is not None:
+        view = wp.View(camera=camera, frames=frames)
+    cams = getattr(view, 'cams', None) or []
+    if not cams:
         return None
+    P = np.array([c['p'] for c in cams]).mean(0)
+    spread = float(max(np.linalg.norm(np.array(c['p'][:2]) - P[:2]) for c in cams))
+    a_mid = math.atan2(sum(c['fwd'][1] for c in cams), sum(c['fwd'][0] for c in cams))
+    az = []; nears = []
+    for c in cams:
+        hgt = max(0.15, float(c['p'][2]) - float(ground_z(float(c['p'][0]), float(c['p'][1]))))
+        low = 1e9
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                d = c['fwd'] + c['right'] * sx * c['tx'] + c['up'] * sy * c['ty']
+                a = math.atan2(d[1], d[0]) - a_mid
+                az.append((a + math.pi) % (2 * math.pi) - math.pi)
+                hz = math.hypot(d[0], d[1])
+                if d[2] < -1e-4:
+                    low = min(low, hgt * hz / -d[2])
+        nears.append(low)
+    near = near if near is not None else max(0.4, min(min(nears) * 0.8 - spread, far * 0.5))
+    if near >= far * 0.9:
+        print('[world] sand patch: no sand nearer than', far, 'm in view - skipped')
+        return None
+    pad = 0.07 + spread / max(near, 1.0)
+    a0, a1 = min(az) - pad, max(az) + pad
+    rho = [near]
+    while rho[-1] < far + spread:
+        rho.append(rho[-1] + row * (1.0 + rho[-1] / 40.0))
+    rho = np.array(rho); ang = np.linspace(a0, a1, int(cols)) + a_mid
+    RR, AA = np.meshgrid(rho, ang, indexing='ij')
+    x = P[0] + RR * np.cos(AA); y = P[1] + RR * np.sin(AA)
+    x = x.ravel(); y = y.ravel()
+    mk = masks(x, y)
+    z = ground_z(x, y, fine=False) + _fine(x, y, mk) + 0.004
+    nr, nc = len(rho), len(ang)
+    jj, ii = np.meshgrid(np.arange(nr - 1), np.arange(nc - 1), indexing='ij')
+    a = (jj * nc + ii).ravel()
+    Q = np.column_stack([a, a + nc, a + nc + 1, a + 1])
+    ob = mesh_from_arrays(name, np.column_stack([x, y, z]), Q, coll)
     me = ob.data
-    n = len(me.vertices)
-    co = np.empty(n * 3, np.float32)
-    me.vertices.foreach_get('co', co)
-    co = co.reshape(-1, 3)
-    w = np.zeros(n, np.float32)
-    foc = ob.get('omaha_focus', (0.0, 0.0))
-    near = (np.abs(co[:, 0] - foc[0]) < 1300) & (np.abs(co[:, 1] - foc[1]) < 1300)
-    s, d = shore_sd_fast(co[near, 0], co[near, 1], foc)
-    wn = np.zeros(len(s), np.float32)
-    for (s0, s1, d0, d1, amt) in regions:
-        e = 3.0
-        ws = np.clip((s - s0) / e, 0, 1) * np.clip((s1 - s) / e, 0, 1)
-        wd = np.clip((d - d0) / e, 0, 1) * np.clip((d1 - d) / e, 0, 1)
-        wn = np.maximum(wn, amt * ws * wd)
-    w[near] = wn
-    set_attr(me, 'w_tramp', w)
+    for nm in tm.MASK_NAMES:
+        set_attr(me, 'w_' + nm, mk[nm])
+    s_sh, d_sh = shore_sd_fast(x, y, (float(P[0]), float(P[1])))
+    set_attr(me, 'd_shore', d_sh)
+    set_attr(me, 's_shore', s_sh)
+    # where the relief fades: the far quarter, the edges of the fan, the first metre
+    fr = np.clip((RR - 0.75 * rho[-1]) / (0.25 * rho[-1]), 0, 1)
+    fa = np.clip(1.0 - np.minimum(AA - (a0 + a_mid), (a1 + a_mid) - AA) / 0.06, 0, 1)
+    fn = np.clip(1.0 - (RR - near) / 1.0, 0, 1)
+    fade = np.maximum(np.maximum(fr, fa), fn)
+    fade = fade * fade * (3 - 2 * fade)
+    set_attr(me, 'disp_fade', fade.ravel())
+    # the painted trample of the terrain, if any, carried over
+    ter = bpy.data.objects.get('terrain')
+    me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
+    me.materials.append(wm.ground_material('omaha_ground_disp', displacement=True))
+    ob['omaha_sand_patch'] = True
+    ob['omaha_patch'] = (float(P[0]), float(P[1]), float(near), float(rho[-1]), float(a0 + a_mid), float(a1 + a_mid))
+    # push the terrain under the patch down so it cannot show through the hollows
+    if ter is not None and lower > 0:
+        n = len(ter.data.vertices)
+        co = np.empty(n * 3, np.float32)
+        ter.data.vertices.foreach_get('co', co)
+        co = co.reshape(-1, 3)
+        dx = co[:, 0] - P[0]; dy = co[:, 1] - P[1]
+        r = np.hypot(dx, dy)
+        an = (np.arctan2(dy, dx) - a_mid + math.pi) % (2 * math.pi) - math.pi
+        edge_a = 0.8 / np.maximum(r, 0.5)
+        inside = (r > near + 0.8) & (r < rho[-1] - 0.8) & (an > a0 + edge_a) & (an < a1 - edge_a)
+        co[inside, 2] -= lower
+        ter.data.vertices.foreach_set('co', co.ravel())
+        ter.data.update()
+    print(f'[world] sand patch {len(x)} verts, {near:.1f}-{rho[-1]:.1f} m, {math.degrees(a1 - a0):.0f} deg '
+          f'in {time.time() - t0:.1f}s')
     return ob
 
 
 # ======================================================================================================== one call
 def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=None, camera=None,
-          air=None, pools=1.0, trample=0.0, obstacle_density=None, gaps=None):
+          air=None, pools=1.0, trample=0.0, obstacle_density=None, gaps=None, displacement=None, sand_patch=None,
+          wet_reach=1.0, swash=0.28):
     """Build the world for a shot.
       camera: the shot camera (animated or not) - recommended.  Near-field instances (pebbles, plants) fill the union
               of its frusta over frames=(f0, f1); terrain and sea LOD rings centre on it.  Without frames the scene
@@ -1134,7 +1315,15 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
                sheet); trample: 0..1 footprints / churned sand in lanes up the beach (scene['omaha_trample']; see also
                add_trample for painted regions).  Both are scene properties and can be keyed.
       obstacle_density: [(s0, s1, k), ...] local thickening of the obstacle bands (world_props.obstacles(density=));
-               gaps: [(s0, s1), ...] lanes blown by the engineers."""
+               gaps: [(s0, s1), ...] lanes blown by the engineers.
+      sand_patch: True or dict(far=30, cols=300, row=0.035) -> build_sand_patch(): real relief on the sand in front
+               of the camera (needs camera=); use it whenever the camera is within ~3 m of the sand.
+      wet_reach: metres above the water to which the sand stays saturated and dark (scene['omaha_wet_reach']: 1.0 =
+               the broad dark foreshore of R1, 0.2 = pale sand close to the edge as in R5).
+      swash:   run-up of the swash in metres of height (0.28 = a sheet and wet band ~14 m wide on the 1:50 flat,
+               0.10 = a quiet edge); sets the sea modifier and scene['omaha_swash'] together.
+      displacement: True / False forces shader displacement + adaptive subdivision on the terrain (default: only
+               lod='final' without a sand patch)."""
     import world_props as wp
     parts = parts or ('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures', 'trees') + \
         (('haze',) if lod == 'final' else ())
@@ -1155,6 +1344,7 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
     out = {'view': view}
     sc['omaha_pools'] = float(pools)
     sc['omaha_trample'] = float(trample)
+    sc['omaha_wet_reach'] = float(wet_reach)
 
     def V(part, r):
         """The view for an instance layer: the camera's, or a circle of radius r around focus."""
@@ -1165,14 +1355,22 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
         set_time(t)
     if air:
         akw = dict(air) if isinstance(air, dict) else {}
+        akw.setdefault('view', view)
         out['air'] = build_air(focus, coll=env, frames=frames, **akw)
     elif 'haze' in parts:
         out['haze'] = build_haze(focus, coll=env)
         sc['omaha_haze_mode'] = 'volume'
     if 'terrain' in parts:
-        out['terrain'] = build_terrain(focus, lod, coll=env)
+        if sand_patch and view is not None and displacement is None:
+            displacement = False               # the patch carries the relief; no second displaced surface under it
+        out['terrain'] = build_terrain(focus, lod, coll=env, displacement=displacement)
+        if sand_patch and view is not None:
+            pkw = dict(sand_patch) if isinstance(sand_patch, dict) else {}
+            if lod == 'final':
+                pkw.setdefault('cols', 900); pkw.setdefault('row', 0.015)
+            out['sand_patch'] = build_sand_patch(view, coll=env, **pkw)
     if 'sea' in parts:
-        out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames)
+        out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames, swash=swash)
     if 'obstacles' in parts:
         r = radius.get('obstacles', 2500 if lod != 'final' else 6000)
         if obstacle_density is not None:

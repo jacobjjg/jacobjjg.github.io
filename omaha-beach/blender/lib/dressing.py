@@ -1,5 +1,6 @@
 """dressing.py - what the men left on the sand: helmets, packs, rifles, ammunition cans and crates, lifebelts, gas-mask
-bags, bangalore sections, bedrolls, ration cartons, coils of wire, torn paper (Blender 5.0, Cycles).
+bags, satchels, bangalore sections, bedrolls, ration cartons and cases, coils of wire, raincoats, boat timber, torn
+paper (Blender 5.0, Cycles).
 
 README
 ======
@@ -7,11 +8,15 @@ README
     n = dressing.scatter(s0, s1, t='08:00', amount=1.0)            # dress the beach between shore positions s0..s1
     n = dressing.scatter(s0, s1, d0=60, d1=140, t=T, amount=1.5, zones=('edge', 'obstacles'), view=W['view'])
     dressing.place('ammo_can', x, y, yaw=0.4, sink=0.3)            # one hand-placed piece (a hero prop by the lens)
-    dressing.kinds()                                               # the prototype names
+    dressing.kinds()                                               # the 19 prototype names
 
 Reference: LOOK.md 6 (density: 'packs, helmets, rifles, ammunition boxes, lifebelts and bodies between them') and
 the frames R4 / R5 (spr013, spr016, spr020): the sand between the obstacles is littered - an ammunition can in the
 foreground, pale lifebelts, black gas-mask bags, a wooden crate, paper.  Without it the flat reads as an empty set.
+Round 2b (after the review): three to five times the amount, lying in HEAPS (2-3 m clumps, up to three pieces per
+1.25 m cell; some obstacles bare, some with ten pieces at their foot); values spread from wet-black (ammunition cans,
+gas-mask bags, raincoats) to pale (lifebelts, pine crates, paper); the pack is a sagging soft form; large pieces
+(long crates, ration cases, boat timber, raincoats: LARGE) that a 200 mm lens still shows at 150-200 m.
 
 scatter(s0, s1, d0=None, d1=None, t=, amount=1.0, seed=0, zones=ZONES, kinds=None, view=None, coll=None,
         far=260.0, name='dressing') -> number of pieces
@@ -19,24 +24,27 @@ scatter(s0, s1, d0=None, d1=None, t=, amount=1.0, seed=0, zones=ZONES, kinds=Non
               3 m behind the shingle toe to 4 m out into the water).
     t         the documentary clock: the water's edge moves with the tide and the litter lies along it.
     amount    overall density (1 = the default below; 0.5 a thin first wave; 2 the crowded Fox Green of 08:00+).
-    zones     where pieces lie, each with its own density (pieces per m^2 at amount 1):
+    zones     where pieces lie, each with its own density (pieces per m^2 at amount 1, before clumping):
                 'edge'       the water's edge: 3 m out (awash, floating things only where deeper than 0.25 m) to
-                             16 m up the sand, in clusters where boat teams came off (~every 35 m)      0.065
-                'obstacles'  round every obstacle that is not under water, mostly on its landward side   0.60 (r < 2.6 m)
-                'shingle'    the last 7 m of sand and the shingle bank, where men lay                    0.085
-                'flat'       a thin trail across the open flat in lanes up the beach                      0.012
+                             18 m up the sand, in clusters where boat teams came off (~every 35 m)      0.24
+                'obstacles'  round every obstacle that is not under water, mostly on its landward side   0.85 (r < 3.2 m,
+                             times 0.15-2 per obstacle: about 1 to 12 pieces each)
+                'shingle'    the last 7 m of sand and the shingle bank, where men lay                    0.26
+                'flat'       a thin trail across the open flat in lanes up the beach                      0.035
     kinds     dict name -> weight to change the mix (default MIX); view (world_props.View) culls to the camera and
-              drops small pieces beyond 90 m; far = no pieces beyond that distance from the view.
-    Every piece is hashed from its own 1.25 m world cell (shore coordinates): position, kind, heading, tilt and how
-    deep it has sunk (0-45 % of its height; more in wet sand) are the same in every shot, whatever the region asked
-    for; the region, the tide and 'amount' only decide which cells show.  Pieces are instances of ~14 small
-    prototypes (30-900 triangles each) through world_props.instance_points - thousands cost almost nothing.
+              drops small pieces (SMALL) beyond 90 m; far = no pieces beyond that distance from the view.
+    Every piece is hashed from its own 1.25 m world cell and layer (shore coordinates): position, kind, heading, tilt
+    and how deep it has sunk (0-45 % of its height; more in wet sand) are the same in every shot, whatever the region
+    asked for; the region, the tide and 'amount' only decide which cells show.  Pieces are instances of 19 small
+    prototypes (30-1500 triangles each) through world_props.instance_points - thousands cost almost nothing.
+    Call it once per stretch (each call adds an instancer).
 
-Sourced: what the assault troops carried and dropped (research/forces.md: M1 helmet, M1928 haversack, M1 rifle in
-its Pliofilm cover, .30 ammunition cans, M1926 inflatable lifebelt worn by every man, the black rubberised assault
-gas-mask bag, bangalore torpedoes and wire of the gap teams, K / D ration cartons).  Invented: every position and
-the amounts - seeded, deterministic, and deliberately denser where the record puts men (water's edge, behind the
-obstacles, the shingle: assault.md sections 3-4).
+Sourced: what the assault troops carried and dropped (research/forces.md: M1 helmet, M1928 haversack - without the
+blanket roll in the assault waves, M1 rifle in its Pliofilm cover, .30 ammunition cans, M1926 inflatable lifebelt
+worn by every man, the black rubberised assault gas-mask bag, satchel charges, bangalore torpedoes and wire of the
+gap teams, K / D ration cartons).  Invented: every position and the amounts - seeded, deterministic, and deliberately
+denser where the record puts men (water's edge, behind the obstacles, the shingle: assault.md sections 3-4); the
+long crates, ration cases and boat timber are plausible flotsam of the wrecked craft, not recorded items.
 """
 import math, os, sys
 import numpy as np
@@ -52,13 +60,19 @@ import terrain_model as tm
 from nb import new_material
 
 ZONES = ('edge', 'obstacles', 'shingle', 'flat')
-DENSITY = dict(edge=0.065, obstacles=0.60, shingle=0.085, flat=0.012)
+# pieces per m^2 at amount 1 (round 2b: three to five times the first pass - R5 holds 40+ pieces in the area where
+# the first pass had 8)
+DENSITY = dict(edge=0.24, obstacles=0.85, shingle=0.26, flat=0.035)
 # name -> weight in the mix; 'float' pieces may lie in the shallows; 'small' pieces are dropped beyond 90 m
-MIX = dict(helmet=0.11, helmet_up=0.04, pack=0.13, rifle=0.12, ammo_can=0.10, crate=0.04, lifebelt=0.10,
-           lifebelt_s=0.05, gasmask_bag=0.08, bangalore=0.03, wire_coil=0.02, paper=0.10, carton=0.05, bedroll=0.03)
-FLOATS = ('pack', 'crate', 'lifebelt', 'lifebelt_s', 'paper', 'carton', 'bedroll')
+MIX = dict(helmet=0.09, helmet_up=0.03, pack=0.14, rifle=0.10, ammo_can=0.10, crate=0.05, lifebelt=0.08,
+           lifebelt_s=0.08, gasmask_bag=0.08, bangalore=0.02, wire_coil=0.015, paper=0.07, carton=0.04, bedroll=0.03,
+           crate_long=0.025, ration_case=0.03, plank=0.02, satchel=0.04, tarp=0.03)
+FLOATS = ('pack', 'crate', 'lifebelt', 'lifebelt_s', 'paper', 'carton', 'bedroll', 'crate_long', 'ration_case',
+          'plank', 'tarp')
 SMALL = ('paper', 'carton', 'helmet', 'helmet_up', 'gasmask_bag')
+LARGE = ('crate_long', 'plank', 'tarp', 'crate', 'ration_case', 'lifebelt_s')    # what a long lens still sees at 150 m
 CELL = 1.25
+LAYERS = 3                                    # independent hashed pieces per cell: litter lies in heaps
 
 
 # ======================================================================================================== materials
@@ -89,16 +103,21 @@ _MATS = {}
 def _m(key):
     if key in _MATS and _MATS[key].name in bpy.data.materials:
         return _MATS[key]
+    # values spread from wet-black to pale wood (R5: black ammunition boxes and gas-mask bags, pale lifebelts and
+    # crates are what the eye finds first; the first pass was all one olive value)
     spec = dict(
-        od=((0.050, 0.055, 0.032), 0.65),             # olive-drab paint (helmets, cans, bangalores)
-        canvas=((0.150, 0.135, 0.085), 0.9),          # khaki / light OD web and canvas
-        black=((0.018, 0.018, 0.020), 0.45),          # rubberised gas-mask bag
-        belt=((0.30, 0.27, 0.19), 0.6),               # lifebelt: pale khaki rubberised fabric
-        wood=((0.36, 0.28, 0.17), 0.8),               # raw pine crates
-        paper=((0.62, 0.60, 0.54), 0.85),
-        carton=((0.30, 0.23, 0.13), 0.8),             # waxed ration cartons
+        od=((0.060, 0.066, 0.038), 0.55),             # olive-drab paint (helmets, bangalores)
+        od_dark=((0.026, 0.029, 0.020), 0.45),        # ammunition cans: dark OD, nearly black when wet
+        canvas=((0.150, 0.135, 0.082), 0.9),          # khaki / light OD web and canvas
+        black=((0.014, 0.014, 0.016), 0.38),          # rubberised gas-mask bag
+        belt=((0.44, 0.40, 0.29), 0.55),              # lifebelt: pale khaki rubberised fabric
+        wood=((0.47, 0.38, 0.25), 0.8),               # raw pine crates
+        paper=((0.70, 0.68, 0.62), 0.85),
+        carton=((0.40, 0.32, 0.19), 0.8),             # waxed ration cartons and cases
         steel=((0.060, 0.050, 0.045), 0.5),
-        blanket=((0.085, 0.080, 0.060), 0.95),
+        blanket=((0.105, 0.098, 0.072), 0.95),
+        tarp=((0.040, 0.044, 0.030), 0.35),           # raincoat / shelter half, wet
+        grey=((0.20, 0.225, 0.245), 0.6),             # Navy grey paint on boat timber
     )[key]
     _MATS[key] = _mat('omaha_dress_' + key, spec[0], spec[1], sand=0.12 if key in ('paper', 'belt') else 0.35,
                       metal=0.6 if key == 'steel' else 0.0)
@@ -175,6 +194,31 @@ def _dome(bm, sx, sy, prof, seg=14, mat=0, z0=0.0, flip=False):
     return rings[0]
 
 
+def _soft(bm, size, c=(0, 0, 0), lumps=0.012, sag=0.15, power=4.0, cuts=4, mat=0, seed=0.0, rot=None):
+    """A stuffed soft form (a pack, a bag): a subdivided rounded box of the given size that sags - wider and flat
+    where it lies on the sand, lumpy all over.  Returns the verts."""
+    from mathutils import noise as mnoise
+    n0 = len(bm.verts)
+    g = bmesh.ops.create_cube(bm, size=2.0)
+    es = list({e for v in g['verts'] for e in v.link_edges})
+    bmesh.ops.subdivide_edges(bm, edges=es, cuts=cuts, use_grid_fill=True)
+    vs = list(bm.verts)[n0:]                               # new elements are appended
+    hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+    R = rot or Matrix.Identity(3)
+    for v in vs:
+        p = v.co
+        n = (abs(p.x) ** power + abs(p.y) ** power + abs(p.z) ** power) ** (1.0 / power)
+        q = p / max(n, 1e-6)                                   # a superellipsoid: rounded corners, flat-ish faces
+        z01 = (q.z + 1.0) * 0.5
+        w = 1.0 + sag * (1.0 - z01) ** 1.5
+        co = Vector((q.x * hx * w, q.y * hy * w, max(q.z, -0.80) * hz))
+        co += q.normalized() * (mnoise.noise(co * 9.0 + Vector((seed, seed * 1.7, 3.1))) * lumps)
+        v.co = Vector(c) + R @ co
+    for f in {f for v in vs for f in v.link_faces}:
+        f.material_index = mat
+    return vs
+
+
 def _finish(name, bm, coll, mats, smooth=True, M=None):
     if M is not None:
         bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
@@ -215,15 +259,22 @@ def _protos():
             else:
                 M = Matrix.Rotation(math.radians(9), 4, 'X')
         elif nm == 'pack':
-            # M1928 haversack: a stuffed canvas roll ~ 30 x 42 x 15 cm, flap, two straps, the blanket roll across the top
-            mats = [_m('canvas'), _m('blanket')]
-            _box(bm, (0.30, 0.42, 0.15), (0, 0, 0.075), bevel=0.035)
-            _box(bm, (0.31, 0.20, 0.012), (0, 0.07, 0.153), bevel=0.004)
+            # M1928 haversack as it lies on the sand (round 2b: a stuffed, sagging soft form, not a box): ~32 x 44 x
+            # 19 cm, the flap, two straps over it, the entrenching tool, a loose strap.  No blanket roll: the assault
+            # waves landed without it.
+            mats = [_m('canvas'), _m('blanket'), _m('od')]
+            _soft(bm, (0.32, 0.44, 0.19), (0, 0, 0.095), lumps=0.016, sag=0.17, seed=1.0)
+            _soft(bm, (0.29, 0.24, 0.045), (0, 0.075, 0.172), lumps=0.004, sag=0.0, power=6.0, cuts=2, seed=2.0)
+
+            def top(x, y):
+                return 0.095 + 0.095 * max(0.0, 1.0 - (abs(x) / 0.16) ** 4 - (abs(y) / 0.22) ** 4) ** 0.25
             for x in (-0.085, 0.085):
-                _box(bm, (0.035, 0.44, 0.008), (x, 0, 0.158))
-            _sweep(bm, [(-0.21, 0.21, 0.07), (0.0, 0.235, 0.09), (0.21, 0.21, 0.07)], 0.062, 0.058, seg=8, mat=1)
+                _sweep(bm, [(x, y, top(x, y) + 0.010) for y in (-0.215, -0.19, -0.12, -0.02, 0.10, 0.17, 0.19)],
+                       0.019, 0.004, seg=4, mat=2)
+            _sweep(bm, [(0.03, -0.30, 0.185), (0.03, 0.10, 0.205)], 0.014, seg=6, mat=2)        # entrenching tool
+            _box(bm, (0.15, 0.19, 0.012), (0.03, -0.34, 0.18), bevel=0.003, mat=2)
             _sweep(bm, [(-0.18, -0.3, 0.012), (-0.10, -0.42, 0.012), (0.02, -0.36, 0.012), (0.09, -0.24, 0.012)],
-                   0.02, 0.005, seg=4)                                   # a loose strap on the sand
+                   0.02, 0.005, seg=4, mat=2)                            # a loose strap on the sand
             M = Matrix.Rotation(math.radians(6), 4, 'Y')
         elif nm == 'rifle':
             done = False
@@ -244,7 +295,8 @@ def _protos():
                 _box(bm, (0.045, 0.30, 0.09), (0, -0.42, 0.02), bevel=0.01)
                 _sweep(bm, [(0, 0.1, 0.035), (0, 0.78, 0.035)], 0.01, seg=6, mat=1)
         elif nm == 'ammo_can':
-            # .30 cal M1 ammunition can: 28 x 9.5 x 18 cm, lid lip, folding handle
+            # .30 cal M1 ammunition can: 28 x 9.5 x 18 cm, lid lip, folding handle (dark OD: black against the sand)
+            mats = [_m('od_dark')]
             _box(bm, (0.095, 0.28, 0.17), (0, 0, 0.085), bevel=0.006)
             _box(bm, (0.103, 0.288, 0.022), (0, 0, 0.176), bevel=0.004)
             _sweep(bm, [(0, -0.06, 0.187), (0, -0.05, 0.205), (0, 0.05, 0.205), (0, 0.06, 0.187)], 0.004, seg=4)
@@ -327,6 +379,59 @@ def _protos():
             _sweep(bm, [(0, -0.24, 0.075), (0, 0.24, 0.075)], 0.075, 0.07, seg=10)
             for y in (-0.14, 0.14):
                 _sweep(bm, [(0, y - 0.012, 0.075), (0, y + 0.012, 0.075)], 0.079, 0.074, seg=10, mat=1)
+        elif nm == 'crate_long':
+            # a long wooden case (mortar rounds, bangalores, demolitions): 1.1 x 0.34 x 0.28 m, cleats, rope handles
+            mats = [_m('wood'), _m('canvas')]
+            _box(bm, (0.34, 1.10, 0.28), (0, 0, 0.14), bevel=0.005)
+            for y in (-0.50, -0.17, 0.17, 0.50):
+                _box(bm, (0.355, 0.07, 0.022), (0, y, 0.288))
+                _box(bm, (0.355, 0.07, 0.022), (0, y, 0.0))
+            for y in (-0.52, 0.52):
+                _box(bm, (0.35, 0.025, 0.07), (0, y, 0.20))
+                _sweep(bm, [(-0.08, y * 1.06, 0.16), (-0.05, y * 1.13, 0.10), (0.05, y * 1.13, 0.10),
+                            (0.08, y * 1.06, 0.16)], 0.009, seg=5, mat=1)
+            _box(bm, (0.345, 1.105, 0.004), (0, 0, 0.095))
+            _box(bm, (0.345, 1.105, 0.004), (0, 0, 0.19))
+            M = Matrix.Rotation(math.radians(5), 4, 'Y')
+            smooth = False
+        elif nm == 'ration_case':
+            # a fibreboard ration case, 50 x 33 x 28 cm, soaked and crushed at one corner
+            mats = [_m('carton')]
+            vs = _box(bm, (0.33, 0.50, 0.28), (0, 0, 0.14), bevel=0.012)
+            for v in vs:
+                if v.co.z > 0.2 and v.co.x > 0.05:
+                    v.co.z -= 0.05 * (v.co.x / 0.165); v.co.x -= 0.02
+            _box(bm, (0.335, 0.06, 0.004), (0, 0, 0.283))
+            M = Matrix.Rotation(math.radians(-6), 4, 'X')
+            smooth = False
+        elif nm == 'plank':
+            # boat timber washed in: splintered plywood and planking in Navy grey, 1.5-2.4 m
+            mats = [_m('grey'), _m('wood')]
+            _box(bm, (0.22, 2.3, 0.028), (0, 0, 0.02), rot=Matrix.Rotation(0.03, 3, 'X'))
+            _box(bm, (0.16, 1.5, 0.028), (0.24, 0.35, 0.03), rot=Matrix.Rotation(0.22, 3, 'Z'))
+            _box(bm, (0.55, 0.8, 0.02), (-0.30, -0.5, 0.05), rot=Matrix.Rotation(-0.35, 3, 'Z') @ Matrix.Rotation(0.12, 3, 'Y'))
+            _box(bm, (0.06, 0.9, 0.06), (-0.12, 0.7, 0.05), rot=Matrix.Rotation(0.6, 3, 'Z'), mat=1)
+            smooth = False
+        elif nm == 'satchel':
+            # demolition satchel / musette bag: a stuffed canvas bag 30 x 26 x 12 cm with its sling
+            mats = [_m('canvas'), _m('od')]
+            _soft(bm, (0.30, 0.26, 0.12), (0, 0, 0.06), lumps=0.010, sag=0.12, cuts=3, seed=5.0)
+            _soft(bm, (0.28, 0.14, 0.03), (0, 0.05, 0.115), lumps=0.003, sag=0.0, power=6.0, cuts=2, seed=6.0)
+            _sweep(bm, [(-0.14, 0.0, 0.05), (-0.26, 0.14, 0.008), (-0.12, 0.34, 0.008), (0.12, 0.30, 0.008),
+                        (0.24, 0.12, 0.008), (0.14, 0.0, 0.05)], 0.02, 0.004, seg=4, mat=1)
+        elif nm == 'tarp':
+            # a raincoat / shelter half / Pliofilm cover dropped in a heap: a rumpled dark wet sheet ~1.3 x 0.9 m
+            mats = [_m('tarp')]
+            from mathutils import noise as mnoise
+            nx, ny = 14, 10
+            vs = [[bm.verts.new(((i / (nx - 1) - 0.5) * 1.3 * (0.8 + 0.2 * math.cos(j * 0.9)),
+                                 (j / (ny - 1) - 0.5) * 0.9 * (0.85 + 0.15 * math.sin(i * 0.7)),
+                                 0.01 + 0.11 * max(0.0, mnoise.noise(Vector((i * 0.42, j * 0.47, 3.3))) + 0.25)
+                                 * (1.0 - abs(i / (nx - 1) - 0.5) * 1.6)))
+                   for i in range(nx)] for j in range(ny)]
+            for j in range(ny - 1):
+                for i in range(nx - 1):
+                    bm.faces.new((vs[j][i], vs[j][i + 1], vs[j + 1][i + 1], vs[j + 1][i]))
         _finish(f'{idx:02d}_{nm}', bm, c, mats, smooth=smooth, M=M)
     return c
 
@@ -364,8 +469,10 @@ def scatter(s0, s1, d0=None, d1=None, t='06:35', amount=1.0, seed=0, zones=ZONES
     if i1 <= i0 or j1 <= j0:
         return 0
     I, J = np.meshgrid(np.arange(i0, i1, dtype=np.int64), np.arange(j0, j1, dtype=np.int64))
-    I = I.ravel(); J = J.ravel()
-    u = [wp.H(I, J, 7100 + seed * 17 + k) for k in range(9)]
+    nc = I.size
+    I = np.tile(I.ravel(), LAYERS); J = np.tile(J.ravel(), LAYERS)        # LAYERS independent pieces per cell
+    lay = np.repeat(np.arange(LAYERS, dtype=np.int64), nc)
+    u = [wp.H(I, J, 7100 + seed * 17 + k + lay * 131) for k in range(9)]
     S = (I + u[0]) * CELL; D = (J + u[1]) * CELL
     x, y = world.shore_xy(S, D)
     x = np.asarray(x, float); y = np.asarray(y, float)
@@ -373,24 +480,28 @@ def scatter(s0, s1, d0=None, d1=None, t='06:35', amount=1.0, seed=0, zones=ZONES
     depth = sea - gz
     # the actual edge follows the sand (bars, hollows): distance up the 1:50 flat from the still-water line
     up = -depth * 50.0                                                    # metres up-beach of the edge (+ dry)
+    # litter lies in heaps (where a man dropped his load, where a team went to ground), not evenly: 2-3 m clumps
+    clump = np.clip(tm.fbm(S, D, 2.8, 2, seed=317 + seed) * 3.2 + 0.6, 0.08, 2.6)
     dens = np.zeros(len(S))
     if 'edge' in zones:
         cl = np.clip(tm.fbm(S, np.zeros_like(S), 35.0, 2, seed=312 + seed) * 2.6 + 0.55, 0.12, 1.6)   # boat-team clusters
-        band = np.clip((up + 3.0) / 2.0, 0, 1) * np.clip((16.0 - up) / 8.0, 0, 1)
-        dens += DENSITY['edge'] * cl * band
+        band = np.clip((up + 3.0) / 2.0, 0, 1) * np.clip((18.0 - up) / 9.0, 0, 1)
+        dens += DENSITY['edge'] * cl * band * clump
     if 'shingle' in zones:
         dens += DENSITY['shingle'] * np.clip((D + 3.0) / 1.5, 0, 1) * np.clip((7.0 - D) / 3.0, 0, 1) * \
-            np.clip(tm.fbm(S, np.zeros_like(S), 18.0, 2, seed=313 + seed) * 2.0 + 0.7, 0.2, 1.6)
+            np.clip(tm.fbm(S, np.zeros_like(S), 18.0, 2, seed=313 + seed) * 2.0 + 0.7, 0.2, 1.6) * clump
     if 'flat' in zones:
-        dens += DENSITY['flat'] * _lanes(S, D) * (up > 10.0) * (D > 7.0)
+        dens += DENSITY['flat'] * _lanes(S, D) * (up > 10.0) * (D > 7.0) * clump
     if 'obstacles' in zones:
         for o in wp.obstacles():
             if not (s0 - 4 <= o['s'] <= s1 + 4) or sea - o['z'] > 0.45:
                 continue
-            ds = S - o['s']; dd = D - (o['d'] - 0.7)                      # centred a little landward: the lee side
+            # men went to ground behind some obstacles and not others: bare ones and heaped ones
+            f_o = 0.15 + 1.9 * float(tm._hash(np.array([int(round(o['s'] * 10))]), np.array([17]), 7300 + seed)[0]) ** 1.6
+            ds = S - o['s']; dd = D - (o['d'] - 0.9)                      # centred a little landward: the lee side
             r2 = ds * ds + dd * dd
-            dens += DENSITY['obstacles'] * np.exp(-r2 / (2 * 1.25 ** 2)) * (r2 < 2.6 ** 2)
-    keep = u[2] < np.clip(dens * amount * CELL * CELL, 0, 0.95)
+            dens += DENSITY['obstacles'] * f_o * np.exp(-r2 / (2 * 1.35 ** 2)) * (r2 < 3.2 ** 2)
+    keep = u[2] < np.clip(dens * amount * CELL * CELL / LAYERS, 0, 0.95)
     keep &= (S >= s0) & (S <= s1) & (D >= d0) & (D <= d1)
     coll_, names, heights = _proto_info()
     mix = dict(MIX)
