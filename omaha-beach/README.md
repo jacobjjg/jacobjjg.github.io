@@ -90,6 +90,35 @@ or build once and render the saved scene: `... -- --quality final --save ~/rende
 | `h02_easy_red_wide.py` | Easy Red and Fox Green at 07:00 from 150 m up and 400 m out: dozens of craft, burning wrecks, hundreds of men, obstacles awash, the bluff and the E-1 / E-3 draws, destroyers (35 mm, slow drift). | `--cam_s --out_m --alt --tgt_s`; `--ships auto/initial/close`; `--men` scale |
 | `h03_wn62.py` | Behind an MG 42 team in WN62 at 06:45, firing down on the first wave (50 mm, shallow depth of field). | `--pit_s --pit_d --aim_s`; `--fstop`; `--beach 0/1`; `--men` scale |
 
+### Round 2: reference-matched shots
+
+Round 1's shots were judged against film stills and did not hold up, so the round-2 shots are each built against a
+reference frame (`LOOK.md` lists the frames and the rules; `tools/fetch_refs.py` downloads them into the cache,
+never into git). Render neutral, then grade and compare:
+
+```
+OMAHA_CACHE=... python omaha-beach/blender/shots/r02_hedgehogs.py -- --out DIR --stills 13,34,66 --res 960x540 --samples 32
+python3 omaha-beach/tools/compare.py $OMAHA_CACHE/refs/spr/spr013.jpg DIR/r02_f0034.png sheet.png     # reference | graded | as rendered
+python3 omaha-beach/tools/grade.py --dir DIR OUT --look beach                                          # the film look
+python3 omaha-beach/tools/lookdev.py -- --blend shot.blend --out f.png --cam_sdh=S,D,H --aim_sdh=S,D,H  # re-frame a saved scene
+python3 omaha-beach/tools/board.py spec.json OUT                                                       # review board + rough mock film
+```
+
+| Shot | Reference | Scene |
+|---|---|---|
+| `r01_mg_view.py` | R1 `spr014` | Over an MG 42 on the bluff at Dog Green, 08:00: 250 mm down onto the flat, hedgehogs in the wash, about 60 men in frame, two bursts. |
+| `r02_hedgehogs.py` | R4 `spr013` | Ground level among the hedgehogs, Easy Red, 07:30: 85 mm, an aid man over a casualty, men in the lee of the steel, a burst across the sand, two runners. |
+| `r03_burning_craft.py` | R3 `spr011` | An LCVP burning in the wash at Dog White, 08:00, past a prone man's helmet: 70 mm, fire, oil smoke, strikes in the water. |
+| `r04_ramp.py` | R7 `dday/barge.jpg` | `h01_ramp.py` re-shot by the round-2 rules: 35 mm among the boat team as the ramp drops, 06:36. |
+| `r05_obstacle_low.py` | R2 `spr006` | One hedgehog of the inner row from the wash against the sky, 08:10: 24 mm, the row behind fading into haze. |
+
+Test shots of the round-2 libraries: `s2_surface_test.py` (sand, pools, water's edge, obstacles, air),
+`s2_men_test.py` (poses, knots, cloth), `s2_fx_test.py` (strikes, muzzle, bursts, fire, veils).
+
+Known limits (see the review notes in the shot docstrings): faces and cloth do not hold up closer than about 5 m;
+foam and surf are a thin line; the preview renders here are CPU, 16-32 samples. Several shots loaded at once need
+more than 15 GB of memory: render one saved scene at a time.
+
 Library tests and previews: `tools/craft_tests.py`, `tools/motion_tests.py`, `tools/motion_audit.py`,
 `blender/shots/wo1_determinism.py`, and the preview tools `tools/*_preview.py`, `blender/shots/wo1_*.py`,
 `mo1_crowd_test.py`, `mo2_landing_beats.py`.
