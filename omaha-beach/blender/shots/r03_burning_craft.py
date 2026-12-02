@@ -41,9 +41,9 @@ def rel(key, default):
 
 
 # ------------------------------------------------------------------------------------------- camera
-cam_loc, cam_sdh = rel('cam', '-55,-4.5,0.62')
-aim, aim_sdh = rel('aim', '-2.5,7.5,1.9')
-LENS = S.get('lens', 100.0, float)
+cam_loc, cam_sdh = rel('cam', '-31,-5.0,0.62')
+aim, aim_sdh = rel('aim', '1.0,6.5,1.7')
+LENS = S.get('lens', 70.0, float)
 dist = (aim - cam_loc).length
 cam = S.camera('cam_r03', cam_loc, aim, lens=LENS, fstop=S.get('fstop', 4.0, float),
                focus=S.get('focus', dist * 0.97, float))
@@ -68,7 +68,7 @@ cx, cy = B.xy(CS, CD)
 CZ = SEA + S.get('craft_z', 0.35, float)                    # aground: the hull stands higher than it would float
 craft.place(lcvp, cx, cy, HDG, z=CZ, roll_deg=S.get('craft_roll', -5.0, float), pitch_deg=S.get('craft_pitch', 1.5, float))
 craft.to_sea(lcvp)
-craft.set_state(lcvp, wet=S.get('craft_wet', 0.45, float), dirt=0.4, burn=S.get('craft_burn', 0.45, float))
+craft.set_state(lcvp, wet=S.get('craft_wet', 0.45, float), dirt=0.4, burn=S.get('craft_burn', 0.8, float))
 lcvp.info['battle'] = dict(s=CS, d=CD, hdg=HDG, burning=1.0)
 ramp = S.get('ramp', 'down')
 if ramp == 'down':
@@ -94,21 +94,83 @@ people.place(fg, FG_POSE, (fg_xy.x, fg_xy.y), bearing=(VIEW + FGYAW) % 360.0, gr
 people.set_state(fg, wet=0.95, wet_z=SEA + 1.35, sand=0.7, dirt=0.5)
 men_static = [fg]
 
-fx.init(fps=24, t=T)
+# ------------------------------------------------------------------------------------------- the men (before the world)
+KINDS = {'us_116_rifleman': 0.66, 'us_engineer': 0.14, 'us_bar_gunner': 0.08, 'us_medic': 0.05, 'us_officer': 0.04,
+         'us_radioman': 0.03}
+rr = random.Random(S.seed + 31)
+lv = Vector((math.sin(math.radians(LAND)), math.cos(math.radians(LAND)), 0.0))
+runners = []
 if not FG_ONLY:
-    pass
+    # men who left the craft before it burned: wading in from the bow, in the wash, and on the sand toward the lens
+    bow = Mc @ Vector((0.0, 7.5, 0.0))
+    for k, (along, side, pose) in enumerate(((2.0, -1.5, 'wade'), (5.0, 1.2, 'wade'), (8.5, -0.4, 'wade'),
+                                              (11.0, 2.4, 'crouch_run'), (12.5, -2.2, 'hands_knees'),
+                                              (14.0, 0.8, 'crouch'))):
+        q = Vector((bow.x, bow.y, 0.0)) + lv * along + Vector((lv.y, -lv.x, 0.0)) * side
+        dep = SEA - B.gz(q.x, q.y)
+        if pose == 'wade' and dep < 0.25:
+            pose = 'crouch_run'
+        if pose != 'wade' and dep > 0.3:
+            pose = 'wade'
+        B.man('us_116_rifleman', 700 + k * 13, q.x, q.y, (LAND + rr.gauss(0, 14)) % 360.0, pose,
+              state=dict(wet=1.0, wet_z=SEA + 1.4, sand=0.3, dirt=0.4), name=f'r03_off_{k}', lod='mid')
+    # the dead at the water's edge and in the wash round the hull
+    B.casualties(CS - 45.0, CS + 40.0, int(16 * MEN), WL - 14.0, WL + 2.0, seed=5, kinds=KINDS)
+    B.floaters(CS - 30.0, CS + 45.0, int(7 * MEN), seed=2)
+    # knots behind the hedgehogs between the lens and the craft and beyond it, staged for this lens
+    B.stage_flat(CS + 9.0, CS + 80.0, WL - 26.0, WL + 5.0, knots=int(5 * MEN), loose=int(12 * MEN),
+                 cam=(cam_loc.x, cam_loc.y), aim=(aim.x, aim.y), near=45.0, seed=4, kinds=KINDS, cone_deg=16.0)
+    battle.breathe([m for m in B.static_men if m.get('knot')], F0, F1, seed=3, flinch=[F0 + 30, F0 + 62], step=4)
+    S.log(f'static men {len(B.static_men)}')
+    # men crossing from the wash to the shingle, bent double (they move left to right through the frame)
+    if S.get('runners', 1, int):
+        g = B.flat_group(CS - 16.0, CS + 2.0, int(S.get('n_run', 5, float)), d_start=WL + 2.0, start=F0 - 50,
+                         start_spread=70, seed=7, kinds=KINDS, run='sprint_crouched')
+        res = motion.crowd(dict(name='r03_run', groups=[g]), coll=B.coll_men, ground_z=B.gz, water_z=SEA, camera=cam,
+                           frames=(F0, F1), preroll=70, max_lod=(0, 2), state=False)
+        runners = res['soldiers']
+        for s_ in runners:
+            people.set_state(s_, wet=1.0, wet_z=SEA + 1.4, sand=0.4)
+        S.log(f'runners {len(runners)}')
 
 # ------------------------------------------------------------------------------------------- world (built last)
-if FG_ONLY:
-    W = world.build(camera=cam, frames=(F0, F1), t=T, lod=S.lod, parts=('terrain', 'sea', 'sky', 'obstacles'),
-                    air=dict(visibility_km=S.get('vis', 2.0, float), smoke=0.0),
-                    pools=S.get('pools', 1.0, float), obstacle_density=DENSE, gaps=GAP,
-                    wet_reach=S.get('wet_reach', 1.0, float), swash=S.get('swash', 0.28, float))
-else:
-    W = world.build(camera=cam, frames=(F0, F1), t=T, lod=S.lod)
+AIR = dict(visibility_km=S.get('vis', 2.0, float), smoke=0.0 if FG_ONLY else S.get('smoke', 0.2, float))
+PARTS = ('terrain', 'sea', 'sky', 'obstacles') if FG_ONLY else None
+W = world.build(camera=cam, frames=(F0, F1), t=T, lod=S.lod, parts=PARTS, air=AIR,
+                pools=S.get('pools', 1.0, float), trample=S.get('trample', 0.8, float), obstacle_density=DENSE,
+                gaps=GAP, sand_patch=True, wet_reach=S.get('wet_reach', 1.0, float), swash=S.get('swash', 0.28, float))
 S.log('world built')
+if not FG_ONLY:
+    MIX = dict(dressing.MIX)
+    n = dressing.scatter(CS - 70.0, CS + 60.0, t=T, amount=S.get('clutter', 1.6, float), view=W['view'], kinds=MIX)
+    S.log(f'clutter {n}')
+
+# ------------------------------------------------------------------------------------------- fire, strikes, smoke
+fx.init(fps=24, t=T)
+if not FG_ONLY:
+    deck = Mc @ Vector((0.0, S.get('fire_y', 0.8, float), S.get('fire_z', -0.1, float)))
+    fx.burning_craft(tuple(deck), F0, F1, length=S.get('fire_len', 7.0, float), beam=2.2, heading_deg=HDG,
+                     seed=S.seed + 3, intensity=S.get('fire', 1.7, float), smoke=True,
+                     plume=S.get('plume', 1, int) == 1, spill=True, spill_drop=max(0.6, deck.z - SEA))
+    # a machine gun on the bluff to the west sweeps the wash between the lens and the hull (enfilade, as r02)
+    gx, gy = B.xy(CS - 330.0, -105.0)
+    gun = Vector((gx, gy, B.gz(gx, gy) + 1.2))
+    rng_m = (gun - Vector((cx, cy, SEA))).length
+    lead = int(round(rng_m / (fx.MG['mg42']['v'] * 0.85) * 24))
+    for b0, pts in ((F0 + 28, ((-26.0, 4.0), (-20.0, 6.0), (-13.0, 8.0))), (F0 + 60, ((-9.0, 2.0), (-4.0, -1.0), (2.0, -3.0)))):
+        tg = [tuple(P(CS + ds, WL + dd)) for ds, dd in pts]
+        fx.mg_fire(tuple(gun), tg, b0 - lead, b0 - lead + 12, 'mg42', water_z=SEA, seed=S.seed + b0, walk=True,
+                   bursts=False, dispersion=0.3, range_dispersion=2.0, flashes=False, tracer_every=4)
+    # a mortar round in the water beyond the hull
+    q = P(CS + 22.0, WL + 26.0)
+    fx.shell_burst((q.x, q.y, SEA), F0 + S.get('mortar_f', 44, int), 'water', calibre=81, seed=S.seed + 9, shape='mortar')
+    if S.get('veils', 0.6, float) > 0:
+        fx.ground_smoke(CS + 12.0, CS + 110.0, WL - 45.0, WL + 8.0, F0, F1, amount=S.get('veils', 0.6, float),
+                        seed=S.seed + 6, clear=(cam_loc.x, cam_loc.y, 14.0))
 fx.finish()
+S.log('fx done')
 look.setup(sc, preset='neutral', exposure=S.get('exposure', 0.0, float))
 world.set_time(T)
 sc.render.motion_blur_shutter = 0.25
+sc.camera = cam
 S.finish()
