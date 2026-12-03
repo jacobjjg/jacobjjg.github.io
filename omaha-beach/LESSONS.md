@@ -140,3 +140,10 @@ How the Mac is driven from a cloud session: a background command there stops aft
 report back, so the queue is started again and `renderq.py --status` is read until it says done; the Metal
 device is switched on with `--python-expr` on Blender's command line (or by `renderq.py` itself from the
 commit after `ebf6e9a`).
+
+**The whole cut on the Mac, timed.** The six shots of the approved cut were rebuilt and rendered on the Mac from
+a checkout with nothing but the 72 MB of downloaded body and motion data: six scene builds 6.5 minutes in total
+(44-110 s each), 252 frames at 640 x 360 with preview settings 79 minutes of wall clock (8-24 s a frame; about
+11 of those minutes were lost at the two 30-minute stops before the queue was started again), assembly with
+sound and narrator 1 minute. From the fast-forward to the finished 26.5-second film: about 1 hour 30 minutes,
+with the picture at 2.8 times the pixels of the cloud mock. All six shots came out as in the cloud cut.
