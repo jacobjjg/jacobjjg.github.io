@@ -85,18 +85,18 @@ if VIEW == 'officer':
                             dict(act='sprint_crouched', until_s=70.0)], 100 + i,
                            kinds='us_116_rifleman' if i != 2 else 'us_bar_gunner'))
 elif VIEW == 'blast':
-    cam_loc, aim = sdh(CS + 2.5, -2.4, 0.75), sdh(GAP_S - 1.0, -40.0, 1.0)
-    cam = S.camera('cam_n10', cam_loc, aim, lens=S.get('lens', 32.0, float), fstop=5.6, focus=12.0)
+    cam_loc, aim = sdh(CS + 4.5, -6.5, 0.9), sdh(GAP_S - 1.0, -45.0, 1.0)      # on the shelf, just over the bank
+    cam = S.camera('cam_n10', cam_loc, aim, lens=S.get('lens', 32.0, float), fstop=5.6, focus=10.0)
     jolts = [(BLAST, 2.6), (F0 + 118, 0.7)]
-    B.shingle_line(CS - 50.0, CS + 40.0, PIN, kinds=K116, seed=4, d_range=(-2.5, 3.0))
+    B.shingle_line(CS - 50.0, CS + 40.0, PIN, kinds=K116, seed=4, d_range=(-1.0, 3.0))
     for i in range(S.get('goers', 14, int)):               # they lie short of the wire; up and through after it goes
-        s_at = GAP_S + rs.uniform(-7.0, 7.0)
+        s_at = GAP_S + rs.uniform(-7.0, 6.0)
         up = BLAST + 16 + i * 6 + rs.randrange(0, 8)
-        groups.append(lane((s_at, -1.0 + rs.uniform(-1.5, 1.0)), (GAP_S + rs.uniform(-0.8, 0.8), -30.0),
+        groups.append(lane((s_at, -5.6 + rs.uniform(-0.6, 0.4)), (GAP_S + rs.uniform(-0.8, 0.8), -32.0),
                            F0 - 220 - i * 7,
-                           [dict(act='sprint_crouched', until_s=1.2), dict(act='huddle_shingle', until_f=up),
-                            dict(act='sprint_crouched', until_s=120.0)], 200 + i,
-                           kinds='us_engineer' if i < 2 else 'us_116_rifleman'))
+                           [dict(act='sprint_crouched', until_s=1.2 + rs.uniform(0.0, 2.6)),
+                            dict(act='huddle_shingle', until_f=up), dict(act='sprint_crouched', until_s=120.0)],
+                           200 + i, kinds='us_engineer' if i < 2 else 'us_116_rifleman'))
 elif VIEW == 'climb':
     cam_loc, aim = sdh(CS + 16.0, -126.0, 1.6), sdh(CS - 10.0, -84.0, 1.0)
     cam = S.camera('cam_n10', cam_loc, aim, lens=S.get('lens', 35.0, float), fstop=5.6, focus=22.0)
@@ -110,8 +110,8 @@ elif VIEW == 'climb':
                            lateral=0.5, fatigue=0.5, stagger=0.2, run='walk_loaded',
                            seq=[dict(act='run_loaded', until_s=62.0), dict(act='walk_loaded', until_s=400.0)]))
 else:                                                      # crest
-    cam_loc, aim = sdh(CS + 14.0, -178.0, 1.5), sdh(CS - 12.0, -150.0, 1.2)
-    cam = S.camera('cam_n10', cam_loc, aim, lens=S.get('lens', 40.0, float), fstop=5.6, focus=16.0)
+    cam_loc, aim = sdh(CS + 16.0, -170.0, 1.6), sdh(CS - 8.0, -138.0, 0.3)     # looking back down the slope
+    cam = S.camera('cam_n10', cam_loc, aim, lens=S.get('lens', 35.0, float), fstop=5.6, focus=14.0)
     for i in range(S.get('goers', 18, int)):
         st = F0 - 420 + i * 26 + rs.randrange(0, 10)
         groups.append(dict(count=1, seed=400 + i, kinds=K116 if i % 8 else 'us_officer',
@@ -170,8 +170,11 @@ if VIEW in ('blast', 'officer', 'climb'):
 
 # ---------------------------------------------------------------------------------------- the world
 W = world.build(camera=cam, frames=(F0, F1), t=T, lod=S.lod,
-                air=dict(visibility_km=S.get('vis', 2.5, float), smoke=S.get('smoke', 0.3, float)),
-                pools=1.0, sand_patch=VIEW in ('officer', 'blast'))
+                air=dict(visibility_km=S.get('vis', 2.5, float),
+                         smoke=S.get('smoke', 0.1 if VIEW in ('climb', 'crest') else 0.3, float)),
+                pools=1.0, sand_patch=VIEW == 'officer',
+                parts=('terrain', 'sea', 'sky', 'obstacles', 'shingle', 'vegetation', 'structures') if VIEW != 'officer'
+                else None)
 S.log('world built')
 if VIEW in ('officer', 'blast'):
     dressing.scatter(CS - 40.0, CS + 40.0, t=T, amount=S.get('clutter', 1.4, float), view=W['view'])
@@ -211,13 +214,19 @@ else:
         fx.shell_burst(tuple(sdh(CS + ds, dd)), f, 'sand', calibre=81, seed=S.seed + k, shape='mortar')
     B.smoke(F0, F1, height=140.0, dens=0.5)
 # the grass fires that hid this stretch of bluff, and veils of their smoke over the shelf
-fx.grass_fire_smoke(CS - 260.0, CS + 260.0, F0, F1, density=S.get('grass', 1.4, float), seed=S.seed + 2)
-B.smoke_bank(CS - 500.0, CS + 500.0, F0, F1, seed=3)
-VEILS = S.get('veils', 0.8, float)
+ON_BLUFF = VIEW in ('climb', 'crest')
+GRASS = S.get('grass', 0.8 if ON_BLUFF else 1.4, float)
+if ON_BLUFF:                                               # the lens is on the burning slope: fires on both flanks
+    fx.grass_fire_smoke(CS - 320.0, CS - 90.0, F0, F1, density=GRASS, seed=S.seed + 2)
+    fx.grass_fire_smoke(CS + 110.0, CS + 320.0, F0, F1, density=GRASS, seed=S.seed + 4)
+else:
+    fx.grass_fire_smoke(CS - 260.0, CS + 260.0, F0, F1, density=GRASS, seed=S.seed + 2)
+    B.smoke_bank(CS - 500.0, CS + 500.0, F0, F1, seed=3)
+VEILS = S.get('veils', 0.3 if ON_BLUFF else 0.8, float)
 if VEILS > 0:
-    d0, d1 = (-90.0, -10.0) if VIEW in ('officer', 'blast') else (-150.0, -60.0)
+    d0, d1 = (-90.0, -10.0) if not ON_BLUFF else (-110.0, -30.0)
     fx.ground_smoke(CS - 60.0, CS + 60.0, d0, d1, F0, F1, amount=VEILS, seed=S.seed + 3,
-                    clear=(cam_loc.x, cam_loc.y, 14.0))
+                    clear=(cam_loc.x, cam_loc.y, 45.0 if ON_BLUFF else 14.0))
 fx.finish()
 S.log('fx done')
 look.setup(sc, preset='neutral', exposure=S.get('exposure', 0.0, float))

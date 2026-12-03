@@ -66,15 +66,15 @@ def runner(kind, name, p0, lod, **kw):
 
 
 # ---------------------------------------------------------------------------------------- the line of boats
-LINE = [(0.0, 0.0), (-44.0, 14.0), (-92.0, -8.0), (50.0, -16.0), (102.0, 10.0), (-148.0, 22.0), (158.0, -4.0)]
+LINE = [(0.0, 0.0), (-24.0, 11.0), (-50.0, -6.0), (27.0, -13.0), (55.0, 8.0), (-78.0, 17.0), (84.0, -3.0)]     # (ds, dd)
 boats = []
 for k, (ds, dd) in enumerate(LINE[:S.get('boats', 7, int)]):
     boats.append(runner('lcvp', f'lcvp_{k}', sea_pt(CS + ds, WL + OFF + dd),
                         'hero' if (k == 0 and VIEW in ('aboard', 'abeam')) else 'mid', number=f'PA26-{k + 3}'))
 second = []
 if S.get('second', 1, int):
-    for k, ds in enumerate((-120.0, -60.0, 10.0, 75.0, 140.0)):
-        second.append(runner('lcvp', f'lcvp_b{k}', sea_pt(CS + ds, WL + OFF + 240.0 + rr.uniform(-20, 20)), 'far',
+    for k, ds in enumerate((-66.0, -36.0, 6.0, 40.0, 72.0)):
+        second.append(runner('lcvp', f'lcvp_b{k}', sea_pt(CS + ds, WL + OFF + 150.0 + rr.uniform(-15, 15)), 'far',
                              number=f'PA26-{k + 12}'))
 lead = boats[0]
 sc.frame_set(F0)
@@ -85,14 +85,14 @@ PM = P0 + fwd * V * (F1 - F0) * 0.5
 # ---------------------------------------------------------------------------------------- the camera
 dd_tank = None
 if VIEW == 'head_on':
-    cam_loc = P0 + fwd * S.get('ahead', 78.0, float) + stbd * 7.0 + Vector((0, 0, 1.25))
-    aim = PM + Vector((0, 0, 1.0))
-    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 100.0, float), fstop=8.0, focus=60.0)
+    cam_loc = P0 + fwd * S.get('ahead', 88.0, float) + stbd * 5.0 + Vector((0, 0, 1.6))
+    aim = PM - stbd * 4.0 + Vector((0, 0, 1.2))
+    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 135.0, float), fstop=8.0, focus=70.0)
     shot.handheld(cam, amp_deg=0.25, amp_m=0.05, seed=S.seed + 5, breathe=False)
 elif VIEW == 'abeam':
-    cam_loc = P0 - fwd * 10.0 + stbd * 12.0 + Vector((0, 0, 2.0))
-    aim = P0 + fwd * 16.0 - stbd * 9.0 + Vector((0, 0, 0.9))
-    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 40.0, float), fstop=5.6, focus=14.0)
+    cam_loc = P0 - fwd * 9.0 + stbd * 8.5 + Vector((0, 0, 3.6))        # from the deck of a bigger craft alongside
+    aim = P0 + fwd * 9.0 - stbd * 13.0 + Vector((0, 0, 0.4))
+    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 35.0, float), fstop=5.6, focus=13.0)
     cam.keyframe_insert('location', frame=F0)
     cam.location = cam.location + fwd * V * (F1 - F0)
     cam.keyframe_insert('location', frame=F1)
@@ -108,17 +108,17 @@ elif VIEW == 'aboard':
     cam.matrix_parent_inverse = M.inverted()
     shot.handheld(cam, amp_deg=0.5, amp_m=0.015, seed=S.seed + 5)
 else:                                                      # dd: the tank lies off the lead boat's port bow
-    tp = P0 + fwd * 34.0 - stbd * 30.0
+    tp = P0 + fwd * 30.0 - stbd * 17.0
     dd_tank = craft.build('sherman_dd', name='dd_tank', coll=B.coll_craft, lod='mid')
     craft.set_screen(dd_tank, 1.0)
-    for f, dz, pitch in ((F0 - 10, -0.25, -2.0), (F0 + 60, -0.6, -5.0), (F1, -1.45, -11.0)):
+    for f, dz, pitch in ((F0 - 10, 0.0, -1.0), (F0 + 70, -0.3, -4.0), (F1, -1.3, -12.0)):
         craft.place(dd_tank, tp.x, tp.y, HDG - 25.0, z=SEA + dz, frame=f, pitch_deg=pitch, afloat=True)
     craft.to_sea(dd_tank)
     craft.set_state(dd_tank, wet=0.9, dirt=0.2)
-    cam_loc = tp - fwd * 13.0 - stbd * 6.0 + Vector((0, 0, 1.3 - 0.0))
-    cam_loc.z = SEA + 1.3
-    aim = Vector((tp.x, tp.y, SEA + 0.9))
-    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 50.0, float), fstop=5.6, focus=14.0)
+    cam_loc = tp - stbd * 10.0 - fwd * 5.0
+    cam_loc.z = SEA + 1.5
+    aim = Vector((tp.x, tp.y, SEA + 1.0)) + stbd * 6.0 + fwd * 3.0
+    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 45.0, float), fstop=5.6, focus=10.0)
     shot.handheld(cam, amp_deg=0.4, amp_m=0.05, seed=S.seed + 5)
 S.log(f'view {VIEW}: sea {SEA:+.2f}, water edge d {WL:.0f}, line at d {WL + OFF:.0f}, heading {HDG:.0f}')
 

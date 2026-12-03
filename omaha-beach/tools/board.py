@@ -19,6 +19,10 @@ SPEC.json is a list of shots, in film order:
   time; a frame before the clip's first one starts under the title card).  With any audio in the spec a bed of
   distant battle is laid under the whole film and mock.mp4 gets a sound track.
 
+A text card instead of a clip: {"name": "t00 Title", "title": ["OMAHA BEACH", "6 June 1944"], "seconds": 5} (white
+on black, faded in and out; "vo", "sub" and "audio" as for a clip, audio frames counted from 1).  "raw": true on a
+clip: frames that are finished pictures (the maps of tools/maps.py) and are not graded.
+
 Writes OUT_DIR/board.png (one row per shot: reference | our frame graded), OUT_DIR/<shot>_graded.png and
 OUT_DIR/mock.mp4 (the clips graded and joined, each behind a one-second title card; needs ffmpeg).
 The reference frames are only read, never copied: board.png contains them, so it stays out of the repository too.
@@ -96,6 +100,24 @@ def subtitle(img, text):
     return img
 
 
+def title_card(lines, alpha, sub=None):
+    """White on black: the first line large, the rest small under it; a line starting with '-' is set smaller."""
+    im = Image.new('RGB', (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+    sizes = [54 if i == 0 and len(lines[0]) < 28 else 26 for i in range(len(lines))]
+    if len(lines) > 3:
+        sizes = [26] * len(lines)
+    total = sum(int(z * 1.55) for z in sizes)
+    y = (H - total) // 2
+    for ln, z in zip(lines, sizes):
+        f = font(z)
+        w = d.textlength(ln, font=f)
+        c = int((235 if z > 30 else 200) * alpha)
+        d.text(((W - w) / 2, y), ln, fill=(c, c, int(c * 0.94)), font=f)
+        y += int(z * 1.55)
+    return subtitle(im, sub) if sub else im
+
+
 def to_img(a):
     return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
 
@@ -110,8 +132,10 @@ def main():
     AO = int(kw.get('audio_only', 0)) and os.path.exists(os.path.join(out, 'mock_silent.mp4'))
     rows = []
     for k, s in enumerate([] if AO else spec):
+        if s.get('title') or not s.get('still'):
+            continue
         slug = s['name'].split()[0]
-        g = G.grade(G.load(s['still']), look, k + 1)
+        g = G.load(s['still']) if s.get('raw') else G.grade(G.load(s['still']), look, k + 1)
         G.save(g, os.path.join(out, f'{slug}_graded.png'))
         row = Image.new('RGB', (W * 2 + 12, H + 40), (14, 14, 14))
         if s.get('ref'):
@@ -138,6 +162,19 @@ def main():
     n = 0
     cues = []
     for k, s in enumerate(spec):
+        if s.get('title'):                                            # a text card: lines of white on black
+            nf = int(round(float(s.get('seconds', 4)) * 24))
+            for fr, nm, *ck in s.get('audio', []):
+                cues.append((n / 24.0 + (fr - 1) / 24.0, nm, ck[0] if ck else {}))
+            if s.get('vo'):
+                cues.append((n / 24.0 + float(s['vo'][1]), 'vo', dict(file=s['vo'][0])))
+            for j in range(nf):
+                if not AO:
+                    a = min(1.0, j / 14.0, (nf - 1 - j) / 14.0)
+                    title_card(s['title'], max(0.0, a), None if s.get('vo') else s.get('sub')).save(
+                        os.path.join(tmp, f'f_{n:05d}.png'))
+                n += 1
+            continue
         if not s.get('clip') or not os.path.isdir(s['clip']):
             continue
         step = int(s.get('step', max(1, round(24 / fps))))
@@ -159,7 +196,9 @@ def main():
             n += len(names) * step
             continue
         for j, f in enumerate(names):
-            g = G.grade(G.load(os.path.join(s['clip'], f)), look, 100 * k + j)
+            g = G.load(os.path.join(s['clip'], f))
+            if not s.get('raw'):                                      # (maps and other finished pictures: as they are)
+                g = G.grade(g, look, 100 * k + j)
             im = fit(to_img(g))
             for _ in range(step):
                 sec = t_clip / 24.0                                   # caption: in over 0.3 s, held, out by 2.8 s

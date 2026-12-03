@@ -66,6 +66,8 @@ def script_range(script):
 
 
 def rng(s):
+    if s.get('card') or s.get('map'):
+        return 1, int(round(float(s.get('seconds', 5)) * 24))
     if s.get('range'):
         return int(s['range'][0]), int(s['range'][1])
     if 'shot_frames' in s.get('args', {}):
@@ -80,7 +82,7 @@ def cmd_list(film, shots):
         a, b = rng(s)
         d = (b - a + 1) / 24.0
         tot += d
-        print(f"{s['id']:<8} sc {s.get('scene', '-'):>2}  {d:4.1f}s  {s['script']:<22} {s.get('name', '')[:46]:<46} "
+        print(f"{s['id']:<8} sc {s.get('scene', '-'):>2}  {d:4.1f}s  {s.get('script', 'card' if s.get('card') else 'map'):<22} {s.get('name', '')[:46]:<46} "
               f"{'vo ' + s['vo'] if s.get('vo') else ''}")
     print(f'{len(shots)} shots, {int(tot // 60)}:{tot % 60:04.1f}')
 
@@ -101,6 +103,14 @@ def cmd_sh(film, shots, kw):
     for s in shots:
         a, b = rng(s)
         d = f'{work}/{s["id"]}'
+        if s.get('card'):
+            continue
+        if s.get('map'):                                 # a map: drawn by tools/maps.py, the same for every mode
+            mres = '1920x1080' if mode == 'final' else '960x540'
+            out.append(f'mkdir -p {d}/{mode}; [ -f {d}/{mode}.done ] || {{ python3 omaha-beach/tools/maps.py --map '
+                       f'{s["map"]} --out {d}/{mode} --prefix {s["id"]} --seconds {s.get("seconds", 20)} --res {mres} '
+                       + ('--still 1 ' if mode == 'stills' else '') + f'> {d}/{mode}.log 2>&1 && touch {d}/{mode}.done; }}')
+            continue
         ar = ' '.join(f'--{k} {v}' if not str(v).startswith('-') else f'--{k}={v}' for k, v in s.get('args', {}).items())
         extra = M['extra'].format(res=res, step=step)
         if mode == 'stills':
@@ -203,11 +213,17 @@ def cmd_spec(film, shots, kw):
     for s in shots:
         a, b = rng(s)
         d = f'{work}/{s["id"]}/{mode}'
-        frames = sorted(glob.glob(f'{d}/{s["id"]}_[0-9]*.png'))
-        if not frames:
-            print(f'film: no frames for {s["id"]} in {d}', file=sys.stderr)
-            continue
-        e = dict(name=f'{s["id"]} {s.get("name", "")}', clip=d, still=frames[len(frames) // 2], step=step, card=False)
+        if s.get('card'):
+            e = dict(name=f'{s["id"]} {s.get("name", "")}', title=s['card'], seconds=s.get('seconds', 5))
+        else:
+            frames = sorted(glob.glob(f'{d}/{s["id"]}_[0-9]*.png'))
+            if not frames:
+                print(f'film: no frames for {s["id"]} in {d}', file=sys.stderr)
+                continue
+            e = dict(name=f'{s["id"]} {s.get("name", "")}', clip=d, still=frames[len(frames) // 2], card=False,
+                     step=1 if s.get('map') else step)
+            if s.get('map'):
+                e['raw'] = True
         if s.get('caption'):
             e['caption'] = s['caption']
         cues = [list(c) for c in s.get('cues', [])]
