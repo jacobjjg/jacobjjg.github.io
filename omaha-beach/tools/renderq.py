@@ -3,7 +3,7 @@
 order, and can be stopped and started again at any time (LESSONS.md, point 6).
 
   OMAHA_CACHE=... python omaha-beach/tools/renderq.py -- QUEUE.json [--quality rough|preview] [--only NAME,NAME]
-                                                                     [--procs N]
+                                                                     [--procs N] [--device auto|cpu]
   python3 omaha-beach/tools/renderq.py --status QUEUE.json          (plain Python: progress and time left)
 
 QUEUE.json:
@@ -111,6 +111,24 @@ def angle(sc, name, v):
     return cam
 
 
+def use_gpu(sc):
+    """Render on the Mac's GPU when there is one (the device choice lives in the preferences, not in the .blend)."""
+    import bpy
+    try:
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        prefs.compute_device_type = 'METAL'
+        prefs.get_devices()
+        found = [d for d in prefs.devices if d.type == 'METAL']
+        if not found:
+            return False
+        for d in prefs.devices:
+            d.use = d.type == 'METAL'
+        sc.cycles.device = 'GPU'
+        return True
+    except Exception:
+        return False
+
+
 def status(path):
     sp = os.path.splitext(path)[0] + '.status.json'
     if not os.path.exists(sp):
@@ -166,6 +184,8 @@ def main():
             bpy.ops.wm.open_mainfile(filepath=j['blend'])
             loaded = j['blend']
         sc = bpy.context.scene
+        if kw.get('device', 'auto') != 'cpu' and not use_gpu(sc):
+            sc.cycles.device = 'CPU'
         if j.get('camera'):
             sc.camera = bpy.data.objects[j['camera']]
         if j.get('view'):
