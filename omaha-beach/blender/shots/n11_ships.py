@@ -87,7 +87,8 @@ elif VIEW == 'target':
     TG = Vector((float(x72), float(y72), B.gz(float(x72), float(y72)) + 2.0))
     cam_loc = sdh(CS + 20.0, S.get('cam_d', -9.0, float), 1.7)   # on the shelf behind the bank (which hides the foot
     #                                                               of the bluff from the sand), looking west along it
-    aim = TG + Vector((0, 0, 0.5))
+    cam_loc.z += 0.6
+    aim = TG + Vector((0, 0, 6.0))
     cam = S.camera('cam_n11', cam_loc, aim, lens=S.get('lens', 85.0, float), fstop=5.6, focus=60.0)
     jolts = [(F0 + 30, 0.8), (F0 + 74, 1.2), (F0 + 122, 0.9)]
     shot.handheld(cam, amp_deg=0.22, amp_m=0.008, seed=S.seed + 5, breathe=True, jolts=jolts)

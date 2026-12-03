@@ -118,8 +118,8 @@ else:                                                      # crest
     for i in range(NG):                                    # the first of them are past the lens when the shot opens
         st = F0 - 900 + i * (900 + (F1 - F0) // 2) // NG + rs.randrange(0, 10)
         groups.append(dict(count=1, seed=400 + i, kinds=K116 if i % 8 else 'us_officer',
-                           path=[B.xy(CS + 6.0, -132.0), B.xy(CS + 2.0, -150.0), B.xy(CS + 2.0 + rs.uniform(-9, 9), -172.0),
-                                 B.xy(CS + rs.uniform(-25, 25), -260.0)], start=int(st), start_spread=0, lateral=0.6,
+                           path=[B.xy(CS - 4.0, -134.0), B.xy(CS + 3.0, -152.0), B.xy(CS + 12.0 + rs.uniform(-3, 3), -168.0),
+                                 B.xy(CS + 14.0 + rs.uniform(-25, 25), -260.0)], start=int(st), start_spread=0, lateral=0.6,
                            fatigue=0.5, stagger=0.2, run='walk_crouched',
                            seq=[dict(act='walk_loaded', until_s=22.0), dict(act='walk_crouched', until_s=400.0)]))
 view = (aim - cam_loc).normalized()
@@ -173,7 +173,7 @@ if VIEW in ('blast', 'officer', 'climb'):
 
 # ---------------------------------------------------------------------------------------- the world
 if VIEW in ('climb', 'crest'):
-    sc['omaha_veg_clear'] = S.get('veg_clear', 14.0, float)     # the lens stands in the open, not in a gorse bush
+    sc['omaha_veg_clear'] = S.get('veg_clear', 32.0 if VIEW == 'crest' else 14.0, float)   # the lens stands in the open
 W = world.build(camera=cam, frames=(F0, F1), t=T, lod=S.lod,
                 air=dict(visibility_km=S.get('vis', 2.5, float),
                          smoke=S.get('smoke', 0.1 if VIEW in ('climb', 'crest') else 0.3, float)),
