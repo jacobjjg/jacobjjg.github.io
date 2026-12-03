@@ -76,6 +76,14 @@ def rng(s):
     return script_range(s['script'])
 
 
+def vos(s):
+    """[(line, second), ...]: "vo": "n03a" with "vo_at", or "vo": [["n06a", 1.0], ["n06b", 11.5]]."""
+    v = s.get('vo')
+    if not v:
+        return []
+    return [(k, float(t)) for k, t in v] if isinstance(v, list) else [(v, float(s.get('vo_at', 0.2)))]
+
+
 def cmd_list(film, shots):
     tot = 0.0
     for s in shots:
@@ -83,7 +91,7 @@ def cmd_list(film, shots):
         d = (b - a + 1) / 24.0
         tot += d
         print(f"{s['id']:<8} sc {s.get('scene', '-'):>2}  {d:4.1f}s  {s.get('script', 'card' if s.get('card') else 'map'):<22} {s.get('name', '')[:46]:<46} "
-              f"{'vo ' + s['vo'] if s.get('vo') else ''}")
+              f"{'vo ' + ' '.join(k for k, _ in vos(s)) if s.get('vo') else ''}")
     print(f'{len(shots)} shots, {int(tot // 60)}:{tot % 60:04.1f}')
 
 
@@ -232,12 +240,12 @@ def cmd_spec(film, shots, kw):
             cues += auto_cues(json.load(open(mp)), a, b)
         if cues:
             e['audio'] = cues
-        if s.get('vo'):
-            f = os.path.join(vo_dir, s['vo'] + '.mp3')
+        for key, at in vos(s):
+            f = os.path.join(vo_dir, key + '.mp3')
             if os.path.exists(f):
-                e['vo'] = [f, float(s.get('vo_at', 0.2))]
+                e.setdefault('vos', []).append([f, at])
             else:
-                e['sub'] = film.get('narration', {}).get(s['vo'], '')
+                e['sub'] = (e.get('sub', '') + ' ' + film.get('narration', {}).get(key, '')).strip()
         spec.append(e)
     json.dump(spec, sys.stdout, indent=0)
 

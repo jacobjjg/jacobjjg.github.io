@@ -1003,6 +1003,16 @@ def build_vegetation(focus=(0, 0), radius=90.0, lod='preview', coll=None, spacin
     scale[is_gorse] *= 0.8 + H(IX, IY, 15)[is_gorse]
     rot = np.column_stack([(H(IX, IY, 16) - 0.5) * 0.28, (H(IX, IY, 17) - 0.5) * 0.28, H(IX, IY, 18) * 6.283])
     sway = np.where(is_gorse | is_bramble, 0.015, 0.06)
+    clear = float(bpy.context.scene.get('omaha_veg_clear', 0.0))
+    if clear > 0 and v.is_camera:        # a shot on the bluff: no gorse, bramble or bracken within `clear` m of the lens
+        ok_ = np.ones(N, bool)
+        tall_ = is_gorse | is_bramble | is_bracken
+        for c in v.cams:
+            ok_ &= ~(tall_ & (np.hypot(X - c['p'][0], Y - c['p'][1]) < clear))
+        X, Y, Z, proto, rot, scale, sway = X[ok_], Y[ok_], Z[ok_], proto[ok_], rot[ok_], scale[ok_], sway[ok_]
+        for k in mk:
+            mk[k] = mk[k][ok_]
+        N = len(X)
     ob = instance_points('vegetation', np.column_stack([X, Y, Z]), proto, rot, scale, protos, coll,
                          attrs={'burnt': mk['burnt'], 'sway': sway})
     print(f'[world] {N} plants')

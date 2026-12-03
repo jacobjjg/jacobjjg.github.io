@@ -68,8 +68,9 @@ def runner(kind, name, p0, lod, **kw):
 # ---------------------------------------------------------------------------------------- the line of boats
 LINE = [(0.0, 0.0), (-24.0, 11.0), (-50.0, -6.0), (27.0, -13.0), (55.0, 8.0), (-78.0, 17.0), (84.0, -3.0)]     # (ds, dd)
 boats = []
+GAP = S.get('gap', 0.7 if VIEW == 'head_on' else 1.0, float)      # the long lens wants the line closed up
 for k, (ds, dd) in enumerate(LINE[:S.get('boats', 7, int)]):
-    boats.append(runner('lcvp', f'lcvp_{k}', sea_pt(CS + ds, WL + OFF + dd),
+    boats.append(runner('lcvp', f'lcvp_{k}', sea_pt(CS + ds * GAP, WL + OFF + dd),
                         'hero' if (k == 0 and VIEW in ('aboard', 'abeam')) else 'mid', number=f'PA26-{k + 3}'))
 second = []
 if S.get('second', 1, int):
@@ -85,9 +86,9 @@ PM = P0 + fwd * V * (F1 - F0) * 0.5
 # ---------------------------------------------------------------------------------------- the camera
 dd_tank = None
 if VIEW == 'head_on':
-    cam_loc = P0 + fwd * S.get('ahead', 88.0, float) + stbd * 5.0 + Vector((0, 0, 1.6))
-    aim = PM - stbd * 4.0 + Vector((0, 0, 1.2))
-    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 135.0, float), fstop=8.0, focus=70.0)
+    cam_loc = P0 + fwd * S.get('ahead', 84.0, float) + stbd * 3.0 + Vector((0, 0, 1.6))
+    aim = PM + stbd * 1.0 + Vector((0, 0, 1.4))
+    cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 85.0, float), fstop=8.0, focus=70.0)
     shot.handheld(cam, amp_deg=0.25, amp_m=0.05, seed=S.seed + 5, breathe=False)
 elif VIEW == 'abeam':
     cam_loc = P0 - fwd * 9.0 + stbd * 8.5 + Vector((0, 0, 3.6))        # from the deck of a bigger craft alongside
@@ -115,9 +116,9 @@ else:                                                      # dd: the tank lies o
         craft.place(dd_tank, tp.x, tp.y, HDG - 25.0, z=SEA + dz, frame=f, pitch_deg=pitch, afloat=True)
     craft.to_sea(dd_tank)
     craft.set_state(dd_tank, wet=0.9, dirt=0.2)
-    cam_loc = tp - stbd * 10.0 - fwd * 5.0
-    cam_loc.z = SEA + 1.5
-    aim = Vector((tp.x, tp.y, SEA + 1.0)) + stbd * 6.0 + fwd * 3.0
+    cam_loc = tp - stbd * 11.0 - fwd * 6.0                 # from the deck of the LCT that launched her
+    cam_loc.z = SEA + 3.6
+    aim = Vector((tp.x, tp.y, SEA + 0.6)) + stbd * 2.0 + fwd * 1.0
     cam = S.camera('cam_n02', cam_loc, aim, lens=S.get('lens', 45.0, float), fstop=5.6, focus=10.0)
     shot.handheld(cam, amp_deg=0.4, amp_m=0.05, seed=S.seed + 5)
 S.log(f'view {VIEW}: sea {SEA:+.2f}, water edge d {WL:.0f}, line at d {WL + OFF:.0f}, heading {HDG:.0f}')

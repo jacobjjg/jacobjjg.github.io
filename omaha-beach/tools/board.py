@@ -166,12 +166,12 @@ def main():
             nf = int(round(float(s.get('seconds', 4)) * 24))
             for fr, nm, *ck in s.get('audio', []):
                 cues.append((n / 24.0 + (fr - 1) / 24.0, nm, ck[0] if ck else {}))
-            if s.get('vo'):
-                cues.append((n / 24.0 + float(s['vo'][1]), 'vo', dict(file=s['vo'][0])))
+            for vf, vt in ([s['vo']] if s.get('vo') else []) + s.get('vos', []):
+                cues.append((n / 24.0 + float(vt), 'vo', dict(file=vf)))
             for j in range(nf):
                 if not AO:
                     a = min(1.0, j / 14.0, (nf - 1 - j) / 14.0)
-                    title_card(s['title'], max(0.0, a), None if s.get('vo') else s.get('sub')).save(
+                    title_card(s['title'], max(0.0, a), None if (s.get('vo') or s.get('vos')) else s.get('sub')).save(
                         os.path.join(tmp, f'f_{n:05d}.png'))
                 n += 1
             continue
@@ -190,8 +190,8 @@ def main():
         first = int(''.join(c for c in names[0].rsplit('_', 1)[-1] if c.isdigit()))
         for fr, nm, *ck in s.get('audio', []):
             cues.append((n / 24.0 + (fr - first) / 24.0, nm, ck[0] if ck else {}))
-        if s.get('vo'):                                               # the narrator's recorded line for this shot
-            cues.append((n / 24.0 + float(s['vo'][1]), 'vo', dict(file=s['vo'][0])))
+        for vf, vt in ([s['vo']] if s.get('vo') else []) + s.get('vos', []):    # the narrator's recorded lines
+            cues.append((n / 24.0 + float(vt), 'vo', dict(file=vf)))
         if AO:                                                        # the picture is kept: only count its frames
             n += len(names) * step
             continue
@@ -203,7 +203,7 @@ def main():
             for _ in range(step):
                 sec = t_clip / 24.0                                   # caption: in over 0.3 s, held, out by 2.8 s
                 a = min(1.0, sec / 0.3, max(0.0, (2.8 - sec) / 0.4))
-                subtitle(lower_third(im, s.get('caption'), a), None if s.get('vo') else s.get('sub')).save(os.path.join(tmp, f'f_{n:05d}.png'))
+                subtitle(lower_third(im, s.get('caption'), a), None if (s.get('vo') or s.get('vos')) else s.get('sub')).save(os.path.join(tmp, f'f_{n:05d}.png'))
                 n += 1; t_clip += 1
     if n:
         mp4 = os.path.join(out, 'mock.mp4')

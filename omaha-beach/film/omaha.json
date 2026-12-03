@@ -1,13 +1,47 @@
 {
  "title": "Omaha Beach, 6 June 1944",
  "narration": {
-  "n03a": "In front of Vierville, the ramps go down.",
-  "n04a": "From the bluff, the guns cover the whole beach.",
+  "n01a": "Omaha Beach. Four miles of sand, below a line of bluffs.",
+  "n01b": "The Germans have built fifteen strongpoints along it. Five valleys lead inland from the sand. Every one of them is blocked.",
+  "n02a": "Half past four in the morning. Eleven miles out, the first wave climbs down into its landing craft.",
+  "n02b": "The run-in takes two hours, in a heavy sea. Most of the men are sick long before they see the shore.",
+  "n02c": "Twenty-nine amphibious tanks are launched three miles out. Twenty-seven of them sink.",
+  "n02d": "The bombers have missed. On the bluffs, the guns are untouched. They hold their fire.",
+  "n03a": "At six thirty-six, in front of Vierville, the ramps go down.",
+  "n04a": "From the bluff, the machine guns cover every yard of sand.",
   "n03b": "There is no cover. Within minutes, Company A is destroyed.",
+  "n04b": "Each of these guns fires twenty rounds a second.",
+  "n03d": "Two hundred yards of open beach, and nowhere to hide.",
+  "n05a": "Men shelter behind the obstacles. The obstacles are mined.",
+  "n05b": "And the tide is coming in.",
+  "n06a": "Almost nothing has landed where it should. Wind and a strong current have carried the boats east, some of them more than a mile.",
+  "n06b": "Companies come ashore in front of the wrong guns, scattered, their officers dead or missing.",
   "n07a": "At the shingle bank, the survivors begin to fire back.",
-  "n08a": "Behind them, the landing craft burn in the rising tide."
+  "n07b": "Many have lost their weapons in the surf. The rest are clogged with sand.",
+  "n08a": "Behind them, the landing craft burn in the rising tide.",
+  "n08b": "At half past eight, the landing of vehicles is stopped.",
+  "n09a": "What happens next is in no plan. Along the bank, a few officers get to their feet.",
+  "n09b": "Colonel George Taylor, on Easy Red. Two kinds of people are staying on this beach: the dead, and those who are going to die.",
+  "n10a": "Around ten to eight, a gap is blown in the wire with bangalore torpedoes.",
+  "n10b": "Not up the valleys, where the guns are, but straight up the bluff between them. In single file, through the smoke.",
+  "n10c": "It happens in four or five places at once. Small groups, led by whoever is left.",
+  "n10d": "By half past eight, the first Americans are on top.",
+  "n11a": "Then the navy comes in. Destroyers close to within a thousand yards of the beach, their keels scraping the bottom.",
+  "n11b": "One by one, the strongpoints are shot into silence.",
+  "n12a": "By nightfall, thirty-four thousand men are ashore. The beachhead is barely a mile deep.",
+  "n12b": "It has cost about two thousand four hundred men, killed, wounded or missing."
  },
  "shots": [
+  {
+   "id": "t00",
+   "scene": 1,
+   "name": "Date",
+   "card": [
+    "6 JUNE 1944",
+    "The coast of Normandy"
+   ],
+   "seconds": 4.5
+  },
   {
    "id": "s01a",
    "scene": 1,
@@ -18,7 +52,27 @@
     "burst": 0,
     "craft": 1,
     "exposure": -0.2
-   }
+   },
+   "vo": "n01a",
+   "vo_at": 0.3
+  },
+  {
+   "id": "m01",
+   "scene": 1,
+   "name": "The beach",
+   "map": "beach",
+   "seconds": 13,
+   "vo": "n01b",
+   "vo_at": 2.0
+  },
+  {
+   "id": "t01",
+   "scene": 1,
+   "name": "Title",
+   "card": [
+    "OMAHA BEACH"
+   ],
+   "seconds": 3.5
   },
   {
    "id": "s02a",
@@ -26,8 +80,15 @@
    "name": "The boats come on",
    "script": "n02_run_in",
    "args": {
-    "view": "head_on"
-   }
+    "view": "head_on",
+    "shot_frames": "1-216"
+   },
+   "vo": "n02a",
+   "vo_at": 0.6,
+   "caption": [
+    "11 MILES OFF THE COAST  ·  04:30–06:30",
+    "The first wave: 1,450 men in 36 boats"
+   ]
   },
   {
    "id": "s02b",
@@ -35,8 +96,11 @@
    "name": "Over the helmets",
    "script": "n02_run_in",
    "args": {
-    "view": "aboard"
-   }
+    "view": "aboard",
+    "shot_frames": "1-216"
+   },
+   "vo": "n02b",
+   "vo_at": 0.8
   },
   {
    "id": "s02c",
@@ -45,7 +109,13 @@
    "script": "n02_run_in",
    "args": {
     "view": "dd"
-   }
+   },
+   "vo": "n02c",
+   "vo_at": 0.5,
+   "caption": [
+    "741st TANK BATTALION",
+    "DD tanks launched 6,000 yards out"
+   ]
   },
   {
    "id": "s02d",
@@ -53,8 +123,15 @@
    "name": "Abeam of the line",
    "script": "n02_run_in",
    "args": {
-    "view": "abeam"
-   }
+    "view": "abeam",
+    "shot_frames": "1-216"
+   },
+   "vo": "n02d",
+   "vo_at": 0.8,
+   "caption": [
+    "OFF DOG GREEN  ·  06:20",
+    ""
+   ]
   },
   {
    "id": "s03a",
@@ -105,7 +182,7 @@
     "MG 42: twenty rounds a second"
    ],
    "vo": "n04a",
-   "vo_at": 0.6
+   "vo_at": 0.5
   },
   {
    "id": "s03b",
@@ -121,17 +198,34 @@
    "vo_at": 0.15
   },
   {
-   "id": "s03d",
+   "id": "s03f",
    "scene": 3,
-   "name": "Crossing the flat, low",
-   "script": "c01_flat_under_fire",
+   "name": "The next boat",
+   "script": "r04_ramp",
    "args": {
-    "cam_sdh": "-1806,146,1.3",
-    "aim_sdh": "-1790,176,0.6",
-    "lens": 50,
-    "seed": 3,
-    "focus": 18
-   }
+    "t": "06:38",
+    "s": -1700,
+    "seed": 5,
+    "shot_frames": "1-132",
+    "cam_z": 2.0,
+    "cam_y": -3.3,
+    "tgt_z": 0.0,
+    "lens": 28,
+    "exposure": 0.5
+   },
+   "range": [
+    20,
+    131
+   ],
+   "cues": [
+    [
+     37,
+     "ramp",
+     {
+      "gain": 0
+     }
+    ]
+   ]
   },
   {
    "id": "s04b",
@@ -144,17 +238,39 @@
     "aim_d": 110,
     "bursts": "10-40,60-86",
     "seed": 5
-   }
+   },
+   "vo": "n04b",
+   "vo_at": 0.4,
+   "caption": [
+    "THE BLUFF ABOVE DOG WHITE",
+    "MG 42"
+   ]
   },
   {
-   "id": "s04c",
-   "scene": 4,
-   "name": "MG 42, second burst",
-   "script": "r01_mg_view",
+   "id": "s03d",
+   "scene": 3,
+   "name": "Crossing the flat, low",
+   "script": "c01_flat_under_fire",
    "args": {
-    "bursts": "6-34,50-80",
-    "seed": 2,
-    "aim_ds": 22
+    "cam_sdh": "-1806,146,1.3",
+    "aim_sdh": "-1790,176,0.6",
+    "lens": 50,
+    "seed": 3,
+    "focus": 18
+   },
+   "vo": "n03d",
+   "vo_at": 0.4
+  },
+  {
+   "id": "s03e",
+   "scene": 3,
+   "name": "Crossing the flat, long lens",
+   "script": "c01_flat_under_fire",
+   "args": {
+    "lens": 85,
+    "seed": 7,
+    "men": 60,
+    "focus": 34
    }
   },
   {
@@ -170,6 +286,23 @@
    "caption": [
     "EASY RED  ·  07:30",
     "16th Infantry, 1st Division"
+   ],
+   "vo": "n05a",
+   "vo_at": 0.2
+  },
+  {
+   "id": "s05c",
+   "scene": 5,
+   "name": "Among the hedgehogs, wider",
+   "script": "r02_hedgehogs",
+   "args": {
+    "lens": 50,
+    "kseed": 5,
+    "seed": 2
+   },
+   "range": [
+    1,
+    96
    ]
   },
   {
@@ -180,7 +313,30 @@
    "args": {
     "t": "07:55",
     "hog_sd": "-1793.1,118.2"
-   }
+   },
+   "vo": "n05b",
+   "vo_at": 0.4,
+   "caption": [
+    "DOG GREEN  ·  07:55",
+    "The tide rises a foot every eight minutes"
+   ]
+  },
+  {
+   "id": "m06",
+   "scene": 6,
+   "name": "The drift",
+   "map": "drift",
+   "seconds": 20,
+   "vo": [
+    [
+     "n06a",
+     1.0
+    ],
+    [
+     "n06b",
+     11.5
+    ]
+   ]
   },
   {
    "id": "s07a",
@@ -206,6 +362,20 @@
     "lens": 40,
     "seed": 4,
     "focus": 8
+   },
+   "vo": "n07b",
+   "vo_at": 0.3
+  },
+  {
+   "id": "s07c",
+   "scene": 7,
+   "name": "The firing line",
+   "script": "c02_shingle_fire",
+   "args": {
+    "lens": 50,
+    "seed": 9,
+    "firing": 12,
+    "focus": 9
    }
   },
   {
@@ -233,7 +403,9 @@
    "args": {
     "lens": 40,
     "seed": 3
-   }
+   },
+   "vo": "n08b",
+   "vo_at": 0.3
   },
   {
    "id": "s09a",
@@ -242,7 +414,27 @@
    "script": "n10_breach",
    "args": {
     "view": "officer"
-   }
+   },
+   "vo": "n09a",
+   "vo_at": 0.6,
+   "caption": [
+    "DOG WHITE  ·  07:40",
+    "116th Infantry and 5th Rangers"
+   ]
+  },
+  {
+   "id": "t09",
+   "scene": 9,
+   "name": "Taylor",
+   "card": [
+    "“Two kinds of people are staying on this beach:",
+    "the dead and those who are going to die.”",
+    "",
+    "Col. George A. Taylor, 16th Infantry, on Easy Red (as reported)"
+   ],
+   "seconds": 7.5,
+   "vo": "n09b",
+   "vo_at": 0.4
   },
   {
    "id": "s10a",
@@ -251,7 +443,13 @@
    "script": "n10_breach",
    "args": {
     "view": "blast"
-   }
+   },
+   "vo": "n10a",
+   "vo_at": 0.3,
+   "caption": [
+    "DOG WHITE  ·  07:50",
+    ""
+   ]
   },
   {
    "id": "s10b",
@@ -259,8 +457,20 @@
    "name": "Up the bluff",
    "script": "n10_breach",
    "args": {
-    "view": "climb"
-   }
+    "view": "climb",
+    "shot_frames": "1-216"
+   },
+   "vo": "n10b",
+   "vo_at": 0.6
+  },
+  {
+   "id": "m10",
+   "scene": 10,
+   "name": "The breaches",
+   "map": "breach",
+   "seconds": 11,
+   "vo": "n10c",
+   "vo_at": 1.2
   },
   {
    "id": "s10c",
@@ -268,8 +478,15 @@
    "name": "Over the crest",
    "script": "n10_breach",
    "args": {
-    "view": "crest"
-   }
+    "view": "crest",
+    "shot_frames": "1-216"
+   },
+   "vo": "n10d",
+   "vo_at": 1.0,
+   "caption": [
+    "THE BLUFF TOP  ·  08:30",
+    ""
+   ]
   },
   {
    "id": "s11a",
@@ -277,8 +494,15 @@
    "name": "A destroyer closes in",
    "script": "n11_ships",
    "args": {
-    "view": "destroyer"
-   }
+    "view": "destroyer",
+    "shot_frames": "1-216"
+   },
+   "vo": "n11a",
+   "vo_at": 0.5,
+   "caption": [
+    "OFF DOG GREEN  ·  10:00",
+    "Destroyer Squadron 18"
+   ]
   },
   {
    "id": "s11b",
@@ -287,7 +511,13 @@
    "script": "n11_ships",
    "args": {
     "view": "target"
-   }
+   },
+   "vo": "n11b",
+   "vo_at": 1.0,
+   "caption": [
+    "WN72, THE VIERVILLE DRAW  ·  10:10",
+    ""
+   ]
   },
   {
    "id": "s12a",
@@ -295,8 +525,40 @@
    "name": "Evening above the draw",
    "script": "n11_ships",
    "args": {
-    "view": "evening"
-   }
+    "view": "evening",
+    "shot_frames": "1-240"
+   },
+   "vo": "n12a",
+   "vo_at": 1.0,
+   "caption": [
+    "OMAHA BEACH  ·  19:30",
+    ""
+   ]
+  },
+  {
+   "id": "t12",
+   "scene": 12,
+   "name": "Cost",
+   "card": [
+    "OMAHA BEACH  ·  6 JUNE 1944",
+    "",
+    "About 2,400 Americans killed, wounded or missing"
+   ],
+   "seconds": 8,
+   "vo": "n12b",
+   "vo_at": 0.8
+  },
+  {
+   "id": "t13",
+   "scene": 12,
+   "name": "Note",
+   "card": [
+    "A reconstruction.",
+    "Places, times and units follow the record.",
+    "Every individual man, burst and shell",
+    "in these pictures is invented."
+   ],
+   "seconds": 6
   }
  ]
 }

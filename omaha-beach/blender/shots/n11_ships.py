@@ -85,9 +85,9 @@ if VIEW == 'destroyer':
 elif VIEW == 'target':
     x72, y72 = world.landmark('WN72')
     TG = Vector((float(x72), float(y72), B.gz(float(x72), float(y72)) + 2.0))
-    cam_loc = sdh(CS + 20.0, 3.0, 1.0)                     # on the stones (the tide is nearly full), looking west
+    cam_loc = sdh(CS + 20.0, min(WL - 2.5, 8.0), 1.6)      # at the water's edge (the tide is nearly full), looking west
     aim = TG + Vector((0, 0, 0.5))
-    cam = S.camera('cam_n11', cam_loc, aim, lens=S.get('lens', 120.0, float), fstop=5.6, focus=60.0)
+    cam = S.camera('cam_n11', cam_loc, aim, lens=S.get('lens', 85.0, float), fstop=5.6, focus=60.0)
     jolts = [(F0 + 30, 0.8), (F0 + 74, 1.2), (F0 + 122, 0.9)]
     shot.handheld(cam, amp_deg=0.22, amp_m=0.008, seed=S.seed + 5, breathe=True, jolts=jolts)
     f72 = forts.build('h677', name='wn72_h677', coll=C_FORT, lod='mid', sea_side='left', damage='scorched')

@@ -169,6 +169,8 @@ if VIEW in ('blast', 'officer', 'climb'):
                     ob.keyframe_insert('hide_render', frame=f)
 
 # ---------------------------------------------------------------------------------------- the world
+if VIEW in ('climb', 'crest'):
+    sc['omaha_veg_clear'] = S.get('veg_clear', 14.0, float)     # the lens stands in the open, not in a gorse bush
 W = world.build(camera=cam, frames=(F0, F1), t=T, lod=S.lod,
                 air=dict(visibility_km=S.get('vis', 2.5, float),
                          smoke=S.get('smoke', 0.1 if VIEW in ('climb', 'crest') else 0.3, float)),
