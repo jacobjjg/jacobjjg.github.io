@@ -144,6 +144,11 @@ than layers.  `tools/audition.py` builds a reel of the takes, each alone under a
 A shot's `vo` puts a recorded narrator's line on it (the subtitle goes, the effects duck 11 dB under the voice and
 come back between lines); the five lines of the mock cut are in `audio/vo_mock/` (not the film's script).
 
+## Lessons learned
+
+`LESSONS.md`: a review of the first three days (measured timeline, where the time went, what changes for the
+next rounds). Read it before starting a new round or a new film.
+
 ## Conventions
 
 - Units are metres. The frame comes from `geo.py`. The shore frame is `world.shore_xy(s, d)`: `s` is metres along the

@@ -1,0 +1,86 @@
+# Omaha Beach: lessons learned (review of 1-3 December 2026)
+
+A review of the first three days of the Omaha Beach film, from the session logs, the build logs and the commit
+history. Read it before starting a new round on this film or a new documentary. Times are UTC.
+
+## What happened
+
+| When | What | Cost | Verdict |
+|---|---|---|---|
+| 1 Dec 07:06 | Request: Omaha Beach, emphasis on the beach fighting, good weapon audio, movie-like | | |
+| 1 Dec 07:30-18:15 | Round 1: multi-agent build of the libraries (people, motion, world, effects, craft, forts) and three test shots, from written descriptions | 13 agents, 15.6 agent-hours, 5.3 M output tokens | "Looks like garbage" (23:34; the first mock film went out at 22:26, 15 h after the request) |
+| 2 Dec 01:52-13:36, then inline to 22:15 | Round 2: reference stills collected, look rules written, fix passes on men / surfaces / effects, five reference-matched shots, first mock film | 16 agents, 20.8 agent-hours, 3.4 M output tokens; the weekly usage limit was hit | "I want to be in the direction of the documentary and this show some combat" (3 Dec 00:33) |
+| 3 Dec 00:35-03:45 | Round 3, inline, no agents: two combat shots, ramp shot re-staged, captions, narrator lines, sound track, 32-second cut | 3.2 h, a small fraction of the tokens | No objection to the picture; sound: "It only sounds good in this portion" (04:48) |
+| 3 Dec 04:48-04:57 | Sound remix around the one clean MG 42 take, audition reel | 9 minutes, 51 credits | "That's good" |
+| 3 Dec 05:08-05:29 | Narrator's voice on the cut | 21 minutes, 271 credits | not yet judged |
+
+Totals: 46 hours of wall clock to the first approved 27 seconds. 29 agents, 36 agent-hours and 8.7 M output tokens
+in the two agent rounds against 1.0 M in the main session over all three days. 36,000 lines of Python, of which
+29,500 are library. Nine shots were built before round 3; four are in the cut, one of them re-staged.
+
+## Where the time went
+
+- **Three wrong directions, each seen late.** No references (first shown after 15 h), no fighting and no
+  documentary layer (corrected a further 25 h later), and a sound mix sent without anyone having heard it. Each was put right in minutes
+  to hours once the user had seen or heard it. The expensive part was never the fix: it was the hours spent
+  before showing anything.
+- **Libraries before pictures.** Round 1 built a complete kit bottom-up (casemates, tanks, ships, houses, trees,
+  a motion library) before one frame had been approved. Much of it has not been in a shot yet. Round 3 went the
+  other way - start from the frame, add to the libraries only what the frame needs - and produced the first
+  pictures the user did not reject in a tenth of the time. It did stand on the kit of rounds 1 and 2, so the comparison is
+  not one to one.
+- **The round-2 mock failed the user's first sentence.** "Emphasis on the beach fighting" was in the request;
+  the mock was five well-lit tableaux of men sheltering. Nobody checked the preview against the user's own
+  words before sending it.
+- **Every shot rebuilds its men.** A scene build takes 4.5-5.5 minutes; 80-90 % of it is making soldiers and
+  baking their motions (c01: 266 of 320 s; r04: 234 of 290 s; the old gun-crew shot: 700 of 770 s). Nothing is
+  kept between builds, so each camera or staging change that needs a rebuild pays it again.
+- **One scene, one shot.** Each of the three round-3 shots was its own scene. The same sector at the same minute
+  (Dog Green, 06:36-06:40) was built three times for three shots.
+- **Preview frames are slow on the cloud CPU.** 49 s a frame at 384 x 216 and 16 samples (measured on c02:
+  about 14 s fixed per frame, then 2.2 s a sample; keeping render data between frames did not help). A 5-second
+  clip at every second or third frame is 30-60 minutes; two at once slow each other to 100 s a frame.
+- **Waiting by hand.** 130 minutes of the main session went into 37 wait loops. One background render was
+  stopped at the 2-hour limit with 12 of 36 frames, most of that time spent queued behind another render.
+- **Small avoidable errors.** A log check that matched a harmless warning, a shadowed variable, foreground
+  commands that hit the 10-minute limit, and four context compactions that each cost a re-orientation.
+
+## What worked and stays
+
+- Reference frame beside our frame for every shot, judged before it is shown.
+- Shot-first, inline work for anything that needs taste; agents only for independent, fully specified work
+  (the three research dossiers were the best use of them).
+- Build once with `--save`, re-frame with `tools/lookdev.py` in a minute instead of rebuilding.
+- The cut as data (`tools/board.py`: clip, caption, narrator line, sound cues per shot); `--audio_only` rebuilds
+  the sound in seconds.
+- An audition reel with every sound mix: the builder cannot listen, the user can.
+- Every man who falls is hit by a burst that arrives on that frame (`battle.hits`); sound cues at scene frames.
+
+## How the next rounds go faster without losing quality
+
+1. **Storyboard gate before any scene.** Script lines and one reference frame per shot on a board, sent for a
+   yes or no. Minutes of work; it would have caught both picture rejections before a single build.
+2. **A checklist from the user's own words, run before every delivery.** For this film: fighting visible in the
+   frame, weapon sound clean and in sync, place / time / narrator on screen, the scale of the beach felt.
+3. **Sector scenes, several cameras.** Build one scene per place and time (about a dozen for the film) with one
+   battle running in it, and take four to six shots from it with different lenses. One build instead of five,
+   and the shots match each other because they are the same men and the same bursts.
+4. **Keep the men between builds.** A prototype file per soldier kind and detail level, and baked motions
+   stored on disk, linked into a scene instead of rebuilt. Expected: a scene build of about one minute instead
+   of five. (An estimate; not built yet.)
+5. **Two preview passes.** Blocking at 4 samples (22 s a frame, measured) to judge staging and timing, the
+   16-sample pass only for staging that is accepted.
+6. **A render queue.** One background job that works through a list of clips in order, skips frames that
+   exist and restarts cleanly, instead of hand-started renders and wait loops. Sound, captions and script are
+   done while it runs.
+7. **The Mac for previews, not only for finals.** The Mac Studio's GPU would turn a 30-60 minute preview clip
+   into a few minutes and allow 960 x 540 previews, where close-ups can actually be judged. It needs the Mac
+   attached and the user's go-ahead for each batch.
+8. **Agents late and narrow.** At most two or three, one per sector scene, once the look of the first scene is
+   approved - each with its reference frames and the checklist. No library fan-outs.
+9. **One film file from mock to final.** The cut spec that drives the mock also drives the final assembly; the
+   only difference is the resolution of the clips. No rework between preview and film.
+10. **Sound first by ear.** One clean take per weapon, approved from an audition reel, before any mixing.
+
+Estimate, not a measurement: with points 1-6 the path to an approved cut like this one is 6-8 hours instead of
+46, at roughly a tenth of the usage. For the whole film the render hardware (point 7) decides the calendar.
