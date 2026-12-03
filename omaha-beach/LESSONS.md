@@ -66,13 +66,13 @@ in the two agent rounds against 1.0 M in the main session over all three days. 3
    battle running in it, and take four to six shots from it with different lenses. One build instead of five,
    and the shots match each other because they are the same men and the same bursts.
 4. **Keep the men between builds.** A prototype file per soldier kind and detail level, and baked motions
-   stored on disk, linked into a scene instead of rebuilt. Expected: a scene build of about one minute instead
-   of five. (An estimate; not built yet.)
-5. **Two preview passes.** Blocking at 4 samples (22 s a frame, measured) to judge staging and timing, the
-   16-sample pass only for staging that is accepted.
+   stored on disk, linked into a scene instead of rebuilt. *Built for the crowd soldiers (see below); the
+   closer men and the baked motions are still rebuilt.*
+5. **Two preview passes.** A rough blocking pass to judge staging and timing, the 16-sample pass only for
+   staging that is accepted. *Built: `tools/renderq.py --quality rough`.*
 6. **A render queue.** One background job that works through a list of clips in order, skips frames that
    exist and restarts cleanly, instead of hand-started renders and wait loops. Sound, captions and script are
-   done while it runs.
+   done while it runs. *Built: `tools/renderq.py`.*
 7. **The Mac for previews, not only for finals.** The Mac Studio's GPU would turn a 30-60 minute preview clip
    into a few minutes and allow 960 x 540 previews, where close-ups can actually be judged. It needs the Mac
    attached and the user's go-ahead for each batch.
@@ -84,3 +84,29 @@ in the two agent rounds against 1.0 M in the main session over all three days. 3
 
 Estimate, not a measurement: with points 1-6 the path to an approved cut like this one is 6-8 hours instead of
 46, at roughly a tenth of the usage. For the whole film the render hardware (point 7) decides the calendar.
+
+## What was built after the review, and what it measured (3 December)
+
+All measured on the c01 scene (678 rigged men, 1,091 objects) on the 4-core cloud CPU at 384 x 216.
+
+| Change | Before | After | Picture |
+|---|---|---|---|
+| Crowd soldiers kept on disk between builds (`people.py`, `$OMAHA_CACHE/derived/crowd_men`) | build 5.1 min | 3.2 min | same frame within render noise (0.01 % of pixels differ by more than 8/255) |
+| Ground height for one point in plain Python (`world.ground_z`) | 0.8 ms a call | 0.013 ms | bit-identical on 10,000 points |
+| Rough pass: 4 samples, no motion blur, render data kept (`renderq.py --quality rough`) | 49 s a frame (preview) | 17 s | hard to tell from the preview frame at this size, except for the missing blur |
+| Another camera angle on a built scene (`renderq.py`, `"view"`) | a new scene: 5 min build | no build | same men, same bursts |
+| Render queue (`renderq.py`) | hand-started renders, wait loops | one restartable job, `--status` for time left | - |
+
+What did not help: two render processes side by side (18 s a frame against 19 s - the four cores are already
+full), and 2 samples instead of 4 (12 s a frame, but 6 % of the pixels visibly different).
+
+What still costs time, in order: the frame floor of the cloud CPU (about 10 s of scene export before the first
+sample, even in rough mode); the closer, individually built men (about 80 s of a build, not cached yet); the
+ground material (about 28 s of a build).
+
+**What a turnaround looks like now, on the cloud machine alone.** A new 30-second cut of six shots: builds
+about 20 minutes (less when several shots share a scene), a rough pass at every third frame about 60-70
+minutes, sound, captions and assembly during the render. So a *rough* cut in about two hours is realistic. The
+same cut at preview quality (16 samples, motion blur, every second frame) is a further 4-5 hours of rendering
+here - or minutes on the Mac Studio's GPU. A dependable two-hour turnaround at the quality of the mock that was
+approved therefore needs the Mac for the preview renders (point 7).

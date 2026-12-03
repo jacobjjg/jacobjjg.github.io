@@ -3,6 +3,7 @@
 order, and can be stopped and started again at any time (LESSONS.md, point 6).
 
   OMAHA_CACHE=... python omaha-beach/tools/renderq.py -- QUEUE.json [--quality rough|preview] [--only NAME,NAME]
+                                                                     [--procs N]
   python3 omaha-beach/tools/renderq.py --status QUEUE.json          (plain Python: progress and time left)
 
 QUEUE.json:
@@ -21,9 +22,17 @@ QUEUE.json:
                                                          within about the same distance of the men.
              "res": "640x360", "samples": 16, "prefix": "c01"}, ...]}       optional per job
 
---quality rough renders every job at 4 samples into <out>_rough (blocking pass: 22 s a frame where the preview
-pass takes 49 s at 384x216 on the cloud CPU - about 14 s of every frame is scene sync, not sampling);
---quality preview (default) renders the job as written.
+--quality rough renders every job at 4 samples, without motion blur and with render data kept between frames,
+into <out>_rough: the blocking pass, to judge staging and timing.  At 384x216 a rough frame is hard to tell from
+a preview frame except for the missing blur.  Measured on c01 at 384x216 on the cloud CPU: 17 s a rough frame,
+49 s a preview frame (16 samples).  A frame costs about 15 s before its first sample - 6 s of that is motion
+blur (the scene is synced at three times), 1.3 s the denoiser, 1.3-2 s what keeping render data saves, the rest
+scene export and BVH - and 2.2 s a sample after that.  --quality preview (default) renders the job as written.
+
+--procs N renders with N processes side by side, each taking every N-th missing frame (the children are started
+with --shard K/N).  Each loads the scene, so N times the memory.  On the 4-core cloud machine this gains NOTHING
+(measured: 18 s a frame with two processes, 19 s with one - the cores are already full); it is for a machine with
+more cores than one render uses.
 
 A frame that exists is skipped, a frame is written under a temporary name and renamed when it is complete, and
 QUEUE.status.json is rewritten after every frame - so a stopped queue (the 2-hour limit of a background command,
@@ -42,6 +51,9 @@ def frames_of(spec):
     return [int(v) for v in spec.split(',') if v.strip()]
 
 
+ROUGH_SAMPLES = 4
+
+
 def plan(q, quality='preview', only=None):
     jobs = []
     for j in q['jobs']:
@@ -53,7 +65,8 @@ def plan(q, quality='preview', only=None):
         j['res'] = j.get('res', q.get('res', '384x216'))
         j['samples'] = int(j.get('samples', q.get('samples', 16)))
         if quality == 'rough':
-            j['samples'] = 4
+            j['samples'] = ROUGH_SAMPLES
+            j['rough'] = True
             j['out'] = j['out'].rstrip('/') + '_rough'
         j['frames'] = frames_of(j['frames'])
         j['paths'] = [os.path.join(j['out'], f"{j['prefix']}_{f:04d}.png") for f in j['frames']]
@@ -117,6 +130,14 @@ def main():
     a = a[a.index('--') + 1:] if '--' in a else a
     path = a[0]
     kw = {a[i][2:]: a[i + 1] for i in range(1, len(a) - 1) if a[i].startswith('--')}
+    procs = int(kw.get('procs', 1))
+    if procs > 1:                                   # start the shards and wait for them
+        import subprocess
+        rest = [v for i, v in enumerate(a[1:]) if v != '--procs' and a[i] != '--procs']
+        ch = [subprocess.Popen([sys.executable, os.path.abspath(__file__), '--', path] + rest + ['--shard', f'{k}/{procs}'])
+              for k in range(procs)]
+        return max(c.wait() for c in ch)
+    sk, sn = (int(v) for v in kw.get('shard', '0/1').split('/'))
     import bpy
     jobs = plan(json.load(open(path)), kw.get('quality', 'preview'), set(kw['only'].split(',')) if kw.get('only') else None)
     total = sum(len(j['paths']) for j in jobs)
@@ -125,18 +146,20 @@ def main():
 
     def write(state):
         done = sum(os.path.exists(p) for j in jobs for p in j['paths'])
-        spf = sum(times[-12:]) / len(times[-12:]) if times else 0.0
+        spf = sum(times[-12:]) / len(times[-12:]) / sn if times else 0.0        # wall seconds a frame, all shards
+        if state == 'done' and done < total:
+            state = 'running'                                                    # another shard is still at work
         json.dump(dict(state=state, done=done, total=total, s_per_frame=spf, eta_min=(total - done) * spf / 60.0,
                        time=time.time(),
                        jobs=[dict(name=j['name'], out=j['out'], total=len(j['paths']),
                                   done=sum(os.path.exists(p) for p in j['paths'])) for j in jobs]),
-                  open(sp + '.tmp', 'w'), indent=1)
-        os.replace(sp + '.tmp', sp)
+                  open(sp + f'.{sk}.tmp', 'w'), indent=1)
+        os.replace(sp + f'.{sk}.tmp', sp)
 
     write('running')
     loaded = None
     for j in jobs:
-        todo = [(f, p) for f, p in zip(j['frames'], j['paths']) if not os.path.exists(p)]
+        todo = [(f, p) for i, (f, p) in enumerate(zip(j['frames'], j['paths'])) if i % sn == sk and not os.path.exists(p)]
         if not todo:
             continue
         if loaded != j['blend']:
@@ -150,10 +173,15 @@ def main():
         w, h = (int(v) for v in j['res'].split('x'))
         sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, h, 100
         sc.cycles.samples = j['samples']
+        if j.get('rough'):
+            sc.render.use_motion_blur = False
+            sc.render.use_persistent_data = True          # same picture (checked on 4 frames), 2 s a frame less
         os.makedirs(j['out'], exist_ok=True)
         for f, p in todo:
             t0 = time.time()
             sc.frame_set(f)
+            if os.path.exists(p):
+                continue
             part = p[:-4] + '.part.png'
             sc.render.filepath = part
             bpy.ops.render.render(write_still=True)

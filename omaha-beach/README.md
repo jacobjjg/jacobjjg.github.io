@@ -144,6 +144,21 @@ than layers.  `tools/audition.py` builds a reel of the takes, each alone under a
 A shot's `vo` puts a recorded narrator's line on it (the subtitle goes, the effects duck 11 dB under the voice and
 come back between lines); the five lines of the mock cut are in `audio/vo_mock/` (not the film's script).
 
+### Rendering clips: the queue
+
+```bash
+OMAHA_CACHE=/opt/omaha-cache python omaha-beach/tools/renderq.py -- QUEUE.json --quality rough   # blocking pass, 15-17 s a frame
+OMAHA_CACHE=/opt/omaha-cache python omaha-beach/tools/renderq.py -- QUEUE.json                   # preview pass, 49 s a frame
+python3 omaha-beach/tools/renderq.py --status QUEUE.json                                         # frames done, time left
+```
+
+`tools/renderq.py` renders a list of clips from saved shot scenes as one background job: finished frames are
+skipped, so a stopped queue is simply started again. A job's `"view"` takes another camera angle on a scene that
+is already built (same men, same bursts, no build). The file's header has the queue format and the measured
+costs. Crowd soldiers are kept in `$OMAHA_CACHE/derived/crowd_men` between builds (a build of c01 takes 3.2
+minutes instead of 5.1); the cache key covers the soldier code, so a change there rebuilds them, and
+`OMAHA_NO_MEN_CACHE=1` switches the cache off.
+
 ## Lessons learned
 
 `LESSONS.md`: a review of the first three days (measured timeline, where the time went, what changes for the
