@@ -845,3 +845,22 @@ def breathe(men, f0, f1, seed=0, flinch=None, step=3, amp=1.0):
             arm.pose.bones[pp.P_ + bn].rotation_quaternion = base[bn][0]
         n += 1
     return n
+
+
+def hits(res, ground_z=None, lead=4):
+    """Where and when the men of a motion.crowd result are hit: [dict(frame, pos (x, y, z at the chest), act, man)],
+    in frame order.  frame = the first frame of the man's hit action + lead (the fall actions take the round about
+    4 frames in).  For laying fire on them: fx.mg_fire(..., walk=True) through pos at that frame."""
+    import motion, world
+    gz = ground_z or (lambda x, y: float(world.ground_z(x, y)))
+    out = []
+    for m in res['men']:
+        for sg in m.segs:
+            if str(sg[0]).startswith('hit_'):
+                f = sg[2] + lead
+                r = motion._root(m, f, gz)
+                if r is not None:
+                    out.append(dict(frame=float(f), pos=(r[0], r[1], r[2] + 1.0), act=sg[0], man=m))
+                break
+    out.sort(key=lambda h: h['frame'])
+    return out

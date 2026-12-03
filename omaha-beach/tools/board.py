@@ -7,6 +7,9 @@ SPEC.json is a list of shots, in film order:
   [{"name": "r01 MG 42 view", "ref": "/cache/refs/spr/spr014.jpg", "still": "/scratch/r01/stills/r01_0031.png",
     "clip": "/scratch/r01/clip_raw", "note": "one line shown under the tile"}, ...]
   still = one frame as rendered (neutral); clip = a folder of frames as rendered (any step, in name order).
+  Optional per shot: "step" (the clip was rendered every step-th frame: each is held for step frames of the 24 fps
+  film; default 24 / --fps), "caption": ["DOG GREEN  06:40", "Company A, 116th Infantry"] (a documentary lower
+  third over the first 2.5 s of the clip), "card": false (no title card before the clip).
 
 Writes OUT_DIR/board.png (one row per shot: reference | our frame graded), OUT_DIR/<shot>_graded.png and
 OUT_DIR/mock.mp4 (the clips graded and joined, each behind a one-second title card; needs ffmpeg).
@@ -40,6 +43,25 @@ def fit(img, w=W, h=H):
     else:
         ch = int(round(iw * h / w)); img = img.crop((0, (ih - ch) // 2, iw, (ih - ch) // 2 + ch))
     return img.resize((w, h), Image.LANCZOS)
+
+
+def lower_third(img, lines, alpha):
+    """Documentary caption, bottom left: a rule, the place and time, the unit under it."""
+    if not lines or alpha <= 0:
+        return img
+    ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    a = int(255 * alpha)
+    x, y = 44, H - 112
+    d.rectangle((x, y, x + 3, y + 62), fill=(235, 235, 235, a))
+    for dx, dy in ((2, 2),):
+        d.text((x + 16 + dx, y - 4 + dy), lines[0], fill=(0, 0, 0, int(a * 0.7)), font=font(30))
+        if len(lines) > 1:
+            d.text((x + 16 + dx, y + 36 + dy), lines[1], fill=(0, 0, 0, int(a * 0.7)), font=font(20))
+    d.text((x + 16, y - 4), lines[0], fill=(245, 245, 245, a), font=font(30))
+    if len(lines) > 1:
+        d.text((x + 16, y + 36), lines[1], fill=(215, 215, 215, a), font=font(20))
+    return Image.alpha_composite(img.convert('RGBA'), ov).convert('RGB')
 
 
 def to_img(a):
@@ -80,18 +102,26 @@ def main():
     for k, s in enumerate(spec):
         if not s.get('clip') or not os.path.isdir(s['clip']):
             continue
-        card = Image.new('RGB', (W, H), (0, 0, 0))
-        ImageDraw.Draw(card).text((48, H - 90), s['name'], fill=(210, 210, 210), font=font(30))
-        for _ in range(fps):
-            card.save(os.path.join(tmp, f'f_{n:05d}.png')); n += 1
+        step = int(s.get('step', max(1, round(24 / fps))))
+        if s.get('card', True):
+            card = Image.new('RGB', (W, H), (0, 0, 0))
+            ImageDraw.Draw(card).text((48, H - 90), s['name'], fill=(210, 210, 210), font=font(30))
+            for _ in range(24):
+                card.save(os.path.join(tmp, f'f_{n:05d}.png')); n += 1
+        t_clip = 0
         for j, f in enumerate(sorted(x for x in os.listdir(s['clip']) if x.endswith('.png'))):
             g = G.grade(G.load(os.path.join(s['clip'], f)), look, 100 * k + j)
-            fit(to_img(g)).save(os.path.join(tmp, f'f_{n:05d}.png')); n += 1
+            im = fit(to_img(g))
+            for _ in range(step):
+                sec = t_clip / 24.0                                   # caption: in over 0.3 s, held, out by 2.8 s
+                a = min(1.0, sec / 0.3, max(0.0, (2.8 - sec) / 0.4))
+                lower_third(im, s.get('caption'), a).save(os.path.join(tmp, f'f_{n:05d}.png'))
+                n += 1; t_clip += 1
     if n:
         mp4 = os.path.join(out, 'mock.mp4')
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(tmp, 'f_%05d.png'),
-                        '-r', '24', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', mp4], check=True)
-        print('mock', mp4, f'{n / fps:.1f} s')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '24', '-i', os.path.join(tmp, 'f_%05d.png'),
+                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', mp4], check=True)
+        print('mock', mp4, f'{n / 24:.1f} s')
 
 
 if __name__ == '__main__':

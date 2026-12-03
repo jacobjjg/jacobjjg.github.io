@@ -23,7 +23,7 @@ import bpy
 from mathutils import Vector, Matrix
 import shot
 
-S = shot.Shot('r04', defaults=dict(t='06:36', shot_frames='1-96'))
+S = shot.Shot('r04', defaults=dict(t='06:36', shot_frames='1-132'))
 import ok, world, craft, forts, motion, fx, look, people, battle
 
 T = S.t
@@ -146,11 +146,17 @@ MOT_HDG = 180.0 - HDG                                   # motion's heading: 0 = 
 goal = Vector((hp.x, hp.y, 0)) + fwd * 120.0
 FALL = dict(zones=dict(ramp=0.12, deep=0.16, shallow=0.10, sand=0.10), delay=dict(deep=24, shallow=30, sand=30),
             drown=0.4, ramp_back=0.35)
+# the boat team itself: the guns are laid on the ramp (assault.md: A/116's boats were hit as the ramps went down) -
+# --ramp_p of the men are hit on the ramp, most of the rest in the first metres of water
+RAMP_P = S.get('ramp_p', 0.45, float)
+FALL_HERO = dict(zones=dict(ramp=RAMP_P, deep=0.5, shallow=0.3, sand=0.2), delay=dict(deep=14, shallow=20, sand=30),
+                 drown=0.4, ramp_back=S.get('ramp_back', 0.45, float))
 groups = [dict(boat_team=True, count=S.get('men', 31, int), seed=S.seed + 1,
                lcvp=dict(type=CRAFT, pos=(hp.x, hp.y), heading=MOT_HDG, deck_z=deck_z, cols=3, exit=RAMP_DOWN - 6,
-                         row_gap=14, gap=12, beam=3.3 if CRAFT == 'lcvp' else 3.05),
+                         row_gap=S.get('row_gap', 9, int), gap=12, beam=3.3 if CRAFT == 'lcvp' else 3.05,
+                         over_side=S.get('over_side', 0.3, float)),
                path=[(goal.x, goal.y)], seq=[dict(act='auto', until_s=140.0)], speed_spread=0.12, fatigue=0.5,
-               stagger=0.5, crawl_surf=0.1, fall=FALL)]
+               stagger=0.5, crawl_surf=0.1, fall=FALL_HERO)]
 for k, (c2, exit_f, burning, h2, r2) in enumerate(others):
     if burning:
         continue
@@ -223,12 +229,20 @@ for k in range(8):
 # WN71 walks bursts across the water in front of the ramp from before the drop; WN72 joins as the ramp falls
 ev71 = fx.mg_fire(GUN71, water_pts, F0, F1, 'mg42', water_z=SEA, seed=S.seed + 1, dispersion=1.6)
 ev72 = fx.mg_fire(GUN72, water_pts[::-1], EXIT - 6, F1, 'mg42', water_z=SEA, seed=S.seed + 2, dispersion=1.2)
+# the rounds that come in through the open bow: tracers down the length of the well and past the lens (their
+# strikes are the sparks on the ramp and the men who fall; nothing is drawn where they would land astern)
+if S.get('through', 1, int):
+    thru = [tuple(boat_pt(x, -9.0, z)) for x, z in ((-0.9, 1.5), (0.5, 1.9), (1.1, 1.3), (-0.3, 2.1), (0.9, 1.6))]
+    for k, (g_, f_a, f_b) in enumerate(((GUN72, RAMP_DOWN - 4, RAMP_DOWN + 22), (GUN71, RAMP_DOWN + 30, RAMP_DOWN + 48),
+                                        (GUN72, RAMP_DOWN + 58, RAMP_DOWN + 80))):
+        fx.mg_fire(g_, thru[k:] + thru[:k], f_a, f_b, 'mg42', water_z=SEA, seed=S.seed + 20 + k, dispersion=0.5,
+                   flashes=False, impacts=False, tracer_every=3)
 # rounds ringing off the ramp: on its upper edge while it is up (sparks spray over the top), on the plate once down
 rs = __import__('random').Random(S.seed + 5)
 for f in sorted(set([int(rs.uniform(F0 + 4, EXIT)) for _ in range(9)])):
     p = boat_pt(rs.uniform(-0.9, 0.9), BOW - 0.05, 1.15 + rs.uniform(-0.05, 0.05))
     fx.sparks(tuple(p), tuple(-fwd + Vector((0, 0, 0.8))), f, n=45, speed=10.0, seed=f)
-for f in sorted(set([int(rs.uniform(RAMP_DOWN + 2, F1)) for _ in range(7)])):
+for f in sorted(set([int(rs.uniform(RAMP_DOWN + 2, F1)) for _ in range(S.get('ramp_sparks', 16, int))])):
     u = rs.uniform(0.25, 0.9)
     tip = craft.ramp_tip(boat, rest)
     hinge_w = boat_pt(*hinge_local)
