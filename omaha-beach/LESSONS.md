@@ -100,6 +100,13 @@ All measured on the c01 scene (678 rigged men, 1,091 objects) on the 4-core clou
 What did not help: two render processes side by side (18 s a frame against 19 s - the four cores are already
 full), and 2 samples instead of 4 (12 s a frame, but 6 % of the pixels visibly different).
 
+Where a sample's time goes (2.3 s a sample at this size): about 80 % is the smoke - every blast jet and
+smoke puff alive on the frame is its own volume with a procedural shader, and each costs about 6 ms a sample
+(frame 20: 69 alive, 1.4 s a sample; frame 100: 352 alive, 3.2 s). Coarser volume steps barely help (2.5 s at
+rate 4, 2.1 s at rate 16); with plain grey materials everywhere a sample takes 0.2 s. So a shot's render cost
+is set by how much is exploding in it, and the cheap way to a faster frame would be fewer, larger smoke
+volumes - a change to the look, not done.
+
 What still costs time, in order: the frame floor of the cloud CPU (about 10 s of scene export before the first
 sample, even in rough mode); the closer, individually built men (about 80 s of a build, not cached yet); the
 ground material (about 28 s of a build).
