@@ -33,3 +33,5 @@ Verdicts by ear (the user's):
   clean take (distance = level, a mild low-pass and a slapback echo), `incoming_rounds` is out of the cut, the M1
   shots are `m1_single`, close bursts are `shell_burst_heavy`, and the bed carries the ambience take far lower.
   Which of the other takes are good is still open (audition reel sent the same day).
+- 2026-12-03, the remix (and the audition reel with it): "That's good".  The mix rule stands; no take was named
+  as bad.
