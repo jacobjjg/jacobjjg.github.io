@@ -159,6 +159,11 @@ costs. Crowd soldiers are kept in `$OMAHA_CACHE/derived/crowd_men` between build
 minutes instead of 5.1); the cache key covers the soldier code, so a change there rebuilds them, and
 `OMAHA_NO_MEN_CACHE=1` switches the cache off.
 
+## Storyboard
+
+`STORYBOARD.md`: the draft of the whole film, twelve scenes in 9:10, with the picture, a draft narrator line and a
+reference frame per scene. Nothing is built or recorded from it before it is approved.
+
 ## Lessons learned
 
 `LESSONS.md`: a review of the first three days (measured timeline, where the time went, what changes for the
