@@ -123,6 +123,21 @@ Library tests and previews: `tools/craft_tests.py`, `tools/motion_tests.py`, `to
 `blender/shots/wo1_determinism.py`, and the preview tools `tools/*_preview.py`, `blender/shots/wo1_*.py`,
 `mo1_crowd_test.py`, `mo2_landing_beats.py`.
 
+### Round 3: combat shots and the mock film with sound
+
+The round-2 shots were tableaux; these two are the fighting itself.
+
+| Shot | What happens |
+|---|---|
+| `c01_flat_under_fire.py` | Dog Green 06:40. 45 men cross the flat toward a 60 mm lens 2.6 m up. Every man who is hit is hit by a burst laid to reach him on the frame his fall starts (`battle.hits`); two mortar bombs burst among them. |
+| `c02_shingle_fire.py` | Dog White 07:45. Riflemen at the shingle bank fire M1s at the bluff, every shot with its muzzle flash taken from the man's own firing action; more men run in, dive and fire; a gun on the bluff rakes the sand. |
+| `r04_ramp.py` (re-timed) | The boat team is hit on the ramp and in the first metres of water, tracers come in through the open bow, the camera stands over the well. |
+
+The mock film (`tools/board.py`) now carries the documentary layer and a sound track: per shot a `caption`
+(place, time, unit), a `sub` (the narrator's line as a subtitle until it is recorded) and `audio` cues at scene
+frames, which `tools/soundmix.py` cuts from the takes in `audio/sfx/` (prompts in `audio/sfx/README.md`).
+Clips rendered every n-th frame are held n frames, so the cut runs in real time and the sounds stay in sync.
+
 ## Conventions
 
 - Units are metres. The frame comes from `geo.py`. The shore frame is `world.shore_xy(s, d)`: `s` is metres along the
