@@ -117,3 +117,26 @@ minutes, sound, captions and assembly during the render. So a *rough* cut in abo
 same cut at preview quality (16 samples, motion blur, every second frame) is a further 4-5 hours of rendering
 here - or minutes on the Mac Studio's GPU. A dependable two-hour turnaround at the quality of the mock that was
 approved therefore needs the Mac for the preview renders (point 7).
+
+## The Mac Studio, measured (3 December, same scene)
+
+The Mac (M4 Max, Blender 5.0.1, Cycles on Metal) was attached again and the same c01 scene built and rendered
+there from the repository at the reviewed commit.
+
+| | Cloud CPU (4 cores) | Mac Studio GPU |
+|---|---|---|
+| Scene build, empty cache | 5.1 min | 1.8 min (c02 with the soldier cache warm: 1.0 min) |
+| Preview frame, 384 x 216, 16 samples, motion blur | 49 s | 8-10 s |
+| Preview frame, 640 x 360 | about 110 s (by the per-sample cost) | 9-23 s |
+| Preview frame, 960 x 540 | about 230 s (by the per-sample cost) | 38-49 s |
+| Rough frame (4 samples, no blur), 384 / 640 / 960 wide | 17 s / - / - | 3 s / 5-6 s / 9-12 s |
+
+GPU and CPU together were no faster than the GPU alone (38 and 49 s against 38 and 49 s). The cost still rises
+with the number of pixels and with the smoke alive on the frame, as in the cloud.
+
+So the two-hour turnaround of a 30-second, six-shot cut is realistic on the Mac at 640 x 360 with preview
+settings (252 frames, 35-80 minutes), where the cloud alone needs that long for a rough pass at 384 x 216.
+How the Mac is driven from a cloud session: a background command there stops after 30 minutes and does not
+report back, so the queue is started again and `renderq.py --status` is read until it says done; the Metal
+device is switched on with `--python-expr` on Blender's command line (or by `renderq.py` itself from the
+commit after `ebf6e9a`).
