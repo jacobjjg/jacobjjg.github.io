@@ -73,7 +73,7 @@ README
   people_kit (primitives), people_gear (helmets, web gear), people_weapons, people_mat (materials), people_pose
   (controls, holds, poses, grounding, retargeting), people_face (lashes, brows, eye occlusion, tear line).
 """
-import bpy, math, random, zlib
+import bpy, math, os, random, zlib
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 
@@ -698,6 +698,83 @@ def _crowd_get(key):
         return None
 
 
+_CROWD_DIR = [None]
+
+
+def _crowd_dir():
+    """Where the crowd source men are kept between builds: $OMAHA_CACHE/derived/crowd_men/<hash>.  The hash is over
+    the source of every people*.py module, BULK, the triangle budget and the Blender version, so any change to how
+    a man is made starts a fresh folder.  OMAHA_NO_MEN_CACHE=1 turns the disk cache off."""
+    if os.environ.get('OMAHA_NO_MEN_CACHE'):
+        return None
+    if _CROWD_DIR[0] is None:
+        import hashlib
+        h = hashlib.sha1()
+        here = os.path.dirname(os.path.abspath(__file__))
+        for f in sorted(os.listdir(here)):
+            if f.startswith('people') and f.endswith('.py'):
+                h.update(open(os.path.join(here, f), 'rb').read())
+        h.update(repr((sorted(BULK.items(), key=repr), CROWD_MAX_TRIS, CROWD_VARIANTS, bpy.app.version)).encode())
+        _CROWD_DIR[0] = os.path.join(pm.CACHE, 'derived', 'crowd_men', h.hexdigest()[:12])
+    return _CROWD_DIR[0]
+
+
+def _crowd_save(key, arm, ob, meta):
+    """Write the joined crowd man (armature data + mesh data, with their materials) to the disk cache."""
+    d = _crowd_dir()
+    if d is None:
+        return
+    try:
+        import pickle
+        os.makedirs(d, exist_ok=True)
+        base = os.path.join(d, '%s_%d' % key)
+        bpy.data.libraries.write(base + '.tmp.blend', {arm.data, ob.data}, fake_user=True)
+        pickle.dump(meta, open(base + '.tmp.pkl', 'wb'))
+        os.replace(base + '.tmp.pkl', base + '.pkl')
+        os.replace(base + '.tmp.blend', base + '.blend')
+    except Exception as e:                    # the cache is an optimisation: a failed write must not stop a build
+        print(f'[people] crowd cache not written for {key}: {e}')
+
+
+def _crowd_load(key):
+    """The crowd man for key from the disk cache -> (armature data, mesh data, meta) or None.  Materials that the
+    scene already has under the same name are reused (they are built from the same code: the cache folder is keyed
+    by it), so a loaded man shares his cloth with the men built in this session."""
+    d = _crowd_dir()
+    if d is None:
+        return None
+    base = os.path.join(d, '%s_%d' % key)
+    if not (os.path.exists(base + '.blend') and os.path.exists(base + '.pkl')):
+        return None
+    try:
+        import pickle
+        meta = pickle.load(open(base + '.pkl', 'rb'))
+        tag = '%s:%d' % key
+        have = {m.name for m in bpy.data.materials}
+        with bpy.data.libraries.load(base + '.blend', link=False) as (src, dst):
+            dst.armatures = list(src.armatures)
+            dst.meshes = list(src.meshes)
+        ad = next((x for x in dst.armatures if x is not None and x.get('pe_crowd_key') == tag), None)
+        md = next((x for x in dst.meshes if x is not None and x.get('pe_crowd_key') == tag), None)
+        if ad is None or md is None:
+            return None
+        for i, m in enumerate(md.materials):
+            if m is None:
+                continue
+            root = m.name.rsplit('.', 1)
+            if len(root) == 2 and root[1].isdigit() and root[0] in have:
+                md.materials[i] = bpy.data.materials[root[0]]
+                if m.users == 0:
+                    bpy.data.materials.remove(m)
+        ad.use_fake_user = False
+        md.use_fake_user = False
+        _CROWD[key] = (ad.name, md.name, meta)
+        return ad, md, meta
+    except Exception as e:
+        print(f'[people] crowd cache not read for {key}: {e}')
+        return None
+
+
 def _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold_mode, pose_name):
     """Crowd LOD.  The mesh is shared per (kind, seed % CROWD_VARIANTS) and is built from the CANONICAL seed
     seed % CROWD_VARIANTS - i.e. crowd man 'seed' looks like the hero / mid man built with seed % CROWD_VARIANTS."""
@@ -706,6 +783,8 @@ def _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold_mode, pose_name):
     coll = coll or bpy.context.scene.collection
     name = name or f'{kind}_{seed}_c'
     got = _crowd_get(key)
+    if got is None:
+        got = _crowd_load(key)
     if got is None:
         src = _build(kind, variant, 'crowd', coll, name=f'_src_{kind}_{variant}', hold_mode='sling')
         ob = _join_crowd(src)
@@ -729,6 +808,7 @@ def _crowd_soldier(kind, seed, coll, loc, rot_z, name, hold_mode, pose_name):
         meta = dict(params=src['params'], weapon=(src['weapon'] or {}).get('kind'),
                     extras=[e['kind'] for e in src.get('extras', [])])
         _CROWD[key] = (arm.data.name, ob.data.name, meta)
+        _crowd_save(key, arm, ob, meta)
         arm.name = name
         ob.name = name + '_mesh'
     else:

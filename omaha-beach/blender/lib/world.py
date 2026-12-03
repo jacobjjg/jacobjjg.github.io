@@ -286,11 +286,86 @@ def _fine(x, y, mk=None):
     return f
 
 
+def _hash_s(ix, iy, seed):
+    h = (ix * 374761393 + iy * 668265263 + ((seed * 1442695041) & 0xffffffff)) & 0xffffffff
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+    h ^= h >> 16
+    return (h & 0xffffff) / 16777216.0
+
+
+def _fbm_s(x, y, scale, octaves, seed, gain=0.5, lac=2.03):
+    """tm.fbm for one point in plain Python: the same operations in the same order (bit-identical), without the
+    numpy call overhead that made a scalar ground_z cost 0.8 ms."""
+    x = x / scale; y = y / scale
+    tot = 0.0; amp = 1.0; norm = 0.0
+    for o in range(octaves):
+        sd = seed + 31 * o
+        xf = math.floor(x); yf = math.floor(y)
+        ix = int(xf); iy = int(yf)
+        fx = x - xf; fy = y - yf
+        ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10)
+        uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10)
+        a = _hash_s(ix, iy, sd); b = _hash_s(ix + 1, iy, sd)
+        c = _hash_s(ix, iy + 1, sd); d = _hash_s(ix + 1, iy + 1, sd)
+        v = a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+        tot = tot + amp * (v * 2.0 - 1.0)
+        norm += amp; amp *= gain
+        x, y = x * lac + 17.3, y * lac - 9.1
+    return tot / norm
+
+
+_MASK_K = {}
+
+
+def _ground_z_scalar(x, y, fine):
+    """ground_z for one point (the men's feet: tens of thousands of single calls in a scene build)."""
+    H, M, _ = _data()
+    ny, nx = H.shape
+    fx = min(max((x - tm.X0) / tm.STEP_H, 1), nx - 3.001); fy = min(max((y - tm.Y0) / tm.STEP_H, 1), ny - 3.001)
+    ix = int(math.floor(fx)); iy = int(math.floor(fy))
+    tx = fx - ix; ty = fy - iy
+
+    def w(t):
+        t2 = t * t; t3 = t2 * t
+        return (-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1, -1.5 * t3 + 2 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2)
+    wx = w(tx); wy = w(ty)
+    blk = H[iy - 1:iy + 3, ix - 1:ix + 3].tolist()
+    z = 0.0
+    for j in range(4):
+        row = 0.0
+        rj = blk[j]
+        for i in range(4):
+            row = row + wx[i] * rj[i]
+        z = z + wy[j] * row
+    if not fine:
+        return z
+    if not _MASK_K:
+        for nm in ('shingle', 'bluff', 'field', 'dune'):
+            _MASK_K[nm] = tm.MASK_NAMES.index(nm)
+    my, mx = M.shape[1], M.shape[2]
+    gx = min(max((x - tm.X0) / tm.STEP_M, 0), mx - 1.001); gy = min(max((y - tm.Y0) / tm.STEP_M, 0), my - 1.001)
+    jx = int(math.floor(gx)); jy = int(math.floor(gy))
+    ax = gx - jx; ay = gy - jy
+    mk = {}
+    for nm, k in _MASK_K.items():
+        q = M[k, jy:jy + 2, jx:jx + 2].tolist()
+        mk[nm] = ((q[0][0] * (1 - ax) + q[0][1] * ax) * (1 - ay) + (q[1][0] * (1 - ax) + q[1][1] * ax) * ay) / 255.0
+    sand = min(max(1 - mk['shingle'] - mk['bluff'] - mk['field'] - mk['dune'], 0), 1)
+    f = sand * 0.03 * (_fbm_s(x, y, 3.0, 3, 101) if sand else 0.0)
+    f = f + mk['shingle'] * 0.07 * (_fbm_s(x, y, 1.4, 2, 102) if mk['shingle'] else 0.0)
+    bd = mk['bluff'] + mk['dune'] * 0.7
+    f = f + bd * 0.16 * (_fbm_s(x, y, 1.6, 3, 103) if bd else 0.0)
+    f = f + mk['field'] * 0.03 * (_fbm_s(x, y, 2.5, 2, 104) if mk['field'] else 0.0)
+    return z + f
+
+
 def ground_z(x, y, fine=True):
     """Ground height (scene z, metres) at x, y - scalars or numpy arrays.  Same function the terrain mesh is built
     from, so a figure placed at ground_z stands on the rendered surface (within ~1 cm on the beach)."""
-    H, _, _ = _data()
     scalar = np.isscalar(x) and np.isscalar(y)
+    if scalar:
+        return _ground_z_scalar(float(x), float(y), fine)
+    H, _, _ = _data()
     x = np.asarray(x, dtype=np.float64); y = np.asarray(y, dtype=np.float64)
     z = _cubic_sample(H, x, y, tm.X0, tm.Y0, tm.STEP_H)
     if fine:
