@@ -149,6 +149,10 @@ def cmd_sh(film, shots, kw):
             extra += f' --range {a}-{b}'
         if mode != 'final' and kw.get('device'):
             extra += f' --device {kw["device"]}'
+        if mode == 'final' and kw.get('res'):            # final is 3840x2160 at 1024 samples unless told otherwise
+            extra += f' --res {kw["res"]}'
+        if kw.get('samples'):
+            extra += f' --samples {kw["samples"]}'
         out.append(f'mkdir -p {d}/{mode}; [ -f {d}/{mode}.done ] || {{ {blender} -b -P omaha-beach/blender/shots/'
                    f'{s["script"]}.py -- --out {d}/{mode} --prefix {s["id"]} {ar} {extra} > {d}/{mode}.log 2>&1 '
                    f'&& touch {d}/{mode}.done; echo "{s["id"]} $(tail -c 300 {d}/{mode}.log | grep -c manifest)"; }}')
