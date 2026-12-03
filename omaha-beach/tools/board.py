@@ -12,7 +12,8 @@ SPEC.json is a list of shots, in film order:
   Optional per shot: "step" (the clip was rendered every step-th frame: each is held for step frames of the 24 fps
   film; default 24 / --fps), "caption": ["DOG GREEN  06:40", "Company A, 116th Infantry"] (place, time and unit,
   top left, over the first 2.8 s of the clip), "sub": "the narrator's line" (shown as a subtitle under the whole
-  clip until it is recorded), "card": false (no title card before the clip),
+  clip until it is recorded), "vo": ["line.mp3", 0.3] (the recorded line and the second of the clip it starts
+  at: the subtitle goes, the effects duck under it), "card": false (no title card before the clip),
   "audio": [[frame, "mg42", {"len": 0.9, "gain": -3, "far": 0.5, "pan": -0.3}], ...] (sounds at SCENE frames of
   the shot - see soundmix.py for the names; the clip must be held at its render step so that it runs in real
   time; a frame before the clip's first one starts under the title card).  With any audio in the spec a bed of
@@ -152,6 +153,8 @@ def main():
         first = int(''.join(c for c in names[0].rsplit('_', 1)[-1] if c.isdigit()))
         for fr, nm, *ck in s.get('audio', []):
             cues.append((n / 24.0 + (fr - first) / 24.0, nm, ck[0] if ck else {}))
+        if s.get('vo'):                                               # the narrator's recorded line for this shot
+            cues.append((n / 24.0 + float(s['vo'][1]), 'vo', dict(file=s['vo'][0])))
         if AO:                                                        # the picture is kept: only count its frames
             n += len(names) * step
             continue
@@ -161,7 +164,7 @@ def main():
             for _ in range(step):
                 sec = t_clip / 24.0                                   # caption: in over 0.3 s, held, out by 2.8 s
                 a = min(1.0, sec / 0.3, max(0.0, (2.8 - sec) / 0.4))
-                subtitle(lower_third(im, s.get('caption'), a), s.get('sub')).save(os.path.join(tmp, f'f_{n:05d}.png'))
+                subtitle(lower_third(im, s.get('caption'), a), None if s.get('vo') else s.get('sub')).save(os.path.join(tmp, f'f_{n:05d}.png'))
                 n += 1; t_clip += 1
     if n:
         mp4 = os.path.join(out, 'mock.mp4')

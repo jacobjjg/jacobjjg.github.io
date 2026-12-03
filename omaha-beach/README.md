@@ -141,6 +141,8 @@ Clips rendered every n-th frame are held n frames, so the cut runs in real time 
 user's verdict on the first one, see `audio/sfx/README.md`): the clean MG 42 take leads every shot with
 machine-gun fire, in sync with the picture; distance is level and echo, never a muffle; few distinct sounds rather
 than layers.  `tools/audition.py` builds a reel of the takes, each alone under a lettered card, for judging by ear.
+A shot's `vo` puts a recorded narrator's line on it (the subtitle goes, the effects duck 11 dB under the voice and
+come back between lines); the five lines of the mock cut are in `audio/vo_mock/` (not the film's script).
 
 ## Conventions
 

@@ -21,6 +21,8 @@ prompts are in audio/sfx/README.md).  What each name plays (onsets measured from
   amb       the bed: filtered noise (wind and surf) with the distant-battle take far under it, `len` seconds
   audition only (not used in a cut): incoming (cracks and strikes, a wall of noise), m1_old (the first M1 take,
             two shots), mg42_distant (fires 11 rounds a second: not an MG 42), raw:<file> (a take as it is)
+  vo        the narrator: dict(file=path to a recorded line, gain=dB, default +7).  It is not an effect: while a
+            line plays the effects are turned down 11 dB (duck_curve) and come back up after it.
 far (0..1) moves a sound away: quieter and duller.  Guns keep their crack (low-pass from 12 kHz down to 3.5 kHz);
 blasts go down to 1.2 kHz.  The first mix muffled the MG 42 to 1.2 kHz, 7 dB down, under the `incoming` take: the
 listener's verdict was that the sound was only good where the MG 42 played clean.
@@ -145,10 +147,40 @@ def sound(name, k, sfx_dir=None, **kw):
 LEAD = dict(mortar=0.45, ramp=2.28, shell=0.01)                                  # seconds into the take of the event itself
 
 
+def load_file(path):
+    """Any audio file as it is (48 kHz stereo, not normalised): the narrator's lines."""
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).astype(np.float64)
+
+
+DUCK_DB = -11.0                                                      # the effects under the narrator
+
+
+def duck_curve(vo, depth_db=DUCK_DB):
+    """1 where nobody speaks, 10^(depth/20) under the narrator: down 0.15 s before a line, up over 0.4 s after."""
+    blk = 480                                                        # 10 ms
+    nb = len(vo) // blk
+    e = np.abs(vo[:nb * blk]).max(axis=1).reshape(nb, blk).max(axis=1)
+    act = (e > 0.01).astype(float)
+    k = 30                                                           # bridge the pauses inside a line (0.3 s)
+    act = np.array([act[max(0, i - k):i + 15].max() for i in range(nb)])
+    act = np.convolve(act, np.ones(25) / 25.0, 'same')
+    g = 1.0 - (1.0 - 10 ** (depth_db / 20.0)) * act
+    return np.interp(np.arange(len(vo)), (np.arange(nb) + 0.5) * blk, g)
+
+
 def mix(cues, total_s, out_wav, sfx_dir=None):
     n = int(total_s * SR)
     m = np.zeros((n, 2))
+    vo = np.zeros((n, 2))
     for k, (t, name, kw) in enumerate(sorted(cues, key=lambda c: c[0])):
+        if name == 'vo':                                             # the narrator: dict(file=path, gain=dB)
+            s = load_file(kw['file']) * 10 ** (kw.get('gain', 7.0) / 20.0)
+            i = max(0, int(t * SR))
+            s = s[:max(0, n - i)]
+            vo[i:i + len(s)] += s
+            continue
         s = sound(name, k, sfx_dir, **(kw or {}))
         i = int((t - LEAD.get(name, 0.0)) * SR)
         if i < 0:
@@ -157,6 +189,8 @@ def mix(cues, total_s, out_wav, sfx_dir=None):
         pan = (kw or {}).get('pan', 0.0)                             # -1 left .. +1 right
         s = s * np.array([min(1.0, 1 - pan), min(1.0, 1 + pan)])[None, :]
         m[i:i + len(s)] += s
+    if np.abs(vo).max() > 0:
+        m = m * duck_curve(vo)[:, None] + np.tanh(vo)                # the voice's own peaks rounded off
     m = np.tanh(m * 0.8) / np.tanh(0.8) * 0.89                       # soft limiter
     with wave.open(out_wav, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
