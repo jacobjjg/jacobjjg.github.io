@@ -1,4 +1,5 @@
-{"title": "Omaha Beach, 6 June 1944",
+{
+ "title": "Omaha Beach, 6 June 1944",
  "narration": {
   "n03a": "In front of Vierville, the ramps go down.",
   "n04a": "From the bluff, the guns cover the whole beach.",
@@ -7,18 +8,306 @@
   "n08a": "Behind them, the landing craft burn in the rising tide."
  },
  "shots": [
-  {"id": "s03a", "scene": 3, "name": "The ramp drops, Dog Green", "script": "r04_ramp",
-   "args": {"t": "06:36", "shot_frames": "1-132", "cam_z": 2.0, "cam_y": -3.3, "tgt_z": 0.0, "lens": 28, "exposure": 0.5},
-   "range": [26, 131], "caption": ["DOG GREEN  ·  06:36", "Company A, 116th Infantry"], "vo": "n03a", "vo_at": 0.05,
-   "cues": [[37, "ramp", {"gain": 0}]]},
-  {"id": "s04a", "scene": 4, "name": "MG 42 over the flat", "script": "r01_mg_view", "args": {}, "range": [1, 96],
-   "caption": ["THE BLUFF ABOVE DOG GREEN", "MG 42: twenty rounds a second"], "vo": "n04a", "vo_at": 0.6},
-  {"id": "s03b", "scene": 3, "name": "Crossing the flat", "script": "c01_flat_under_fire", "args": {},
-   "caption": ["DOG GREEN  ·  06:40", "Low tide: more than 200 yards of open sand"], "vo": "n03b", "vo_at": 0.15},
-  {"id": "s05a", "scene": 5, "name": "Among the hedgehogs", "script": "r02_hedgehogs", "args": {}, "range": [1, 96],
-   "caption": ["EASY RED  ·  07:30", "16th Infantry, 1st Division"]},
-  {"id": "s07a", "scene": 7, "name": "Firing back from the shingle", "script": "c02_shingle_fire", "args": {},
-   "caption": ["DOG WHITE  ·  07:45", "Company C, 116th Infantry"], "vo": "n07a", "vo_at": 0.9},
-  {"id": "s08a", "scene": 8, "name": "Burning landing craft", "script": "r03_burning_craft", "args": {}, "range": [1, 96],
-   "caption": ["DOG WHITE  ·  08:00", ""], "vo": "n08a", "vo_at": 0.2}
- ]}
+  {
+   "id": "s01a",
+   "scene": 1,
+   "name": "A hedgehog at first light",
+   "script": "r05_obstacle_low",
+   "args": {
+    "t": "06:05",
+    "burst": 0,
+    "craft": 1,
+    "exposure": -0.2
+   }
+  },
+  {
+   "id": "s02a",
+   "scene": 2,
+   "name": "The boats come on",
+   "script": "n02_run_in",
+   "args": {
+    "view": "head_on"
+   }
+  },
+  {
+   "id": "s02b",
+   "scene": 2,
+   "name": "Over the helmets",
+   "script": "n02_run_in",
+   "args": {
+    "view": "aboard"
+   }
+  },
+  {
+   "id": "s02c",
+   "scene": 2,
+   "name": "A DD tank goes down",
+   "script": "n02_run_in",
+   "args": {
+    "view": "dd"
+   }
+  },
+  {
+   "id": "s02d",
+   "scene": 2,
+   "name": "Abeam of the line",
+   "script": "n02_run_in",
+   "args": {
+    "view": "abeam"
+   }
+  },
+  {
+   "id": "s03a",
+   "scene": 3,
+   "name": "The ramp drops, Dog Green",
+   "script": "r04_ramp",
+   "args": {
+    "t": "06:36",
+    "shot_frames": "1-132",
+    "cam_z": 2.0,
+    "cam_y": -3.3,
+    "tgt_z": 0.0,
+    "lens": 28,
+    "exposure": 0.5
+   },
+   "range": [
+    26,
+    131
+   ],
+   "caption": [
+    "DOG GREEN  ·  06:36",
+    "Company A, 116th Infantry"
+   ],
+   "vo": "n03a",
+   "vo_at": 0.05,
+   "cues": [
+    [
+     37,
+     "ramp",
+     {
+      "gain": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "s03c",
+   "scene": 3,
+   "name": "The next boat: an LCA",
+   "script": "r04_ramp",
+   "args": {
+    "t": "06:37",
+    "craft": "lca",
+    "seed": 3,
+    "shot_frames": "1-132",
+    "exposure": 0.5
+   },
+   "range": [
+    20,
+    131
+   ]
+  },
+  {
+   "id": "s04a",
+   "scene": 4,
+   "name": "MG 42 over the flat",
+   "script": "r01_mg_view",
+   "args": {},
+   "range": [
+    1,
+    96
+   ],
+   "caption": [
+    "THE BLUFF ABOVE DOG GREEN",
+    "MG 42: twenty rounds a second"
+   ],
+   "vo": "n04a",
+   "vo_at": 0.6
+  },
+  {
+   "id": "s03b",
+   "scene": 3,
+   "name": "Crossing the flat",
+   "script": "c01_flat_under_fire",
+   "args": {},
+   "caption": [
+    "DOG GREEN  ·  06:40",
+    "Low tide: more than 200 yards of open sand"
+   ],
+   "vo": "n03b",
+   "vo_at": 0.15
+  },
+  {
+   "id": "s03d",
+   "scene": 3,
+   "name": "Crossing the flat, low",
+   "script": "c01_flat_under_fire",
+   "args": {
+    "cam_sdh": "-1806,146,1.3",
+    "aim_sdh": "-1790,176,0.6",
+    "lens": 40,
+    "seed": 3,
+    "focus": 18
+   }
+  },
+  {
+   "id": "s04b",
+   "scene": 4,
+   "name": "WN62: the gun crew",
+   "script": "h03_wn62",
+   "args": {}
+  },
+  {
+   "id": "s04c",
+   "scene": 4,
+   "name": "MG 42, second burst",
+   "script": "r01_mg_view",
+   "args": {
+    "bursts": "6-34,50-80",
+    "seed": 2,
+    "aim_ds": 22
+   }
+  },
+  {
+   "id": "s05a",
+   "scene": 5,
+   "name": "Among the hedgehogs",
+   "script": "r02_hedgehogs",
+   "args": {},
+   "range": [
+    1,
+    96
+   ],
+   "caption": [
+    "EASY RED  ·  07:30",
+    "16th Infantry, 1st Division"
+   ]
+  },
+  {
+   "id": "s05b",
+   "scene": 5,
+   "name": "The tide reaches the obstacles",
+   "script": "r05_obstacle_low",
+   "args": {
+    "t": "07:55",
+    "hog_sd": "-1793.1,118.2"
+   }
+  },
+  {
+   "id": "s07a",
+   "scene": 7,
+   "name": "Firing back from the shingle",
+   "script": "c02_shingle_fire",
+   "args": {},
+   "caption": [
+    "DOG WHITE  ·  07:45",
+    "Company C, 116th Infantry"
+   ],
+   "vo": "n07a",
+   "vo_at": 0.9
+  },
+  {
+   "id": "s07b",
+   "scene": 7,
+   "name": "The shingle, from the other end",
+   "script": "c02_shingle_fire",
+   "args": {
+    "cam_sdh": "-1313,4.8,0.8",
+    "aim_sdh": "-1299,0.6,1.3",
+    "lens": 40,
+    "seed": 4,
+    "focus": 8
+   }
+  },
+  {
+   "id": "s08a",
+   "scene": 8,
+   "name": "Burning landing craft",
+   "script": "r03_burning_craft",
+   "args": {},
+   "range": [
+    1,
+    96
+   ],
+   "caption": [
+    "DOG WHITE  ·  08:00",
+    ""
+   ],
+   "vo": "n08a",
+   "vo_at": 0.2
+  },
+  {
+   "id": "s08b",
+   "scene": 8,
+   "name": "The burning craft, wide",
+   "script": "r03_burning_craft",
+   "args": {
+    "lens": 40,
+    "seed": 3
+   }
+  },
+  {
+   "id": "s09a",
+   "scene": 9,
+   "name": "An officer on his feet",
+   "script": "n10_breach",
+   "args": {
+    "view": "officer"
+   }
+  },
+  {
+   "id": "s10a",
+   "scene": 10,
+   "name": "The wire is blown",
+   "script": "n10_breach",
+   "args": {
+    "view": "blast"
+   }
+  },
+  {
+   "id": "s10b",
+   "scene": 10,
+   "name": "Up the bluff",
+   "script": "n10_breach",
+   "args": {
+    "view": "climb"
+   }
+  },
+  {
+   "id": "s10c",
+   "scene": 10,
+   "name": "Over the crest",
+   "script": "n10_breach",
+   "args": {
+    "view": "crest"
+   }
+  },
+  {
+   "id": "s11a",
+   "scene": 11,
+   "name": "A destroyer closes in",
+   "script": "n11_ships",
+   "args": {
+    "view": "destroyer"
+   }
+  },
+  {
+   "id": "s11b",
+   "scene": 11,
+   "name": "The casemate is hit",
+   "script": "n11_ships",
+   "args": {
+    "view": "target"
+   }
+  },
+  {
+   "id": "s12a",
+   "scene": 12,
+   "name": "Evening above the draw",
+   "script": "n11_ships",
+   "args": {
+    "view": "evening"
+   }
+  }
+ ]
+}

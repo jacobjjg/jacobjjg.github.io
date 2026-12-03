@@ -122,6 +122,14 @@ def sound(name, k, sfx_dir=None, **kw):
         out = fade(load(name[4:], sfx_dir).copy(), 0.002, 0.05)
     elif name == 'shell':
         out = fade(load('shell_burst_heavy', sfx_dir).copy(), 0.001, 0.8)
+    elif name == 'naval_gun':                                       # a 5-inch gun heard from astern of the ship
+        out = speed(fade(load('shell_burst_heavy', sfx_dir).copy(), 0.001, 0.9), 0.82)
+    elif name == 'engine':                                          # a landing craft's diesel (a stand-in: a throb
+        n = int(ln * SR)                                            # on low-passed noise, until one is recorded)
+        t = np.arange(n) / SR
+        nz = lowpass_fft(np.random.default_rng(11).standard_normal((n, 2)), 260.0) * 2.2
+        throb = 0.55 + 0.45 * np.clip(np.sin(2 * np.pi * 11.5 * t), 0, 1) ** 2
+        out = fade((nz + 0.2 * np.sin(2 * np.pi * 46.0 * t)[:, None]) * throb[:, None], 0.5, 0.6)
     elif name == 'mortar':
         out = fade(load('mortar_burst', sfx_dir).copy(), 0.01, 1.0)
     elif name == 'ramp':

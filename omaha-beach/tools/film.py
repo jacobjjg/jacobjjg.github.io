@@ -129,6 +129,9 @@ def _pan(cam, pos):
     return round(max(-0.6, min(0.6, 0.7 * (v[0] * r[0] + v[1] * r[1]) / n)), 2)
 
 
+KNOWN = ('ramp', 'incoming', 'mortar', 'naval_gun', 'engine')       # see soundmix.py
+
+
 def auto_cues(man, a, b):
     """soundmix cues [[frame, name, {..}], ...] for scene frames a..b from a shot manifest."""
     cam = man.get('camera') or dict(loc=[0, 0, 0], dir=[0, 1, 0])
@@ -159,8 +162,11 @@ def auto_cues(man, a, b):
             d = _d(L, pos)
             out.append([max(f, a), 'fire', dict(len=round((min(c.get('f1', b), b) - max(f, a)) / 24.0 + 0.3, 2),
                                                 gain=round(-5.0 - 8.0 * math.log10(max(d, 15.0) / 15.0), 1))])
-        elif k not in ('mg42', 'mg34', 'shot', 'shell', 'fire') and a - 12 <= f <= b:
-            out.append([f, k, dict(gain=c.get('gain', 0))])
+        elif k in KNOWN and a - 12 <= f <= b:               # sounds a script asked for by name
+            kwd = dict(gain=c.get('gain', -9 if k == 'engine' else 0))
+            if c.get('f1'):
+                kwd['len'] = round((min(c['f1'], b) - max(f, a)) / 24.0, 2)
+            out.append([max(f, a) if c.get('f1') else f, k, kwd])
     # machine-gun bursts: fire that overlaps or follows within 3 frames is one burst
     mg.sort(key=lambda m: m[0])
     bursts = []
