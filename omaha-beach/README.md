@@ -159,10 +159,38 @@ costs. Crowd soldiers are kept in `$OMAHA_CACHE/derived/crowd_men` between build
 minutes instead of 5.1); the cache key covers the soldier code, so a change there rebuilds them, and
 `OMAHA_NO_MEN_CACHE=1` switches the cache off.
 
+### The whole film: one film file
+
+```bash
+python3 omaha-beach/tools/film.py list omaha-beach/film/omaha.json            # every piece, its length, its narrator's line
+python3 omaha-beach/tools/film.py sh   omaha-beach/film/omaha.json --mode stills --work WORK > stills.sh   # one frame a shot
+python3 omaha-beach/tools/film.py sh   omaha-beach/film/omaha.json --mode rough  --work WORK --shard 1/3 > rough_1.sh
+python3 omaha-beach/tools/film.py spec omaha-beach/film/omaha.json --mode rough  --work WORK > cut.json
+python3 omaha-beach/tools/board.py cut.json OUT_DIR                            # the cut: picture, captions, sound, narrator
+```
+
+`film/omaha.json` is the film: its pieces in order. A piece is a shot (a script in `blender/shots/` with its
+arguments, so a new angle or a second take is one more entry), a text card (`"card": [lines]`) or a map
+(`"map": "beach|drift|breach"`, drawn by `tools/maps.py` from the real terrain and the first wave's planned and
+actual landing places). `"vo"` puts a narrator's line on a piece (`"vo_at"` the second it starts; a list of
+`[line, second]` pairs for several); the text of every line is under `"narration"`, the recordings are
+`audio/vo/<line>.mp3` (voice: ElevenLabs "Chuck Miller", model `eleven_v4`, one take a line), and until a line is
+recorded its text shows as a subtitle. `film.py list` warns when two lines would overlap.
+
+`film.py sh` writes a bash script that builds and renders every shot, one Blender process each, in one of four
+modes: `stills` (one frame a shot, to check framing: do this for every new or changed shot before anything
+else), `rough` (every second frame, small), `preview` and `final`. The script can be stopped and started again
+(finished shots and frames are skipped); `--shard K/N` splits the shots over N scripts to run side by side, and
+`--only id,id` or `--only SCENE` takes a part of the film. Every sound in a shot (machine-gun bursts, shells,
+rifle shots, fires, engines, naval guns) is logged by `fx.py` while the scene is built and written to the shot's
+manifest; `film.py spec` turns those into the cut's sound cues, with level, distance and side taken from where
+each one is in relation to the camera, so the mix follows the picture without hand-made cue lists.
+
 ## Storyboard
 
-`STORYBOARD.md`: the draft of the whole film, twelve scenes in 9:10, with the picture, a draft narrator line and a
-reference frame per scene. Nothing is built or recorded from it before it is approved.
+`STORYBOARD.md`: the draft of the whole film, twelve scenes, with the picture, a draft narrator line and a
+reference frame per scene. The film file follows its scenes; the first cut built from it runs just under four
+minutes (the storyboard's 9:10 needs about twice as many shots, each one more entry in the film file).
 
 ## Lessons learned
 
