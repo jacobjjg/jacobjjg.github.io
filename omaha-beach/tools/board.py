@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """board.py - the review board and the rough mock film of the reference-matched shots.
 
-  python3 omaha-beach/tools/board.py SPEC.json OUT_DIR [--fps 8] [--look beach]
+  python3 omaha-beach/tools/board.py SPEC.json OUT_DIR [--fps 8] [--look beach] [--audio_only 1] [--amb -11]
+      --audio_only 1: keep OUT_DIR/mock_silent.mp4 (the picture of the last build) and only lay a new sound
+      track on it (seconds instead of minutes); --amb: level of the bed in dB
 
 SPEC.json is a list of shots, in film order:
   [{"name": "r01 MG 42 view", "ref": "/cache/refs/spr/spr014.jpg", "still": "/scratch/r01/stills/r01_0031.png",
@@ -104,8 +106,9 @@ def main():
     spec, out = json.load(open(pos[0])), pos[1]
     fps, look = int(kw.get('fps', 8)), kw.get('look', 'beach')
     os.makedirs(out, exist_ok=True)
+    AO = int(kw.get('audio_only', 0)) and os.path.exists(os.path.join(out, 'mock_silent.mp4'))
     rows = []
-    for k, s in enumerate(spec):
+    for k, s in enumerate([] if AO else spec):
         slug = s['name'].split()[0]
         g = G.grade(G.load(s['still']), look, k + 1)
         G.save(g, os.path.join(out, f'{slug}_graded.png'))
@@ -119,16 +122,18 @@ def main():
         d.text((W + 20, H + 8), s['name'] + ('   -   ' + s['note'] if s.get('note') else ''), fill=(230, 230, 230),
                font=font(20))
         rows.append(row)
-    board = Image.new('RGB', (W * 2 + 12, sum(r.height for r in rows)), (14, 14, 14))
-    y = 0
-    for r in rows:
-        board.paste(r, (0, y)); y += r.height
-    board.save(os.path.join(out, 'board.png'))
-    print('board', os.path.join(out, 'board.png'))
+    if rows:
+        board = Image.new('RGB', (W * 2 + 12, sum(r.height for r in rows)), (14, 14, 14))
+        y = 0
+        for r in rows:
+            board.paste(r, (0, y)); y += r.height
+        board.save(os.path.join(out, 'board.png'))
+        print('board', os.path.join(out, 'board.png'))
     # the mock film
     tmp = os.path.join(out, 'mock_frames')
-    shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
+    if not AO:
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
     n = 0
     cues = []
     for k, s in enumerate(spec):
@@ -139,12 +144,17 @@ def main():
             card = Image.new('RGB', (W, H), (0, 0, 0))
             ImageDraw.Draw(card).text((48, H - 90), s['name'], fill=(210, 210, 210), font=font(30))
             for _ in range(24):
-                card.save(os.path.join(tmp, f'f_{n:05d}.png')); n += 1
+                if not AO:
+                    card.save(os.path.join(tmp, f'f_{n:05d}.png'))
+                n += 1
         t_clip = 0
         names = sorted(x for x in os.listdir(s['clip']) if x.endswith('.png'))
         first = int(''.join(c for c in names[0].rsplit('_', 1)[-1] if c.isdigit()))
-        for fr, nm, *kw in s.get('audio', []):
-            cues.append((n / 24.0 + (fr - first) / 24.0, nm, kw[0] if kw else {}))
+        for fr, nm, *ck in s.get('audio', []):
+            cues.append((n / 24.0 + (fr - first) / 24.0, nm, ck[0] if ck else {}))
+        if AO:                                                        # the picture is kept: only count its frames
+            n += len(names) * step
+            continue
         for j, f in enumerate(names):
             g = G.grade(G.load(os.path.join(s['clip'], f)), look, 100 * k + j)
             im = fit(to_img(g))
@@ -155,13 +165,14 @@ def main():
                 n += 1; t_clip += 1
     if n:
         mp4 = os.path.join(out, 'mock.mp4')
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '24', '-i', os.path.join(tmp, 'f_%05d.png'),
-                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', mp4], check=True)
+        silent = os.path.join(out, 'mock_silent.mp4')
+        if not AO:
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '24', '-i',
+                            os.path.join(tmp, 'f_%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
+                            mp4 if not cues else silent], check=True)
         if cues:
-            cues.append((0.0, 'amb', dict(len=n / 24.0, gain=-11.0)))
+            cues.append((0.0, 'amb', dict(len=n / 24.0, gain=float(kw.get('amb', -11.0)))))
             wav = soundmix.mix(cues, n / 24.0, os.path.join(out, 'mock.wav'))
-            silent = os.path.join(out, 'mock_silent.mp4')
-            os.replace(mp4, silent)
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac',
                             '-b:a', '192k', '-shortest', mp4], check=True)
         print('mock', mp4, f'{n / 24:.1f} s', f'{len(cues)} sounds' if cues else 'silent')

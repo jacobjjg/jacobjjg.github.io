@@ -137,6 +137,10 @@ The mock film (`tools/board.py`) now carries the documentary layer and a sound t
 (place, time, unit), a `sub` (the narrator's line as a subtitle until it is recorded) and `audio` cues at scene
 frames, which `tools/soundmix.py` cuts from the takes in `audio/sfx/` (prompts in `audio/sfx/README.md`).
 Clips rendered every n-th frame are held n frames, so the cut runs in real time and the sounds stay in sync.
+`--audio_only 1` lays a new sound track on the picture of the last build in seconds.  The rule of the mix (from the
+user's verdict on the first one, see `audio/sfx/README.md`): the clean MG 42 take leads every shot with
+machine-gun fire, in sync with the picture; distance is level and echo, never a muffle; few distinct sounds rather
+than layers.  `tools/audition.py` builds a reel of the takes, each alone under a lettered card, for judging by ear.
 
 ## Conventions
 

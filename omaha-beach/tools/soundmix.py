@@ -9,16 +9,23 @@
 The sources are omaha-beach/audio/sfx/*.mp3 (generated with ElevenLabs sound effects v3, one take each; the
 prompts are in audio/sfx/README.md).  What each name plays (onsets measured from the files):
   mg42      an MG 42 burst of `len` seconds cut from the file's one long burst (0.38-2.26 s), played 1.2 times
-            faster (the take fires about 17 rounds a second, the gun fires 20), then the take's own echo tail
-  incoming  rounds arriving: cracks overhead and strikes, `len` seconds from 0.30 s
-  m1        one M1 shot with its echo (the take has two: at 0.01 s and 1.96 s; alternated, pitch varied a little)
-  mortar    the bomb's burst: the blast is put AT t (0.45 s into the take)
+            faster (the take fires about 15 rounds a second, the gun fires 20), then the take's own echo tail.
+            THE LEAD SOUND: it is the one take a listener has passed (clean and loud over the bluff shot), so
+            every machine-gun burst in a cut is this take, in sync with the picture.  Distance is level, a mild
+            low-pass and `echo` (a slapback off the bluff: seconds of delay, 0 = none), never a muffle.
+  m1        one M1 shot with its echo (m1_single: the shot is 0.18 s into the take; pitch varied a little)
+  shell     a heavy shell or mortar burst close by (shell_burst_heavy: the blast is at the start of the take)
+  mortar    the first, thinner burst take: the blast is put AT t (0.45 s into the take); used far off
   ramp      landing-craft engine, then the ramp slamming down: the clang is put AT t (2.28 s into the take)
   fire      the burning craft, looped for `len` seconds
-  amb       distant battle, looped for `len` seconds (the take is bursts with pauses, so a bed of filtered noise -
-            wind and surf - is laid under it)
-far (0..1) moves a sound away: quieter, duller (low-pass down to 1.2 kHz) and later (the caller adds the delay).
-Nobody has listened to these takes yet in this pipeline: only their onsets, levels and spectra were measured.
+  amb       the bed: filtered noise (wind and surf) with the distant-battle take far under it, `len` seconds
+  audition only (not used in a cut): incoming (cracks and strikes, a wall of noise), m1_old (the first M1 take,
+            two shots), mg42_distant (fires 11 rounds a second: not an MG 42), raw:<file> (a take as it is)
+far (0..1) moves a sound away: quieter and duller.  Guns keep their crack (low-pass from 12 kHz down to 3.5 kHz);
+blasts go down to 1.2 kHz.  The first mix muffled the MG 42 to 1.2 kHz, 7 dB down, under the `incoming` take: the
+listener's verdict was that the sound was only good where the MG 42 played clean.
+Nobody in this pipeline can listen: onsets, levels, spectra and rates of fire are measured, and the takes are
+judged by the user from an audition reel (tools/audition.py).
 """
 import os, subprocess, wave
 import numpy as np
@@ -91,14 +98,28 @@ def sound(name, k, sfx_dir=None, **kw):
         out[:len(body)] += body
         out[len(body) - int(0.012 * SR):len(body) - int(0.012 * SR) + len(tail)] += tail * 0.9
         out = speed(out, 1.2)
+        ech = kw.get('echo', 0.0)
+        if ech > 0:                                                 # slapback off the bluff
+            d = int(ech * SR)
+            e = lowpass_fft(out, 2500.0) * 0.32
+            out = np.concatenate([out, np.zeros((d, 2))])
+            out[d:] += e
     elif name == 'incoming':
         a = load('incoming_rounds', sfx_dir)
         off = 0.30 + (k * 0.211) % max(0.01, 2.1 - ln)
         out = fade(seg(a, off, off + ln + 0.5), 0.003, 0.5)
     elif name == 'm1':
+        out = fade(seg(load('m1_single', sfx_dir), 0.165, 1.35), 0.001, 0.75)
+        out = speed(out, 0.93 + 0.035 * (k % 5))
+    elif name == 'm1_old':
         a = load('m1_garand_shots', sfx_dir)
         out = fade(seg(a, 0.0, 1.5) if k % 2 == 0 else seg(a, 1.95, 3.6), 0.001, 0.6)
-        out = speed(out, 0.94 + 0.03 * (k % 5))
+    elif name == 'mg42_distant':
+        out = fade(seg(load('mg42_distant', sfx_dir), 0.35, 0.40 + ln + 1.2), 0.002, 0.8)
+    elif name.startswith('raw:'):
+        out = fade(load(name[4:], sfx_dir).copy(), 0.002, 0.05)
+    elif name == 'shell':
+        out = fade(load('shell_burst_heavy', sfx_dir).copy(), 0.001, 0.8)
     elif name == 'mortar':
         out = fade(load('mortar_burst', sfx_dir).copy(), 0.01, 1.0)
     elif name == 'ramp':
@@ -106,7 +127,7 @@ def sound(name, k, sfx_dir=None, **kw):
     elif name == 'fire':
         out = fade(loop(load('craft_fire', sfx_dir), ln), 0.3, 0.4)
     elif name == 'amb':
-        out = loop(load('battle_ambience', sfx_dir), ln, 0.5) * 0.6
+        out = loop(load('battle_ambience', sfx_dir), ln, 0.5) * kw.get('battle', 0.2)
         rs = np.random.default_rng(7)
         nz = rs.standard_normal((len(out), 2))
         nz = lowpass_fft(nz, 420.0)
@@ -116,11 +137,12 @@ def sound(name, k, sfx_dir=None, **kw):
     else:
         raise KeyError(name)
     if far > 0:
-        out = lowpass_fft(out, 6000.0 * (1 - far) + 1200.0 * far)
+        guns = name in ('mg42', 'm1', 'm1_old', 'mg42_distant')
+        out = lowpass_fft(out, (12000.0 * (1 - far) + 3500.0 * far) if guns else (6000.0 * (1 - far) + 1200.0 * far))
     return out * 10 ** (kw.get('gain', 0.0) / 20.0)
 
 
-LEAD = dict(mortar=0.45, ramp=2.28)                                  # seconds into the take of the event itself
+LEAD = dict(mortar=0.45, ramp=2.28, shell=0.01)                                  # seconds into the take of the event itself
 
 
 def mix(cues, total_s, out_wav, sfx_dir=None):
