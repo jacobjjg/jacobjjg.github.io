@@ -260,6 +260,9 @@ def cmd_spec(film, shots, kw):
                 e['raw'] = True
         if s.get('caption'):
             e['caption'] = s['caption']
+        e['battle'] = float(s.get('battle', 0.2))        # the bed: how loud the distant battle is under the surf
+        if 'bed_db' in s:
+            e['bed_db'] = s['bed_db']
         cues = [list(c) for c in s.get('cues', [])]
         mp = f'{d}/{s["id"]}_manifest.json'
         if s.get('auto', True) and os.path.exists(mp):

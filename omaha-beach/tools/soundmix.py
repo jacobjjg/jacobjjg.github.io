@@ -48,6 +48,10 @@ def load(name, sfx_dir=None):
     return _C[p]
 
 
+def have(name, sfx_dir=None):
+    return os.path.exists(os.path.join(sfx_dir or SFX, name + '.mp3'))
+
+
 def seg(a, t0, t1):
     return a[int(t0 * SR):int(t1 * SR)].copy()
 
@@ -122,27 +126,39 @@ def sound(name, k, sfx_dir=None, **kw):
         out = fade(load(name[4:], sfx_dir).copy(), 0.002, 0.05)
     elif name == 'shell':
         out = fade(load('shell_burst_heavy', sfx_dir).copy(), 0.001, 0.8)
-    elif name == 'naval_gun':                                       # a 5-inch gun heard from astern of the ship
-        out = speed(fade(load('shell_burst_heavy', sfx_dir).copy(), 0.001, 0.9), 0.82)
-    elif name == 'engine':                                          # a landing craft's diesel (a stand-in: a throb
-        n = int(ln * SR)                                            # on low-passed noise, until one is recorded)
-        t = np.arange(n) / SR
-        nz = lowpass_fft(np.random.default_rng(11).standard_normal((n, 2)), 260.0) * 2.2
-        throb = 0.55 + 0.45 * np.clip(np.sin(2 * np.pi * 11.5 * t), 0, 1) ** 2
-        out = fade((nz + 0.2 * np.sin(2 * np.pi * 46.0 * t)[:, None]) * throb[:, None], 0.5, 0.6)
+    elif name == 'naval_gun':                                       # a 5-inch gun heard from the beach
+        if have('naval_gun_5in', sfx_dir):
+            g = load('naval_gun_5in', sfx_dir)
+            on = int(np.argmax(np.abs(g).max(axis=1) > 0.25 * np.abs(g).max()))     # the take's report
+            out = fade(g[max(0, on - int(0.01 * SR)):].copy(), 0.002, 0.9)
+        else:
+            out = speed(fade(load('shell_burst_heavy', sfx_dir).copy(), 0.001, 0.9), 0.82)
+    elif name == 'engine':                                          # a landing craft's diesel in a seaway
+        if have('lcvp_engine', sfx_dir):
+            out = fade(loop(load('lcvp_engine', sfx_dir), ln, 0.5), 0.5, 0.6)
+        else:                                                       # (a stand-in: a throb on low-passed noise)
+            n = int(ln * SR)
+            t = np.arange(n) / SR
+            nz = lowpass_fft(np.random.default_rng(11).standard_normal((n, 2)), 260.0) * 2.2
+            throb = 0.55 + 0.45 * np.clip(np.sin(2 * np.pi * 11.5 * t), 0, 1) ** 2
+            out = fade((nz + 0.2 * np.sin(2 * np.pi * 46.0 * t)[:, None]) * throb[:, None], 0.5, 0.6)
     elif name == 'mortar':
         out = fade(load('mortar_burst', sfx_dir).copy(), 0.01, 1.0)
     elif name == 'ramp':
         out = fade(load('ramp_drop', sfx_dir).copy(), 0.4, 1.0)
     elif name == 'fire':
         out = fade(loop(load('craft_fire', sfx_dir), ln), 0.3, 0.4)
-    elif name == 'amb':
+    elif name == 'amb':                                             # the bed: surf and wind, the battle far under it
         out = loop(load('battle_ambience', sfx_dir), ln, 0.5) * kw.get('battle', 0.2)
-        rs = np.random.default_rng(7)
-        nz = rs.standard_normal((len(out), 2))
-        nz = lowpass_fft(nz, 420.0)
-        swell = 0.6 + 0.4 * np.sin(np.linspace(0, ln / 7.0 * 2 * np.pi, len(out)))[:, None]
-        out = out + nz / max(1e-6, np.abs(nz).max()) * 0.35 * swell
+        if have('sea_surf', sfx_dir):
+            sea = loop(load('sea_surf', sfx_dir), ln, 1.0)
+            out = out + sea[:len(out)] / max(1e-6, np.abs(sea).max()) * kw.get('surf', 0.4)
+        else:
+            rs = np.random.default_rng(7)
+            nz = rs.standard_normal((len(out), 2))
+            nz = lowpass_fft(nz, 420.0)
+            swell = 0.6 + 0.4 * np.sin(np.linspace(0, ln / 7.0 * 2 * np.pi, len(out)))[:, None]
+            out = out + nz / max(1e-6, np.abs(nz).max()) * 0.35 * swell
         out = fade(out, 0.5, 0.8)
     else:
         raise KeyError(name)

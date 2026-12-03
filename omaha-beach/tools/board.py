@@ -161,7 +161,10 @@ def main():
         os.makedirs(tmp)
     n = 0
     cues = []
+    beds = []                                                         # (first frame, piece) of pieces with their own bed
     for k, s in enumerate(spec):
+        if 'battle' in s:
+            beds.append((n, s))
         if s.get('title'):                                            # a text card: lines of white on black
             nf = int(round(float(s.get('seconds', 4)) * 24))
             for fr, nm, *ck in s.get('audio', []):
@@ -213,7 +216,15 @@ def main():
                             os.path.join(tmp, 'f_%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
                             mp4 if not cues else silent], check=True)
         if cues:
-            cues.append((0.0, 'amb', dict(len=n / 24.0, gain=float(kw.get('amb', -11.0)))))
+            amb = float(kw.get('amb', -11.0))
+            if beds:                                                  # a bed a piece: how much battle is under the surf
+                for i, (n0, s) in enumerate(beds):
+                    n1 = beds[i + 1][0] if i + 1 < len(beds) else n
+                    t0 = max(0.0, n0 / 24.0 - 0.4)
+                    cues.append((t0, 'amb', dict(len=n1 / 24.0 + 0.4 - t0, gain=amb + float(s.get('bed_db', 0.0)),
+                                                 battle=float(s['battle']))))
+            else:
+                cues.append((0.0, 'amb', dict(len=n / 24.0, gain=amb)))
             wav = soundmix.mix(cues, n / 24.0, os.path.join(out, 'mock.wav'))
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac',
                             '-b:a', '192k', '-shortest', mp4], check=True)

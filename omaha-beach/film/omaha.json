@@ -40,7 +40,9 @@
     "6 JUNE 1944",
     "The coast of Normandy"
    ],
-   "seconds": 4.5
+   "seconds": 4.5,
+   "battle": 0.0,
+   "bed_db": -6.0
   },
   {
    "id": "s01a",
@@ -54,7 +56,8 @@
     "exposure": -0.2
    },
    "vo": "n01a",
-   "vo_at": 0.2
+   "vo_at": 0.2,
+   "battle": 0.0
   },
   {
    "id": "m01",
@@ -63,7 +66,9 @@
    "map": "beach",
    "seconds": 13,
    "vo": "n01b",
-   "vo_at": 3.4
+   "vo_at": 3.4,
+   "battle": 0.0,
+   "bed_db": -6.0
   },
   {
    "id": "t01",
@@ -72,7 +77,9 @@
    "card": [
     "OMAHA BEACH"
    ],
-   "seconds": 3.5
+   "seconds": 3.5,
+   "battle": 0.0,
+   "bed_db": -6.0
   },
   {
    "id": "s02a",
@@ -88,7 +95,8 @@
    "caption": [
     "11 MILES OFF THE COAST  ·  04:30–06:30",
     "The first wave: 1,450 men in 36 boats"
-   ]
+   ],
+   "battle": 0.0
   },
   {
    "id": "s02b",
@@ -100,7 +108,8 @@
     "shot_frames": "1-216"
    },
    "vo": "n02b",
-   "vo_at": 0.8
+   "vo_at": 0.8,
+   "battle": 0.0
   },
   {
    "id": "s02c",
@@ -115,7 +124,8 @@
    "caption": [
     "741st TANK BATTALION",
     "DD tanks launched 6,000 yards out"
-   ]
+   ],
+   "battle": 0.0
   },
   {
    "id": "s02d",
@@ -131,7 +141,8 @@
    "caption": [
     "OFF DOG GREEN  ·  06:20",
     ""
-   ]
+   ],
+   "battle": 0.0
   },
   {
    "id": "s03a",
@@ -336,7 +347,9 @@
      "n06b",
      11.5
     ]
-   ]
+   ],
+   "bed_db": -6.0,
+   "battle": 0.08
   },
   {
    "id": "s07a",
@@ -434,7 +447,9 @@
    ],
    "seconds": 10.5,
    "vo": "n09b",
-   "vo_at": 0.6
+   "vo_at": 0.6,
+   "bed_db": -6.0,
+   "battle": 0.08
   },
   {
    "id": "s10a",
@@ -470,7 +485,9 @@
    "map": "breach",
    "seconds": 11,
    "vo": "n10c",
-   "vo_at": 1.2
+   "vo_at": 1.2,
+   "bed_db": -6.0,
+   "battle": 0.08
   },
   {
    "id": "s10c",
@@ -533,7 +550,8 @@
    "caption": [
     "OMAHA BEACH  ·  19:30",
     ""
-   ]
+   ],
+   "battle": 0.03
   },
   {
    "id": "t12",
@@ -546,7 +564,9 @@
    ],
    "seconds": 8,
    "vo": "n12b",
-   "vo_at": 0.8
+   "vo_at": 0.8,
+   "battle": 0.0,
+   "bed_db": -6.0
   },
   {
    "id": "t13",
@@ -558,7 +578,9 @@
     "Every individual man, burst and shell",
     "in these pictures is invented."
    ],
-   "seconds": 6
+   "seconds": 6,
+   "battle": 0.0,
+   "bed_db": -6.0
   }
  ]
 }
