@@ -120,10 +120,10 @@ approved therefore needs the Mac for the preview renders (point 7).
 
 ## The Mac Studio, measured (3 December, same scene)
 
-The Mac (M4 Max, Blender 5.0.1, Cycles on Metal) was attached again and the same c01 scene built and rendered
+The Mac (M4 Max, Blender 5.0.1) was attached again and the same c01 scene built and rendered
 there from the repository at the reviewed commit.
 
-| | Cloud CPU (4 cores) | Mac Studio GPU |
+| | Cloud CPU (4 cores) | Mac Studio CPU (16 cores) |
 |---|---|---|
 | Scene build, empty cache | 5.1 min | 1.8 min (c02 with the soldier cache warm: 1.0 min) |
 | Preview frame, 384 x 216, 16 samples, motion blur | 49 s | 8-10 s |
@@ -131,8 +131,11 @@ there from the repository at the reviewed commit.
 | Preview frame, 960 x 540 | about 230 s (by the per-sample cost) | 38-49 s |
 | Rough frame (4 samples, no blur), 384 / 640 / 960 wide | 17 s / - / - | 3 s / 5-6 s / 9-12 s |
 
-GPU and CPU together were no faster than the GPU alone (38 and 49 s against 38 and 49 s). The cost still rises
-with the number of pixels and with the smoke alive on the frame, as in the cloud.
+Correction: these Mac numbers were first written down as GPU numbers. They are CPU numbers: `shot.py` set the
+device to CPU for preview quality and the saved scene kept it. On the GPU proper (Metal, switched on by
+`renderq.py`): 640 x 360 preview 21-26 s a frame (the first frame 43 s), 960 x 540 32-38 s, 1920 x 1080 at 64
+samples 163 s. So the GPU is no faster than the 16 CPU cores at preview sizes and about a quarter faster at
+960 x 540. The cost still rises with the number of pixels and with the smoke alive on the frame, as in the cloud.
 
 So the two-hour turnaround of a 30-second, six-shot cut is realistic on the Mac at 640 x 360 with preview
 settings (252 frames, 35-80 minutes), where the cloud alone needs that long for a rough pass at 384 x 216.

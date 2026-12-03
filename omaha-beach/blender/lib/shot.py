@@ -138,9 +138,13 @@ class Shot:
             pass
         sc.render.image_settings.color_depth = P['depth']
         sc.render.use_persistent_data = self.final      # animation on the Mac: keep the BVH between frames
-        if not self.final:
-            cy.device = 'CPU'
+        if not self.final and self.A.get('device', 'cpu') != 'gpu':
+            cy.device = 'CPU'                           # --device gpu keeps the Metal device ok.render_setup found
             sc.render.threads_mode = 'AUTO'
+        if self.A.get('rough'):                         # blocking pass: 4 samples, no motion blur (LESSONS.md)
+            cy.samples = int(self.A.get('samples', 4))
+            sc.render.use_motion_blur = False
+            sc.render.use_persistent_data = True
         try:
             sc.cycles.texture_limit_render = 'OFF'
         except Exception:
@@ -173,6 +177,13 @@ class Shot:
             pre = self.prefix + (f'_{tag}' if tag else '')
             if self.anim and not self.stills:
                 sc.render.filepath = os.path.join(self.out, pre + '_')
+                sc.frame_step = int(self.A.get('step', 1))          # --step N: every N-th frame
+                if self.A.get('range'):                             # --range A-B: render this part of the shot only
+                    ra, rb, _ = parse_frames(self.A['range'], None)  # (the scene is still built for all of it)
+                    sc.frame_start, sc.frame_end = ra, rb
+                if self.A.get('resume'):                            # --resume 1: frames that exist are kept
+                    sc.render.use_overwrite = False
+                    sc.render.use_placeholder = False
                 self.log(f'rendering animation {self.f0}-{self.f1} -> {sc.render.filepath}')
                 bpy.ops.render.render(animation=True)
                 self.rendered.append(sc.render.filepath + '####.png')
@@ -185,7 +196,17 @@ class Shot:
         self._manifest()
 
     def _manifest(self):
+        fxm = sys.modules.get('fx')
+        cam = self.sc.camera
+        camd = None
+        if cam is not None:
+            self.sc.frame_set((self.f0 + self.f1) // 2)
+            mw = cam.matrix_world
+            fwd = mw.to_quaternion() @ Vector((0.0, 0.0, -1.0))
+            camd = dict(loc=[round(v, 2) for v in mw.translation], dir=[round(v, 4) for v in fwd],
+                        lens=round(cam.data.lens, 1))
         m = dict(shot=self.name, args={k: v for k, v in self.A.items()}, quality=self.quality, frames=[self.f0, self.f1],
+                 cues=list(getattr(fxm, 'CUES', [])) if fxm else [], camera=camd,
                  stills=self.stills, res=list(self.P['res']), samples=self.P['samples'], lod=self.lod, t=self.t,
                  blender=bpy.app.version_string, seconds=round(time.time() - self.t_start, 1), images=self.rendered,
                  log=self.log_lines[-60:])

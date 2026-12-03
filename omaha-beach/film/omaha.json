@@ -1,0 +1,24 @@
+{"title": "Omaha Beach, 6 June 1944",
+ "narration": {
+  "n03a": "In front of Vierville, the ramps go down.",
+  "n04a": "From the bluff, the guns cover the whole beach.",
+  "n03b": "There is no cover. Within minutes, Company A is destroyed.",
+  "n07a": "At the shingle bank, the survivors begin to fire back.",
+  "n08a": "Behind them, the landing craft burn in the rising tide."
+ },
+ "shots": [
+  {"id": "s03a", "scene": 3, "name": "The ramp drops, Dog Green", "script": "r04_ramp",
+   "args": {"t": "06:36", "shot_frames": "1-132", "cam_z": 2.0, "cam_y": -3.3, "tgt_z": 0.0, "lens": 28, "exposure": 0.5},
+   "range": [26, 131], "caption": ["DOG GREEN  ·  06:36", "Company A, 116th Infantry"], "vo": "n03a", "vo_at": 0.05,
+   "cues": [[37, "ramp", {"gain": 0}]]},
+  {"id": "s04a", "scene": 4, "name": "MG 42 over the flat", "script": "r01_mg_view", "args": {}, "range": [1, 96],
+   "caption": ["THE BLUFF ABOVE DOG GREEN", "MG 42: twenty rounds a second"], "vo": "n04a", "vo_at": 0.6},
+  {"id": "s03b", "scene": 3, "name": "Crossing the flat", "script": "c01_flat_under_fire", "args": {},
+   "caption": ["DOG GREEN  ·  06:40", "Low tide: more than 200 yards of open sand"], "vo": "n03b", "vo_at": 0.15},
+  {"id": "s05a", "scene": 5, "name": "Among the hedgehogs", "script": "r02_hedgehogs", "args": {}, "range": [1, 96],
+   "caption": ["EASY RED  ·  07:30", "16th Infantry, 1st Division"]},
+  {"id": "s07a", "scene": 7, "name": "Firing back from the shingle", "script": "c02_shingle_fire", "args": {},
+   "caption": ["DOG WHITE  ·  07:45", "Company C, 116th Infantry"], "vo": "n07a", "vo_at": 0.9},
+  {"id": "s08a", "scene": 8, "name": "Burning landing craft", "script": "r03_burning_craft", "args": {}, "range": [1, 96],
+   "caption": ["DOG WHITE  ·  08:00", ""], "vo": "n08a", "vo_at": 0.2}
+ ]}

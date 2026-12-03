@@ -2279,3 +2279,83 @@ def debris_rain(pos, frame, radius=8.0, n=400, seed=0):
     _emit('sand', p, v, t0, rs.uniform(2.0, 3.5, n), 0.6, rs.uniform(0.004, 0.012, n), floor=pos[2])
     m = n // 6
     _emit('clod', p[:m], v[:m], t0[:m], 3.5, 0.2, rs.uniform(0.02, 0.06, m), floor=pos[2])
+
+
+# ==================================================================================================== sound cues
+# Every effect that makes a noise is logged, so that the film's sound track is laid from what is in the picture
+# (tools/film.py turns CUES + the camera position into soundmix cues).  A cue: dict(kind, frame, pos, ...).
+#   'mg42' / other mg_fire kinds: frame..f1 = the burst at the gun, pos = the gun, target = where it strikes
+#   'shell': a burst (calibre, shape 'shell' | 'mortar', surface);  'shot': single rounds (frames=[...], weapon=)
+#   'fire': flames between frame and f1;  anything else a shot script adds with fx.cue('ramp', frame, pos)
+CUES = []
+_CUE_DEPTH = [0]
+
+
+def cue(kind, frame, pos=None, **kw):
+    c = dict(kind=str(kind), frame=round(float(frame), 2))
+    if pos is not None:
+        c['pos'] = [round(float(v), 2) for v in tuple(pos)[:3]]
+    for k, v in kw.items():
+        if v is not None:
+            c[k] = v
+    CUES.append(c)
+    return c
+
+
+def _logged(fn, make):
+    import functools
+
+    @functools.wraps(fn)
+    def run(*a, **kw):
+        top = _CUE_DEPTH[0] == 0
+        _CUE_DEPTH[0] += 1
+        try:
+            out = fn(*a, **kw)
+        finally:
+            _CUE_DEPTH[0] -= 1
+        if top:
+            try:
+                make(*a, **kw)
+            except Exception as e:                       # a cue must never stop a build
+                print('[fx] cue skipped:', fn.__name__, e)
+        return out
+    return run
+
+
+def _cue_mg(gun, targets, f0, f1, kind='mg42', *a, **kw):
+    times = kw.get('times')
+    if times:
+        f0, f1 = min(times), max(times)
+    tg = [tuple(t)[:3] for t in targets]
+    n = float(len(tg))
+    cue(kind, f0, gun, f1=round(float(f1), 2), target=[round(sum(t[i] for t in tg) / n, 2) for i in range(3)])
+
+
+def _cue_shell(pos, frame, surface='sand', calibre=105, seed=None, shape='shell', depth=None):
+    cue('shell', frame, pos, calibre=calibre, shape=shape, surface=surface)
+
+
+def _cue_flash(pos, direction, frames, kind='mg42', *a, **kw):
+    fr = sorted(round(float(f), 2) for f in frames)
+    if fr:
+        cue('shot', fr[0], pos, weapon=kind, frames=fr)
+
+
+def _cue_fire(pos, f0, f1, *a, **kw):
+    cue('fire', f0, pos, f1=round(float(f1), 2))
+
+
+_init_plain = init
+
+
+def init(*a, **kw):
+    CUES.clear()
+    return _init_plain(*a, **kw)
+
+
+init.__doc__ = _init_plain.__doc__
+mg_fire = _logged(mg_fire, _cue_mg)
+shell_burst = _logged(shell_burst, _cue_shell)
+muzzle_flash = _logged(muzzle_flash, _cue_flash)
+fire = _logged(fire, _cue_fire)
+burning_craft = _logged(burning_craft, _cue_fire)
