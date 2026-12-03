@@ -88,12 +88,13 @@ def boat_pt(x, y, z):
 # ------------------------------------------------------------------------------------------- camera (stern, 28 mm)
 # eye line just over the closed ramp: before it falls only the bluff tops show above it; then the beach opens up
 if CRAFT == 'lcvp':
-    cam_local, tgt_local = (S.get('cam_x', 0.30, float), S.get('cam_y', -2.9, float), S.get('cam_z', 1.22, float)), \
-        (-0.15, 9.0, S.get('tgt_z', 0.9, float))                      # crouched in the aft cockpit (floor 0.05)
+    cam_local, tgt_local = (S.get('cam_x', 0.30, float), S.get('cam_y', -3.3, float), S.get('cam_z', 2.0, float)), \
+        (-0.15, 9.0, S.get('tgt_z', 0.0, float))        # standing on the stern deck, looking down the well:
+    #   from a crouch in the cockpit (1.22) the beach was a strip behind the helmets and the fire could not be seen
 else:
     cam_local, tgt_local = (0.18, S.get('cam_y', -4.45, float), S.get('cam_z', 1.5, float)), (-0.12, 9.0, S.get('tgt_z', 0.85, float))       # crouched on the engine-room deck (0.58)
     #                                                    over the last files: sees the men going off past the bow
-cam = S.camera('cam_r04', boat_pt(*cam_local), boat_pt(*tgt_local), lens=S.get('lens', 32.0, float),
+cam = S.camera('cam_r04', boat_pt(*cam_local), boat_pt(*tgt_local), lens=S.get('lens', 28.0, float),
                fstop=S.get('fstop', 4.0, float), focus=S.get('focus', 9.0, float))
 shot.handheld(cam, amp_deg=0.7, amp_m=0.02, seed=S.seed + 11, jolts=[(EXIT + 23, 1.2)])
 
@@ -267,7 +268,7 @@ fx.finish()
 S.log('fx done')
 
 # ------------------------------------------------------------------------------------------- grade, time
-look.setup(sc, preset='neutral', exposure=S.get('exposure', 0.0, float))
+look.setup(sc, preset='neutral', exposure=S.get('exposure', 0.5, float))
 world.set_time(T)
 sc.render.motion_blur_shutter = 0.25
 sc.camera = cam

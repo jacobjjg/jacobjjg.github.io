@@ -8,8 +8,13 @@ SPEC.json is a list of shots, in film order:
     "clip": "/scratch/r01/clip_raw", "note": "one line shown under the tile"}, ...]
   still = one frame as rendered (neutral); clip = a folder of frames as rendered (any step, in name order).
   Optional per shot: "step" (the clip was rendered every step-th frame: each is held for step frames of the 24 fps
-  film; default 24 / --fps), "caption": ["DOG GREEN  06:40", "Company A, 116th Infantry"] (a documentary lower
-  third over the first 2.5 s of the clip), "card": false (no title card before the clip).
+  film; default 24 / --fps), "caption": ["DOG GREEN  06:40", "Company A, 116th Infantry"] (place, time and unit,
+  top left, over the first 2.8 s of the clip), "sub": "the narrator's line" (shown as a subtitle under the whole
+  clip until it is recorded), "card": false (no title card before the clip),
+  "audio": [[frame, "mg42", {"len": 0.9, "gain": -3, "far": 0.5, "pan": -0.3}], ...] (sounds at SCENE frames of
+  the shot - see soundmix.py for the names; the clip must be held at its render step so that it runs in real
+  time; a frame before the clip's first one starts under the title card).  With any audio in the spec a bed of
+  distant battle is laid under the whole film and mock.mp4 gets a sound track.
 
 Writes OUT_DIR/board.png (one row per shot: reference | our frame graded), OUT_DIR/<shot>_graded.png and
 OUT_DIR/mock.mp4 (the clips graded and joined, each behind a one-second title card; needs ffmpeg).
@@ -20,6 +25,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import grade as G
+import soundmix
 
 W, H = 960, 540
 
@@ -46,13 +52,13 @@ def fit(img, w=W, h=H):
 
 
 def lower_third(img, lines, alpha):
-    """Documentary caption, bottom left: a rule, the place and time, the unit under it."""
+    """Documentary caption, top left: a rule, the place and time, the unit under it."""
     if not lines or alpha <= 0:
         return img
     ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
     a = int(255 * alpha)
-    x, y = 44, H - 112
+    x, y = 44, 44
     d.rectangle((x, y, x + 3, y + 62), fill=(235, 235, 235, a))
     for dx, dy in ((2, 2),):
         d.text((x + 16 + dx, y - 4 + dy), lines[0], fill=(0, 0, 0, int(a * 0.7)), font=font(30))
@@ -62,6 +68,29 @@ def lower_third(img, lines, alpha):
     if len(lines) > 1:
         d.text((x + 16, y + 36), lines[1], fill=(215, 215, 215, a), font=font(20))
     return Image.alpha_composite(img.convert('RGBA'), ov).convert('RGB')
+
+
+def subtitle(img, text):
+    """The narrator's line, centred along the bottom (wrapped to two lines)."""
+    if not text:
+        return img
+    d = ImageDraw.Draw(img)
+    f = font(24)
+    words, lines, cur = text.split(), [], ''
+    for w in words:
+        if d.textlength((cur + ' ' + w).strip(), font=f) > W - 160 and cur:
+            lines.append(cur); cur = w
+        else:
+            cur = (cur + ' ' + w).strip()
+    lines.append(cur)
+    y = H - 34 - 30 * len(lines)
+    for ln in lines:
+        x = (W - d.textlength(ln, font=f)) / 2
+        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
+            d.text((x + dx, y + dy), ln, fill=(0, 0, 0), font=f)
+        d.text((x, y), ln, fill=(245, 245, 235), font=f)
+        y += 30
+    return img
 
 
 def to_img(a):
@@ -81,10 +110,12 @@ def main():
         g = G.grade(G.load(s['still']), look, k + 1)
         G.save(g, os.path.join(out, f'{slug}_graded.png'))
         row = Image.new('RGB', (W * 2 + 12, H + 40), (14, 14, 14))
-        row.paste(fit(Image.open(s['ref']).convert('RGB')), (0, 0))
+        if s.get('ref'):
+            row.paste(fit(Image.open(s['ref']).convert('RGB')), (0, 0))
         row.paste(fit(to_img(g)), (W + 12, 0))
         d = ImageDraw.Draw(row)
-        d.text((8, H + 8), 'reference', fill=(170, 170, 170), font=font(20))
+        d.text((8, H + 8), 'reference' if s.get('ref') else '(no reference frame: a new shot)', fill=(170, 170, 170),
+               font=font(20))
         d.text((W + 20, H + 8), s['name'] + ('   -   ' + s['note'] if s.get('note') else ''), fill=(230, 230, 230),
                font=font(20))
         rows.append(row)
@@ -99,6 +130,7 @@ def main():
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
     n = 0
+    cues = []
     for k, s in enumerate(spec):
         if not s.get('clip') or not os.path.isdir(s['clip']):
             continue
@@ -109,19 +141,30 @@ def main():
             for _ in range(24):
                 card.save(os.path.join(tmp, f'f_{n:05d}.png')); n += 1
         t_clip = 0
-        for j, f in enumerate(sorted(x for x in os.listdir(s['clip']) if x.endswith('.png'))):
+        names = sorted(x for x in os.listdir(s['clip']) if x.endswith('.png'))
+        first = int(''.join(c for c in names[0].rsplit('_', 1)[-1] if c.isdigit()))
+        for fr, nm, *kw in s.get('audio', []):
+            cues.append((n / 24.0 + (fr - first) / 24.0, nm, kw[0] if kw else {}))
+        for j, f in enumerate(names):
             g = G.grade(G.load(os.path.join(s['clip'], f)), look, 100 * k + j)
             im = fit(to_img(g))
             for _ in range(step):
                 sec = t_clip / 24.0                                   # caption: in over 0.3 s, held, out by 2.8 s
                 a = min(1.0, sec / 0.3, max(0.0, (2.8 - sec) / 0.4))
-                lower_third(im, s.get('caption'), a).save(os.path.join(tmp, f'f_{n:05d}.png'))
+                subtitle(lower_third(im, s.get('caption'), a), s.get('sub')).save(os.path.join(tmp, f'f_{n:05d}.png'))
                 n += 1; t_clip += 1
     if n:
         mp4 = os.path.join(out, 'mock.mp4')
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '24', '-i', os.path.join(tmp, 'f_%05d.png'),
                         '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', mp4], check=True)
-        print('mock', mp4, f'{n / 24:.1f} s')
+        if cues:
+            cues.append((0.0, 'amb', dict(len=n / 24.0, gain=-11.0)))
+            wav = soundmix.mix(cues, n / 24.0, os.path.join(out, 'mock.wav'))
+            silent = os.path.join(out, 'mock_silent.mp4')
+            os.replace(mp4, silent)
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac',
+                            '-b:a', '192k', '-shortest', mp4], check=True)
+        print('mock', mp4, f'{n / 24:.1f} s', f'{len(cues)} sounds' if cues else 'silent')
 
 
 if __name__ == '__main__':
