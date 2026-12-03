@@ -93,6 +93,28 @@ def cmd_list(film, shots):
         print(f"{s['id']:<8} sc {s.get('scene', '-'):>2}  {d:4.1f}s  {s.get('script', 'card' if s.get('card') else 'map'):<22} {s.get('name', '')[:46]:<46} "
               f"{'vo ' + ' '.join(k for k, _ in vos(s)) if s.get('vo') else ''}")
     print(f'{len(shots)} shots, {int(tot // 60)}:{tot % 60:04.1f}')
+    # the narrator must never talk over himself: recorded lines on the film's clock, with their real lengths
+    import subprocess
+    vo_dir = os.path.join(HERE, '..', 'audio', 'vo')
+    t, last, talk = 0.0, None, 0.0
+    for s in shots:
+        a, b = rng(s)
+        for key, at in vos(s):
+            f = os.path.join(vo_dir, key + '.mp3')
+            if not os.path.exists(f):
+                continue
+            try:
+                d = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f],
+                                         capture_output=True, text=True).stdout.strip())
+            except Exception:                               # noqa - no ffprobe: no check
+                return
+            talk += d
+            if last and t + at < last[1] + 0.3:
+                print(f"  ! {key} on {s['id']} starts {t + at:.1f}s, {last[0]} ends {last[1]:.1f}s")
+            last = (key, t + at + d)
+        t += (b - a + 1) / 24.0
+    if talk:
+        print(f'narrator speaks {talk:.0f}s of {tot:.0f}s' + (f'; the last line runs {last[1] - tot:.1f}s past the end' if last[1] > tot else ''))
 
 
 def cmd_sh(film, shots, kw):

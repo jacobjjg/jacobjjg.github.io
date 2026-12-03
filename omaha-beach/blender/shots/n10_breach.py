@@ -101,24 +101,27 @@ elif VIEW == 'climb':
     cam_loc, aim = sdh(CS + 16.0, -126.0, 1.6), sdh(CS - 10.0, -84.0, 1.0)
     cam = S.camera('cam_n10', cam_loc, aim, lens=S.get('lens', 35.0, float), fstop=5.6, focus=22.0)
     B.shingle_line(CS - 90.0, CS + 70.0, PIN + 20, kinds=K116, seed=5, d_range=(-2.5, 3.0))
-    # the file: from the gap across the shelf and up the slope past the lens, a man every second or so
-    for i in range(S.get('goers', 26, int)):
-        st = F0 - 760 + i * 30 + rs.randrange(0, 12)
+    # the file: up the slope from the bluff foot past the lens and over the top, a man every two seconds; it has
+    # been climbing for a minute when the shot opens, so there are men the whole way up
+    NG = S.get('goers', 30, int)
+    for i in range(NG):
+        st = F0 - 1400 + i * (1400 + (F1 - F0)) // NG + rs.randrange(0, 12)
         groups.append(dict(count=1, seed=300 + i, kinds=K116 if i % 9 else 'us_officer',
-                           path=[B.xy(GAP_S, -12.0), B.xy(CS - 6.0, -78.0), B.xy(CS + 6.0, -108.0),
-                                 B.xy(CS + 12.0, -128.0), B.xy(CS + 2.0, -160.0)], start=int(st), start_spread=0,
-                           lateral=0.5, fatigue=0.5, stagger=0.2, run='walk_loaded',
-                           seq=[dict(act='run_loaded', until_s=62.0), dict(act='walk_loaded', until_s=400.0)]))
+                           path=[B.xy(CS - 10.0, -70.0), B.xy(CS - 6.0, -84.0), B.xy(CS + 6.0, -108.0),
+                                 B.xy(CS + 11.0, -124.0), B.xy(CS + 2.0, -160.0), B.xy(CS + 2.0, -220.0)],
+                           start=int(st), start_spread=0, lateral=0.5, fatigue=0.5, stagger=0.2, run='walk_loaded',
+                           seq=[dict(act='walk_loaded', until_s=400.0)]))
 else:                                                      # crest
     cam_loc, aim = sdh(CS + 16.0, -170.0, 1.6), sdh(CS - 8.0, -138.0, 0.3)     # looking back down the slope
     cam = S.camera('cam_n10', cam_loc, aim, lens=S.get('lens', 35.0, float), fstop=5.6, focus=14.0)
-    for i in range(S.get('goers', 18, int)):
-        st = F0 - 420 + i * 26 + rs.randrange(0, 10)
+    NG = S.get('goers', 20, int)
+    for i in range(NG):                                    # the first of them are past the lens when the shot opens
+        st = F0 - 900 + i * (900 + (F1 - F0) // 2) // NG + rs.randrange(0, 10)
         groups.append(dict(count=1, seed=400 + i, kinds=K116 if i % 8 else 'us_officer',
-                           path=[B.xy(CS + 8.0, -118.0), B.xy(CS + 2.0, -150.0), B.xy(CS - 4.0 + rs.uniform(-9, 9), -172.0),
+                           path=[B.xy(CS + 6.0, -132.0), B.xy(CS + 2.0, -150.0), B.xy(CS + 2.0 + rs.uniform(-9, 9), -172.0),
                                  B.xy(CS + rs.uniform(-25, 25), -260.0)], start=int(st), start_spread=0, lateral=0.6,
                            fatigue=0.5, stagger=0.2, run='walk_crouched',
-                           seq=[dict(act='walk_loaded', until_s=44.0), dict(act='walk_crouched', until_s=400.0)]))
+                           seq=[dict(act='walk_loaded', until_s=22.0), dict(act='walk_crouched', until_s=400.0)]))
 view = (aim - cam_loc).normalized()
 shot.handheld(cam, amp_deg=S.get('shake', 0.3, float), amp_m=0.01, seed=S.seed + 5, breathe=True, jolts=jolts)
 

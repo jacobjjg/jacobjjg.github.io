@@ -54,7 +54,7 @@
     "exposure": -0.2
    },
    "vo": "n01a",
-   "vo_at": 0.3
+   "vo_at": 0.2
   },
   {
    "id": "m01",
@@ -63,7 +63,7 @@
    "map": "beach",
    "seconds": 13,
    "vo": "n01b",
-   "vo_at": 2.0
+   "vo_at": 3.4
   },
   {
    "id": "t01",
@@ -155,8 +155,6 @@
     "DOG GREEN  ·  06:36",
     "Company A, 116th Infantry"
    ],
-   "vo": "n03a",
-   "vo_at": 0.05,
    "cues": [
     [
      37,
@@ -165,7 +163,9 @@
       "gain": 0
      }
     ]
-   ]
+   ],
+   "vo": "n03a",
+   "vo_at": 0.1
   },
   {
    "id": "s04a",
@@ -180,9 +180,7 @@
    "caption": [
     "THE BLUFF ABOVE DOG GREEN",
     "MG 42: twenty rounds a second"
-   ],
-   "vo": "n04a",
-   "vo_at": 0.5
+   ]
   },
   {
    "id": "s03b",
@@ -195,7 +193,7 @@
     "Low tide: more than 200 yards of open sand"
    ],
    "vo": "n03b",
-   "vo_at": 0.15
+   "vo_at": 0.1
   },
   {
    "id": "s03f",
@@ -239,12 +237,12 @@
     "bursts": "10-40,60-86",
     "seed": 5
    },
-   "vo": "n04b",
-   "vo_at": 0.4,
    "caption": [
     "THE BLUFF ABOVE DOG WHITE",
     "MG 42"
-   ]
+   ],
+   "vo": "n04a",
+   "vo_at": 0.1
   },
   {
    "id": "s03d",
@@ -258,8 +256,8 @@
     "seed": 3,
     "focus": 18
    },
-   "vo": "n03d",
-   "vo_at": 0.4
+   "vo": "n04b",
+   "vo_at": 0.6
   },
   {
    "id": "s03e",
@@ -271,7 +269,9 @@
     "seed": 7,
     "men": 60,
     "focus": 34
-   }
+   },
+   "vo": "n03d",
+   "vo_at": 0.5
   },
   {
    "id": "s05a",
@@ -288,7 +288,7 @@
     "16th Infantry, 1st Division"
    ],
    "vo": "n05a",
-   "vo_at": 0.2
+   "vo_at": 0.0
   },
   {
    "id": "s05c",
@@ -314,12 +314,12 @@
     "t": "07:55",
     "hog_sd": "-1793.1,118.2"
    },
-   "vo": "n05b",
-   "vo_at": 0.4,
    "caption": [
     "DOG GREEN  ·  07:55",
     "The tide rises a foot every eight minutes"
-   ]
+   ],
+   "vo": "n05b",
+   "vo_at": 0.5
   },
   {
    "id": "m06",
@@ -405,7 +405,7 @@
     "seed": 3
    },
    "vo": "n08b",
-   "vo_at": 0.3
+   "vo_at": 0.5
   },
   {
    "id": "s09a",
@@ -432,9 +432,9 @@
     "",
     "Col. George A. Taylor, 16th Infantry, on Easy Red (as reported)"
    ],
-   "seconds": 7.5,
+   "seconds": 10.5,
    "vo": "n09b",
-   "vo_at": 0.4
+   "vo_at": 0.6
   },
   {
    "id": "s10a",
