@@ -150,3 +150,41 @@ a checkout with nothing but the 72 MB of downloaded body and motion data: six sc
 11 of those minutes were lost at the two 30-minute stops before the queue was started again), assembly with
 sound and narrator 1 minute. From the fast-forward to the finished 26.5-second film: about 1 hour 30 minutes,
 with the picture at 2.8 times the pixels of the cloud mock. All six shots came out as in the cloud cut.
+
+## The whole film as a rough cut (3-4 December)
+
+The film file (`film/omaha.json`, 35 pieces, 3:57.6) was rendered rough on the Mac - every second frame at
+640 x 360, 4 samples, three scripts side by side (`film.py sh --shard K/3`) - and assembled with sound and the
+narrator by `board.py`.
+
+| | Measured |
+|---|---|
+| Rough render, 27 rendered shots, 1,933 frames + 1,056 map frames | about 3 hours of wall clock (10-80 frames a minute; the bluff and ship scenes are the slow ones) |
+| The same three ship shots on an idle machine | 312 frames in 8 minutes |
+| Assembly of the 3:58 cut (grade, captions, 266 sounds, 29 narrator lines) | 3.5 minutes |
+| Narration, 29 lines | 2,218 ElevenLabs credits; sea, engine and naval-gun recordings 51 |
+
+What the pass found, none of which a still had shown:
+
+1. **Settings with a negative value never reached ten shots.** `film.py` writes them as `--key=-value`; the
+   shot scripts' parser (`ok.args`) only knew `--key value` and took the whole string as a flag name. Camera
+   positions of five shots, the exposure of four and a hedgehog position were silently the defaults - two shots
+   were the same angle as their neighbours, three late shots a stop too bright - and the stills had been
+   accepted that way. Found only because a re-render with a new exposure came out pixel-identical. The parser now
+   reads both forms. Rule: after changing a setting, check that the picture changed (a mean brightness or a
+   pixel difference is enough), and compare each shot's still with its neighbours' for duplicates.
+2. **One setting was wrong all along and the bug had hidden it**: the second machine-gun shot's site put the
+   camera inside the bluff (black frame). The film file now keeps the default site, the view that was reviewed.
+3. **Foam lines as chalk scribbles.** The swash front and residue arcs are drawn by height above the water; on
+   truly displaced megaripples (3 cm = 1.5 m on the 1:50 flat) the contours zigzagged. The displacement now
+   fades out in the swash zone (`world_mats.ground_material`).
+4. **The limiter did not limit.** `tanh(0.8 m) / tanh(0.8) * 0.89` runs to 1.34 for loud input; the cut clipped
+   at one moment. It is now a knee with a real ceiling of 0.89. The AAC encode still overshoots the WAV's peak
+   by about 2 dB on gunfire.
+5. **Brightness across the film.** A table of each shot's middle frame (mean, linear mean) showed the outliers
+   at once; by eye on a contact sheet they had passed.
+
+How the Mac is driven, additions: a session can lose the Mac mid-command (it did once; background jobs there
+stop with it) - every script must be restartable, and the state is read from files, never assumed. Large
+outputs do not cross from the Mac to the cloud session (a command's output is cut at 29 KB), so a video made
+on the Mac can only be watched there.
