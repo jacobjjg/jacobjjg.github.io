@@ -183,6 +183,8 @@ class Shot:
         if self.A.get('norender'):
             self._manifest()
             return
+        if not os.environ.get('OMAHA_RT_ALL'):
+            self._camera_only_raytrace()
         if self.A.get('profile') or int(self.A.get('stats', 1 if (self.final and self.anim and not self.stills) else 0)):
             self._stats()                               # on for final animation renders: --stats 0 turns it off
         if self.A.get('profile'):
@@ -211,6 +213,37 @@ class Shot:
                 self.rendered.append(p)
                 self.log(f'rendered {p} in {time.time() - t0:.0f}s')
         self._manifest()
+
+    def _camera_only_raytrace(self):
+        """The Ambient Occlusion and Bevel nodes (crevice grime, edge wear) fire 4-8 extra rays every time a surface
+        is shaded, at every bounce: most of the sampling time of a shot full of men and steel.  Only what the camera
+        sees needs them, so their distance is multiplied by Light Path > Is Camera Ray: for bounce light they return
+        at once (no occlusion, the plain normal).  The picture seen directly is the same; OMAHA_RT_ALL=1 turns
+        this off."""
+        n = 0
+        trees = [m.node_tree for m in bpy.data.materials if m.node_tree]
+        trees += [g for g in bpy.data.node_groups if g.bl_idname == 'ShaderNodeTree']
+        for nt in trees:
+            lp = None
+            for node in list(nt.nodes):
+                key = {'ShaderNodeAmbientOcclusion': 'Distance', 'ShaderNodeBevel': 'Radius'}.get(node.bl_idname)
+                if not key or node.get('camera_only'):
+                    continue
+                if lp is None:
+                    lp = nt.nodes.new('ShaderNodeLightPath')
+                sock = node.inputs[key]
+                mul = nt.nodes.new('ShaderNodeMath')
+                mul.operation = 'MULTIPLY'
+                if sock.is_linked:
+                    nt.links.new(sock.links[0].from_socket, mul.inputs[0])
+                else:
+                    mul.inputs[0].default_value = sock.default_value
+                nt.links.new(lp.outputs['Is Camera Ray'], mul.inputs[1])
+                nt.links.new(mul.outputs[0], sock)
+                node['camera_only'] = 1
+                n += 1
+        if n:
+            self.log(f'ray-tracing shader nodes limited to camera rays: {n}')
 
     def _stats(self):
         """--stats 1: per frame, the seconds spent in each phase the renderer reports (synchronizing an object,
@@ -337,6 +370,14 @@ class Shot:
             vl.material_override = None
             for ob in vols:
                 ob.hide_render = False
+            rt = [n for nt in ([m.node_tree for m in bpy.data.materials if m.node_tree] +
+                               [g for g in bpy.data.node_groups if g.bl_idname == 'ShaderNodeTree'])
+                  for n in nt.nodes if n.bl_idname in ('ShaderNodeAmbientOcclusion', 'ShaderNodeBevel')]
+            for n in rt:
+                n.mute = True
+            shot(f'occlusion and bevel nodes off ({len(rt)})')
+            for n in rt:
+                n.mute = False
             sc.render.use_motion_blur = False
             shot('motion blur off')
             sc.render.use_motion_blur = keep[3]
