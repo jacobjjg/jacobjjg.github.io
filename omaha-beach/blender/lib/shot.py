@@ -247,25 +247,24 @@ class Shot:
                 if r[2] not in heavy:
                     heavy.append(r[2])
                     self.log(f'PROFILE object {r[2].name:30s} {r[0]:9d} points  modifiers {r[1]:6.2f}s (viewport)')
-        # what two cheap changes would save
-        for ob in heavy:
-            ob.cycles.use_deform_motion = False
-        shot('heavy: no deform blur')
-        shot('heavy: no deform blur')
-        cam = sc.camera
-        dc = bpy.data.objects.new('dicing_cam', cam.data)
-        sc.collection.objects.link(dc)
-        dc.matrix_world = cam.matrix_world.copy()
-        sc.cycles.dicing_camera = dc
-        shot('+ static dicing camera')
-        shot('+ static dicing camera')
         sc.render.use_motion_blur = False
-        shot('+ motion blur off')
+        shot('motion blur off')
+        shot('motion blur off')
         sc.render.use_motion_blur = keep[3]
+        for ob in heavy:                                # is it the object's modifiers (evaluated every frame)?
+            mods = [m for m in ob.modifiers if m.show_render]
+            if not mods:
+                continue
+            for m in mods:
+                m.show_render = False
+            shot(f'{ob.name}: modifiers off')
+            shot(f'{ob.name}: modifiers off')
+            for m in mods:
+                m.show_render = True
         cy.use_denoising = keep[1]
-        shot('+ denoiser on')
+        shot('denoiser on')
         cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
-        shot('+ full samples')
+        shot('full samples')
         cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 1, False, False
         for ob in heavy:
             ob.hide_render = True
