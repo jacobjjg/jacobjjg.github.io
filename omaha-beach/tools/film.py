@@ -3,7 +3,8 @@
 
   python3 omaha-beach/tools/film.py list FILM.json
   python3 omaha-beach/tools/film.py sh   FILM.json --mode stills|rough|preview|final --work DIR [--only id,id]
-                                          [--blender PATH] [--cache DIR] [--res WxH] [--step N] [--shard K/N] > run.sh
+                                          [--blender PATH] [--cache DIR] [--res WxH] [--step N] [--shard K/N]
+                                          [--probe 1] > run.sh
   python3 omaha-beach/tools/film.py spec FILM.json --mode rough|preview|final --work DIR [--only id,id] > SPEC.json
   python3 omaha-beach/tools/board.py SPEC.json OUT_DIR                     (the film with captions, sound, narrator)
 
@@ -24,6 +25,8 @@ shot the frames that exist are kept.  Modes:
   rough     the whole shot, 4 samples, no motion blur, 384x216, every 2nd frame
   preview   16 samples with motion blur, 640x360, every 2nd frame
   final     the script's final quality (--quality final), every frame
+--probe 1 renders only the middle frame of each shot in that mode: a test of every shot before a long render.
+Each line of the script prints "<id> 1 <seconds>s" when its shot is done (0: it failed, see the log).
 Output: WORK/<id>/<mode>/<id>_####.png, a manifest with the scene's sound cues, and WORK/<id>/<mode>.log.
 
 `spec` writes the cut for tools/board.py from the same file: clip folders, captions, narrator lines (recorded
@@ -145,6 +148,8 @@ def cmd_sh(film, shots, kw):
         extra = M['extra'].format(res=res, step=step)
         if mode == 'stills':
             extra += f' --stills {s.get("still", (a + b) // 2)}'
+        elif kw.get('probe'):                            # --probe 1: only the shot's middle frame, to test a mode
+            extra += f' --range {(a + b) // 2}-{(a + b) // 2}'
         else:
             extra += f' --range {a}-{b}'
         if mode != 'final' and kw.get('device'):
@@ -158,9 +163,10 @@ def cmd_sh(film, shots, kw):
         for k in ('bounces', 'vbounces', 'vstep', 'adaptive'):       # light-transport overrides (see shot.py)
             if kw.get(k):
                 extra += f' --{k} {kw[k]}'
-        out.append(f'mkdir -p {d}/{mode}; [ -f {d}/{mode}.done ] || {{ {blender} -b -P omaha-beach/blender/shots/'
+        out.append(f'mkdir -p {d}/{mode}; [ -f {d}/{mode}.done ] || {{ T=$SECONDS; {blender} -b -P omaha-beach/blender/shots/'
                    f'{s["script"]}.py -- --out {d}/{mode} --prefix {s["id"]} {ar} {extra} > {d}/{mode}.log 2>&1 '
-                   f'&& touch {d}/{mode}.done; echo "{s["id"]} $(tail -c 300 {d}/{mode}.log | grep -c manifest)"; }}')
+                   f'&& touch {d}/{mode}.done; echo "{s["id"]} $(tail -c 300 {d}/{mode}.log | grep -c manifest) '
+                   f'$((SECONDS - T))s"; }}')
     out.append('echo FILM-SH-END')
     print('\n'.join(out))
 
