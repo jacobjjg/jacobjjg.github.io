@@ -6,6 +6,7 @@
                                           [--blender PATH] [--cache DIR] [--res WxH] [--step N] [--shard K/N]
                                           [--probe 1] > run.sh
   python3 omaha-beach/tools/film.py spec FILM.json --mode rough|preview|final --work DIR [--only id,id] > SPEC.json
+  python3 omaha-beach/tools/film.py status FILM.json --mode final --work DIR [--fix 1]     (how far a render is)
   python3 omaha-beach/tools/board.py SPEC.json OUT_DIR                     (the film with captions, sound, narrator)
 
 FILM.json:
@@ -28,6 +29,11 @@ shot the frames that exist are kept.  Modes:
 --probe 1 renders only the middle frame of each shot in that mode: a test of every shot before a long render.
 Each line of the script prints "<id> 1 <seconds>s" when its shot is done (0: it failed, see the log).
 Output: WORK/<id>/<mode>/<id>_####.png, a manifest with the scene's sound cues, and WORK/<id>/<mode>.log.
+
+`status` counts each shot's frames in WORK against the film file and names frames that are cut off (a render
+stopped while a file was being written leaves a PNG without its end; the restarted render would keep it).
+--fix 1 deletes those files and the shot's finished marker, so the next run of the script renders them again
+(only while no render is running: the frame being written at that moment also looks cut off).
 
 `spec` writes the cut for tools/board.py from the same file: clip folders, captions, narrator lines (recorded
 files in audio/vo/<line>.mp3, else the text as a subtitle) and the sound cues - the hand-made ones plus, with
@@ -290,6 +296,37 @@ def cmd_spec(film, shots, kw):
     json.dump(spec, sys.stdout, indent=0)
 
 
+def cmd_status(film, shots, kw):
+    mode = kw.get('mode', 'final')
+    work = os.path.expanduser(kw['work'].rstrip('/'))
+    step = int(kw.get('step', MODES[mode]['step']))
+    have = want = 0
+    for s in shots:
+        if not s.get('script'):
+            continue
+        a, b = rng(s)
+        n = len(range(a, b + 1, step))
+        d = f'{work}/{s["id"]}/{mode}'
+        fr = sorted(glob.glob(f'{d}/{s["id"]}_[0-9]*.png'))
+        bad = []
+        for f in fr:
+            with open(f, 'rb') as fh:
+                fh.seek(max(0, os.path.getsize(f) - 12))
+                if fh.read()[4:8] != b'IEND':
+                    bad.append(f)
+        if bad and kw.get('fix'):
+            for f in bad:
+                os.remove(f)
+            if os.path.exists(d + '.done'):
+                os.remove(d + '.done')
+        done = os.path.exists(d + '.done')
+        have += len(fr) - len(bad)
+        want += n
+        note = ('  cut off: ' + ' '.join(os.path.basename(f) for f in bad) + (' (deleted)' if kw.get('fix') else '')) if bad else ''
+        print(f'{s["id"]:6s} {len(fr) - len(bad):4d}/{n:<4d} {"done" if done and len(fr) - len(bad) >= n else "MISSING FRAMES" if done else "":14s}{note}')
+    print(f'{have}/{want} frames, {100.0 * have / max(1, want):.1f} %')
+
+
 def main():
     a = sys.argv[1:]
     if len(a) < 2:
@@ -297,7 +334,7 @@ def main():
     kw = args_of(a[2:])
     film, shots = load(a[1], kw.get('only'))
     {'list': lambda: cmd_list(film, shots), 'sh': lambda: cmd_sh(film, shots, kw),
-     'spec': lambda: cmd_spec(film, shots, kw)}[a[0]]()
+     'spec': lambda: cmd_spec(film, shots, kw), 'status': lambda: cmd_status(film, shots, kw)}[a[0]]()
 
 
 if __name__ == '__main__':

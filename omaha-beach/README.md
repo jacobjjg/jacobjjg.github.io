@@ -209,6 +209,14 @@ Before a render of days, test every shot with one frame: add `--probe 1` to the 
 `--only id,id` renders some shots only; `--samples`, `--res` and the light-transport options trade time for
 quality (half the samples is half the time).
 
+How far a render is, and whether a stop left a half-written frame behind (run `--fix 1` only while no render is
+running, then start the render script again):
+
+```
+python3 omaha-beach/tools/film.py status omaha-beach/film/omaha.json --mode final --work ~/omaha-final
+python3 omaha-beach/tools/film.py status omaha-beach/film/omaha.json --mode final --work ~/omaha-final --fix 1
+```
+
 ## Storyboard
 
 `STORYBOARD.md`: the draft of the whole film, twelve scenes, with the picture, a draft narrator line and a
