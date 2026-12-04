@@ -215,7 +215,11 @@ def mix(cues, total_s, out_wav, sfx_dir=None):
         m[i:i + len(s)] += s
     if np.abs(vo).max() > 0:
         m = m * duck_curve(vo)[:, None] + np.tanh(vo)                # the voice's own peaks rounded off
-    m = np.tanh(m * 0.8) / np.tanh(0.8) * 0.89                       # soft limiter
+    # soft limiter with a real ceiling of 0.89 (-1 dBFS): unchanged below 0.6, a tanh knee above it.  (The first
+    # version, tanh(0.8 m) / tanh(0.8) * 0.89, let loud moments run to 1.34 and clip in the WAV.)
+    m = m * 1.07
+    a = np.abs(m)
+    m = np.where(a < 0.6, m, np.sign(m) * (0.6 + 0.29 * np.tanh((a - 0.6) / 0.29)))
     with wave.open(out_wav, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((np.clip(m, -1, 1) * 32767).astype('<i2').tobytes())
