@@ -227,3 +227,47 @@ Rules that came out of it:
 - A render the session drives is cut every 30 minutes; the script is restartable (one `.done` marker per shot,
   existing frames skipped), and each restart costs one scene build and the frame in flight. For a render of
   days, one command in the Mac's own Terminal is the better tool.
+
+## Where a final frame's time really goes (4 December, during the final render)
+
+The 160-hour figure above was wrong, and the way it was wrong is the lesson: it multiplied the time of the
+**first** frame of each shot by the shot's frame count. A first frame carries costs the others do not (the GPU
+kernels are loaded and specialised once per Blender process: 27-85 s), and nobody had looked at what the
+remaining seconds were. Three findings, each measured:
+
+1. **The sea shots were preparation, not rendering.** A run-in frame took 27-75 s of which sampling was 2-5 s.
+   The sea (4.5 M vertices, Ocean modifier plus geometry nodes) was evaluated four times a frame and exported
+   again, the terrain (4.3 M) re-tessellated every frame. Now both are built at full detail only where the shot's
+   cameras look (the union of the view over the shot's frames, widened), coarse elsewhere: 0.5-2 M vertices, the
+   same picture (mean difference 0.02-0.17 of 255 on nine shots, `tools/framediff.py`), 5-10 s a frame.
+   `OMAHA_FULL_WORLD=1` builds the old way for a comparison.
+2. **The combat shots are shading.** With every surface plain grey the ramp frame samples 6 times faster on a
+   CPU and 13 times faster on the Mac's GPU. No family is the culprit: hiding the men, the craft, the effects or
+   the lights one at a time changes nothing, the world (sand, sea) is the largest single share (a third), fewer
+   bounces change nothing, the smoke and haze cost a little. Every material in the film is a deep procedural
+   graph (layers of noise, bump evaluated three times). The occlusion and bevel nodes looked guilty (4-8 extra
+   rays per shading point) and were not: off, or limited to camera rays (`OMAHA_RT_CAMERA=1`, same picture), the
+   time is the same.
+3. **The device is an open question.** At 960x540 the Mac's CPU sampled the ramp frame 2.6 times faster than
+   its GPU and both together 3 times faster; at 1920x1080 with the final settings both together were slower
+   than the GPU alone - measured while the real render was using the same machine, so neither number is clean.
+   `OMAHA_DEVICES=gpu|cpu|both` (default gpu) is there for a test on an idle machine: three frames of one sea
+   shot and one combat shot each way (`film.py sh ... --probe 3`), read the `STATS` lines.
+
+Tools that came out of it: every final frame logs `STATS` (seconds per renderer phase); `film.py sh --profile 1`
+(where a frame's time goes besides sampling) and `--profile 1 --profile_samples 8` (one frame, sampling seconds
+with volumes off, surfaces grey, each material and each family off; `--profile_devices 1` compares devices);
+`--probe N` renders N frames from the middle of each shot; `tools/framediff.py` says whether a change altered
+the picture.
+
+Rules:
+
+- An estimate is frames times the **steady** time per frame: render three consecutive frames and use the last.
+- Before a render of days, read where one frame's seconds go. Preparation that repeats every frame (modifiers,
+  tessellation, export) is invisible in a one-frame test and was most of the sea shots.
+- Profile on an idle machine, or in the container. Two renders on one Mac gave timings that swung by half from
+  one run to the next, sent me after two causes that were not causes, and slowed the real render.
+- One variable at a time, on one fixed frame, with the baseline repeated at the end. The first profile changed
+  the frame with every variant and measured the frame, not the variant.
+- For the next film: hand-built procedural shaders on everything are the largest render cost. Bake the crowd's
+  and the ground's materials to textures, or give distant men and far ground a plain shader.
