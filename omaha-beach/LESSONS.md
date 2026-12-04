@@ -188,3 +188,42 @@ How the Mac is driven, additions: a session can lose the Mac mid-command (it did
 stop with it) - every script must be restartable, and the state is read from files, never assumed. Large
 outputs do not cross from the Mac to the cloud session (a command's output is cut at 29 KB), so a video made
 on the Mac can only be watched there.
+
+## Final quality, tested shot by shot before the long render (3 December)
+
+Before a render of days, every shot was rendered once at the final settings (`film.py sh --mode final --probe 1`:
+only the middle frame of each shot, one line of seconds per shot) and the 27 frames were read on contact sheets
+(`tools/sheet.py`). That one pass of about 80 minutes found what the rough cut at 960x540 could not show:
+
+1. **The open sea was pyramids.** At 1080p the Ocean modifier's surface was sparse spikes on a flat plane. The
+   cause was one number: `fetch_jonswap=60` puts the spectrum's peak below the grid spacing, so almost no energy
+   lands on the grid (height rms 0.09 m, spikes to 0.9 m). With a fetch of 400 the same sea rolls (rms 0.18 m);
+   3,000 and more reads flat, 30,000 foams everywhere. Measured first (`rms`, min, max of the displaced mesh),
+   then looked at in a sea-only scene that renders in 39 s instead of the shot's 6 minutes.
+2. **No whitecaps, twice.** The modifier's foam is uniform on a gentle sea, so crests are whitened in geometry
+   nodes from wave height and a moving noise. The first version never showed: the height was read after Set
+   Position, where it includes sea level (-2.24 m), so the term was always zero. Fields are evaluated where
+   they are consumed. Found by wiring each intermediate value into the stored attribute and printing its range.
+3. **Bow spray as white balls.** Drops of 6-25 mm that lay on the surface for their whole life; now 3-14 mm with
+   most near the small end, a finer mist, a slam pulse, and drops die at the surface.
+4. **A long lens ran out of memory.** At final detail the two 300 mm machine-gun shots displaced the whole
+   terrain truly; over 120 mm the relief is now a bump map (nothing in the silhouette at that distance).
+5. **Light transport that could be bought back.** 8 bounces, 1 volume bounce, volume step 2 and adaptive
+   sampling at 0.01 against the full settings: no visible difference side by side, 1.5 times faster.
+
+Seconds per frame at 1920x1080, 64 samples, on the Mac's GPU (after the scene is built, which costs 17-107 s
+once per shot): the run-in 32-79, the ramp and wading shots 66-82, the bluff and gun shots 75-152, the wide
+beach shots with hundreds of men, smoke and fire 180-370. Over the film's 3,866 frames that is about 160 hours.
+A shot's cost is its volumes and its crowd, not its geometry; the cheapest way to halve the render is half the
+samples, and 1280x720 costs 0.44 of 1080p.
+
+Rules that came out of it:
+
+- Test one frame of every shot at the final settings before the long render; a preview resolution hides
+  aliasing-scale faults (the sea) and memory limits (the long lens).
+- For a look problem in one element, build a scene with only that element. Twenty variants in the time of two
+  full shots.
+- When a procedural term does nothing, print its range before changing its constants.
+- A render the session drives is cut every 30 minutes; the script is restartable (one `.done` marker per shot,
+  existing frames skipped), and each restart costs one scene build and the frame in flight. For a render of
+  days, one command in the Mac's own Terminal is the better tool.
