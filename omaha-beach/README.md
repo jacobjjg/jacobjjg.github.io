@@ -186,6 +186,29 @@ rifle shots, fires, engines, naval guns) is logged by `fx.py` while the scene is
 manifest; `film.py spec` turns those into the cut's sound cues, with level, distance and side taken from where
 each one is in relation to the camera, so the mix follows the picture without hand-made cue lists.
 
+### The final render
+
+Measured on the Mac Studio (M4 Max, GPU): the preset's 3840 x 2160 at 1024 samples is out of reach for a whole
+film on one machine, so the final is rendered at 1920 x 1080, 64 samples with the denoiser, 8-bit frames, and a
+cheaper light transport that gave the same picture in a side-by-side test (`LESSONS.md`, "Final quality"):
+
+```bash
+cd ~/jacobjjg.github.io
+mkdir -p ~/omaha-final
+python3 omaha-beach/tools/film.py sh omaha-beach/film/omaha.json --mode final --res 1920x1080 --samples 64 \
+    --depth 8 --bounces 8 --vbounces 1 --vstep 2 --adaptive 0.01 --work ~/omaha-final > ~/omaha-final.sh
+caffeinate -i bash ~/omaha-final.sh        # days, not hours; stop it with Ctrl-C and run the same line again to go on
+python3 omaha-beach/tools/film.py spec omaha-beach/film/omaha.json --mode final --work ~/omaha-final > ~/omaha-final/cut.json
+python3 omaha-beach/tools/board.py ~/omaha-final/cut.json ~/omaha-final/cut --size 1920x1080      # -> cut/mock.mp4
+```
+
+Before a render of days, test every shot with one frame: add `--probe 1` to the `film.py sh` line (and another
+`--work`), run the script, and look at the frames on one sheet:
+`python3 omaha-beach/tools/sheet.py sheet.jpg --work WORK --mode final --cols 3`. Each line of a script prints
+`<shot> 1 <seconds>s` when its shot is done (`0`: it failed, the reason is in `WORK/<shot>/final.log`).
+`--only id,id` renders some shots only; `--samples`, `--res` and the light-transport options trade time for
+quality (half the samples is half the time).
+
 ## Storyboard
 
 `STORYBOARD.md`: the draft of the whole film, twelve scenes, with the picture, a draft narrator line and a
