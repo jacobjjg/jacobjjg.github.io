@@ -1453,6 +1453,12 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
     if 'terrain' in parts:
         if sand_patch and view is not None and displacement is None:
             displacement = False               # the patch carries the relief; no second displaced surface under it
+        if displacement is None and lod == 'final' and camera is not None and camera.data.lens > 120.0:
+            # a long lens makes a pixel a fraction of a millimetre wide on the ground near the camera, and adaptive
+            # subdivision dices that ground (off screen too) by the pixel: the 250 mm gun view asked Cycles for more
+            # memory than a 64-bit size holds.  Centimetre relief at telephoto distances is below a pixel anyway.
+            displacement = False
+            print(f'[world] lens {camera.data.lens:.0f} mm: terrain relief as bump, not displacement')
         out['terrain'] = build_terrain(focus, lod, coll=env, displacement=displacement)
         if sand_patch and view is not None:
             pkw = dict(sand_patch) if isinstance(sand_patch, dict) else {}
