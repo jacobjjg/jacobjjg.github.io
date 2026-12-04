@@ -437,7 +437,12 @@ def ground_material(name='omaha_ground', displacement=False):
         dn = g.node('ShaderNodeDisplacement')
         # 'disp_fade' (0 = full relief; a mesh without the attribute reads 0): world.build_sand_patch fades the
         # relief out toward the edges of its patch
-        g.set(dn.inputs['Height'], g.mul(g.sub(hgt_fine, hmean), g.one_minus(g.attr('disp_fade'))))
+        # no true relief in the swash zone and the few metres above it: the swash front, its foam line and the
+        # residue arcs are drawn by height above the water, and on displaced megaripples (3 cm = 1.5 m on the 1:50
+        # flat) those contours came out as white zigzag scribbles.  The swash planes that sand smooth anyway; the
+        # bump still carries the ripple marks there.
+        sw_keep = g.smooth(g.mul(SW, 1.5), g.add(g.mul(SW, 1.5), 0.15), h)
+        g.set(dn.inputs['Height'], g.mul(g.mul(g.sub(hgt_fine, hmean), sw_keep), g.one_minus(g.attr('disp_fade'))))
         dn.inputs['Scale'].default_value = 1.0
         dn.inputs['Midlevel'].default_value = 0.0
         disp = dn.outputs[0]
