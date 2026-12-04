@@ -253,8 +253,6 @@
    "name": "MG 42 above Dog White",
    "script": "r01_mg_view",
    "args": {
-    "site_s": -1300,
-    "site_d": -128,
     "aim_d": 110,
     "bursts": "10-40,60-86",
     "seed": 5
