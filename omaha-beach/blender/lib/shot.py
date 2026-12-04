@@ -93,6 +93,12 @@ class Shot:
             self.P['samples'] = int(A['samples'])
         if 'depth' in A:                                # --depth 8: 8-bit PNG frames (a third of the disk of 16-bit)
             self.P['depth'] = str(A['depth'])
+        # light-transport overrides, to trade render time against the preset: --bounces N --vbounces N
+        # --vstep X (volume step rate) --adaptive X (noise threshold)
+        for k, key, kind in (('bounces', 'bounces', int), ('vbounces', 'volume_bounces', int),
+                             ('vstep', 'volume_step', float), ('adaptive', 'adaptive', float)):
+            if k in A:
+                self.P[key] = kind(A[k])
         self.lod = A.get('lod', self.P['lod'])
         self.t = A.get('t', '06:30')
         self.seed = int(A.get('seed', 0))
