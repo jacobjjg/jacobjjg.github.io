@@ -183,7 +183,7 @@ class Shot:
         if self.A.get('norender'):
             self._manifest()
             return
-        if int(self.A.get('stats', 1 if (self.final and self.anim and not self.stills) else 0)):
+        if self.A.get('profile') or int(self.A.get('stats', 1 if (self.final and self.anim and not self.stills) else 0)):
             self._stats()                               # on for final animation renders: --stats 0 turns it off
         if self.A.get('profile'):
             self._profile()
@@ -234,6 +234,7 @@ class Shot:
         def on_post(*a):
             on_stats('| end')
             tot = time.time() - st['t0']
+            self.last_stats = dict(st['acc'])
             top = sorted(st['acc'].items(), key=lambda kv: -kv[1])[:10]
             self.log(f'STATS frame {self.sc.frame_current} {tot:.1f}s: ' +
                      '; '.join(f'{k} {v:.1f}' for k, v in top if v >= 0.3))
@@ -259,20 +260,22 @@ class Shot:
         state = dict(f=(self.f0 + self.f1) // 2)
 
         def shot(label):
+            if ns > 1:                                  # sampling: the same frame every time, and the seconds the
+                f = int(self.A.get('profile_frame', (self.f0 + self.f1) // 2))      # renderer spent in 'Sample'
+                sc.frame_set(f)
+                t1 = time.time()
+                bpy.ops.render.render(write_still=False)
+                acc = getattr(self, 'last_stats', {})
+                smp = sum(v for k, v in acc.items() if k.startswith('Sample'))
+                self.log(f'PROFILE {label:44s} sampling {smp:6.1f}s  frame {time.time() - t1:6.1f}s')
+                return
             state['f'] += 1
             t0 = time.time()
             sc.frame_set(state['f'])
             t1 = time.time()
             bpy.ops.render.render(write_still=False)
             t2 = time.time()
-            if ns > 1:                                  # after a change the GPU kernels are specialised again
-                state['f'] += 1                         # (a minute): the second render is the measure
-                sc.frame_set(state['f'])
-                t3 = time.time()
-                bpy.ops.render.render(write_still=False)
-                self.log(f'PROFILE {label:28s} first {t2 - t1:6.1f}s  second {time.time() - t3:6.1f}s')
-            else:
-                self.log(f'PROFILE {label:28s} frame_set {t1 - t0:6.1f}s  render {t2 - t1:6.1f}s')
+            self.log(f'PROFILE {label:28s} frame_set {t1 - t0:6.1f}s  render {t2 - t1:6.1f}s')
 
         shot('as it is')
         if ns == 1:
@@ -316,22 +319,52 @@ class Shot:
             cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
             shot('full samples')
             cy.samples, cy.use_denoising, cy.use_adaptive_sampling = ns, False, False
-        if ns > 1:                                      # sampling: the air, the volumes, the lights
-            for label, pick in (('volumes (objects with a volume material)',
-                                 lambda ob: any(sl.material and sl.material.node_tree and any(
-                                     n.type.startswith('VOLUME') or n.type == 'PRINCIPLED_VOLUME'
-                                     for n in sl.material.node_tree.nodes) for sl in ob.material_slots)),
-                                ('lights', lambda ob: ob.type == 'LIGHT')):
-                obs = [ob for ob in sc.objects if not ob.hide_render and pick(ob)]
-                for ob in obs:
-                    ob.hide_render = True
-                shot(f'without {label} ({len(obs)})')
-                for ob in obs:
-                    ob.hide_render = False
+        if ns > 1:                                      # sampling: shaders, the air, the volumes, the lights
+            shot('as it is (again)')
+
+            def is_vol(mat):
+                return bool(mat and mat.node_tree and any(
+                    n.type.startswith('VOLUME') or n.type == 'PRINCIPLED_VOLUME' for n in mat.node_tree.nodes))
+            vols = [ob for ob in sc.objects if not ob.hide_render and any(is_vol(sl.material) for sl in ob.material_slots)]
+            grey = bpy.data.materials.new('profile_grey')
+            grey.diffuse_color = (0.4, 0.4, 0.4, 1.0)
+            vl = bpy.context.view_layer
+            for ob in vols:
+                ob.hide_render = True
+            shot(f'without volumes ({len(vols)} objects)')
+            vl.material_override = grey
+            shot('without volumes, every surface plain grey')
+            vl.material_override = None
+            for ob in vols:
+                ob.hide_render = False
+            sc.render.use_motion_blur = False
+            shot('motion blur off')
+            sc.render.use_motion_blur = keep[3]
             keepb = (cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces)
             cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces = 2, 8, 0
             shot('2 bounces, 8 transparent, 0 volume')
             cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces = keepb
+            obs = [ob for ob in sc.objects if not ob.hide_render and ob.type == 'LIGHT']
+            for ob in obs:
+                ob.hide_render = True
+            shot(f'without lights ({len(obs)})')
+            for ob in obs:
+                ob.hide_render = False
+            import re as _re
+            mats = {}                                   # materials, numbered ones as one: each made plain grey in turn
+            for ob in sc.objects:
+                if ob.hide_render:
+                    continue
+                for sl in ob.material_slots:
+                    if sl.material and not is_vol(sl.material):
+                        mats.setdefault(_re.sub(r'\d+', '#', sl.material.name), []).append(sl)
+            for name, sls in sorted(mats.items(), key=lambda kv: -len(kv[1]))[:int(self.A.get('profile_mats', 14))]:
+                was = [sl.material for sl in sls]
+                for sl in sls:
+                    sl.material = grey
+                shot(f'material {name} grey ({len(sls)} slots)')
+                for sl, m in zip(sls, was):
+                    sl.material = m
         for ob in (heavy if ns == 1 else []):
             ob.hide_render = True
             shot(f'without object {ob.name}')
@@ -348,6 +381,8 @@ class Shot:
             shot(f'without {name} ({len(obs)})')
             for ob in obs:
                 ob.hide_render = False
+        if ns > 1:
+            shot('as it is (at the end)')
 
     def _manifest(self):
         fxm = sys.modules.get('fx')
