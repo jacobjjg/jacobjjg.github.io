@@ -169,6 +169,8 @@ def cmd_sh(film, shots, kw):
             extra += f' --samples {kw["samples"]}'
         if kw.get('profile'):                            # --profile 1: no frames; each shot's log gets PROFILE lines
             extra += ' --profile 1'                      # (where a frame's time goes besides sampling, shot.py)
+            if kw.get('profile_samples'):
+                extra += f' --profile_samples {kw["profile_samples"]}'
         if mode == 'final' and kw.get('depth'):          # --depth 8: 8-bit frames (16-bit 1080p frames are ~9 MB each)
             extra += f' --depth {kw["depth"]}'
         for k in ('bounces', 'vbounces', 'vstep', 'adaptive'):       # light-transport overrides (see shot.py)

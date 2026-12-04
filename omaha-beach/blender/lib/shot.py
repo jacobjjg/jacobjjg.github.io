@@ -253,7 +253,8 @@ class Shot:
         sc = self.sc
         cy = sc.cycles
         keep = (cy.samples, cy.use_denoising, cy.use_adaptive_sampling, sc.render.use_motion_blur)
-        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 1, False, False
+        ns = int(self.A.get('profile_samples', 1))      # --profile_samples 8: what sampling costs, per family
+        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = ns, False, False
         sc.render.filepath = os.path.join(self.out, 'profile_')
         state = dict(f=(self.f0 + self.f1) // 2)
 
@@ -285,25 +286,42 @@ class Shot:
                 if r[2] not in heavy:
                     heavy.append(r[2])
                     self.log(f'PROFILE object {r[2].name:30s} {r[0]:9d} points  modifiers {r[1]:6.2f}s (viewport)')
-        sc.render.use_motion_blur = False
-        shot('motion blur off')
-        shot('motion blur off')
-        sc.render.use_motion_blur = keep[3]
-        for ob in heavy:                                # is it the object's modifiers (evaluated every frame)?
-            mods = [m for m in ob.modifiers if m.show_render]
-            if not mods:
-                continue
-            for m in mods:
-                m.show_render = False
-            shot(f'{ob.name}: modifiers off')
-            shot(f'{ob.name}: modifiers off')
-            for m in mods:
-                m.show_render = True
+        if ns == 1:
+            sc.render.use_motion_blur = False
+            shot('motion blur off')
+            shot('motion blur off')
+            sc.render.use_motion_blur = keep[3]
+            for ob in heavy:                                # is it the object's modifiers (evaluated every frame)?
+                mods = [m for m in ob.modifiers if m.show_render]
+                if not mods:
+                    continue
+                for m in mods:
+                    m.show_render = False
+                shot(f'{ob.name}: modifiers off')
+                shot(f'{ob.name}: modifiers off')
+                for m in mods:
+                    m.show_render = True
         cy.use_denoising = keep[1]
         shot('denoiser on')
         cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
         shot('full samples')
-        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 1, False, False
+        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = ns, False, False
+        if ns > 1:                                      # sampling: the air, the volumes, the lights
+            for label, pick in (('volumes (objects with a volume material)',
+                                 lambda ob: any(sl.material and sl.material.node_tree and any(
+                                     n.type.startswith('VOLUME') or n.type == 'PRINCIPLED_VOLUME'
+                                     for n in sl.material.node_tree.nodes) for sl in ob.material_slots)),
+                                ('lights', lambda ob: ob.type == 'LIGHT')):
+                obs = [ob for ob in sc.objects if not ob.hide_render and pick(ob)]
+                for ob in obs:
+                    ob.hide_render = True
+                shot(f'without {label} ({len(obs)})')
+                for ob in obs:
+                    ob.hide_render = False
+            keepb = (cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces)
+            cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces = 2, 8, 0
+            shot('2 bounces, 8 transparent, 0 volume')
+            cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces = keepb
         for ob in heavy:
             ob.hide_render = True
             shot(f'without object {ob.name}')
