@@ -26,7 +26,8 @@ shot the frames that exist are kept.  Modes:
   rough     the whole shot, 4 samples, no motion blur, 384x216, every 2nd frame
   preview   16 samples with motion blur, 640x360, every 2nd frame
   final     the script's final quality (--quality final), every frame
---probe 1 renders only the middle frame of each shot in that mode: a test of every shot before a long render.
+--probe 1 renders only the middle frame of each shot in that mode: a test of every shot before a long render
+(--probe 3: three frames from the middle on; the later ones show the steady time per frame).
 --profile 1 renders nothing to keep: each shot's log gets PROFILE lines, the time of a frame at one sample (what is
 not sampling: scene evaluation, export, BVH) as it is, with each collection of objects hidden in turn, without
 motion blur and with the denoiser.  Use it with --only and a work folder of its own.
@@ -158,7 +159,7 @@ def cmd_sh(film, shots, kw):
         if mode == 'stills':
             extra += f' --stills {s.get("still", (a + b) // 2)}'
         elif kw.get('probe'):                            # --probe 1: only the shot's middle frame, to test a mode
-            extra += f' --range {(a + b) // 2}-{(a + b) // 2}'
+            extra += f' --range {(a + b) // 2}-{min(b, (a + b) // 2 + int(kw["probe"]) - 1)}'
         else:
             extra += f' --range {a}-{b}'
         if mode != 'final' and kw.get('device'):
