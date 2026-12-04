@@ -183,7 +183,7 @@ class Shot:
         if self.A.get('norender'):
             self._manifest()
             return
-        if not os.environ.get('OMAHA_RT_ALL'):
+        if os.environ.get('OMAHA_RT_CAMERA'):           # under test: off unless asked for
             self._camera_only_raytrace()
         if self.A.get('profile') or int(self.A.get('stats', 1 if (self.final and self.anim and not self.stills) else 0)):
             self._stats()                               # on for final animation renders: --stats 0 turns it off
@@ -218,8 +218,8 @@ class Shot:
         """The Ambient Occlusion and Bevel nodes (crevice grime, edge wear) fire 4-8 extra rays every time a surface
         is shaded, at every bounce: most of the sampling time of a shot full of men and steel.  Only what the camera
         sees needs them, so their distance is multiplied by Light Path > Is Camera Ray: for bounce light they return
-        at once (no occlusion, the plain normal).  The picture seen directly is the same; OMAHA_RT_ALL=1 turns
-        this off."""
+        at once (no occlusion, the plain normal).  The picture seen directly is the same.  Under test: on with
+        OMAHA_RT_CAMERA=1."""
         n = 0
         trees = [m.node_tree for m in bpy.data.materials if m.node_tree]
         trees += [g for g in bpy.data.node_groups if g.bl_idname == 'ShaderNodeTree']
