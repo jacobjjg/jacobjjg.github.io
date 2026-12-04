@@ -539,12 +539,29 @@ def set_attr(me, name, values, kind='FLOAT', domain='POINT'):
     return a
 
 
-def _ring_grids(cx, cy, rings, keep=None):
+def _ring_grids(cx, cy, rings, keep=None, seen=None):
     """Square LOD rings around (cx, cy).  rings = [(half, step), ...] inner -> outer; each step divides the next.
-    Returns verts (N, 2) and quads (M, 4) of the union, with T-junction skirts on inner borders (see 'skirt')."""
+    Returns verts (N, 2) and quads (M, 4) of the union, with T-junction skirts on inner borders (see 'skirt').
+    seen(x, y, size) -> bool (optional): where detail is needed.  A cell of a ring is only split into the next finer
+    ring's cells where it is seen; elsewhere the coarser cell stays (a quadtree: no overlap, no hole), so a ring's
+    fine grid is only built inside the camera's view (LESSONS.md: the sea and the ground are re-evaluated and
+    re-exported every frame, and that cost is their size)."""
     allv = []; allq = []; off = 0
     inner = None
     skirts = []
+    R = {}
+
+    def refined(j, x, y):
+        """Is the level-j cell that holds (x, y) split into level j-1 cells?  Cached per cell."""
+        if seen is None:
+            return np.ones(np.shape(x), bool)
+        stp = rings[j][1]
+        ix = np.floor(x / stp).astype(np.int64); iy = np.floor(y / stp).astype(np.int64)
+        key = ix * 4000003 + iy
+        uk, first, inv = np.unique(key, return_index=True, return_inverse=True)
+        r = seen((ix[first] + 0.5) * stp, (iy[first] + 0.5) * stp, stp * 0.75)
+        return r[inv]
+
     for k, (half, step) in enumerate(rings):
         nxt = rings[k + 1][1] if k + 1 < len(rings) else step
         snap = max(step, nxt)
@@ -557,11 +574,17 @@ def _ring_grids(cx, cy, rings, keep=None):
         jj, ii = np.meshgrid(np.arange(ny - 1), np.arange(nx - 1), indexing='ij')
         a = (jj * nx + ii).ravel()
         Q = np.column_stack([a, a + 1, a + nx + 1, a + nx])
+        c = V[Q].mean(1)
+        ok = np.ones(len(Q), bool)
+        for j in range(k + 1, len(rings)):               # every coarser cell above this one must have been split
+            ok &= refined(j, c[:, 0], c[:, 1])
         if inner is not None:
             ix0, iy0, ix1, iy1 = inner
-            c = V[Q].mean(1)
             hole = (c[:, 0] > ix0) & (c[:, 0] < ix1) & (c[:, 1] > iy0) & (c[:, 1] < iy1)
-            Q = Q[~hole]
+            if seen is not None:
+                hole[hole] = refined(k, c[hole, 0], c[hole, 1])     # an unseen cell stays whole
+            ok &= ~hole
+        Q = Q[ok]
         if keep is not None:
             c = V[Q].mean(1)
             Q = Q[keep(c[:, 0], c[:, 1], step)]
@@ -576,6 +599,15 @@ def _ring_grids(cx, cy, rings, keep=None):
     return V, Q, skirts
 
 
+def _view_rings(rings, mid):
+    """The rings for a camera view: one more level of 'mid' metres under the last fine ring, so that ground or
+    water outside the view falls back to cells of that size and not to the far ring's."""
+    rings = list(rings)
+    if len(rings) >= 2 and rings[-2][1] < mid < rings[-1][1]:
+        rings.insert(len(rings) - 1, (rings[-2][0], float(mid)))
+    return rings
+
+
 LOD_RINGS = {
     'preview': [(220, 1.0), (900, 4.0), (3600, 16.0), (40000, 512.0)],
     'final': [(300, 0.5), (1200, 2.0), (4800, 8.0), (40000, 256.0)],
@@ -583,12 +615,18 @@ LOD_RINGS = {
 }
 
 
-def build_terrain(focus=(0.0, 0.0), lod='preview', rings=None, coll=None, name='terrain', displacement=None):
-    """The ground mesh around focus (x, y).  Returns the object."""
+def build_terrain(focus=(0.0, 0.0), lod='preview', rings=None, coll=None, name='terrain', displacement=None,
+                  view=None):
+    """The ground mesh around focus (x, y).  view (a camera View): fine cells only where the camera looks, 32 m
+    cells elsewhere.  Returns the object."""
     import time
     t0 = time.time()
     rings = rings or LOD_RINGS.get(lod, LOD_RINGS['preview'])
-    V, Q, skirts = _ring_grids(focus[0], focus[1], rings)
+    seen = None
+    if view is not None and view.is_camera:
+        rings = _view_rings(rings, 32.0)
+        seen = lambda sx, sy, size: view.seen(sx, sy, ground_z(sx, sy, fine=False), size + 3.0)
+    V, Q, skirts = _ring_grids(focus[0], focus[1], rings, seen=seen)
     x, y = V[:, 0], V[:, 1]
     mk = masks(x, y)
     z = ground_z(x, y, fine=False) + _fine(x, y, mk)
@@ -835,7 +873,7 @@ OCEAN = dict(spectrum='JONSWAP', resolution=(10, 20), viewport_resolution=6, spa
 
 
 def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None, fps=None, frames=None, name='sea',
-              swash=0.28):
+              swash=0.28, view=None):
     """Ocean surface around focus.  The still-water level follows the tide (scene['omaha_sea_z'] / 'Sea Level'
     socket, keyed by set_time).  swash: run-up of the last bore in metres of height (0.28 = a sheet running ~14 m up
     the 1:50 flat and a wet band as wide; 0.10 = a quiet edge with a 5 m band) - the ground material draws the sheet,
@@ -849,7 +887,13 @@ def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None,
     def keep(cx, cy, step):
         z = _cubic_sample(H, cx, cy, tm.X0, tm.Y0, tm.STEP_H)
         return z < 3.4 + step * 0.05                 # never-flooded land is not needed (HW is z 2.75)
-    V, Q, _ = _ring_grids(focus[0], focus[1], rings, keep=keep)
+    seen = None
+    r_far = rings[1][0] if len(rings) > 1 else 1000            # (the fade of the waves: from the rings as given)
+    if view is not None and view.is_camera:                    # fine water only where the camera looks, 64 m cells
+        rings = _view_rings(rings, 64.0)                       # elsewhere (it is evaluated 4 times a frame)
+        zs = sea_level(t)
+        seen = lambda sx, sy, size: view.seen(sx, sy, zs, size + 4.0)
+    V, Q, _ = _ring_grids(focus[0], focus[1], rings, keep=keep, seen=seen)
     x, y = V[:, 0], V[:, 1]
     verts = np.column_stack([x, y, np.zeros_like(x)])
     ob = mesh_from_arrays(name, verts, Q, coll)
@@ -888,7 +932,6 @@ def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None,
     gm = ob.modifiers.new('SeaSurf', 'NODES')
     gm.node_group = ng
     gm[modifier_input_id(ng, 'Focus')] = (focus[0], focus[1], 0.0)
-    r_far = rings[1][0] if len(rings) > 1 else 1000
     gm[modifier_input_id(ng, 'Fade Start')] = float(r_far * 0.8)
     gm[modifier_input_id(ng, 'Fade End')] = float(r_far * 1.6)
     gm[modifier_input_id(ng, 'Sea Level')] = sea_level(t)
@@ -1471,14 +1514,24 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
             # memory than a 64-bit size holds.  Centimetre relief at telephoto distances is below a pixel anyway.
             displacement = False
             print(f'[world] lens {camera.data.lens:.0f} mm: terrain relief as bump, not displacement')
-        out['terrain'] = build_terrain(focus, lod, coll=env, displacement=displacement)
+        if displacement is None and lod == 'final' and view is not None and view.is_camera:
+            # out at sea: with no ground that is dry or under less than 1.5 m of water within 150 m of the camera,
+            # centimetre relief is far below a pixel, and dicing the whole shore every frame buys nothing
+            zs = sea_level(t)
+            g = np.arange(-150.0, 151.0, 10.0)
+            gx, gy = np.meshgrid(g, g)
+            if not any((ground_z(gx.ravel() + c['p'][0], gy.ravel() + c['p'][1], fine=False) > zs - 1.5).any()
+                       for c in view.cams):
+                displacement = False
+                print('[world] no ground within 150 m of the camera: terrain relief as bump, not displacement')
+        out['terrain'] = build_terrain(focus, lod, coll=env, displacement=displacement, view=view)
         if sand_patch and view is not None:
             pkw = dict(sand_patch) if isinstance(sand_patch, dict) else {}
             if lod == 'final':
                 pkw.setdefault('cols', 900); pkw.setdefault('row', 0.015)
             out['sand_patch'] = build_sand_patch(view, coll=env, **pkw)
     if 'sea' in parts:
-        out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames, swash=swash)
+        out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames, swash=swash, view=view)
     if 'obstacles' in parts:
         r = radius.get('obstacles', 2500 if lod != 'final' else 6000)
         if obstacle_density is not None:

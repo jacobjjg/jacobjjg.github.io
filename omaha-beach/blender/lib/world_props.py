@@ -221,6 +221,27 @@ class View:
             d = np.minimum(d, np.hypot(X - c['p'][0], Y - c['p'][1]))
         return d
 
+    def seen(self, X, Y, Z=0.0, size=1.0, near=40.0, widen=0.4, tall=1.0):
+        """True where ground or water must be kept at full detail: a point of radius 'size' inside any of the
+        frusta, widened sideways by the fraction 'widen' and by 'tall' (tangent) above and below the frame (what
+        mirrors in wet sand or throws a long shadow into the picture is above or below it, not beside it), or
+        within 'near' metres of a camera.  Focus views: everything."""
+        X = np.asarray(X, float); Y = np.asarray(Y, float)
+        Z = np.broadcast_to(np.asarray(Z, float), X.shape)
+        if not self.cams:
+            return np.ones(X.shape, bool)
+        out = np.zeros(X.shape, bool)
+        for c in self.cams:
+            dx = X - c['p'][0]; dy = Y - c['p'][1]; dz = Z - c['p'][2]
+            out |= dx * dx + dy * dy < (near + size) ** 2
+            z = dx * c['fwd'][0] + dy * c['fwd'][1] + dz * c['fwd'][2]
+            x = dx * c['right'][0] + dy * c['right'][1] + dz * c['right'][2]
+            y = dx * c['up'][0] + dy * c['up'][1] + dz * c['up'][2]
+            zz = np.maximum(z, 1e-3)
+            out |= (z > -size) & (np.abs(x) <= (c['tx'] * (1 + widen)) * zz + size * 1.5) & \
+                   (np.abs(y) <= (c['ty'] * (1 + widen) + tall) * zz + size * 1.5)
+        return out
+
     def weight(self, X, Y, Z, dmax, fade=0.3, size=0.0):
         """Keep weight 0..1 per point: inside any frustum (points of radius 'size' count while they touch it), with the
         density falling linearly over the last 'fade' fraction of dmax (focus views: of min(dmax, radius))."""

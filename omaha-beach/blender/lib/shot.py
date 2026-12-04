@@ -26,6 +26,8 @@ Command line (after Blender's '--'):
     --out DIR, --prefix P     where the images go (P defaults to the shot name; preview images: <P>_f0001.png)
     --save file.blend         save the built scene (e.g. to render on the Mac with blender -b file.blend -a)
     --norender                build (and --save) only
+    --stats 1                 a STATS line per frame in the log: seconds per phase the renderer reports
+                              (on by itself for final animation renders)
     --profile 1               no frames: PROFILE lines in the log, what a frame costs besides sampling and which
                               collection of objects it goes to
     --lod preview|final       world / instance detail (default follows --quality)
@@ -181,6 +183,8 @@ class Shot:
         if self.A.get('norender'):
             self._manifest()
             return
+        if int(self.A.get('stats', 1 if (self.final and self.anim and not self.stills) else 0)):
+            self._stats()                               # on for final animation renders: --stats 0 turns it off
         if self.A.get('profile'):
             self._profile()
             return
@@ -207,6 +211,40 @@ class Shot:
                 self.rendered.append(p)
                 self.log(f'rendered {p} in {time.time() - t0:.0f}s')
         self._manifest()
+
+    def _stats(self):
+        """--stats 1: per frame, the seconds spent in each phase the renderer reports (synchronizing an object,
+        tessellating, building the BVH, sampling ...), from Blender's render statistics callback."""
+        import re
+        st = dict(t=time.time(), key=None, acc={}, t0=time.time())
+
+        def phase(text):
+            m = re.search(r'\| ([^|]*?)(?: \d+/\d+)?\s*$', text)       # the last field, counters dropped
+            k = (m.group(1) if m else text).strip()
+            k = re.sub(r'\d+(\.\d+)?', '#', k)
+            return k[:60]
+
+        def on_stats(*a):
+            now = time.time()
+            if st['key'] is not None:
+                st['acc'][st['key']] = st['acc'].get(st['key'], 0.0) + now - st['t']
+            st['t'] = now
+            st['key'] = phase(str(a[0])) if a else '?'
+
+        def on_post(*a):
+            on_stats('| end')
+            tot = time.time() - st['t0']
+            top = sorted(st['acc'].items(), key=lambda kv: -kv[1])[:10]
+            self.log(f'STATS frame {self.sc.frame_current} {tot:.1f}s: ' +
+                     '; '.join(f'{k} {v:.1f}' for k, v in top if v >= 0.3))
+            st.update(acc={}, key=None, t=time.time(), t0=time.time())
+
+        def on_pre(*a):
+            st.update(acc={}, key='scene evaluation (before the renderer)', t=time.time(), t0=time.time())
+
+        bpy.app.handlers.render_stats.append(on_stats)
+        bpy.app.handlers.render_pre.append(on_pre)
+        bpy.app.handlers.render_post.append(on_post)
 
     def _profile(self):
         """--profile 1: where a frame's time goes that is not sampling.  Renders the shot's middle frames at one
