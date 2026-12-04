@@ -713,6 +713,14 @@ def _seasurf_group():
     foam = g.mx(g.mx(foam_br, resid), foam_sw)
     deep = g.smooth(1.5, 4.0, depth0)                                   # whitecaps belong to the open water
     foam = g.mx(foam, g.mul(g.mul(g.mul(g.smooth(0.3, 0.8, foam_oc), gin.outputs['Whitecaps']), far), deep))
+    # whitecaps on the highest crests of the wind sea (the Ocean modifier's own foam is flat on a sea this gentle):
+    # broken patches trailing down the back of the crest
+    # (this field is read where 'foam' is stored, after Set Position: there the position's z is already the final
+    # one, sea level included, so the wave height is oz - sea, not oz)
+    wcap = g.mul(g.smooth(0.30, 0.55, g.sub(oz, sea)),
+                 g.smooth(0.45, 0.66, g.noise(g.combxyz(g.div(bx, 2.2), g.div(by, 2.2), g.div(T, 2.5)), 1.0, 3)))
+    wcap = g.mul(wcap, 0.8)                                 # never a solid sheet: the material's lace breaks it up
+    foam = g.mx(foam, g.mul(g.mul(g.mul(wcap, gin.outputs['Whitecaps']), far), deep))
     # final position
     # plunging lip: on a breaking crest the top is thrown shoreward (wedge-shaped crest), along -n_shore
     nsh = named('n_shore', 'FLOAT_VECTOR')
@@ -817,6 +825,15 @@ def sea_cutters():
     return cut
 
 
+# The Ocean modifier's wind sea (resolution: preview, final).  fetch_jonswap sets where the spectrum peaks: at 60 m
+# (rounds 1-3) the peak lay below the grid spacing, so all the energy sat in single grid points - a field of
+# pyramids, plain to see at 1080p; at 400 m it is a rolling 3-4 ft sea (height rms 0.2 m) the mesh can carry.
+OCEAN = dict(spectrum='JONSWAP', resolution=(10, 20), viewport_resolution=6, spatial_size=180, wind_velocity=8.0,
+             wave_scale=0.9, choppiness=1.15, wave_alignment=0.55, damping=0.4, wave_direction=math.radians(-45.0),
+             fetch_jonswap=400.0, sharpen_peak_jonswap=0.6, use_foam=True, foam_layer_name='foam_oc',
+             foam_coverage=0.25, random_seed=1944, use_normals=False)
+
+
 def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None, fps=None, frames=None, name='sea',
               swash=0.28):
     """Ocean surface around focus.  The still-water level follows the tide (scene['omaha_sea_z'] / 'Sea Level'
@@ -849,12 +866,7 @@ def build_sea(focus=(0.0, 0.0), t='06:35', lod='preview', rings=None, coll=None,
     # --- Ocean modifier: wind NW 10-18 kn (weather.wind), waves 3-4 ft offshore, short and choppy (sea_state)
     oc = ob.modifiers.new('Ocean', 'OCEAN')
     oc.geometry_mode = 'DISPLACE'
-    for k, v in (('spectrum', 'JONSWAP'), ('resolution', 10 if lod != 'final' else 20),
-                 ('viewport_resolution', 6), ('spatial_size', 180), ('wind_velocity', 8.0),
-                 ('wave_scale', 0.9), ('choppiness', 1.15), ('wave_alignment', 0.55), ('damping', 0.4),
-                 ('wave_direction', math.radians(-45.0)), ('fetch_jonswap', 60.0), ('sharpen_peak_jonswap', 0.6),
-                 ('use_foam', True), ('foam_layer_name', 'foam_oc'), ('foam_coverage', 0.25), ('random_seed', 1944),
-                 ('use_normals', False)):
+    for k, v in dict(OCEAN, resolution=OCEAN['resolution'][lod == 'final']).items():
         try:
             setattr(oc, k, v)
         except Exception as e:

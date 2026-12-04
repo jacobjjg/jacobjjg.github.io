@@ -146,7 +146,7 @@ res = motion.crowd(dict(name='n02', groups=groups), coll=B.coll_men, ground_z=B.
                    lod_dist=(5.0, 20.0), seed=S.seed)
 S.log(f'crowd: {res["stats"]}')
 for k, c in enumerate(boats + second):
-    craft.bob(c, FA, FB, amp=1.0, seed=S.seed + k)
+    craft.bob(c, FA, FB, amp=0.6, seed=S.seed + k)          # 1.0 lifted bow and stern clear of this sea
     try:
         hk = craft.wake_hooks(c)
         fx.bow_spray(c.root, F0, F1, bow_local=hk['bow_local'], half_beam=hk['half_beam'], water_z=SEA, seed=k)

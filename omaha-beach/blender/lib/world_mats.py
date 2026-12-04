@@ -478,6 +478,13 @@ def sea_material(name='omaha_sea'):
     n3 = g.noise(wc, 22.0, 3, 0.5)
     # round 2: half as much chop again (R1: the shallows are ruffled, not a glass sheet), still a sky mirror
     ripple = g.add(g.add(g.mul(n1, 0.13), g.mul(n2, 0.045)), g.mul(n3, 0.006))
+    # wavelets of 1-3 m riding the swell in open water (the mesh carries waves from ~2 m up, the ripples above stop
+    # at ~1 m: without this band a long lens sees smooth dunes); none in the shallows, where the surf rules
+    # (they run before the wind and change shape as they go: the scene clock moves the pattern and morphs it)
+    secs = sc_attr(g, 'omaha_secs')
+    n0 = g.noise(g.vmath('ADD', g.vmath('MULTIPLY', sh, (0.6, 1.5, 1.0)),
+                         g.combxyz(g.mul(secs, 0.35), g.mul(secs, -0.9), g.mul(secs, 0.5))), 0.33, 4, 0.55, dist=0.6)
+    ripple = g.add(ripple, g.mul(g.mul(n0, 0.32), g.smooth(1.5, 5.0, depth)))
     nrm = g.bump(ripple, 0.9, 1.0)
     # foam: streaky lace (ridged, distorted noise stretched along the crests) + bubble speckle, gated by 'foam'
     fv = g.vmath('MULTIPLY', sh, (0.35, 1.0, 1.0))

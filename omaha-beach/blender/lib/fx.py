@@ -2224,7 +2224,7 @@ def ejected_cases(pos, right, frames, seed=0, kind=None, forward=None, floor=Non
 
 
 # ======================================================================================================== craft / ambient
-def bow_spray(craft, f0, f1, bow_local=(0.0, 4.5, 0.4), half_beam=1.6, per_frame=160, water_z=None, seed=0):
+def bow_spray(craft, f0, f1, bow_local=(0.0, 4.5, 0.4), half_beam=1.6, per_frame=1200, water_z=None, seed=0):
     """Spray thrown off the bow of a moving craft and a foam wake.  The craft's keyed motion is sampled per frame.
     bow_local: bow point in the craft's local frame (+Y forward)."""
     sc = bpy.context.scene
@@ -2242,14 +2242,24 @@ def bow_spray(craft, f0, f1, bow_local=(0.0, 4.5, 0.4), half_beam=1.6, per_frame
             if sp > 0.5:
                 fwd = vel.normalized()
                 side = fwd.cross(Vector((0, 0, 1))).normalized()
-                n = int(per_frame * min(1.0, sp / 5.0))
+                # the bow slams into a sea every 2-3 s: the spray comes in sheets, not as a steady fountain
+                slam = 0.45 + 0.55 * max(0.0, math.sin(f / fps * 2.6 + seed * 1.7)) ** 2
+                n = int(per_frame * min(1.0, sp / 5.0) * slam)
                 sgn = np.where(rs.random(n) < 0.5, -1.0, 1.0)
                 pts = np.array(tuple(bow)) + np.outer(sgn * half_beam * rs.uniform(0.3, 1.0, n), tuple(side))
-                pts[:, 2] = (water_z if water_z is not None else bow.z - 0.4)
-                v = (np.outer(sgn * rs.uniform(1.5, 4.5, n), tuple(side)) + np.outer(rs.uniform(1.5, 5.0, n), (0, 0, 1))
-                     + np.outer(rs.uniform(0.2, 0.7, n), tuple(vel)))
-                _emit('water', pts, v, f / fps + rs.uniform(0, 1 / fps, n), rs.uniform(0.6, 1.6, n), 0.9,
-                      rs.uniform(0.006, 0.025, n), floor=pts[:, 2] - 0.05)
+                wz = (water_z if water_z is not None else bow.z - 0.4)
+                pts[:, 2] = wz + rs.uniform(0.0, 0.25, n)
+                v = (np.outer(sgn * rs.uniform(1.0, 4.5, n), tuple(side)) + np.outer((0.4 + 4.8 * rs.random(n) ** 1.8) * slam ** 0.5,
+                                                                                    (0, 0, 1))
+                     + np.outer(rs.uniform(0.2, 0.8, n), tuple(vel)))
+                t0 = f / fps + rs.uniform(0, 1 / fps, n)
+                # drops of 2-10 mm (radius): fine white spray, gone when it falls back into the sea.  (Round 1 threw
+                # 6-25 mm balls that lay on the water for a second: they read as ping-pong balls at 1080p.)
+                _emit('spray', pts, v, t0, rs.uniform(0.6, 1.6, n), rs.uniform(0.9, 2.2, n),
+                      0.003 * 4.5 ** (rs.random(n) ** 2.0), floor=wz - 0.15, die=True)
+                m = n // 2                                   # spindrift: the finest drops hang and blow downwind
+                _emit('mist', pts[:m] + rs.normal(0, 0.15, (m, 3)), v[:m] * 0.8, t0[:m], rs.uniform(0.8, 1.8, m),
+                      rs.uniform(3.0, 6.0, m), rs.uniform(0.0012, 0.0028, m), floor=wz - 0.15, die=True)
             wake.append((f, M @ Vector((0, -bow_local[1], 0)), M.to_3x3() @ Vector((1, 0, 0))))
         prev = bow
     return wake
