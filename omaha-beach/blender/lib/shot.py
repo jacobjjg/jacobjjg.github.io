@@ -352,6 +352,22 @@ class Shot:
             cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
             shot('full samples')
             cy.samples, cy.use_denoising, cy.use_adaptive_sampling = ns, False, False
+        if ns > 1 and self.A.get('profile_devices'):    # --profile_devices 1: GPU, CPU, both - and nothing else
+            prefs = bpy.context.preferences.addons['cycles'].preferences
+            cpu = [d for d in prefs.devices if d.type == 'CPU']
+            was = [d.use for d in cpu]
+            cy.device = 'CPU'
+            shot('CPU only')
+            shot('CPU only (again)')
+            cy.device = 'GPU'
+            for d in cpu:
+                d.use = True
+            shot('GPU and CPU together')
+            shot('GPU and CPU together (again)')
+            for d, u in zip(cpu, was):
+                d.use = u
+            shot('GPU only, as it is (at the end)')
+            return
         if ns > 1:                                      # sampling: shaders, the air, the volumes, the lights
             shot('as it is (again)')
 
