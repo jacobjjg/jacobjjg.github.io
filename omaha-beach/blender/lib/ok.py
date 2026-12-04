@@ -368,9 +368,12 @@ def render_setup(res=(1920, 1080), samples=128, preview=False, motion_blur=True,
     try:
         prefs.compute_device_type = 'METAL'
         prefs.get_devices()
+        # OMAHA_DEVICES=gpu | cpu | both.  Shots full of men and steel (heavy procedural shaders) sample ~2.6x faster
+        # on the M4 Max's CPU than on its GPU, and ~3x faster on both together; sea and sky are fastest on the GPU.
+        want = os.environ.get('OMAHA_DEVICES', 'gpu')
         for d in prefs.devices:
-            d.use = d.type == 'METAL'
-        cy.device = 'GPU'
+            d.use = d.type == 'METAL' or (want == 'both' and d.type == 'CPU')
+        cy.device = 'CPU' if want == 'cpu' else 'GPU'
     except Exception:
         cy.device = 'CPU'
     cy.samples = samples
