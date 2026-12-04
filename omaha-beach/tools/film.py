@@ -27,6 +27,9 @@ shot the frames that exist are kept.  Modes:
   preview   16 samples with motion blur, 640x360, every 2nd frame
   final     the script's final quality (--quality final), every frame
 --probe 1 renders only the middle frame of each shot in that mode: a test of every shot before a long render.
+--profile 1 renders nothing to keep: each shot's log gets PROFILE lines, the time of a frame at one sample (what is
+not sampling: scene evaluation, export, BVH) as it is, with each collection of objects hidden in turn, without
+motion blur and with the denoiser.  Use it with --only and a work folder of its own.
 Each line of the script prints "<id> 1 <seconds>s" when its shot is done (0: it failed, see the log).
 Output: WORK/<id>/<mode>/<id>_####.png, a manifest with the scene's sound cues, and WORK/<id>/<mode>.log.
 
@@ -164,6 +167,8 @@ def cmd_sh(film, shots, kw):
             extra += f' --res {kw["res"]}'
         if kw.get('samples'):
             extra += f' --samples {kw["samples"]}'
+        if kw.get('profile'):                            # --profile 1: no frames; each shot's log gets PROFILE lines
+            extra += ' --profile 1'                      # (where a frame's time goes besides sampling, shot.py)
         if mode == 'final' and kw.get('depth'):          # --depth 8: 8-bit frames (16-bit 1080p frames are ~9 MB each)
             extra += f' --depth {kw["depth"]}'
         for k in ('bounces', 'vbounces', 'vstep', 'adaptive'):       # light-transport overrides (see shot.py)

@@ -26,6 +26,8 @@ Command line (after Blender's '--'):
     --out DIR, --prefix P     where the images go (P defaults to the shot name; preview images: <P>_f0001.png)
     --save file.blend         save the built scene (e.g. to render on the Mac with blender -b file.blend -a)
     --norender                build (and --save) only
+    --profile 1               no frames: PROFILE lines in the log, what a frame costs besides sampling and which
+                              collection of objects it goes to
     --lod preview|final       world / instance detail (default follows --quality)
     --seed N                  variation seed of the shot (crowd programmes, fx timing)
 Each shot adds its own parameters (sector position, craft type ...) - see the shot's docstring.
@@ -179,6 +181,9 @@ class Shot:
         if self.A.get('norender'):
             self._manifest()
             return
+        if self.A.get('profile'):
+            self._profile()
+            return
         cams = cameras or [(None, sc.camera)]
         for tag, cam in cams:
             sc.camera = cam
@@ -202,6 +207,48 @@ class Shot:
                 self.rendered.append(p)
                 self.log(f'rendered {p} in {time.time() - t0:.0f}s')
         self._manifest()
+
+    def _profile(self):
+        """--profile 1: where a frame's time goes that is not sampling.  Renders the shot's middle frames at one
+        sample without denoising (so the time left is scene evaluation, export to Cycles, BVH), then again with
+        each family of objects (by collection) hidden, with motion blur off, and with the denoiser on."""
+        sc = self.sc
+        cy = sc.cycles
+        keep = (cy.samples, cy.use_denoising, cy.use_adaptive_sampling, sc.render.use_motion_blur)
+        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 1, False, False
+        sc.render.filepath = os.path.join(self.out, 'profile_')
+        state = dict(f=(self.f0 + self.f1) // 2)
+
+        def shot(label):
+            state['f'] += 1
+            t0 = time.time()
+            sc.frame_set(state['f'])
+            t1 = time.time()
+            bpy.ops.render.render(write_still=False)
+            self.log(f'PROFILE {label:28s} frame_set {t1 - t0:6.1f}s  render {time.time() - t1:6.1f}s')
+
+        shot('first frame (full export)')
+        shot('next frame')
+        shot('next frame')
+        fam = {}
+        for ob in sc.objects:
+            if not ob.hide_render:
+                fam.setdefault(ob.users_collection[0].name if ob.users_collection else '-', []).append(ob)
+        for name, obs in sorted(fam.items(), key=lambda kv: -len(kv[1])):
+            for ob in obs:
+                ob.hide_render = True
+            shot(f'without {name} ({len(obs)})')
+            for ob in obs:
+                ob.hide_render = False
+        shot('all back')
+        sc.render.use_motion_blur = False
+        shot('motion blur off')
+        shot('motion blur off')
+        sc.render.use_motion_blur = keep[3]
+        cy.use_denoising = keep[1]
+        shot('denoiser on')
+        cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
+        shot('full samples')
 
     def _manifest(self):
         fxm = sys.modules.get('fx')
