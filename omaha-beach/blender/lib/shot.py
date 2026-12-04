@@ -91,6 +91,8 @@ class Shot:
             self.P['res'] = tuple(int(v) for v in str(A['res']).lower().split('x'))
         if 'samples' in A:
             self.P['samples'] = int(A['samples'])
+        if 'depth' in A:                                # --depth 8: 8-bit PNG frames (a third of the disk of 16-bit)
+            self.P['depth'] = str(A['depth'])
         self.lod = A.get('lod', self.P['lod'])
         self.t = A.get('t', '06:30')
         self.seed = int(A.get('seed', 0))

@@ -166,10 +166,20 @@ def main():
         board.save(os.path.join(out, 'board.png'))
         print('board', os.path.join(out, 'board.png'))
     # the mock film
-    tmp = os.path.join(out, 'mock_frames')
+    # frames go straight into the encoder (no frame files: at 1920x1080 the whole film would be ~25 GB of them)
+    silent = os.path.join(out, 'mock_silent.mp4')
+    enc = None
     if not AO:
-        shutil.rmtree(tmp, ignore_errors=True)
-        os.makedirs(tmp)
+        shutil.rmtree(os.path.join(out, 'mock_frames'), ignore_errors=True)      # left by older versions
+        enc = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s',
+                                f'{W}x{H}', '-framerate', '24', '-i', '-', '-vf', 'scale=out_color_matrix=bt709',
+                                '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', str(kw.get('crf', 18)),
+                                '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', silent],
+                               stdin=subprocess.PIPE)
+
+    def put(im):
+        im = im if im.mode == 'RGB' else im.convert('RGB')
+        enc.stdin.write((im if im.size == (W, H) else im.resize((W, H))).tobytes())
     n = 0
     cues = []
     beds = []                                                         # (first frame, piece) of pieces with their own bed
@@ -185,8 +195,7 @@ def main():
             for j in range(nf):
                 if not AO:
                     a = min(1.0, j / 14.0, (nf - 1 - j) / 14.0)
-                    title_card(s['title'], max(0.0, a), None if (s.get('vo') or s.get('vos')) else s.get('sub')).save(
-                        os.path.join(tmp, f'f_{n:05d}.png'))
+                    put(title_card(s['title'], max(0.0, a), None if (s.get('vo') or s.get('vos')) else s.get('sub')))
                 n += 1
             continue
         if not s.get('clip') or not os.path.isdir(s['clip']):
@@ -197,7 +206,7 @@ def main():
             ImageDraw.Draw(card).text((px(48), H - px(90)), s['name'], fill=(210, 210, 210), font=font(30))
             for _ in range(24):
                 if not AO:
-                    card.save(os.path.join(tmp, f'f_{n:05d}.png'))
+                    put(card)
                 n += 1
         t_clip = 0
         names = sorted(x for x in os.listdir(s['clip']) if x.endswith('.png'))
@@ -217,15 +226,16 @@ def main():
             for _ in range(step):
                 sec = t_clip / 24.0                                   # caption: in over 0.3 s, held, out by 2.8 s
                 a = min(1.0, sec / 0.3, max(0.0, (2.8 - sec) / 0.4))
-                subtitle(lower_third(im, s.get('caption'), a), None if (s.get('vo') or s.get('vos')) else s.get('sub')).save(os.path.join(tmp, f'f_{n:05d}.png'))
+                put(subtitle(lower_third(im, s.get('caption'), a), None if (s.get('vo') or s.get('vos')) else s.get('sub')))
                 n += 1; t_clip += 1
     if n:
         mp4 = os.path.join(out, 'mock.mp4')
-        silent = os.path.join(out, 'mock_silent.mp4')
-        if not AO:
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '24', '-i',
-                            os.path.join(tmp, 'f_%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', str(kw.get('crf', 18)),
-                            mp4 if not cues else silent], check=True)
+        if enc is not None:
+            enc.stdin.close()
+            if enc.wait():
+                raise SystemExit('board: the video encoder failed')
+            if not cues:
+                os.replace(silent, mp4)
         if cues:
             amb = float(kw.get('amb', -11.0))
             if beds:                                                  # a bed a piece: how much battle is under the surf
@@ -238,8 +248,10 @@ def main():
                 cues.append((0.0, 'amb', dict(len=n / 24.0, gain=amb)))
             wav = soundmix.mix(cues, n / 24.0, os.path.join(out, 'mock.wav'))
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac',
-                            '-b:a', '192k', '-shortest', mp4], check=True)
+                            '-b:a', '256k', '-shortest', mp4], check=True)
         print('mock', mp4, f'{n / 24:.1f} s', f'{len(cues)} sounds' if cues else 'silent')
+    elif enc is not None:
+        enc.stdin.close(); enc.wait()
 
 
 if __name__ == '__main__':

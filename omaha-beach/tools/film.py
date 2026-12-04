@@ -153,6 +153,8 @@ def cmd_sh(film, shots, kw):
             extra += f' --res {kw["res"]}'
         if kw.get('samples'):
             extra += f' --samples {kw["samples"]}'
+        if mode == 'final' and kw.get('depth'):          # --depth 8: 8-bit frames (16-bit 1080p frames are ~9 MB each)
+            extra += f' --depth {kw["depth"]}'
         out.append(f'mkdir -p {d}/{mode}; [ -f {d}/{mode}.done ] || {{ {blender} -b -P omaha-beach/blender/shots/'
                    f'{s["script"]}.py -- --out {d}/{mode} --prefix {s["id"]} {ar} {extra} > {d}/{mode}.log 2>&1 '
                    f'&& touch {d}/{mode}.done; echo "{s["id"]} $(tail -c 300 {d}/{mode}.log | grep -c manifest)"; }}')
