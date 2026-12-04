@@ -229,9 +229,7 @@ class Shot:
 
         shot('first frame (full export)')
         shot('next frame')
-        shot('next frame')
-        import re
-        # the heaviest objects one by one: by the time their modifiers took and by evaluated size
+        # the heaviest objects: by evaluated size and by the time their modifiers took
         dg = bpy.context.evaluated_depsgraph_get()
         rows = []
         for ob in sc.objects:
@@ -242,27 +240,38 @@ class Shot:
                 n = len(oe.data.vertices) if ob.type == 'MESH' else len(oe.data.points)
             except Exception:
                 n = 0
-            rows.append((sum(getattr(m, 'execution_time', 0.0) for m in oe.modifiers), n, ob))
+            rows.append((n, sum(getattr(m, 'execution_time', 0.0) for m in oe.modifiers), ob))
         heavy = []
         for key in (0, 1):
-            for r in sorted(rows, key=lambda r: -r[key])[:int(self.A.get('profile_n', 5))]:
+            for r in sorted(rows, key=lambda r: -r[key])[:int(self.A.get('profile_n', 3))]:
                 if r[2] not in heavy:
                     heavy.append(r[2])
-                    self.log(f'PROFILE object {r[2].name:30s} modifiers {r[0]:6.2f}s (viewport)  {r[1]:9d} points')
+                    self.log(f'PROFILE object {r[2].name:30s} {r[0]:9d} points  modifiers {r[1]:6.2f}s (viewport)')
+        # what two cheap changes would save
+        for ob in heavy:
+            ob.cycles.use_deform_motion = False
+        shot('heavy: no deform blur')
+        shot('heavy: no deform blur')
+        cam = sc.camera
+        dc = bpy.data.objects.new('dicing_cam', cam.data)
+        sc.collection.objects.link(dc)
+        dc.matrix_world = cam.matrix_world.copy()
+        sc.cycles.dicing_camera = dc
+        shot('+ static dicing camera')
+        shot('+ static dicing camera')
+        sc.render.use_motion_blur = False
+        shot('+ motion blur off')
+        sc.render.use_motion_blur = keep[3]
+        cy.use_denoising = keep[1]
+        shot('+ denoiser on')
+        cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
+        shot('+ full samples')
+        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 1, False, False
         for ob in heavy:
             ob.hide_render = True
             shot(f'without object {ob.name}')
             ob.hide_render = False
-        shot('all back')
-        sc.render.use_motion_blur = False
-        shot('motion blur off')
-        shot('motion blur off')
-        sc.render.use_motion_blur = keep[3]
-        cy.use_denoising = keep[1]
-        shot('denoiser on')
-        cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
-        shot('full samples')
-        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 1, False, False
+        import re
         fam = {}
         for ob in sc.objects:                           # families: collections, numbered ones (one per man) as one
             if not ob.hide_render:
