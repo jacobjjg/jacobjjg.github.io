@@ -96,7 +96,18 @@
     "11 MILES OFF THE COAST  ·  04:30–06:30",
     "The first wave: 1,450 men in 36 boats"
    ],
-   "battle": 0.0
+   "battle": 0.0,
+   "cues": [
+    [
+     1,
+     "engine",
+     {
+      "len": 9.0,
+      "gain": -16,
+      "far": 0.5
+     }
+    ]
+   ]
   },
   {
    "id": "s02b",

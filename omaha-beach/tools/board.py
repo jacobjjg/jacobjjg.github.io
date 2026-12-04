@@ -2,6 +2,7 @@
 """board.py - the review board and the rough mock film of the reference-matched shots.
 
   python3 omaha-beach/tools/board.py SPEC.json OUT_DIR [--fps 8] [--look beach] [--audio_only 1] [--amb -11]
+                                                         [--size 1920x1080] [--crf 18]
       --audio_only 1: keep OUT_DIR/mock_silent.mp4 (the picture of the last build) and only lay a new sound
       track on it (seconds instead of minutes); --amb: level of the bed in dB
 
@@ -35,21 +36,27 @@ import grade as G
 import soundmix
 
 W, H = 960, 540
+K = 1.0                                # --size 1920x1080: the cut's frame; text and rules scale with its width
+
+
+def px(v):
+    return int(round(v * K))
 
 
 def font(size):
     for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/System/Library/Fonts/Helvetica.ttc',
               '/Library/Fonts/Arial.ttf'):
         if os.path.exists(p):
-            return ImageFont.truetype(p, size)
+            return ImageFont.truetype(p, px(size))
     try:
-        return ImageFont.load_default(size)
+        return ImageFont.load_default(px(size))
     except TypeError:
         return ImageFont.load_default()
 
 
-def fit(img, w=W, h=H):
+def fit(img, w=None, h=None):
     """Centre-crop to 16:9 and scale."""
+    w, h = w or W, h or H
     iw, ih = img.size
     if iw * h > ih * w:
         cw = int(round(ih * w / h)); img = img.crop(((iw - cw) // 2, 0, (iw - cw) // 2 + cw, ih))
@@ -65,15 +72,15 @@ def lower_third(img, lines, alpha):
     ov = Image.new('RGBA', img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
     a = int(255 * alpha)
-    x, y = 44, 44
-    d.rectangle((x, y, x + 3, y + 62), fill=(235, 235, 235, a))
-    for dx, dy in ((2, 2),):
-        d.text((x + 16 + dx, y - 4 + dy), lines[0], fill=(0, 0, 0, int(a * 0.7)), font=font(30))
+    x, y = px(44), px(44)
+    d.rectangle((x, y, x + px(3), y + px(62)), fill=(235, 235, 235, a))
+    for dx, dy in ((px(2), px(2)),):
+        d.text((x + px(16) + dx, y - px(4) + dy), lines[0], fill=(0, 0, 0, int(a * 0.7)), font=font(30))
         if len(lines) > 1:
-            d.text((x + 16 + dx, y + 36 + dy), lines[1], fill=(0, 0, 0, int(a * 0.7)), font=font(20))
-    d.text((x + 16, y - 4), lines[0], fill=(245, 245, 245, a), font=font(30))
+            d.text((x + px(16) + dx, y + px(36) + dy), lines[1], fill=(0, 0, 0, int(a * 0.7)), font=font(20))
+    d.text((x + px(16), y - px(4)), lines[0], fill=(245, 245, 245, a), font=font(30))
     if len(lines) > 1:
-        d.text((x + 16, y + 36), lines[1], fill=(215, 215, 215, a), font=font(20))
+        d.text((x + px(16), y + px(36)), lines[1], fill=(215, 215, 215, a), font=font(20))
     return Image.alpha_composite(img.convert('RGBA'), ov).convert('RGB')
 
 
@@ -85,18 +92,18 @@ def subtitle(img, text):
     f = font(24)
     words, lines, cur = text.split(), [], ''
     for w in words:
-        if d.textlength((cur + ' ' + w).strip(), font=f) > W - 160 and cur:
+        if d.textlength((cur + ' ' + w).strip(), font=f) > W - px(160) and cur:
             lines.append(cur); cur = w
         else:
             cur = (cur + ' ' + w).strip()
     lines.append(cur)
-    y = H - 34 - 30 * len(lines)
+    y = H - px(34) - px(30) * len(lines)
     for ln in lines:
         x = (W - d.textlength(ln, font=f)) / 2
         for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
-            d.text((x + dx, y + dy), ln, fill=(0, 0, 0), font=f)
+            d.text((x + px(dx), y + px(dy)), ln, fill=(0, 0, 0), font=f)
         d.text((x, y), ln, fill=(245, 245, 235), font=f)
-        y += 30
+        y += px(30)
     return img
 
 
@@ -107,14 +114,14 @@ def title_card(lines, alpha, sub=None):
     sizes = [54 if i == 0 and len(lines[0]) < 28 else 26 for i in range(len(lines))]
     if len(lines) > 3:
         sizes = [26] * len(lines)
-    total = sum(int(z * 1.55) for z in sizes)
+    total = sum(px(z * 1.55) for z in sizes)
     y = (H - total) // 2
     for ln, z in zip(lines, sizes):
         f = font(z)
         w = d.textlength(ln, font=f)
         c = int((235 if z > 30 else 200) * alpha)
         d.text(((W - w) / 2, y), ln, fill=(c, c, int(c * 0.94)), font=f)
-        y += int(z * 1.55)
+        y += px(z * 1.55)
     return subtitle(im, sub) if sub else im
 
 
@@ -128,6 +135,10 @@ def main():
     pos = [v for i, v in enumerate(a) if not v.startswith('--') and (i == 0 or not a[i - 1].startswith('--'))]
     spec, out = json.load(open(pos[0])), pos[1]
     fps, look = int(kw.get('fps', 8)), kw.get('look', 'beach')
+    if kw.get('size'):                                                # the cut's frame, e.g. 1920x1080 for the final
+        global W, H, K
+        W, H = (int(v) for v in kw['size'].lower().split('x'))
+        K = W / 960.0
     os.makedirs(out, exist_ok=True)
     AO = int(kw.get('audio_only', 0)) and os.path.exists(os.path.join(out, 'mock_silent.mp4'))
     rows = []
@@ -183,7 +194,7 @@ def main():
         step = int(s.get('step', max(1, round(24 / fps))))
         if s.get('card', True):
             card = Image.new('RGB', (W, H), (0, 0, 0))
-            ImageDraw.Draw(card).text((48, H - 90), s['name'], fill=(210, 210, 210), font=font(30))
+            ImageDraw.Draw(card).text((px(48), H - px(90)), s['name'], fill=(210, 210, 210), font=font(30))
             for _ in range(24):
                 if not AO:
                     card.save(os.path.join(tmp, f'f_{n:05d}.png'))
@@ -213,7 +224,7 @@ def main():
         silent = os.path.join(out, 'mock_silent.mp4')
         if not AO:
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '24', '-i',
-                            os.path.join(tmp, 'f_%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
+                            os.path.join(tmp, 'f_%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', str(kw.get('crf', 18)),
                             mp4 if not cues else silent], check=True)
         if cues:
             amb = float(kw.get('amb', -11.0))
