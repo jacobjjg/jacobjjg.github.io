@@ -230,16 +230,29 @@ class Shot:
         shot('first frame (full export)')
         shot('next frame')
         shot('next frame')
-        fam = {}
+        import re
+        # the heaviest objects one by one: by the time their modifiers took and by evaluated size
+        dg = bpy.context.evaluated_depsgraph_get()
+        rows = []
         for ob in sc.objects:
-            if not ob.hide_render:
-                fam.setdefault(ob.users_collection[0].name if ob.users_collection else '-', []).append(ob)
-        for name, obs in sorted(fam.items(), key=lambda kv: -len(kv[1])):
-            for ob in obs:
-                ob.hide_render = True
-            shot(f'without {name} ({len(obs)})')
-            for ob in obs:
-                ob.hide_render = False
+            if ob.hide_render or ob.type not in ('MESH', 'POINTCLOUD', 'CURVES'):
+                continue
+            oe = ob.evaluated_get(dg)
+            try:
+                n = len(oe.data.vertices) if ob.type == 'MESH' else len(oe.data.points)
+            except Exception:
+                n = 0
+            rows.append((sum(getattr(m, 'execution_time', 0.0) for m in oe.modifiers), n, ob))
+        heavy = []
+        for key in (0, 1):
+            for r in sorted(rows, key=lambda r: -r[key])[:int(self.A.get('profile_n', 5))]:
+                if r[2] not in heavy:
+                    heavy.append(r[2])
+                    self.log(f'PROFILE object {r[2].name:30s} modifiers {r[0]:6.2f}s (viewport)  {r[1]:9d} points')
+        for ob in heavy:
+            ob.hide_render = True
+            shot(f'without object {ob.name}')
+            ob.hide_render = False
         shot('all back')
         sc.render.use_motion_blur = False
         shot('motion blur off')
@@ -249,6 +262,18 @@ class Shot:
         shot('denoiser on')
         cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
         shot('full samples')
+        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = 1, False, False
+        fam = {}
+        for ob in sc.objects:                           # families: collections, numbered ones (one per man) as one
+            if not ob.hide_render:
+                key = re.sub(r'\d+', '#', ob.users_collection[0].name if ob.users_collection else '-')
+                fam.setdefault(key, []).append(ob)
+        for name, obs in sorted(fam.items(), key=lambda kv: len(kv[1])):
+            for ob in obs:
+                ob.hide_render = True
+            shot(f'without {name} ({len(obs)})')
+            for ob in obs:
+                ob.hide_render = False
 
     def _manifest(self):
         fxm = sys.modules.get('fx')
