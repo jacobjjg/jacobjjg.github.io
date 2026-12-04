@@ -264,10 +264,19 @@ class Shot:
             sc.frame_set(state['f'])
             t1 = time.time()
             bpy.ops.render.render(write_still=False)
-            self.log(f'PROFILE {label:28s} frame_set {t1 - t0:6.1f}s  render {time.time() - t1:6.1f}s')
+            t2 = time.time()
+            if ns > 1:                                  # after a change the GPU kernels are specialised again
+                state['f'] += 1                         # (a minute): the second render is the measure
+                sc.frame_set(state['f'])
+                t3 = time.time()
+                bpy.ops.render.render(write_still=False)
+                self.log(f'PROFILE {label:28s} first {t2 - t1:6.1f}s  second {time.time() - t3:6.1f}s')
+            else:
+                self.log(f'PROFILE {label:28s} frame_set {t1 - t0:6.1f}s  render {t2 - t1:6.1f}s')
 
-        shot('first frame (full export)')
-        shot('next frame')
+        shot('as it is')
+        if ns == 1:
+            shot('next frame')
         # the heaviest objects: by evaluated size and by the time their modifiers took
         dg = bpy.context.evaluated_depsgraph_get()
         rows = []
@@ -301,11 +310,12 @@ class Shot:
                 shot(f'{ob.name}: modifiers off')
                 for m in mods:
                     m.show_render = True
-        cy.use_denoising = keep[1]
-        shot('denoiser on')
-        cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
-        shot('full samples')
-        cy.samples, cy.use_denoising, cy.use_adaptive_sampling = ns, False, False
+        if ns == 1:
+            cy.use_denoising = keep[1]
+            shot('denoiser on')
+            cy.samples, cy.use_adaptive_sampling = keep[0], keep[2]
+            shot('full samples')
+            cy.samples, cy.use_denoising, cy.use_adaptive_sampling = ns, False, False
         if ns > 1:                                      # sampling: the air, the volumes, the lights
             for label, pick in (('volumes (objects with a volume material)',
                                  lambda ob: any(sl.material and sl.material.node_tree and any(
@@ -322,7 +332,7 @@ class Shot:
             cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces = 2, 8, 0
             shot('2 bounces, 8 transparent, 0 volume')
             cy.max_bounces, cy.transparent_max_bounces, cy.volume_bounces = keepb
-        for ob in heavy:
+        for ob in (heavy if ns == 1 else []):
             ob.hide_render = True
             shot(f'without object {ob.name}')
             ob.hide_render = False
@@ -332,7 +342,7 @@ class Shot:
             if not ob.hide_render:
                 key = re.sub(r'\d+', '#', ob.users_collection[0].name if ob.users_collection else '-')
                 fam.setdefault(key, []).append(ob)
-        for name, obs in sorted(fam.items(), key=lambda kv: len(kv[1])):
+        for name, obs in sorted(fam.items(), key=lambda kv: len(kv[1]) * (-1 if ns > 1 else 1)):
             for ob in obs:
                 ob.hide_render = True
             shot(f'without {name} ({len(obs)})')
