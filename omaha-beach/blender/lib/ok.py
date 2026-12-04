@@ -17,7 +17,10 @@ def args():
     while i < len(a):
         if a[i].startswith('--'):
             k = a[i][2:]
-            if i + 1 < len(a) and not a[i + 1].startswith('--'):
+            if '=' in k:                                # --key=value: how tools/film.py writes negative values
+                k, v = k.split('=', 1)
+                o[k] = v; i += 1
+            elif i + 1 < len(a) and not a[i + 1].startswith('--'):
                 o[k] = a[i + 1]; i += 2
             else:
                 o[k] = True; i += 1
