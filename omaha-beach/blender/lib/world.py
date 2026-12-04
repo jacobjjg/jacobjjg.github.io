@@ -1487,6 +1487,9 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
     if focus is None:
         focus = ring_focus if camera is not None else (0.0, 0.0)
     out = {'view': view}
+    # ground and water at full detail only where the camera looks (OMAHA_FULL_WORLD=1: everywhere, as before -
+    # to compare; the picture should not change)
+    rview = None if os.environ.get('OMAHA_FULL_WORLD') else view
     sc['omaha_pools'] = float(pools)
     sc['omaha_trample'] = float(trample)
     sc['omaha_wet_reach'] = float(wet_reach)
@@ -1514,7 +1517,7 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
             # memory than a 64-bit size holds.  Centimetre relief at telephoto distances is below a pixel anyway.
             displacement = False
             print(f'[world] lens {camera.data.lens:.0f} mm: terrain relief as bump, not displacement')
-        if displacement is None and lod == 'final' and view is not None and view.is_camera:
+        if displacement is None and lod == 'final' and rview is not None and rview.is_camera:
             # out at sea: with no ground that is dry or under less than 1.5 m of water within 150 m of the camera,
             # centimetre relief is far below a pixel, and dicing the whole shore every frame buys nothing
             zs = sea_level(t)
@@ -1524,14 +1527,14 @@ def build(focus=None, t='06:35', lod='preview', parts=None, frames=None, radius=
                        for c in view.cams):
                 displacement = False
                 print('[world] no ground within 150 m of the camera: terrain relief as bump, not displacement')
-        out['terrain'] = build_terrain(focus, lod, coll=env, displacement=displacement, view=view)
+        out['terrain'] = build_terrain(focus, lod, coll=env, displacement=displacement, view=rview)
         if sand_patch and view is not None:
             pkw = dict(sand_patch) if isinstance(sand_patch, dict) else {}
             if lod == 'final':
                 pkw.setdefault('cols', 900); pkw.setdefault('row', 0.015)
             out['sand_patch'] = build_sand_patch(view, coll=env, **pkw)
     if 'sea' in parts:
-        out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames, swash=swash, view=view)
+        out['sea'] = build_sea(focus, t, lod, coll=env, frames=frames, swash=swash, view=rview)
     if 'obstacles' in parts:
         r = radius.get('obstacles', 2500 if lod != 'final' else 6000)
         if obstacle_density is not None:
