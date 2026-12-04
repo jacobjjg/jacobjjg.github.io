@@ -5,6 +5,12 @@ camera positions. The narrator lines are drafts from `research/assault.md`; noth
 this board until it is approved. The reference frame named for each scene is in the local reference cache
 (film stills are not kept in the repository).
 
+**State on 4 December.** All twelve scenes are built and the whole film exists as a rough cut with sound and
+the recorded narrator: 35 pieces (27 rendered shots, 3 maps, 5 cards), 3:57.6, the narrator speaking 154 seconds of
+it. That is the film file `film/omaha.json`; `python3 tools/film.py list film/omaha.json` prints the running
+order. The lengths in the table below are the storyboard's plan (9:10), not the cut: each scene has two to four
+shots so far, not four to eight.
+
 | # | Time | Scene | Length | State |
 |---|---|---|---|---|
 | 1 | 06:36 | Cold open: the guns and the ramps | 0:30 | built (the approved mock, tightened) |
