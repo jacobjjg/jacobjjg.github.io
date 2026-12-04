@@ -111,7 +111,7 @@ def _m(key):
         od_dark=((0.026, 0.029, 0.020), 0.45),        # ammunition cans: dark OD, nearly black when wet
         canvas=((0.092, 0.086, 0.050), 0.9),          # OD canvas and web, damp (darker than the sand: R4 / R5)
         black=((0.014, 0.014, 0.016), 0.38),          # rubberised gas-mask bag
-        belt=((0.44, 0.40, 0.29), 0.55),              # lifebelt: pale khaki rubberised fabric
+        belt=((0.36, 0.33, 0.23), 0.55),              # lifebelt: pale khaki rubberised fabric (0.44 read as white)
         wood=((0.43, 0.32, 0.185), 0.8),             # raw pine crates (warm: the sky's light is blue)
         paper=((0.70, 0.68, 0.62), 0.85),
         carton=((0.33, 0.245, 0.13), 0.8),            # waxed ration cartons and cases
